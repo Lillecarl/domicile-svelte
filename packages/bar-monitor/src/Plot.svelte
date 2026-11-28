@@ -62,6 +62,9 @@
       width,
       height: HEIGHT,
       cursor: { sync: { key: "monitor" }, drag: { x: false, y: false }, points: { size: 5 } },
+      // uPlot blanks the legend when the pointer leaves, in every synced chart,
+      // and the rows reflow until the next sample.
+      hooks: { setCursor: [(drawing) => latest(drawing)] },
       scales: {
         y: {
           range: (_plot, low, high) => {
@@ -193,7 +196,12 @@
     font-weight: normal;
   }
 
+  /* As wide as the longest value, such as "-99.9 KiB/s", so moving along the
+     chart does not move the legend. */
   figure :global(.u-legend .u-value) {
+    display: inline-block;
+    min-width: 11ch;
+    text-align: right;
     font-variant-numeric: tabular-nums;
     color: #a6adc8;
   }
