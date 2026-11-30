@@ -723,7 +723,12 @@
       <Extensions onclose={() => layout?.refocus()} />
       <Tray icon={apps.icon} onclose={() => layout?.refocus()} />
       <Cast bind:this={cast} oncasting={(casting) => (isCasting = casting)} onclose={() => layout?.refocus()} />
-      <Notifications bind:this={notifications} quiet={isCasting} onclose={() => layout?.refocus()} />
+      <Notifications
+        bind:this={notifications}
+        quiet={isCasting}
+        onclose={() => layout?.refocus()}
+        onshow={(id) => void layout?.show(`browser:${id}`)}
+      />
       <Clock />
     {/snippet}
   </Bar>

@@ -4,7 +4,7 @@
   while locked, and what arrives then is only in the history.
 -->
 <script lang="ts">
-  import type { Notification } from "@domicile-desktop/sdk/notification";
+  import { DEFAULT_NOTIFICATION_ACTION, type Notification } from "@domicile-desktop/sdk/notification";
   import { BarItem } from "@domicile-svelte/bar";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
@@ -16,7 +16,13 @@
   const {
     quiet = false,
     onclose,
+    onshow,
   }: {
+    /**
+     * A press on a notification's body, from the page in browser window `id`:
+     * show that window, as a click on a desktop app's notification raises it.
+     */
+    onshow?: (id: string) => void;
     /** No toasts now; what arrives is in the history. */
     quiet?: boolean;
     /** The keyboard may have come to the shell: hand it back. */
@@ -86,6 +92,12 @@
   const shut = () => {
     open = false;
     onclose?.();
+  };
+  // After the keyboard went back, so the sender keeps it.
+  const pressed = (notification: Notification, key: string) => {
+    if (key === DEFAULT_NOTIFICATION_ACTION && notification.browserWindow !== undefined) {
+      onshow?.(notification.browserWindow);
+    }
   };
   /** Open the history, or close it. */
   export const toggle = () => {
@@ -175,7 +187,10 @@
         {notification}
         closeLabel="Clear"
         onclose={() => notifications.dismiss([notification.id])}
-        onpress={shut}
+        onpress={(key) => {
+          shut();
+          pressed(notification, key);
+        }}
         ontyped={() => panel?.focus()}
       />
     {/snippet}
@@ -219,9 +234,10 @@
           hide(key);
           onclose?.();
         }}
-        onpress={() => {
+        onpress={(action) => {
           hide(key);
           onclose?.();
+          pressed(notification, action);
         }}
         ontyped={() => onclose?.()}
       />

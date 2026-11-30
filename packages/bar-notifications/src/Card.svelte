@@ -25,8 +25,8 @@
     closeLabel: string;
     onexpire?: () => void;
     onclose: () => void;
-    /** It, or one of its buttons, was pressed. */
-    onpress: () => void;
+    /** It, or one of its buttons, was pressed: the action's key. */
+    onpress: (key: string) => void;
     /** The reply field gave up the keyboard. */
     ontyped: () => void;
   } = $props();
@@ -59,13 +59,13 @@
 
   const press = (key: string) => {
     notifications.invoke(notification.id, key);
-    onpress();
+    onpress(key);
   };
   const send = (event: SubmitEvent) => {
     event.preventDefault();
     if (text.trim() !== "") {
       notifications.reply(notification.id, text);
-      onpress();
+      onpress(INLINE_REPLY_NOTIFICATION_ACTION);
     }
   };
   const replyKey = (event: KeyboardEvent & { currentTarget: HTMLInputElement }) => {
