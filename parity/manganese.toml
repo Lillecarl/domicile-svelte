@@ -288,8 +288,9 @@ ours = "packages/portals"
 [[feature]]
 package = "portal-dialogs"
 feature = "Account, dynamic launcher, input capture, remote desktop, USB, wallpaper preview, screenshot area and colour picker"
-status = "open"
-notes = "Check each against packages/portals before porting."
+status = "done"
+ours = "packages/portals"
+notes = "Account, input capture, remote desktop, USB and wallpaper are yes/no questions (question.ts); the dynamic launcher, screenshot area and colour picker have their own dialogs (Launcher.svelte, Frozen.svelte)."
 
 [[feature]]
 package = "quick-settings"
