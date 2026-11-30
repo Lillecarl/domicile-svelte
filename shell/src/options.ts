@@ -18,6 +18,22 @@ export const options = defineOptions({
     "Client windows that open floating, besides dialogs: an app id pattern, or `APP | TITLE`, each a regular expression",
     [],
   ),
+  nightLight: {
+    schedule: option.choice(
+      "When the night light comes on by itself: from sunset to sunrise where the time zone's city is, between `from` and `to`, or only by hand",
+      ["off", "sunset to sunrise", "custom"],
+      "off",
+    ),
+    from: option.text(
+      "When a custom night starts, as HH:MM; also sunset to sunrise's on a day the sun does not set",
+      "22:00",
+    ),
+    to: option.text("When a custom night ends, as HH:MM", "07:00"),
+    warmth: option.number("How warm the night light is, from 0 to 100; 25 is about 4000K, 50 about 3000K", 25, {
+      min: 0,
+      max: 100,
+    }),
+  },
   tabWidth: option.number("Narrowest a stack's tab gets, in pixels, before the strip takes another row", 120, {
     min: 40,
     max: 2000,

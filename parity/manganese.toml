@@ -50,9 +50,9 @@ notes = "No backlight on shitbox's monitors."
 [[feature]]
 package = "bar-modules/brightness"
 feature = "Night light"
-status = "partial"
+status = "done"
 ours = "packages/bar-night-light"
-notes = "A toggle at a fixed warmth. No sunset schedule, no warmth setting."
+notes = "Schedule and warmth come from shell_options.nightLight; no Settings page sets them."
 
 [[feature]]
 package = "bar-modules/cast"

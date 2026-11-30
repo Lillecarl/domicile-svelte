@@ -1,47 +1,79 @@
-<!-- Warmer screens while it is pressed; a reloaded shell keeps it. -->
+<!--
+  Warmer screens by a schedule, from sunset to sunrise or between two times,
+  and by hand: a press goes against the schedule until it next changes. A
+  reloaded shell keeps a press. Mount it once per desk.
+-->
 <script lang="ts">
   import { BarItem } from "@domicile-svelte/bar";
   import { useDomicile } from "@domicile-svelte/svelte";
 
+  import { nightLight, type Override, parseOverride } from "./light";
+  import { type NightLightOptions, scheduleOf } from "./schedule";
+
   const {
-    kelvin = 4000,
+    options,
     onclicked,
   }: {
-    /** The white of the screens while it is on, 1000 to 6500. */
-    kelvin?: number;
+    options: NightLightOptions;
     onclicked?: () => void;
   } = $props();
 
   const { displays } = useDomicile();
-  // Colors as they are.
-  const PLAIN = 6500;
-  const ON = "night-light.on";
+  const KEY = "night-light:v1";
+  // An earlier shell's switch, held on for good while set.
+  const HELD_ON = "night-light.on";
 
-  const set = (white: number) => {
-    displays
-      .setColorTemperature(white)
-      .then((done) => done.match({ Ok: () => undefined, Err: (error) => console.error("[night-light]", error) }))
-      .catch((error: unknown) => console.error("[night-light]", error));
+  const read = (): Override | undefined => {
+    try {
+      if (localStorage.getItem(HELD_ON) !== null) {
+        localStorage.removeItem(HELD_ON);
+        localStorage.setItem(KEY, JSON.stringify({ on: true }));
+      }
+      return parseOverride(localStorage.getItem(KEY));
+    } catch {
+      return undefined;
+    }
   };
 
-  let on = $state(localStorage.getItem(ON) !== null);
-  // The engine keeps no temperature over a restart of the desktop.
-  $effect(() => {
-    if (on) {
-      set(kelvin);
-    }
+  let on = $state(false);
+  const light = nightLight({
+    tint: (kelvin) => {
+      displays
+        .setColorTemperature(kelvin)
+        .then((done) => done.match({ Ok: () => undefined, Err: (error) => console.error("[night-light]", error) }))
+        .catch((error: unknown) => console.error("[night-light]", error));
+    },
+    now: () => new Date(),
+    every: (ms, tick) => {
+      const interval = setInterval(tick, ms);
+      return () => clearInterval(interval);
+    },
+    stored: read,
+    store: (override) => {
+      try {
+        if (override === undefined) {
+          localStorage.removeItem(KEY);
+        } else {
+          localStorage.setItem(KEY, JSON.stringify(override));
+        }
+      } catch (error) {
+        console.error("[night-light] storing", error);
+      }
+    },
+    changed: (now) => (on = now),
   });
 
-  /** Turn the night light on or off. */
-  export const toggle = () => {
-    on = !on;
-    if (on) {
-      localStorage.setItem(ON, "");
-    } else {
-      localStorage.removeItem(ON);
-      set(PLAIN);
-    }
-  };
+  // The engine keeps no temperature over a restart of the desktop, so the
+  // light tints again whenever it runs.
+  $effect(() =>
+    light.run({
+      schedule: scheduleOf(options, Intl.DateTimeFormat().resolvedOptions().timeZone),
+      warmth: options.warmth,
+    }),
+  );
+
+  /** Turn the night light on or off, against its schedule. */
+  export const toggle = () => light.toggle();
 </script>
 
 <BarItem

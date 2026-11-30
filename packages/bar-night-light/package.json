@@ -1,6 +1,6 @@
 {
   "name": "@domicile-svelte/bar-night-light",
-  "description": "Warmer screens while it is pressed.",
+  "description": "Warmer screens by a schedule, from sunset to sunrise or between two times, and by hand.",
   "type": "module",
   "exports": {
     ".": {
@@ -9,7 +9,8 @@
     }
   },
   "scripts": {
-    "check": "svelte-check --tsconfig ./tsconfig.json"
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "bun test"
   },
   "dependencies": {
     "@domicile-svelte/bar": "workspace:*",

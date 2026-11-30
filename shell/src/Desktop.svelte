@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Err, Ok, type Result } from "@cprussin/option-result";
-  import { watchShellOptions } from "@domicile-desktop/sdk/options";
+  import { readOptions, watchShellOptions } from "@domicile-desktop/sdk/options";
   import type { CommandRan, ShellCommand } from "@domicile-desktop/sdk/shell-command";
   import { type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
   import { Bar } from "@domicile-svelte/bar";
@@ -91,12 +91,14 @@
   const bookmarks = provideBookmarks(new Bookmarks(domicile.files, domicile.session));
   let tabWidth = $state(options.tabWidth.default);
   let gio = $state(options.gio.default);
+  let nightLightOptions = $state(readOptions(options, undefined).values.nightLight);
   let floatRules = $state<FloatRule[]>([]);
   $effect(() =>
     watchShellOptions(domicile, options, (values) => {
       search.engine = values.search;
       search.suggestions = values.suggest;
       tabWidth = values.tabWidth;
+      nightLightOptions = values.nightLight;
       gio = values.gio;
       const { rules, bad } = parseRules(values.floating);
       floatRules = rules;
@@ -794,7 +796,7 @@
       <Drives onclose={() => layout?.refocus()} />
       <Network onclose={() => layout?.refocus()} />
       <Bluetooth onclose={() => layout?.refocus()} />
-      <NightLight bind:this={nightLight} onclicked={() => layout?.refocus()} />
+      <NightLight bind:this={nightLight} options={nightLightOptions} onclicked={() => layout?.refocus()} />
       <Downloads bind:this={downloads} onclose={() => layout?.refocus()} />
       <Extensions onclose={() => layout?.refocus()} />
       <Tray icon={apps.icon} onclose={() => layout?.refocus()} />
