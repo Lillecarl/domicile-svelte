@@ -191,7 +191,7 @@ feature = "Address-bar suggestions from history"
 status = "done"
 issue = 28
 ours = "packages/windows/src/visits.ts"
-notes = "Ours records links followed in a page too; manganese's only addresses the shell sent a window to."
+notes = "Ours records links followed in a page too; manganese's only addresses the shell sent a window to. Ours also offers Switch to tab (#37)."
 
 [[feature]]
 package = "browser"

@@ -84,6 +84,8 @@
     onfavicon,
     onnewtab,
     onreopen,
+    findTab,
+    onswitch,
     fullscreen,
     active,
     drawn,
@@ -94,6 +96,10 @@
     onnewtab?: () => void;
     /** Ctrl+Shift+T was pressed: open the window closed last again. */
     onreopen?: () => void;
+    /** The key of another window showing this address, to switch to instead of loading it again. */
+    findTab?: (url: string) => string | undefined;
+    /** A suggestion open in the window with this key was chosen: show that window. */
+    onswitch?: (key: string) => void;
     /** The page or the user asks for fullscreen, or out of it. */
     onfullscreen: (on: boolean) => void;
     /** Whether the window has the keyboard, or had it last. */
@@ -139,7 +145,7 @@
   let suggesting = $state(false);
   let literal = $state("");
   let highlighted = $state(0);
-  type Row = { url: string; label: string; detail: string; icon: string; visit: boolean };
+  type Row = { url: string; label: string; detail: string; icon: string; visit: boolean; tab?: string };
   const rows = $derived.by((): Row[] => {
     const action = suggesting ? addressOf(typed, search.engine) : undefined;
     if (action === undefined) {
@@ -151,13 +157,17 @@
         : { url: action.url, label: shownUrl(action.url), detail: "Open", icon: "\u{f059f}", visit: false };
     const visits = suggested(browsing?.visits ?? [], literal, Date.now())
       .filter((visit) => !samePage(visit.url, action.url))
-      .map((visit) => ({
-        url: visit.url,
-        label: visit.title === "" ? shownUrl(visit.url) : visit.title,
-        detail: shownUrl(visit.url),
-        icon: "\u{f02da}",
-        visit: true,
-      }));
+      .map((visit) => {
+        const tab = findTab?.(visit.url);
+        return {
+          url: visit.url,
+          label: visit.title === "" ? shownUrl(visit.url) : visit.title,
+          detail: tab === undefined ? shownUrl(visit.url) : "Switch to tab",
+          icon: tab === undefined ? "\u{f02da}" : "\u{f04e9}",
+          visit: true,
+          tab,
+        };
+      });
     return [first, ...visits];
   });
   let request = $state.raw<Request>();
@@ -721,10 +731,21 @@
     }
   };
 
+  const choose = (row: Row) => {
+    if (row.tab !== undefined && onswitch !== undefined) {
+      suggesting = false;
+      onswitch(row.tab);
+    } else {
+      open(row.url);
+    }
+  };
+
   const go = (text: string) => {
     const row = rows[highlighted];
-    const to = row?.url ?? addressOf(text, search.engine)?.url;
-    if (to !== undefined) {
+    const to = addressOf(text, search.engine)?.url;
+    if (row !== undefined) {
+      choose(row);
+    } else if (to !== undefined) {
       open(to);
     }
   };
@@ -807,7 +828,7 @@
               aria-selected={index === highlighted}
               title={row.url}
               onmousedown={(event) => event.preventDefault()}
-              onclick={() => open(row.url)}
+              onclick={() => choose(row)}
             >
               <span class="icon" aria-hidden="true">{row.icon}</span>
               <span class="label">{row.label}</span>

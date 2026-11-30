@@ -10,6 +10,8 @@ import {
   recorded,
   serialized,
   suggested,
+  tabShowing,
+  type OpenPage,
   type Visit,
   type Visits,
   worth,
@@ -38,6 +40,26 @@ describe("samePage", () => {
   test("reads two spellings of one address as one page", () => {
     expect(samePage("https://a.org", "https://a.org/")).toBe(true);
     expect(samePage("https://a.org/x", "https://a.org/y")).toBe(false);
+  });
+});
+
+describe("tabShowing", () => {
+  const page = (key: string, url: string, profile?: string, isPrivate = false): OpenPage => ({
+    key,
+    url,
+    profile,
+    isPrivate,
+  });
+  const from = page("a", "https://a.org/");
+
+  test("finds another page showing the address, in the same profile", () => {
+    expect(tabShowing([from, page("b", "https://b.org/")], "https://b.org", from)).toBe("b");
+    expect(tabShowing([from], "https://a.org/", from)).toBeUndefined();
+  });
+
+  test("never crosses a profile, or between private and normal", () => {
+    expect(tabShowing([page("b", "https://b.org/", "work")], "https://b.org/", from)).toBeUndefined();
+    expect(tabShowing([page("b", "https://b.org/", undefined, true)], "https://b.org/", from)).toBeUndefined();
   });
 });
 

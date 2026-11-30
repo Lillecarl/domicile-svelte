@@ -94,7 +94,7 @@
   import Sleeper from "./Sleeper.svelte";
   import { argvOf, claimed, type Starting } from "./native";
   import { readSession, sessionWriter } from "./session-file";
-  import { recordable, samePage } from "./visits";
+  import { type OpenPage, recordable, samePage, tabShowing } from "./visits";
   import { BrowsingHistory, provideHistory } from "./visits.svelte";
   import { type Asleep, parseSession, renamed, restored, savedOf, sessionOf, sleeperOf } from "./session";
   import {
@@ -191,6 +191,14 @@
 
   // A browser window's key; a native window's is its appId.
   const keyOf = (page: Page) => `browser:${page.id}`;
+  const openPageOf = (page: Page): OpenPage => ({
+    key: keyOf(page),
+    url: page.url,
+    profile: page.profile,
+    isPrivate: page.isPrivate,
+  });
+  // What the address bar may switch to: pages, not apps.
+  const openPages = $derived((pages.current ?? []).filter((page) => !page.isApp).map(openPageOf));
   const floats = (page: Page) => page.width > 0 || page.height > 0;
 
   // Menus and tooltips have a parent, and are drawn over it.
@@ -2012,6 +2020,13 @@
           onfavicon={(url) => favicons.set(key, url)}
           onnewtab={() => newTab(key)}
           onreopen={reopenClosed}
+          findTab={(url) => tabShowing(openPages, url, openPageOf(page))}
+          onswitch={(to) => {
+            focus(to);
+            if (blankPage(page.url)) {
+              closeKey(key);
+            }
+          }}
           onfocus={() => {
             active = key;
             windows.focusShell();

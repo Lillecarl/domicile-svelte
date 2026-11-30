@@ -88,6 +88,26 @@ export const merged = (saved: Visits, recent: Visits, most = MOST_KEPT): Visits 
 export const samePage = (a: string, b: string): boolean =>
   URL.canParse(a) && URL.canParse(b) ? new URL(a).href === new URL(b).href : a === b;
 
+export type OpenPage = {
+  readonly key: string;
+  readonly url: string;
+  readonly profile: string | undefined;
+  readonly isPrivate: boolean;
+};
+
+/**
+ * The key of a page other than `from` that shows `url`, in `from`'s profile.
+ * A private page and a normal one never switch to each other.
+ */
+export const tabShowing = (pages: readonly OpenPage[], url: string, from: OpenPage): string | undefined =>
+  pages.find(
+    (page) =>
+      page.key !== from.key &&
+      page.profile === from.profile &&
+      page.isPrivate === from.isPrivate &&
+      samePage(page.url, url),
+  )?.key;
+
 /** An address without its scheme, as it is matched and shown. */
 export const shownUrl = (url: string): string => url.replace(/^https?:\/\//i, "");
 
