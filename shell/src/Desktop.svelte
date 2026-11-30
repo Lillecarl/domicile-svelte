@@ -17,6 +17,7 @@
   import Volume from "@domicile-svelte/bar-volume";
   import Bluetooth from "@domicile-svelte/bar-bluetooth";
   import Network from "@domicile-svelte/bar-network";
+  import Drives from "@domicile-svelte/bar-drives";
   import WindowTitle from "@domicile-svelte/bar-window-title";
   import Workspaces from "@domicile-svelte/bar-workspaces";
   import { type Binding, Explorer } from "@domicile-svelte/keybinds";
@@ -665,6 +666,7 @@
       <Capturing />
       <Monitor bind:this={monitor} onclose={() => layout?.refocus()} />
       <Volume onclose={() => layout?.refocus()} />
+      <Drives onclose={() => layout?.refocus()} />
       <Network onclose={() => layout?.refocus()} />
       <Bluetooth onclose={() => layout?.refocus()} />
       <NightLight bind:this={nightLight} onclicked={() => layout?.refocus()} />
