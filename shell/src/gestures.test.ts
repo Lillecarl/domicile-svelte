@@ -82,3 +82,60 @@ describe("gestureRunner", () => {
     ).toEqual(["b", "a"]);
   });
 });
+
+describe("following", () => {
+  /** What a follower of `lines` hears for each phase of `gestures`, fed in order, at 10 ms apart. */
+  const followed = (lines: readonly string[], gestures: Gesture[]) => {
+    const heard: string[] = [];
+    let ms = 0;
+    const feed = gestureRunner(
+      parseGestures(lines).bindings,
+      (words) => heard.push(`run ${words.join(" ")}`),
+      (words) =>
+        words[0] === "workspace"
+          ? {
+              update: (progress) => heard.push(`${words.join(" ")} ${progress.toFixed(2)}`),
+              end: (velocity, canceled) => heard.push(`end ${velocity.toFixed(4)}${canceled ? " canceled" : ""}`),
+            }
+          : undefined,
+      () => (ms += 10),
+    );
+    for (const gesture of gestures) {
+      feed(gesture);
+    }
+    return heard;
+  };
+
+  test("a swipe that follows hears each move, and runs nothing", () => {
+    expect(
+      followed(DEFAULT_GESTURES, [
+        phase("swipe", 3, { phase: "begin" }),
+        phase("swipe", 3, { dy: -6 }),
+        phase("swipe", 3, { dy: -60 }),
+        phase("swipe", 3, { dy: -90 }),
+        phase("swipe", 3, { phase: "end" }),
+      ]),
+    ).toEqual(["workspace down 0.22", "workspace down 0.52", "end 0.0300"]);
+  });
+
+  test("a follower hears the gesture come back past its start, and a cancel", () => {
+    expect(
+      followed(DEFAULT_GESTURES, [
+        phase("swipe", 3, { phase: "begin" }),
+        phase("swipe", 3, { dy: 30 }),
+        phase("swipe", 3, { dy: -60 }),
+        phase("swipe", 3, { phase: "end", canceled: true }),
+      ]),
+    ).toEqual(["workspace up 0.10", "workspace up -0.10", "end -0.0200 canceled"]);
+  });
+
+  test("a binding with no follower runs when the gesture ends", () => {
+    expect(
+      followed(DEFAULT_GESTURES, [
+        phase("swipe", 3, { phase: "begin" }),
+        phase("swipe", 3, { dx: -40 }),
+        phase("swipe", 3, { phase: "end" }),
+      ]),
+    ).toEqual(["run focus right"]);
+  });
+});

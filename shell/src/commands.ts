@@ -6,6 +6,7 @@
 import { Err, Ok, type Result } from "@cprussin/option-result";
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import type { CommandRan } from "@domicile-desktop/sdk/shell-command";
+import type { Follower } from "@domicile-svelte/windows";
 
 import type { Layout } from "./keys";
 import { parseSize, virtualMonitors } from "./virtual-monitors";
@@ -33,6 +34,8 @@ export type Command = {
    * A command without one acts on the user's desk, so an agent's is refused.
    */
   forAgent?: (args: readonly string[], agent: string) => Result<CommandRan, string>;
+  /** What follows a gesture bound to it as it goes, if the view can; else it runs when the gesture ends. */
+  follow?: (args: readonly string[]) => Follower | undefined;
 };
 const ran = (action: () => void): Result<CommandRan, string> => {
   action();
@@ -103,6 +106,7 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
           ? Err("workspace takes a number, up, down or previous")
           : ran(() => layout()?.focusWorkspace(target));
       },
+      follow: ([word]) => (word === "up" || word === "down" ? layout()?.followWorkspace(word) : undefined),
       forAgent: ([word], agent) => {
         const target = Number(word);
         return Number.isInteger(target) && target >= 1
@@ -226,6 +230,10 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
           : how === "open" || how === "close"
             ? ran(() => layout()?.setOverview(how === "open"))
             : Err("overview takes open, close or nothing"),
+      follow: ([how]) =>
+        how === undefined || how === "open" || how === "close"
+          ? layout()?.followOverview(how === undefined ? undefined : how === "open")
+          : undefined,
     },
     launcher: {
       usage: "launcher",
@@ -313,3 +321,9 @@ export const runWords = async (
     ? Err(`${name} acts on the user's desk, so an agent can't run it`)
     : command.forAgent(args, agent);
 };
+
+/** What follows a gesture bound to `words`, if its command can. */
+export const followWords = (
+  commands: Readonly<Record<string, Command>>,
+  [name, ...args]: readonly string[],
+): Follower | undefined => (name === undefined ? undefined : commands[name]?.follow?.(args));

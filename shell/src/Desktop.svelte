@@ -43,7 +43,7 @@
   // potrace, a layer per color, from swaylock's picture in croshome
   // (hosts/shitbox/lockscreen.jpg), so it is sharp at any size.
   import lockscreen from "./assets/lockscreen.svg?inline";
-  import { commandsOf, runWords as runCommandWords } from "./commands";
+  import { commandsOf, followWords, runWords as runCommandWords } from "./commands";
   import { keysOf } from "./keys";
   import { lineEdit } from "./line-keys";
   import { options } from "./options";
@@ -316,7 +316,8 @@
     };
   });
 
-  // The `gestures` option: each runs its shell command, as `send-shell` would.
+  // The `gestures` option: each runs its shell command, as `send-shell` would,
+  // or the view follows it as it goes, where its command can.
   $effect(() => {
     const grabbed = grabsOf(gestureLines).filter((gesture) => {
       try {
@@ -329,16 +330,20 @@
     });
     const unlisten = domicile.gestures.on(
       "gesture",
-      gestureRunner(gestureLines, (words) => {
-        runWords(words, undefined)
-          .then((result) =>
-            result.match({
-              Ok: () => undefined,
-              Err: (why) => console.error("[shell] gesture", words.join(" "), why),
-            }),
-          )
-          .catch((error: unknown) => console.error("[shell] gesture", words.join(" "), error));
-      }),
+      gestureRunner(
+        gestureLines,
+        (words) => {
+          runWords(words, undefined)
+            .then((result) =>
+              result.match({
+                Ok: () => undefined,
+                Err: (why) => console.error("[shell] gesture", words.join(" "), why),
+              }),
+            )
+            .catch((error: unknown) => console.error("[shell] gesture", words.join(" "), error));
+        },
+        (words) => followWords(commands, words),
+      ),
     );
     return () => {
       unlisten();
