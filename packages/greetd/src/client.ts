@@ -18,6 +18,14 @@ export type Greetd = {
 export const connectGreetd = async (spawn: Processes["spawn"]): Promise<Result<Greetd, SystemError>> =>
   (await spawn(["sh", "-c", 'exec socat - UNIX-CONNECT:"$GREETD_SOCK"'], { stdin: true })).map(over);
 
+/**
+ * End the greeter's login session once greetd has the session to start.
+ * greetd starts it when the greeter exits, and otherwise waits 5 s before it
+ * sends SIGTERM. This is how domicile's own Logout ends a desktop.
+ */
+export const leave = (spawn: Processes["spawn"]): Promise<unknown> =>
+  spawn(["sh", "-c", 'exec loginctl terminate-session "$XDG_SESSION_ID"']);
+
 /** The client over a process whose stdout and stdin are greetd's socket. */
 export const over = (child: Pick<Subprocess, "stdout" | "write" | "kill">): Greetd => {
   const reader = child.stdout.getReader();

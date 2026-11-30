@@ -1,7 +1,7 @@
 <!--
   The login screen, as greetd's greeter: user and passphrase, then the
-  session the config names. greetd ends this desktop once the session is
-  ready, so "started" is the last thing it shows.
+  session the config names. Once greetd has it, this desktop ends its own
+  login session, and greetd starts the person's.
 -->
 <script lang="ts">
   import {
@@ -12,6 +12,7 @@
     type Login,
     type Phase,
     reply,
+    leave,
     type Step,
   } from "@domicile-svelte/greetd";
   import { now, useDomicile } from "@domicile-svelte/svelte";
@@ -107,6 +108,9 @@
     }
     if (phase?.kind === "failed") {
       passphrase = "";
+    }
+    if (phase?.kind === "started") {
+      void leave(processes.spawn);
     }
   };
 
