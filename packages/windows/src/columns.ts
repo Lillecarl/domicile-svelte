@@ -1,15 +1,26 @@
 /**
  * A scrolling layout as niri has it: windows in columns on a strip, each
- * column a stack of windows with a width of its own. Pure functions over
- * window ids.
+ * column split top to bottom into cells with a width of its own. A cell is a
+ * stack of windows, its tabs, of which one shows. Pure functions over window
+ * ids.
  */
 export type Column = {
+  /** Every window, top to bottom. */
   readonly windows: readonly string[];
   /** A proportion of the view's width, gaps left out. */
   readonly width: number;
   /** Maximized: the view's whole width, over `width`, which it returns to. */
   readonly full: boolean;
+  /**
+   * Windows that share a cell, two or more each. A window in none has a cell
+   * of its own. Read through `cellsOf`, which ignores a window not in
+   * `windows`, so code that only filters `windows` keeps a column valid.
+   */
+  readonly stacks?: readonly Stack[];
 };
+
+/** Windows in one cell, in tab order, and the one that shows. */
+export type Stack = { readonly tabs: readonly string[]; readonly front: string };
 
 export type Columns = readonly Column[];
 
@@ -22,6 +33,80 @@ export const columnOfWidth = (windows: readonly string[], width: number): Column
 export const columnOf = (columns: Columns, id: string | undefined): number =>
   id === undefined ? -1 : columns.findIndex((column) => column.windows.includes(id));
 
+/** `column`'s cells, top to bottom, each where its first window is. */
+export const cellsOf = (column: Column): Stack[] => {
+  const cells: Stack[] = [];
+  const done = new Set<string>();
+  for (const id of column.windows) {
+    if (done.has(id)) {
+      continue;
+    }
+    const stack = column.stacks?.find(({ tabs }) => tabs.includes(id));
+    const tabs = stack?.tabs.filter((tab) => column.windows.includes(tab) && !done.has(tab)) ?? [];
+    if (stack === undefined || tabs.length < 2) {
+      done.add(id);
+      cells.push({ tabs: [id], front: id });
+      continue;
+    }
+    for (const tab of tabs) {
+      done.add(tab);
+    }
+    cells.push({ tabs, front: tabs.includes(stack.front) ? stack.front : (tabs[0] ?? id) });
+  }
+  return cells;
+};
+
+/** `column` holding `cells`, top to bottom. */
+export const withCells = (column: Column, cells: readonly Stack[]): Column => {
+  const { stacks: _, ...rest } = column;
+  const stacks = cells.filter(({ tabs }) => tabs.length > 1);
+  return { ...rest, windows: cells.flatMap(({ tabs }) => tabs), ...(stacks.length > 0 ? { stacks } : {}) };
+};
+
+const cell = (id: string): Stack => ({ tabs: [id], front: id });
+
+/** Where `id` is: its column, the cell in it and the cell's tabs; `undefined` off the strip. */
+export const cellOf = (
+  columns: Columns,
+  id: string | undefined,
+): { at: number; row: number; cells: Stack[]; stack: Stack } | undefined => {
+  const at = columnOf(columns, id);
+  const column = columns[at];
+  if (column === undefined || id === undefined) {
+    return undefined;
+  }
+  const cells = cellsOf(column);
+  const row = cells.findIndex(({ tabs }) => tabs.includes(id));
+  const stack = cells[row];
+  return stack === undefined ? undefined : { at, row, cells, stack };
+};
+
+/** The stacks of two or more windows in `columns`. */
+export const stacksIn = (columns: Columns): Stack[] =>
+  columns.flatMap((column) => cellsOf(column).filter(({ tabs }) => tabs.length > 1));
+
+/**
+ * `columns` with each stack's closed tabs dropped. The tab after a closed
+ * front, else the one before, shows in its place.
+ */
+const pruned = (columns: Columns, open: ReadonlySet<string>): Columns =>
+  columns.map((column) => {
+    if (column.stacks === undefined) {
+      return column;
+    }
+    const stacks = column.stacks.flatMap(({ tabs, front }) => {
+      const kept = tabs.filter((tab) => open.has(tab));
+      if (kept.length < 2) {
+        return [];
+      }
+      const at = tabs.indexOf(front);
+      const next = [...tabs.slice(at + 1), ...tabs.slice(0, at).reverse()].find((tab) => open.has(tab));
+      return [{ tabs: kept, front: open.has(front) ? front : (next ?? kept[0] ?? front) }];
+    });
+    const { stacks: _, ...rest } = column;
+    return stacks.length > 0 ? { ...rest, stacks } : rest;
+  });
+
 /**
  * `columns` with closed windows dropped, emptied columns removed, and each new
  * window in `open` added as a column of its own, `width` wide, right after the
@@ -32,15 +117,23 @@ export const sync = (
   open: readonly string[],
   focused: string | undefined,
   width: number,
+  /** The window a new one joins the stack of, as a tab after it, if any. */
+  joins: (id: string) => string | undefined = () => undefined,
 ): Columns => {
-  const kept = columns
-    .map((column) => ({ ...column, windows: column.windows.filter((id) => open.includes(id)) }))
-    .filter((column) => column.windows.length > 0);
+  const kept = pruned(
+    columns
+      .map((column) => ({ ...column, windows: column.windows.filter((id) => open.includes(id)) }))
+      .filter((column) => column.windows.length > 0),
+    new Set(open),
+  );
   const placed = new Set(kept.flatMap((column) => column.windows));
   const added = open.filter((id) => !placed.has(id));
   const at = columnOf(kept, focused);
   const after = at === -1 ? kept.length : at + 1;
-  return [...kept.slice(0, after), ...added.map((id) => columnOfWidth([id], width)), ...kept.slice(after)];
+  const joining = added.filter((id) => columnOf(kept, joins(id)) !== -1);
+  const alone = added.filter((id) => !joining.includes(id));
+  const synced = [...kept.slice(0, after), ...alone.map((id) => columnOfWidth([id], width)), ...kept.slice(after)];
+  return joining.reduce((now, id) => stackedWith(now, id, joins(id) ?? id), synced);
 };
 
 /**
@@ -48,58 +141,57 @@ export const sync = (
  * edge. Moving between columns keeps the row, clamped to the column's height.
  */
 export const neighbor = (columns: Columns, focused: string | undefined, direction: Direction): string | undefined => {
-  const at = columnOf(columns, focused);
-  const column = columns[at]?.windows;
-  if (column === undefined || focused === undefined) {
-    return columns[0]?.windows[0];
+  const here = cellOf(columns, focused);
+  if (here === undefined) {
+    const first = columns[0];
+    return first === undefined ? undefined : cellsOf(first)[0]?.front;
   }
-  const row = column.indexOf(focused);
+  const { at, row, cells } = here;
   switch (direction) {
     case "up":
-      return column[row - 1];
+      return cells[row - 1]?.front;
     case "down":
-      return column[row + 1];
+      return cells[row + 1]?.front;
     case "left":
     case "right": {
-      const next = columns[direction === "left" ? at - 1 : at + 1]?.windows;
-      return next?.[Math.min(row, next.length - 1)];
+      const next = columns[direction === "left" ? at - 1 : at + 1];
+      const nextCells = next === undefined ? [] : cellsOf(next);
+      return nextCells[Math.min(row, nextCells.length - 1)]?.front;
     }
   }
 };
 
 /**
  * The window that takes `closed`'s place when it closes, from `columns` as
- * they were with it: the next window in its column, else the one above, else
- * the column to its right, else the one to its left, in the row it was in
- * where that column has one. `undefined` when it was the only window, or is
- * not on the strip.
+ * they were with it: the next tab in its stack, else the one before, else the
+ * next cell in its column, else the one above, else the column to its right,
+ * else the one to its left, in the row it was in where that column has one.
+ * `undefined` when it was the only window, or is not on the strip.
  */
 export const successor = (columns: Columns, closed: string): string | undefined => {
-  const at = columnOf(columns, closed);
-  const column = columns[at]?.windows;
-  if (column === undefined) {
+  const here = cellOf(columns, closed);
+  if (here === undefined) {
     return undefined;
   }
-  const row = column.indexOf(closed);
-  const inColumn = column[row + 1] ?? column[row - 1];
+  const { at, row, cells, stack } = here;
+  const tab = stack.tabs.indexOf(closed);
+  const inStack = stack.tabs[tab + 1] ?? stack.tabs[tab - 1];
+  const inColumn = inStack ?? (cells[row + 1] ?? cells[row - 1])?.front;
   if (inColumn !== undefined) {
     return inColumn;
   }
-  const beside = (columns[at + 1] ?? columns[at - 1])?.windows;
-  return beside?.[Math.min(row, beside.length - 1)];
+  const beside = columns[at + 1] ?? columns[at - 1];
+  const besideCells = beside === undefined ? [] : cellsOf(beside);
+  return besideCells[Math.min(row, besideCells.length - 1)]?.front;
 };
 
 /** The window in the first or last column, in the row `focused` is in. */
 export const edge = (columns: Columns, focused: string | undefined, end: "first" | "last"): string | undefined => {
-  const row = Math.max(0, columns[columnOf(columns, focused)]?.windows.indexOf(focused ?? "") ?? 0);
-  const column = (end === "first" ? columns[0] : columns.at(-1))?.windows;
-  return column?.[Math.min(row, column.length - 1)];
+  const row = cellOf(columns, focused)?.row ?? 0;
+  const column = end === "first" ? columns[0] : columns.at(-1);
+  const cells = column === undefined ? [] : cellsOf(column);
+  return cells[Math.min(row, cells.length - 1)]?.front;
 };
-
-const without = (columns: Columns, id: string): Columns =>
-  columns
-    .map((column) => ({ ...column, windows: column.windows.filter((each) => each !== id) }))
-    .filter((column) => column.windows.length > 0);
 
 const insertAt = (columns: Columns, index: number, column: Column): Columns => [
   ...columns.slice(0, index),
@@ -107,47 +199,198 @@ const insertAt = (columns: Columns, index: number, column: Column): Columns => [
   ...columns.slice(index),
 ];
 
+/** `columns` with column `at` holding `cells`, and gone when they are none. */
+const setCells = (columns: Columns, at: number, cells: readonly Stack[]): Columns =>
+  columns.flatMap((column, index) => (index !== at ? [column] : cells.length === 0 ? [] : [withCells(column, cells)]));
+
 /**
- * niri's consume-or-expel-window-left and -right. A window sharing its column
- * leaves it for a column of its own on that side, `width` wide; a window alone
- * joins the bottom of the column on that side. Nothing changes at the edge.
+ * niri's consume-or-expel-window-left and -right, on `id`'s cell, its whole
+ * stack. A cell sharing its column leaves it for a column of its own on that
+ * side, `width` wide; a cell alone joins the bottom of the column on that
+ * side. Nothing changes at the edge.
  */
 export const consumeOrExpel = (columns: Columns, id: string, side: "left" | "right", width: number): Columns => {
-  const at = columnOf(columns, id);
-  const column = columns[at];
-  if (column === undefined) {
+  const here = cellOf(columns, id);
+  if (here === undefined) {
     return columns;
   }
-  if (column.windows.length > 1) {
-    const rest = columns.map((each, index) =>
-      index === at ? { ...each, windows: each.windows.filter((window) => window !== id) } : each,
+  const { at, row, cells, stack } = here;
+  const rest = cells.filter((_, index) => index !== row);
+  if (rest.length > 0) {
+    return insertAt(
+      setCells(columns, at, rest),
+      side === "left" ? at : at + 1,
+      withCells(columnOfWidth([], width), [stack]),
     );
-    return insertAt(rest, side === "left" ? at : at + 1, columnOfWidth([id], width));
   }
-  const target = columns[side === "left" ? at - 1 : at + 1];
+  const to = side === "left" ? at - 1 : at + 1;
+  const target = columns[to];
   if (target === undefined) {
     return columns;
   }
-  return columns
-    .filter((each) => each !== column)
-    .map((each) => (each === target ? { ...each, windows: [...each.windows, id] } : each));
+  return setCells(setCells(columns, to, [...cellsOf(target), stack]), at, []);
 };
 
-/** niri's consume-window-into-column: the next column's top window joins the bottom of `id`'s. */
+/** niri's consume-window-into-column: the next column's top cell joins the bottom of `id`'s column. */
 export const consume = (columns: Columns, id: string): Columns => {
-  const at = columnOf(columns, id);
-  const taken = columns[at + 1]?.windows[0];
-  if (at === -1 || taken === undefined) {
+  const here = cellOf(columns, id);
+  const next = columns[(here?.at ?? -2) + 1];
+  if (here === undefined || next === undefined) {
     return columns;
   }
-  return without(columns, taken).map((each, index) =>
-    index === at ? { ...each, windows: [...each.windows, taken] } : each,
+  const [taken, ...left] = cellsOf(next);
+  if (taken === undefined) {
+    return columns;
+  }
+  return setCells(setCells(columns, here.at + 1, left), here.at, [...here.cells, taken]);
+};
+
+/** niri's expel-window-from-column: `id`'s cell leaves for a column of its own on the right. */
+export const expel = (columns: Columns, id: string, width: number): Columns =>
+  (cellOf(columns, id)?.cells.length ?? 0) > 1 ? consumeOrExpel(columns, id, "right", width) : columns;
+
+/** `columns` without `id`, its stack showing the tab that would take its place. */
+const lifted = (columns: Columns, id: string): Columns => {
+  const here = cellOf(columns, id);
+  if (here === undefined) {
+    return columns;
+  }
+  const { at, row, cells, stack } = here;
+  const tabs = stack.tabs.filter((tab) => tab !== id);
+  const front = stack.front !== id ? stack.front : (successor(columns, id) ?? tabs[0]);
+  const left = tabs.length === 0 || front === undefined ? [] : [{ tabs, front }];
+  return setCells(columns, at, [...cells.slice(0, row), ...left, ...cells.slice(row + 1)]);
+};
+
+/** `id` as a tab right after `anchor`, in front, out of wherever it was. */
+export const stackedWith = (columns: Columns, id: string, anchor: string): Columns => {
+  if (id === anchor) {
+    return columns;
+  }
+  const rest = lifted(columns, id);
+  const here = cellOf(rest, anchor);
+  if (here === undefined) {
+    return columns;
+  }
+  const { at, row, cells, stack } = here;
+  const after = stack.tabs.indexOf(anchor) + 1;
+  const tabs = [...stack.tabs.slice(0, after), id, ...stack.tabs.slice(after)];
+  return setCells(
+    rest,
+    at,
+    cells.map((each, index) => (index === row ? { tabs, front: id } : each)),
   );
 };
 
-/** niri's expel-window-from-column: `id` leaves for a column of its own on the right. */
-export const expel = (columns: Columns, id: string, width: number): Columns =>
-  (columns[columnOf(columns, id)]?.windows.length ?? 0) > 1 ? consumeOrExpel(columns, id, "right", width) : columns;
+/**
+ * The mirror of `consumeOrExpel` for stacks. A tab leaves its stack for a
+ * column of its own on that side, `width` wide; a window alone in its cell
+ * joins, as the last tab, the stack in its row of the column on that side.
+ * Nothing changes at the edge.
+ */
+export const stackOrUnstack = (columns: Columns, id: string, side: "left" | "right", width: number): Columns => {
+  const here = cellOf(columns, id);
+  if (here === undefined) {
+    return columns;
+  }
+  const { at, row, stack } = here;
+  if (stack.tabs.length > 1) {
+    const rest = lifted(columns, id);
+    return insertAt(rest, side === "left" ? at : at + 1, columnOfWidth([id], width));
+  }
+  const target = columns[side === "left" ? at - 1 : at + 1];
+  const targetCells = target === undefined ? [] : cellsOf(target);
+  const into = targetCells[Math.min(row, targetCells.length - 1)];
+  return into === undefined ? columns : stackedWith(columns, id, into.tabs.at(-1) ?? into.front);
+};
+
+/** The mirror of `consume` for stacks: the next column's top cell joins `id`'s stack as its last tabs. */
+export const pullIntoStack = (columns: Columns, id: string): Columns => {
+  const here = cellOf(columns, id);
+  const next = columns[(here?.at ?? -2) + 1];
+  if (here === undefined || next === undefined) {
+    return columns;
+  }
+  const [taken, ...left] = cellsOf(next);
+  if (taken === undefined) {
+    return columns;
+  }
+  const { at, row, cells, stack } = here;
+  const joined = { tabs: [...stack.tabs, ...taken.tabs], front: stack.front };
+  return setCells(
+    setCells(columns, at + 1, left),
+    at,
+    cells.map((each, index) => (index === row ? joined : each)),
+  );
+};
+
+/** The mirror of `expel` for stacks: `id` leaves its stack for a cell of its own right under it. */
+export const unstack = (columns: Columns, id: string): Columns => {
+  const here = cellOf(columns, id);
+  if (here === undefined || here.stack.tabs.length < 2) {
+    return columns;
+  }
+  const rest = lifted(columns, id);
+  const { at, row, cells } =
+    cellOf(
+      rest,
+      here.stack.tabs.find((tab) => tab !== id),
+    ) ?? here;
+  return setCells(rest, at, [...cells.slice(0, row + 1), cell(id), ...cells.slice(row + 1)]);
+};
+
+/** `columns` with `id` in front of its stack. The same columns when it is already. */
+export const toFront = (columns: Columns, id: string): Columns => {
+  const here = cellOf(columns, id);
+  if (here === undefined || here.stack.front === id) {
+    return columns;
+  }
+  const { at, row, cells, stack } = here;
+  return setCells(
+    columns,
+    at,
+    cells.map((each, index) => (index === row ? { ...stack, front: id } : each)),
+  );
+};
+
+/** The tab before or after `id` in its stack, around the ends; `undefined` in no stack. */
+export const tabBeside = (columns: Columns, id: string, side: "previous" | "next"): string | undefined => {
+  const tabs = cellOf(columns, id)?.stack.tabs ?? [];
+  if (tabs.length < 2) {
+    return undefined;
+  }
+  const at = tabs.indexOf(id) + (side === "previous" ? -1 : 1);
+  return tabs[(at + tabs.length) % tabs.length];
+};
+
+/** The `n`th tab, from 1, of `id`'s stack; past the last, the last. */
+export const nthTab = (columns: Columns, id: string, n: number): string | undefined => {
+  const tabs = cellOf(columns, id)?.stack.tabs ?? [];
+  return tabs.length < 2 ? undefined : tabs[Math.min(Math.max(0, n - 1), tabs.length - 1)];
+};
+
+/** `id` moved one place in its stack. Nothing changes at an end. */
+export const moveTab = (columns: Columns, id: string, side: "previous" | "next"): Columns => {
+  const here = cellOf(columns, id);
+  if (here === undefined) {
+    return columns;
+  }
+  const { at, row, cells, stack } = here;
+  const from = stack.tabs.indexOf(id);
+  const to = from + (side === "previous" ? -1 : 1);
+  const other = stack.tabs[to];
+  if (other === undefined) {
+    return columns;
+  }
+  const tabs = [...stack.tabs];
+  tabs[from] = other;
+  tabs[to] = id;
+  return setCells(
+    columns,
+    at,
+    cells.map((each, index) => (index === row ? { ...stack, tabs } : each)),
+  );
+};
 
 /** `id`'s column moved one place left or right, or to the first or last place. */
 export const moveColumn = (columns: Columns, id: string, to: "left" | "right" | "first" | "last"): Columns => {
@@ -161,20 +404,23 @@ export const moveColumn = (columns: Columns, id: string, to: "left" | "right" | 
   return insertAt(rest, index, column);
 };
 
-/** `id` moved one place up or down in its column. */
-export const moveWindow = (columns: Columns, id: string, direction: "up" | "down"): Columns =>
-  columns.map((column) => {
-    const row = column.windows.indexOf(id);
-    const other = direction === "up" ? row - 1 : row + 1;
-    const swapped = column.windows[other];
-    if (row === -1 || swapped === undefined) {
-      return column;
-    }
-    const windows = [...column.windows];
-    windows[row] = swapped;
-    windows[other] = id;
-    return { ...column, windows };
-  });
+/** `id`'s cell moved one place up or down in its column. */
+export const moveWindow = (columns: Columns, id: string, direction: "up" | "down"): Columns => {
+  const here = cellOf(columns, id);
+  if (here === undefined) {
+    return columns;
+  }
+  const { at, row, cells, stack } = here;
+  const other = direction === "up" ? row - 1 : row + 1;
+  const swapped = cells[other];
+  if (swapped === undefined) {
+    return columns;
+  }
+  const moved = [...cells];
+  moved[row] = swapped;
+  moved[other] = stack;
+  return setCells(columns, at, moved);
+};
 
 /** `id`'s column maximized, or at its width. */
 export const setFull = (columns: Columns, id: string, full: boolean): Columns =>
@@ -202,7 +448,13 @@ export type Box = { x: number; y: number; width: number; height: number };
 
 export type Span = { start: number; end: number };
 
-export type Sizes = { view: number; gap: number; height: number };
+export type Sizes = {
+  view: number;
+  gap: number;
+  height: number;
+  /** How high a stack's tab strip is, over its windows. */
+  tabs?: number;
+};
 
 /** Where each column starts and ends on the strip, before scrolling. */
 export const spans = (columns: Columns, { view, gap }: Pick<Sizes, "view" | "gap">): Span[] => {
@@ -217,19 +469,22 @@ export const spans = (columns: Columns, { view, gap }: Pick<Sizes, "view" | "gap
 
 /**
  * Each window's box on the strip, before scrolling: columns side by side,
- * windows in a column sharing `height`, `gap` apart.
+ * cells in a column sharing `height`, `gap` apart. Every tab of a stack has
+ * the same box, under the stack's tab strip.
  */
 export const place = (columns: Columns, sizes: Sizes): Map<string, Box> => {
   const across = spans(columns, sizes);
+  const strip = sizes.tabs ?? 0;
   return new Map(
     columns.flatMap((column, index) => {
       const { start, end } = across[index] ?? { start: 0, end: 0 };
-      const stack = column.windows;
-      const each = Math.max(0, (sizes.height - sizes.gap * (stack.length - 1)) / stack.length);
-      return stack.map((id, row): [string, Box] => [
-        id,
-        { x: start, y: row * (each + sizes.gap), width: end - start, height: each },
-      ]);
+      const cells = cellsOf(column);
+      const each = Math.max(0, (sizes.height - sizes.gap * (cells.length - 1)) / cells.length);
+      return cells.flatMap(({ tabs }, row) => {
+        const top = tabs.length > 1 ? Math.min(strip, each) : 0;
+        const box = { x: start, y: row * (each + sizes.gap) + top, width: end - start, height: each - top };
+        return tabs.map((id): [string, Box] => [id, box]);
+      });
     }),
   );
 };

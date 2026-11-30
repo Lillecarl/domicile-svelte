@@ -1,24 +1,37 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  type Column,
   type Columns,
+  cellsOf,
   center,
+  columnOfWidth,
   consume,
   consumeOrExpel,
   edge,
   expel,
   filled,
   moveColumn,
+  moveTab,
   moveWindow,
   neighbor,
   nextPreset,
+  nthTab,
   place,
+  pullIntoStack,
   scrollTo,
   setFull,
   spans,
+  stackedWith,
+  stackOrUnstack,
+  stacksIn,
   successor,
   sync,
+  tabBeside,
+  toFront,
   toggleFull,
+  unstack,
+  withCells,
 } from "./columns";
 
 const HALF = 0.5;
@@ -220,6 +233,93 @@ describe("scrolling", () => {
     expect(filled(300, strip.slice(0, 1), view)).toBe(0);
     expect(filled(-50, strip, view)).toBe(0);
     expect(filled(300, [], view)).toBe(0);
+  });
+});
+
+describe("stacks", () => {
+  // A column of cells; a cell of several windows is a stack, its first tab in front.
+  const cells = (...rows: string[][]): Column =>
+    withCells(
+      columnOfWidth([], HALF),
+      rows.map((tabs) => ({ tabs, front: tabs[0] ?? "" })),
+    );
+  const shape = (columns: Columns) => columns.map((column) => cellsOf(column).map(({ tabs }) => tabs));
+  const fronts = (columns: Columns) => stacksIn(columns).map(({ front }) => front);
+
+  test("a stack is one cell: its tabs share a box under the strip", () => {
+    const boxes = place([cells(["a", "b"], ["c"])], { view: 410, gap: 10, height: 210, tabs: 20 });
+    expect(boxes.get("a")).toEqual({ x: 0, y: 20, width: 200, height: 80 });
+    expect(boxes.get("b")).toEqual(boxes.get("a"));
+    expect(boxes.get("c")).toEqual({ x: 0, y: 110, width: 200, height: 100 });
+  });
+
+  test("moving up, down and across stops once at a stack, on its front tab", () => {
+    const columns = [cells(["a"]), toFront([cells(["b", "c"], ["d"])], "c")[0] ?? cells()];
+    expect(neighbor(columns, "a", "right")).toBe("c");
+    expect(neighbor(columns, "d", "up")).toBe("c");
+    expect(neighbor(columns, "b", "down")).toBe("d");
+  });
+
+  test("a window alone joins the stack on that side, and a tab leaves it", () => {
+    const joined = stackOrUnstack([cells(["a"]), cells(["b"])], "b", "left", HALF);
+    expect(shape(joined)).toEqual([[["a", "b"]]]);
+    expect(fronts(joined)).toEqual(["b"]);
+    const left = stackOrUnstack(joined, "a", "right", HALF);
+    expect(shape(left)).toEqual([[["b"]], [["a"]]]);
+  });
+
+  test("stacking at the edge changes nothing", () => {
+    const columns = [cells(["a"]), cells(["b"])];
+    expect(stackOrUnstack(columns, "a", "left", HALF)).toBe(columns);
+  });
+
+  test("pulls the next column's top cell into the stack, and unstacks under it", () => {
+    const pulled = pullIntoStack([cells(["a"]), cells(["b"], ["c"])], "a");
+    expect(shape(pulled)).toEqual([[["a", "b"]], [["c"]]]);
+    expect(fronts(pulled)).toEqual(["a"]);
+    expect(shape(unstack(pulled, "a"))).toEqual([[["b"], ["a"]], [["c"]]]);
+  });
+
+  test("tabs step around the ends, move, and go by number", () => {
+    const columns = [cells(["a", "b", "c"])];
+    expect(tabBeside(columns, "a", "previous")).toBe("c");
+    expect(tabBeside(columns, "c", "next")).toBe("a");
+    expect(nthTab(columns, "a", 2)).toBe("b");
+    expect(nthTab(columns, "a", 9)).toBe("c");
+    expect(shape(moveTab(columns, "a", "next"))).toEqual([[["b", "a", "c"]]]);
+    expect(moveTab(columns, "c", "next")).toBe(columns);
+    expect(tabBeside([cells(["a"])], "a", "next")).toBeUndefined();
+  });
+
+  test("a closed front tab gives its place to the next tab", () => {
+    const columns = toFront([cells(["a", "b", "c"])], "b");
+    expect(successor(columns, "b")).toBe("c");
+    expect(fronts(sync(columns, ["a", "c"], "b", HALF))).toEqual(["c"]);
+    expect(shape(sync(columns, ["a"], "b", HALF))).toEqual([[["a"]]]);
+  });
+
+  test("a new window joins its opener's stack as the tab after it", () => {
+    const opened = sync([cells(["a", "b"]), cells(["c"])], ["a", "b", "c", "d"], "a", HALF, (id) =>
+      id === "d" ? "a" : undefined,
+    );
+    expect(shape(opened)).toEqual([[["a", "d", "b"]], [["c"]]]);
+    expect(fronts(opened)).toEqual(["d"]);
+  });
+
+  test("column moves take the whole stack", () => {
+    const columns = [cells(["a", "b"], ["c"]), cells(["d"])];
+    expect(shape(consumeOrExpel(columns, "b", "right", HALF))).toEqual([[["c"]], [["a", "b"]], [["d"]]]);
+    expect(shape(consume([cells(["d"]), cells(["a", "b"])], "d"))).toEqual([[["d"], ["a", "b"]]]);
+    expect(shape(moveWindow(columns, "a", "down"))).toEqual([[["c"], ["a", "b"]], [["d"]]]);
+  });
+
+  test("filtering a column's windows leaves no stale stack", () => {
+    const column = cells(["a", "b"]);
+    expect(cellsOf({ ...column, windows: ["a"] })).toEqual([{ tabs: ["a"], front: "a" }]);
+  });
+
+  test("a stack joins another as its tab", () => {
+    expect(shape(stackedWith([cells(["a"]), cells(["b"])], "a", "b"))).toEqual([[["b", "a"]]]);
   });
 });
 
