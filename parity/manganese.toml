@@ -243,10 +243,10 @@ ours = "packages/launcher"
 [[feature]]
 package = "launcher"
 feature = "Home files, bookmarks, typed paths, Open with (Shift+Enter)"
-status = "partial"
+status = "done"
 issue = 29
-ours = "shell/src/Desktop.svelte"
-notes = "Bookmarks, yes (#38: a star in the address bar). No home files, typed paths or Open with."
+ours = "packages/launcher/src/files.svelte.ts"
+notes = "Bookmarks come from the address bar's star (#38). A typed path with no trailing / opens with its default app, even a folder. File rows have no icons."
 
 [[feature]]
 package = "launcher"

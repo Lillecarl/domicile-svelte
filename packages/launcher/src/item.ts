@@ -9,6 +9,8 @@ export type Item = {
   /** It shows a private window's title or address, which agents never see. */
   private?: boolean;
   run: () => void | Promise<void>;
+  /** Other ways to run it, which Shift+Enter lists, such as the apps that open a file. */
+  alternatives?: { title: string; items: () => Promise<Item[]> };
 };
 
 /** Where rows come from: an app list, the windows, the web. */

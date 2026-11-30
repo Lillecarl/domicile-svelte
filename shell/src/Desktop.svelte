@@ -22,7 +22,7 @@
   import Workspaces from "@domicile-svelte/bar-workspaces";
   import { Files } from "@domicile-svelte/files";
   import { type Binding, Explorer } from "@domicile-svelte/keybinds";
-  import { installedSource, Launcher, matching, type Source } from "@domicile-svelte/launcher";
+  import { filesSource, installedSource, Launcher, matching, type Source, typedPath } from "@domicile-svelte/launcher";
   import { Lock } from "@domicile-svelte/lock";
   import PictureInPicture from "@domicile-svelte/pip";
   import { Agents, Capturing, picture, Portals } from "@domicile-svelte/portals";
@@ -108,6 +108,7 @@
   const launch = (argv: string[]) => () => domicile.processes.launch(argv);
 
   const apps = installedSource(domicile);
+  const homeFiles = filesSource(domicile, apps, (path) => layout?.openOwn("files", path, "Files"));
 
   // What applications set through the Wallpaper portal.
   const wallpaper = watch(domicile.portals, "change", () => domicile.portals.wallpaper);
@@ -116,7 +117,8 @@
 
   const web: Source = {
     search: (query) => {
-      const address = addressOf(query, search.engine);
+      // A typed path is a file's row, not a site's.
+      const address = typedPath(query) === undefined ? addressOf(query, search.engine) : undefined;
       return address === undefined
         ? []
         : [
@@ -225,10 +227,10 @@
     {
       chord: "Meta+d",
       group: "Apps",
-      label: "Run an app, or open an address",
+      label: "Run an app, or open a file or an address",
       run: () => {
         apps.reload().catch((error: unknown) => console.error("[launcher] apps:", error));
-        openLauncher([apps, bookmarked, web], "Run an app, or open an address");
+        openLauncher([apps, bookmarked, homeFiles, web], "Run an app, or open a file or an address");
       },
     },
     {

@@ -1,11 +1,13 @@
 <!--
-  One search over `sources`, over the desktop. Enter runs the selected row;
-  Up and Down, Ctrl+N and Ctrl+P move; Escape, or focus leaving, closes.
+  One search over `sources`, over the desktop. Enter runs the selected row,
+  and Shift+Enter lists its alternatives, such as the apps that open a file;
+  Up and Down, Ctrl+N and Ctrl+P move; Escape goes back from that list, or
+  closes, as focus leaving does.
 -->
 <script lang="ts">
   import { useDomicile } from "@domicile-svelte/svelte";
 
-  import type { Item, Source } from "./item";
+  import { type Item, matching, type Source } from "./item";
 
   const {
     sources,
@@ -25,7 +27,13 @@
   // bind:this sets null, not undefined, when the field goes.
   let input = $state<HTMLInputElement | null>();
   let list = $state<HTMLElement>();
-  const items = $derived(sources.flatMap((source) => source.search(query)));
+  // The alternatives Shift+Enter listed, and the query to go back to.
+  let nested = $state.raw<{ title: string; items: Item[] | undefined; error?: string; back: string }>();
+  const items = $derived(
+    nested === undefined
+      ? sources.flatMap((source) => source.search(query))
+      : matching(nested.items ?? [], query, (item) => [item.label, item.detail ?? ""]),
+  );
   const chosen = $derived(Math.min(selected, items.length - 1));
 
   // A page has the keyboard until the shell takes it.
@@ -48,6 +56,35 @@
     Promise.resolve(item.run()).catch((error: unknown) => console.error("[launcher]", item.key, error));
   };
 
+  const listAlternatives = (item: Item | undefined) => {
+    const alternatives = item?.alternatives;
+    if (alternatives === undefined) {
+      return;
+    }
+    const listing = { title: alternatives.title, items: undefined, back: query };
+    nested = listing;
+    query = "";
+    selected = 0;
+    alternatives
+      .items()
+      .then((found) => {
+        if (nested === listing) {
+          nested = { ...listing, items: found };
+        }
+      })
+      .catch((error: unknown) => {
+        if (nested === listing) {
+          nested = { ...listing, items: [], error: error instanceof Error ? error.message : String(error) };
+        }
+      });
+  };
+
+  const back = () => {
+    query = nested?.back ?? "";
+    nested = undefined;
+    selected = 0;
+  };
+
   const step = (by: number) => {
     selected = Math.max(0, Math.min(items.length - 1, chosen + by));
   };
@@ -56,7 +93,14 @@
     const ctrl = event.ctrlKey && !event.altKey && !event.metaKey;
     switch (true) {
       case event.key === "Escape":
-        onclose();
+        if (nested === undefined) {
+          onclose();
+        } else {
+          back();
+        }
+        break;
+      case event.key === "Enter" && event.shiftKey:
+        listAlternatives(items[chosen]);
         break;
       case event.key === "Enter":
         run(items[chosen]);
@@ -81,15 +125,20 @@
   };
 </script>
 
-<div class="launcher" role="dialog" aria-label={placeholder} onfocusout={focusout}>
+<div class="launcher" role="dialog" aria-label={nested?.title ?? placeholder} onfocusout={focusout}>
   <input
     bind:this={input}
     bind:value={query}
     oninput={() => (selected = 0)}
     onkeydown={keydown}
-    {placeholder}
+    placeholder={nested?.title ?? placeholder}
     spellcheck="false"
   />
+  {#if nested !== undefined && (nested.items === undefined || nested.items.length === 0)}
+    <p class="note" role="status">
+      {nested.items === undefined ? "Looking…" : (nested.error ?? "Nothing to choose from")}
+    </p>
+  {/if}
   <ul bind:this={list}>
     {#each items as item, index (item.key)}
       <li data-domicile-private={item.private === true ? "" : undefined}>
@@ -104,6 +153,7 @@
           </span>
           <span class="label">{item.label}</span>
           {#if item.detail}<span class="detail">{item.detail}</span>{/if}
+          {#if item.alternatives !== undefined && index === chosen}<span class="hint">Shift+Enter: open with</span>{/if}
         </button>
       </li>
     {/each}
@@ -188,6 +238,18 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .note {
+    margin: 0;
+    padding: 8px 14px;
+    color: #7f849c;
+  }
+
+  .hint {
+    flex: none;
+    color: #6c7086;
+    font-size: 11px;
   }
 
   .detail {
