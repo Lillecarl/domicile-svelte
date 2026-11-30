@@ -629,6 +629,9 @@
     "Ctrl+l": editAddress,
     "Ctrl+t": () => onnewtab?.(),
     "Ctrl+Shift+T": () => onreopen?.(),
+    "Ctrl+p": () => page?.print(),
+    "Ctrl+Shift+I": () => page?.inspect(),
+    F12: () => page?.inspect(),
     "Ctrl+f": () => {
       finding = true;
       finder?.focus();
