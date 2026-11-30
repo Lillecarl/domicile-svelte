@@ -121,6 +121,8 @@
   import { type FloatRule, floatSize, opensFloating, resized } from "./floating";
   import { popupsOf } from "./popups";
   import Sleeper from "./Sleeper.svelte";
+  import TabStrip from "./TabStrip.svelte";
+  import Tile from "./Tile.svelte";
   import { argvOf, claimed, type Starting } from "./native";
   import { readSession, sessionWriter } from "./session-file";
   import { type OpenPage, recordable, samePage, tabShowing } from "./visits";
@@ -2248,16 +2250,6 @@
     return { title: waiting?.title ?? key, icon: waiting === undefined ? undefined : iconOf(waiting.desktopId) };
   };
 
-  // The wheel over a strip steps through its tabs, one per notch.
-  const wheelTabs = (event: WheelEvent, stack: Stack) => {
-    event.preventDefault();
-    const at = stack.tabs.indexOf(stack.front);
-    const next = stack.tabs[(at + Math.sign(event.deltaY || event.deltaX) + stack.tabs.length) % stack.tabs.length];
-    if (next !== undefined && next !== stack.front) {
-      focus(next);
-    }
-  };
-
   // What of a tile shows: its screen's room, in the tile's own pixels. All of
   // it in the overview, which shows one screen, and while it is dragged.
   const clipOf = (key: string, box: Box | undefined, fixed = false): string | undefined => {
@@ -2281,13 +2273,6 @@
     return `${(box?.x ?? 0) - (fixed ? 0 : scroll) + by.x}px ${(box?.y ?? 0) + by.y}px`;
   };
 </script>
-
-{#snippet still(key: string)}
-  {@const url = stills.get(key)}
-  {#if url !== undefined}
-    <img class="still" src={url} alt="" bind:this={stillImages[key]} />
-  {/if}
-{/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
@@ -2340,23 +2325,23 @@
           ? floatBox(window.appId)
           : boxes.get(window.appId)}
       {@const popups = popupsOf(list.current, window.appId)}
-      <div
-        class="tile native"
-        class:floating
-        class:hidden={box === undefined || behind.has(window.appId) || offView(window.appId)}
-        class:covering={window.appId === covering}
-        class:menu={popups.some((popup) => popup.window.grab)}
-        class:active={window.appId === active}
-        class:dragged={window.appId === drag?.key}
-        bind:this={tiles[window.appId]}
-        style:translate={translateOf(window.appId, box, floating && !isParked)}
-        style:clip-path={clipOf(window.appId, box, floating && !isParked)}
-        style:width="{box?.width ?? 0}px"
-        style:height="{box?.height ?? 0}px"
+      <Tile
+        native
+        {floating}
+        {box}
+        hidden={box === undefined || behind.has(window.appId) || offView(window.appId)}
+        covering={window.appId === covering}
+        menu={popups.some((popup) => popup.window.grab)}
+        active={window.appId === active}
+        dragged={window.appId === drag?.key}
+        bind:element={tiles[window.appId]}
+        bind:stillImage={stillImages[window.appId]}
+        still={stills.get(window.appId)}
+        translate={translateOf(window.appId, box, floating && !isParked)}
+        clip={clipOf(window.appId, box, floating && !isParked)}
       >
         <div class="contents">
           <app app-id={window.appId} style:cursor={window.cursorImage ?? window.cursor}></app>
-          {@render still(window.appId)}
         </div>
         {#each popups as popup (popup.window.appId)}
           <app
@@ -2369,7 +2354,7 @@
             style:cursor={popup.window.cursorImage ?? popup.window.cursor}
           ></app>
         {/each}
-      </div>
+      </Tile>
     {/each}
     {#each pages.current ?? [] as page (page.id)}
       {@const key = keyOf(page)}
@@ -2377,18 +2362,18 @@
       {@const isParked = parked.includes(key)}
       {@const box = isParked ? parkedBoxes.get(key) : floating ? floatBox(key) : boxes.get(key)}
       {@const drawn = isDrawn(page, floating)}
-      <div
-        class="tile"
-        class:floating
-        class:covering={key === covering}
-        class:hidden={box === undefined || behind.has(key) || offView(key)}
-        class:active={key === active}
-        class:dragged={key === drag?.key}
-        bind:this={tiles[key]}
-        style:translate={translateOf(key, box, floating && !isParked)}
-        style:clip-path={clipOf(key, box, floating && !isParked)}
-        style:width="{box?.width ?? 0}px"
-        style:height="{box?.height ?? 0}px"
+      <Tile
+        {floating}
+        {box}
+        covering={key === covering}
+        hidden={box === undefined || behind.has(key) || offView(key)}
+        active={key === active}
+        dragged={key === drag?.key}
+        bind:element={tiles[key]}
+        bind:stillImage={stillImages[key]}
+        still={stills.get(key)}
+        translate={translateOf(key, box, floating && !isParked)}
+        clip={clipOf(key, box, floating && !isParked)}
       >
         <BrowserWindow
           bind:this={frames[key]}
@@ -2426,51 +2411,45 @@
             <Sleeper {page} onwake={() => focus(key)} />
           </div>
         {/if}
-        {@render still(key)}
-      </div>
+      </Tile>
     {/each}
     {#each asleep as page (page.key)}
       {@const box = boxes.get(page.key) ?? parkedBoxes.get(page.key)}
-      <div
-        class="tile"
-        class:hidden={box === undefined || behind.has(page.key) || offView(page.key)}
-        class:active={page.key === active}
-        class:dragged={page.key === drag?.key}
-        bind:this={tiles[page.key]}
-        style:translate={translateOf(page.key, box)}
-        style:clip-path={clipOf(page.key, box)}
-        style:width="{box?.width ?? 0}px"
-        style:height="{box?.height ?? 0}px"
+      <Tile
+        {box}
+        hidden={box === undefined || behind.has(page.key) || offView(page.key)}
+        active={page.key === active}
+        dragged={page.key === drag?.key}
+        bind:element={tiles[page.key]}
+        translate={translateOf(page.key, box)}
+        clip={clipOf(page.key, box)}
       >
         <Sleeper {page} onwake={() => focus(page.key)} />
-      </div>
+      </Tile>
     {/each}
     {#each starting as window (window.key)}
       {@const box = boxes.get(window.key) ?? parkedBoxes.get(window.key)}
-      <div
-        class="tile"
-        class:hidden={box === undefined || behind.has(window.key) || offView(window.key)}
-        class:active={window.key === active}
-        bind:this={tiles[window.key]}
-        style:translate={translateOf(window.key, box)}
-        style:clip-path={clipOf(window.key, box)}
-        style:width="{box?.width ?? 0}px"
-        style:height="{box?.height ?? 0}px"
+      <Tile
+        {box}
+        hidden={box === undefined || behind.has(window.key) || offView(window.key)}
+        active={window.key === active}
+        bind:element={tiles[window.key]}
+        translate={translateOf(window.key, box)}
+        clip={clipOf(window.key, box)}
       >
         <Sleeper page={{ url: window.desktopId, title: window.title }} onwake={() => focus(window.key)} />
-      </div>
+      </Tile>
     {/each}
     {#each own as window (window.key)}
       {@const box = boxes.get(window.key) ?? parkedBoxes.get(window.key)}
-      <div
-        class="tile own"
-        class:hidden={box === undefined || behind.has(window.key) || offView(window.key)}
-        class:active={window.key === active}
-        bind:this={tiles[window.key]}
-        style:translate={translateOf(window.key, box)}
-        style:clip-path={clipOf(window.key, box)}
-        style:width="{box?.width ?? 0}px"
-        style:height="{box?.height ?? 0}px"
+      <Tile
+        own
+        {box}
+        hidden={box === undefined || behind.has(window.key) || offView(window.key)}
+        active={window.key === active}
+        bind:element={tiles[window.key]}
+        translate={translateOf(window.key, box)}
+        clip={clipOf(window.key, box)}
       >
         {@render drawOwn?.(window, {
           active: window.key === active,
@@ -2486,51 +2465,24 @@
             }
           },
         })}
-      </div>
+      </Tile>
     {/each}
     {#each tabStrips as { stack, box } (stack.tabs[0])}
-      <div
-        class="tabs"
-        class:hidden={offView(stack.front)}
-        role="tablist"
-        tabindex="-1"
-        bind:this={tiles[`tabs:${stack.tabs[0]}`]}
-        style:translate={translateOf(stack.front, box)}
-        style:clip-path={clipOf(stack.front, box)}
-        style:width="{box.width}px"
-        style:height="{box.height}px"
-        style:--least="{tabWidth}px"
-        style:--tab-gap="{TAB_GAP}px"
-        onwheel={(event) => wheelTabs(event, stack)}
-      >
-        {#each stack.tabs as tab (tab)}
-          {@const { title, icon } = tabOf(tab)}
-          <!-- A middle click closes the tab's window, as in a browser. -->
-          <div
-            role="tab"
-            tabindex="-1"
-            class="tab"
-            data-domicile-private={isPrivateKey(tab) ? "" : undefined}
-            class:front={tab === stack.front}
-            class:focused={tab === active}
-            aria-selected={tab === stack.front}
-            {title}
-            onmousedown={(event) => event.preventDefault()}
-            onauxclick={(event) => {
-              if (event.button === 1) {
-                closeKey(tab);
-              }
-            }}
-          >
-            <button type="button" class="label" tabindex="-1" onclick={() => focus(tab)}>
-              {#if icon !== undefined && icon !== ""}<img src={icon} alt="" />{/if}<span>{title}</span>
-            </button>
-            <button type="button" class="shut" tabindex="-1" aria-label="Close {title}" onclick={() => closeKey(tab)}>
-              {"\u{f0156}"}
-            </button>
-          </div>
-        {/each}
-      </div>
+      <TabStrip
+        {stack}
+        {box}
+        hidden={offView(stack.front)}
+        {active}
+        least={tabWidth}
+        gap={TAB_GAP}
+        bind:element={tiles[`tabs:${stack.tabs[0]}`]}
+        translate={translateOf(stack.front, box)}
+        clip={clipOf(stack.front, box)}
+        {tabOf}
+        isPrivate={isPrivateKey}
+        onfocus={focus}
+        onclose={closeKey}
+      />
     {/each}
     {#if overview}
       {#each workspaces.filter((each) => each.screen === here && isEmpty(each)) as { id } (id)}
@@ -2631,8 +2583,6 @@
     container-type: size;
   }
 
-  .tile,
-  .tabs,
   .layer,
   .here > :global(*) {
     pointer-events: auto;
@@ -2677,118 +2627,6 @@
     opacity: 0.35;
   }
 
-  .dragged {
-    z-index: 3;
-    opacity: 0.8;
-  }
-
-  .tabs {
-    position: absolute;
-    top: 0;
-    left: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--tab-gap);
-    padding-bottom: var(--tab-gap);
-    box-sizing: border-box;
-    transform-origin: 0 0;
-  }
-
-  .tab {
-    display: flex;
-    flex: 1 1 0;
-    /* A strip narrower than one tab holds one per row. */
-    min-width: min(var(--least), 100%);
-    box-sizing: border-box;
-    align-items: center;
-    gap: 2px;
-    padding: 0 4px 0 10px;
-    border-radius: 6px 6px 0 0;
-    background: #181825;
-    color: #a6adc8;
-    font:
-      12px "Hack Nerd Font",
-      monospace;
-  }
-
-  .tab button {
-    border: none;
-    background: none;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .label {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    align-items: center;
-    gap: 6px;
-    padding: 0;
-  }
-
-  .shut {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    padding: 0;
-    border-radius: 4px;
-    line-height: 18px;
-    opacity: 0;
-  }
-
-  .tab:hover .shut,
-  .tab.front .shut {
-    opacity: 0.7;
-  }
-
-  .shut:hover {
-    background: #45475a;
-    opacity: 1 !important;
-  }
-
-  .tab:hover {
-    background: #313244;
-  }
-
-  .tab.front {
-    background: #313244;
-    color: #cdd6f4;
-  }
-
-  .tab.front.focused {
-    box-shadow: inset 0 2px 0 #74c7ec;
-  }
-
-  .tab img {
-    width: 16px;
-    height: 16px;
-    flex: none;
-  }
-
-  .tab span {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .tile {
-    position: absolute;
-    top: 0;
-    left: 0;
-    border-radius: 8px;
-    overflow: hidden;
-    /* The settle's transform scales and moves from the tile's corner. */
-    transform-origin: 0 0;
-  }
-
-  /* Only its contents are clipped: a menu may reach past its window. */
-  .native {
-    overflow: visible;
-  }
-
   .contents {
     position: absolute;
     inset: 0;
@@ -2801,66 +2639,14 @@
     z-index: 2;
   }
 
-  /* Over its neighbors, and over floating windows. */
-  .menu {
-    z-index: 2;
-  }
-
-  /* Not placed yet. A page under display: none stays mounted, as a
-     background tab. */
-  .hidden {
-    display: none;
-  }
-
-  .floating {
-    z-index: 1;
-    box-shadow: 0 8px 32px #000a;
-  }
-
-  /* Its whole screen, over the bar, under what opens over windows. */
-  .tile.covering {
-    z-index: 5;
-    width: var(--cover-width) !important;
-    height: var(--cover-height) !important;
-    translate: var(--cover-x) var(--cover-y) !important;
-    border-radius: 0;
-  }
-
-  .covering::after {
-    display: none;
-  }
-
   .asleep {
     position: absolute;
     inset: 0;
-  }
-
-  /* Over the window: a native window is a layer that would cover an inset
-     outline, and the view clips one drawn outside. */
-  .active::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    border: calc(2px / var(--zoom, 1)) solid #74c7ec;
-    border-radius: inherit;
-    pointer-events: none;
   }
 
   app {
     display: block;
     width: 100%;
     height: 100%;
-  }
-
-  /* Stretched to the tile's new box; the settle's scale takes it back to its
-     own size. Under the active outline, which comes after it. */
-  .still {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
   }
 </style>
