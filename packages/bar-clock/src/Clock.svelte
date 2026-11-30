@@ -1,6 +1,8 @@
-<!-- The date over the time, in two rows that fit the bar's height. -->
+<!--
+  The date over the time, in two rows that fill the bar's height but a pixel
+  above and below. Not a BarItem: an item is 8px shorter than the bar.
+-->
 <script lang="ts">
-  import { BarItem } from "@domicile-svelte/bar";
   import { now } from "@domicile-svelte/svelte";
 
   const clock = now();
@@ -16,19 +18,19 @@
   const title = $derived(clock.current.toLocaleDateString(undefined, { dateStyle: "full" }));
 </script>
 
-<BarItem {title}>
-  <span class="clock"><span class="date">{date}</span><span>{time}</span></span>
-</BarItem>
+<span class="clock" {title}><span class="date">{date}</span><span>{time}</span></span>
 
 <style>
-  /* Two rows in the item's height, the bar's less 8px. */
   .clock {
+    --row: calc((var(--bar-height, 32px) - 2px) / 2);
     display: inline-flex;
     flex-direction: column;
     align-items: center;
-    font-size: 11px;
-    line-height: calc((var(--bar-height, 32px) - 8px) / 2);
+    padding: 0 8px;
+    font-size: calc(var(--row) - 1px);
+    line-height: var(--row);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .date {
