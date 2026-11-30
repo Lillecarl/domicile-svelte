@@ -6,7 +6,9 @@
     ".": {
       "svelte": "./src/Tray.svelte",
       "default": "./src/Tray.svelte"
-    }
+    },
+    "./order": "./src/order.ts",
+    "./pins": "./src/pins.svelte.ts"
   },
   "scripts": {
     "check": "svelte-check --tsconfig ./tsconfig.json",

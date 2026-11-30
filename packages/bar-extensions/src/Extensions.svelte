@@ -2,13 +2,16 @@
   Browser extensions' actions, as Chrome's toolbar draws them. A click
   activates the extension and opens its popup, if it has one, below the bar.
   A right-click lists its commands and the items it adds to its menu, which
-  act on the browser window last focused.
+  act on the browser window last focused. They share the tray's order and
+  pins: dragging one reorders them.
 -->
 <script lang="ts">
   import { BarItem } from "@domicile-svelte/bar";
   import { commandsOf, entriesOf, runsCommands } from "@domicile-svelte/extensions";
   import { type Entry, Menu } from "@domicile-svelte/menu";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
+  import { arrange, extensionKey } from "@domicile-svelte/bar-tray/order";
+  import { dragToReorder, trayPins } from "@domicile-svelte/bar-tray/pins";
 
   import Popup from "./Popup.svelte";
 
@@ -21,6 +24,13 @@
 
   const { browser, extensions } = useDomicile();
   const list = watch(extensions, "change", () => (extensions.list ?? []).filter(({ enabled }) => enabled));
+  const shown = $derived(
+    arrange(
+      list.current.filter(({ id }) => trayPins.pinned(extensionKey(id))),
+      ({ id }) => extensionKey(id),
+      trayPins.order,
+    ),
+  );
 
   let open = $state<{ id: string; url: string; profile: string; right: number }>();
   const anchors: Record<string, HTMLElement> = {};
@@ -73,6 +83,13 @@
               run: () => browser.open(options, { profile }),
             },
           ]),
+      {
+        kind: "item",
+        key: "unpin",
+        label: "Keep off the bar",
+        enabled: true,
+        run: () => trayPins.setPinned(extensionKey(id), false),
+      },
     ];
   };
 
@@ -99,8 +116,23 @@
   $effect(() => extensions.on("popup", ({ id, popup, profile }) => show(id, popup, profile)));
 </script>
 
-{#each list.current as extension (extension.id)}
-  <span class="action" bind:this={anchors[extension.id]}>
+{#each shown as extension (extension.id)}
+  {@const key = extensionKey(extension.id)}
+  <!-- Dragging reorders; the button inside is what the keyboard reaches. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <span
+    class="action"
+    bind:this={anchors[extension.id]}
+    data-tray-key={key}
+    onpointerdown={(event) =>
+      dragToReorder(event, key, (target) =>
+        trayPins.move(
+          shown.map(({ id }) => extensionKey(id)),
+          key,
+          target,
+        ),
+      )}
+  >
     <BarItem
       title={extension.title || extension.name}
       onclick={() => click(extension.id, extension.popup, extension.profile)}

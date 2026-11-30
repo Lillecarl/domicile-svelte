@@ -162,8 +162,10 @@ ours = "packages/bar-extensions"
 [[feature]]
 package = "bar-modules/tray"
 feature = "Drag to reorder, pin, per-profile extension switches"
-status = "todo"
+status = "done"
 issue = 30
+ours = "packages/bar-tray/src/TrayPanel.svelte"
+notes = "App icons and extension actions share one stored order and pin list, but stay two runs on the bar, so a drag reorders within its own run. Editing an extension's list of specific sites is not offered."
 
 [[feature]]
 package = "bar-modules/volume"

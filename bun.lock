@@ -88,6 +88,7 @@
       "name": "@domicile-svelte/bar-extensions",
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
+        "@domicile-svelte/bar-tray": "workspace:*",
         "@domicile-svelte/extensions": "workspace:*",
         "@domicile-svelte/menu": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",

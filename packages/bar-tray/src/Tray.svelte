@@ -1,19 +1,23 @@
 <!--
   StatusNotifierItem icons. A click activates an icon, a right-click opens its
   menu, and a middle-click is its secondary action. An application with no
-  menu on the bus is asked to show its own.
+  menu on the bus is asked to show its own. Dragging an icon reorders the
+  tray; the caret lists every app and extension, to pin and set up.
 -->
 <script lang="ts">
   import type { Result } from "@cprussin/option-result";
   import type { MenuEntry, WatchedMenu } from "@domicile-desktop/sdk/dbusmenu";
   import type { SystemError } from "@domicile-desktop/sdk/system";
   import type { TrayItem } from "@domicile-desktop/sdk/tray";
-  import { BarItem } from "@domicile-svelte/bar";
+  import { BarItem, BarPanel } from "@domicile-svelte/bar";
   import { Menu } from "@domicile-svelte/menu";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
   import { onDestroy } from "svelte";
 
   import { entriesOf } from "./entries";
+  import { arrange, statusNotifierKey } from "./order";
+  import { dragToReorder, trayPins } from "./pins.svelte";
+  import TrayPanel from "./TrayPanel.svelte";
 
   const {
     icon = () => undefined,
@@ -27,6 +31,20 @@
 
   const { tray } = useDomicile();
   const items = watch(tray, "change", () => tray.items ?? []);
+  const shown = $derived(
+    arrange(
+      items.current.filter((item) => trayPins.pinned(statusNotifierKey(item.id))),
+      (item) => statusNotifierKey(item.id),
+      trayPins.order,
+    ),
+  );
+
+  let managing = $state(false);
+  let caret = $state<HTMLElement>();
+  const shut = () => {
+    managing = false;
+    onclose?.();
+  };
   const anchors: Record<string, HTMLElement> = {};
 
   let open = $state.raw<{ id: string; title: string; x: number; y: number; watched: WatchedMenu }>();
@@ -94,8 +112,22 @@
   });
 </script>
 
-{#each items.current as item (item.id)}
-  <span bind:this={anchors[item.id]}>
+{#each shown as item (item.id)}
+  {@const key = statusNotifierKey(item.id)}
+  <!-- Dragging reorders; the button inside is what the keyboard reaches. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <span
+    bind:this={anchors[item.id]}
+    data-tray-key={key}
+    onpointerdown={(event) =>
+      dragToReorder(event, key, (target) =>
+        trayPins.move(
+          shown.map(({ id }) => statusNotifierKey(id)),
+          key,
+          target,
+        ),
+      )}
+  >
     <BarItem
       title={item.title}
       onclick={() => click(item)}
@@ -113,6 +145,16 @@
     </BarItem>
   </span>
 {/each}
+
+<span bind:this={caret}>
+  <BarItem title="Tray icons" onclick={() => (managing ? shut() : (managing = true))}>{"\u{f0140}"}</BarItem>
+</span>
+
+{#if managing}
+  <BarPanel item={caret} label="Tray icons" width="360px" onclose={shut}>
+    <TrayPanel items={items.current} />
+  </BarPanel>
+{/if}
 
 {#if open !== undefined && menu !== undefined}
   {@const { id, title, x, y, watched } = open}
