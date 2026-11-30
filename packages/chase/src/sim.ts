@@ -1,8 +1,10 @@
 /**
  * The chase: Nix eats Python, Python eats Chromium, Chromium eats Nix. Each
  * critter hunts the nearest prey and flees the nearest hunter; an eaten one
- * turns into its eater's kind. Pure functions over plain data, in the
- * canvas's pixels and seconds.
+ * turns into its eater's kind. A critter far enough larger than another eats
+ * it whatever their kinds, and power-ups on the map give speed, size, a
+ * frenzy or a shield. Pure functions over plain data, in the canvas's pixels
+ * and seconds.
  */
 
 export type Kind = "nix" | "python" | "chromium";
@@ -21,7 +23,8 @@ export type Rect = { x: number; y: number; width: number; height: number };
  * One critter. `speed` is its own top speed and `agility` how fast it turns,
  * both drawn at spawn. `size` scales it, 1 at spawn, larger after each meal.
  * `chomp` is the seconds left of its bite: its jaws split open and snap shut
- * while it is above 0.
+ * while it is above 0. `boost`, `frenzy` and `shield` are the seconds left of
+ * each power-up's effect.
  */
 export type Critter = {
   kind: Kind;
@@ -33,7 +36,25 @@ export type Critter = {
   agility: number;
   size: number;
   chomp: number;
+  boost: number;
+  frenzy: number;
+  shield: number;
 };
+
+/**
+ * What a power-up gives: `speed` a faster top speed for a while, `grow` size
+ * at once, `frenzy` the right to eat any other kind for a while, `shield`
+ * safety from being eaten for a while.
+ */
+export type PowerKind = "speed" | "grow" | "frenzy" | "shield";
+
+export const POWER_KINDS: readonly PowerKind[] = ["speed", "grow", "frenzy", "shield"];
+
+/** A power-up lying on the map; `age` is its seconds there. */
+export type PowerUp = { kind: PowerKind; x: number; y: number; age: number };
+
+/** A power-up taken, where, and by what kind of critter. */
+export type Pickup = { power: PowerKind; kind: Kind; x: number; y: number };
 
 /**
  * Where the critters run: the canvas's size, what they bounce off, the
@@ -89,6 +110,24 @@ export const TUNING = {
   cell: 24,
   /** At most about this many route cells: a larger screen gets larger cells. Measured: 4,000 cost 1.6 ms. */
   cells: 4000,
+  /** A critter this much larger than one of another kind eats it, and cannot be eaten by it: four meals ahead. */
+  dominance: 0.6,
+  /** How much faster a boost makes a critter. */
+  boosted: 1.6,
+  /** Seconds a speed power-up lasts. */
+  boostFor: 5,
+  /** How much size a grow power-up gives at once. */
+  grown: 0.45,
+  /** Seconds a frenzy lasts. */
+  frenzyFor: 5,
+  /** Seconds a shield lasts. */
+  shieldFor: 6,
+  /** A critter takes a power-up this far beyond its own radius. */
+  reach: 12,
+  /** A critter wants a power-up this near. */
+  lure: 220,
+  /** Seconds a power-up lies on the map before it goes. */
+  powerLife: 20,
 } as const;
 
 /** A number from 0 up to 1, as Math.random gives. */
@@ -100,14 +139,22 @@ export const radiusOf = (critter: Critter): number => TUNING.radius * critter.si
 const inside = ({ x, y }: Point, rect: Rect, margin = 0): boolean =>
   x > rect.x - margin && x < rect.x + rect.width + margin && y > rect.y - margin && y < rect.y + rect.height + margin;
 
-const nearest = (
-  from: Critter,
-  critters: readonly Critter[],
-  kind: Kind,
-): { other: Critter; distance: number } | undefined =>
+/**
+ * Whether `hunter` may eat `prey`: never its own kind nor a shielded one,
+ * nor one far enough larger than it. Otherwise its prey kind, any kind in a
+ * frenzy, and any kind it is far enough larger than.
+ */
+export const canEat = (hunter: Critter, prey: Critter): boolean =>
+  hunter.kind !== prey.kind &&
+  prey.shield <= 0 &&
+  prey.size - hunter.size < TUNING.dominance &&
+  (PREY[hunter.kind] === prey.kind || hunter.frenzy > 0 || hunter.size - prey.size >= TUNING.dominance);
+
+/** The nearest critter that can eat `from`. */
+const nearestThreat = (from: Critter, critters: readonly Critter[]): { other: Critter; distance: number } | undefined =>
   critters.reduce<{ other: Critter; distance: number } | undefined>((best, other) => {
     const distance = Math.hypot(other.x - from.x, other.y - from.y);
-    return other.kind === kind && other !== from && (best === undefined || distance < best.distance)
+    return other !== from && canEat(other, from) && (best === undefined || distance < best.distance)
       ? { other, distance }
       : best;
   }, undefined);
@@ -140,6 +187,9 @@ export const spawn = (perKind: number, arena: Arena, random: Random): Critter[] 
         agility: TUNING.accel * stray(),
         size: 1,
         chomp: 0,
+        boost: 0,
+        frenzy: 0,
+        shield: 0,
       };
     }),
   );
@@ -299,7 +349,7 @@ export const targetsOf = (critters: readonly Critter[]): ({ at: number; before: 
   const claims = new Map<number, number>();
   return critters.map((hunter) => {
     const best = critters.reduce<{ at: number; score: number } | undefined>((found, prey, at) => {
-      if (prey.kind !== PREY[hunter.kind]) {
+      if (!canEat(hunter, prey)) {
         return found;
       }
       const score = Math.hypot(prey.x - hunter.x, prey.y - hunter.y) * (1 + TUNING.crowding * (claims.get(at) ?? 0));
@@ -319,6 +369,7 @@ const steer = (
   critter: Critter,
   prey: { other: Critter; distance: number; before: number } | undefined,
   critters: readonly Critter[],
+  powers: readonly PowerUp[],
   arena: Arena,
   random: Random,
 ): Point => {
@@ -326,7 +377,7 @@ const steer = (
   const toward = (target: Point, distance: number, weight: number) => {
     pulls.push({ x: ((target.x - critter.x) / distance) * weight, y: ((target.y - critter.y) / distance) * weight });
   };
-  const route = arena.routes?.[PREY[critter.kind]];
+  const route = prey === undefined ? undefined : arena.routes?.[prey.other.kind];
   const around =
     prey === undefined || route === undefined || sees(arena.solids, critter, prey.other)
       ? undefined
@@ -340,7 +391,7 @@ const steer = (
     toward(prey.other, prey.distance, (prey.distance < TUNING.sight ? 1 : 0.35) * share);
   }
   // A hunter behind a window scares nothing.
-  const hunter = nearest(critter, critters, HUNTER[critter.kind]);
+  const hunter = nearestThreat(critter, critters);
   if (
     hunter !== undefined &&
     hunter.distance < TUNING.sight / 2 &&
@@ -354,6 +405,13 @@ const steer = (
     if (other !== critter && other.kind === critter.kind && distance < TUNING.personal && distance > 0) {
       toward(other, distance, -3 * (1 - distance / TUNING.personal));
     }
+  }
+  const power = powers.reduce<{ at: PowerUp; distance: number } | undefined>((best, each) => {
+    const distance = Math.hypot(each.x - critter.x, each.y - critter.y);
+    return distance < TUNING.lure && (best === undefined || distance < best.distance) ? { at: each, distance } : best;
+  }, undefined);
+  if (power !== undefined && power.distance > 0) {
+    toward(power.at, power.distance, 1.2 * (1 - power.distance / TUNING.lure));
   }
   const { pointer } = arena;
   const fromPointer = pointer === undefined ? Infinity : Math.hypot(pointer.x - critter.x, pointer.y - critter.y);
@@ -413,13 +471,34 @@ export const collide = (critter: Critter, arena: Arena): Critter => {
   return { ...bounced, x, y, vx, vy };
 };
 
-/** The swarm `dt` seconds on, and who ate whom on the way. */
+/** A critter with a power-up's effect. */
+export const empower = (critter: Critter, power: PowerKind): Critter => {
+  switch (power) {
+    case "speed":
+      return { ...critter, boost: TUNING.boostFor };
+    case "grow":
+      return { ...critter, size: Math.min(critter.size + TUNING.grown, TUNING.largest) };
+    case "frenzy":
+      return { ...critter, frenzy: TUNING.frenzyFor };
+    case "shield":
+      return { ...critter, shield: TUNING.shieldFor };
+  }
+};
+
+/** A new power-up of a random kind on a free spot. */
+export const dropPower = (arena: Arena, random: Random): PowerUp => {
+  const { x, y } = freeSpot(arena, random);
+  return { kind: POWER_KINDS[Math.floor(random() * POWER_KINDS.length)] ?? "speed", x, y, age: 0 };
+};
+
+/** The swarm `dt` seconds on: who ate whom, who took which power-up, and the power-ups left. */
 export const step = (
   critters: readonly Critter[],
   arena: Arena,
   dt: number,
   random: Random,
-): { critters: Critter[]; meals: Meal[] } => {
+  powers: readonly PowerUp[] = [],
+): { critters: Critter[]; meals: Meal[]; powers: PowerUp[]; pickups: Pickup[] } => {
   const targets = targetsOf(critters);
   const moved = critters.map((critter, index) => {
     const target = targets[index];
@@ -428,12 +507,21 @@ export const step = (
       target === undefined || other === undefined
         ? undefined
         : { other, distance: Math.hypot(other.x - critter.x, other.y - critter.y), before: target.before };
-    const want = steer(critter, prey, critters, arena, random);
+    const want = steer(critter, prey, critters, powers, arena, random);
     const vx = critter.vx + want.x * critter.agility * dt;
     const vy = critter.vy + want.y * critter.agility * dt;
     const speed = Math.hypot(vx, vy);
-    const scale = speed > critter.speed ? critter.speed / speed : 1;
-    const next = { ...critter, vx: vx * scale, vy: vy * scale, chomp: Math.max(critter.chomp - dt, 0) };
+    const top = critter.boost > 0 ? critter.speed * TUNING.boosted : critter.speed;
+    const scale = speed > top ? top / speed : 1;
+    const next = {
+      ...critter,
+      vx: vx * scale,
+      vy: vy * scale,
+      chomp: Math.max(critter.chomp - dt, 0),
+      boost: Math.max(critter.boost - dt, 0),
+      frenzy: Math.max(critter.frenzy - dt, 0),
+      shield: Math.max(critter.shield - dt, 0),
+    };
     return collide({ ...next, x: next.x + next.vx * dt, y: next.y + next.vy * dt }, arena);
   });
   const meals: Meal[] = [];
@@ -444,7 +532,7 @@ export const step = (
       (other, at) =>
         at !== index &&
         !eaten.has(at) &&
-        PREY[other.kind] === critter.kind &&
+        canEat(other, critter) &&
         Math.hypot(other.x - critter.x, other.y - critter.y) < TUNING.bite * other.size,
     );
     if (hunter === -1) {
@@ -454,14 +542,39 @@ export const step = (
     eaters.add(hunter);
     const eater = moved[hunter] as Critter;
     meals.push({ kind: eater.kind, x: critter.x, y: critter.y });
-    return { ...critter, kind: eater.kind, vx: -critter.vx, vy: -critter.vy, size: 1, chomp: 0 };
+    return {
+      ...critter,
+      kind: eater.kind,
+      vx: -critter.vx,
+      vy: -critter.vy,
+      size: 1,
+      chomp: 0,
+      boost: 0,
+      frenzy: 0,
+      shield: 0,
+    };
   });
-  const after = fed.map((critter, index) =>
+  const grown = fed.map((critter, index) =>
     eaters.has(index)
       ? { ...critter, size: Math.min(critter.size + TUNING.growth, TUNING.largest), chomp: TUNING.chomp }
       : critter,
   );
-  return { critters: after, meals };
+  const pickups: Pickup[] = [];
+  const left: PowerUp[] = [];
+  const after = [...grown];
+  for (const power of powers) {
+    const taker = after.findIndex(
+      (critter) => Math.hypot(power.x - critter.x, power.y - critter.y) < radiusOf(critter) + TUNING.reach,
+    );
+    const critter = after[taker];
+    if (critter !== undefined) {
+      after[taker] = empower(critter, power.kind);
+      pickups.push({ power: power.kind, kind: critter.kind, x: power.x, y: power.y });
+    } else if (power.age + dt < TUNING.powerLife) {
+      left.push({ ...power, age: power.age + dt });
+    }
+  }
+  return { critters: after, meals, powers: left, pickups };
 };
 
 /** The kind that has eaten every other, once only one is left. */

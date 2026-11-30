@@ -3,6 +3,10 @@ import { expect, test } from "bun:test";
 import {
   type Arena,
   burst,
+  canEat,
+  dropPower,
+  empower,
+  type PowerUp,
   collide,
   type Critter,
   downhill,
@@ -31,6 +35,9 @@ const critter = (kind: Critter["kind"], x: number, y: number, more: Partial<Crit
   agility: TUNING.accel,
   size: 1,
   chomp: 0,
+  boost: 0,
+  frenzy: 0,
+  shield: 0,
   ...more,
 });
 
@@ -258,4 +265,74 @@ test("a hunter that shares its prey chases it less hard", () => {
   ]);
   expect(third.slice(0, 3).map((target) => target?.before)).toEqual([0, 1, 2]);
   expect(alone).toBeGreaterThan(0);
+});
+
+test("a critter four meals larger eats any other kind, and a smaller one cannot eat it", () => {
+  const big = critter("python", 0, 0, { size: 1 + TUNING.dominance });
+  expect(canEat(big, critter("nix", 0, 0))).toBe(true);
+  expect(canEat(critter("python", 0, 0, { size: 1.5 }), critter("nix", 0, 0))).toBe(false);
+  expect(canEat(critter("nix", 0, 0), big)).toBe(false);
+  expect(canEat(big, critter("python", 0, 0))).toBe(false);
+});
+
+test("a shield stops any eater, and a frenzy eats any other kind", () => {
+  expect(canEat(critter("nix", 0, 0), critter("python", 0, 0, { shield: 1 }))).toBe(false);
+  const wild = critter("nix", 0, 0, { frenzy: 1 });
+  expect(canEat(wild, critter("chromium", 0, 0))).toBe(true);
+  expect(canEat(wild, critter("nix", 0, 0))).toBe(false);
+});
+
+test("a big critter eats off the cycle in a step", () => {
+  const { critters, meals } = step(
+    [critter("python", 100, 100, { size: 1.8 }), critter("nix", 110, 100)],
+    open,
+    0.016,
+    still,
+  );
+  expect(meals).toHaveLength(1);
+  expect(critters[1]?.kind).toBe("python");
+});
+
+test("a critter on a power-up takes it, and the rest age and go", () => {
+  const powers: PowerUp[] = [
+    { kind: "shield", x: 400, y: 300, age: 0 },
+    { kind: "speed", x: 100, y: 100, age: TUNING.powerLife - 0.01 },
+    { kind: "grow", x: 700, y: 500, age: 1 },
+  ];
+  const result = step([critter("nix", 400, 300)], open, 0.016, still, powers);
+  expect(result.critters[0]?.shield).toBeGreaterThan(0);
+  expect(result.pickups).toEqual([{ power: "shield", kind: "nix", x: 400, y: 300 }]);
+  expect(result.powers.map(({ kind }) => kind)).toEqual(["grow"]);
+});
+
+test("each power-up does its own thing", () => {
+  const plain = critter("nix", 0, 0);
+  expect(empower(plain, "speed").boost).toBe(TUNING.boostFor);
+  expect(empower(plain, "grow").size).toBeCloseTo(1 + TUNING.grown);
+  expect(empower(critter("nix", 0, 0, { size: 1.9 }), "grow").size).toBe(TUNING.largest);
+  expect(empower(plain, "frenzy").frenzy).toBe(TUNING.frenzyFor);
+  expect(empower(plain, "shield").shield).toBe(TUNING.shieldFor);
+});
+
+test("a boost raises the top speed, and effects run out", () => {
+  const { critters } = step([critter("nix", 400, 300, { vx: 900, boost: 1, frenzy: 0.01 })], open, 0.016, still);
+  const [fast] = critters;
+  expect(Math.hypot(fast?.vx ?? 0, fast?.vy ?? 0)).toBeGreaterThan(TUNING.speed);
+  expect(fast?.frenzy).toBe(0);
+});
+
+test("a critter goes for a power-up near it", () => {
+  const { critters } = step([critter("nix", 400, 300)], open, 0.1, still, [{ kind: "grow", x: 500, y: 300, age: 0 }]);
+  expect(critters[0]?.vx).toBeGreaterThan(0);
+});
+
+test("a dropped power-up lies on a free spot", () => {
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const power = dropPower({ ...open, solids: [{ x: 0, y: 0, width: 800, height: 400 }] }, random);
+  expect(power.y).toBeGreaterThan(400);
+  expect(power.age).toBe(0);
 });

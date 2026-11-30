@@ -15,12 +15,14 @@
     type Arena,
     burst,
     type Critter,
+    dropPower,
     freeShare,
     gridOf,
     jawOf,
     type Kind,
-    type Meal,
     type Point,
+    type PowerKind,
+    type PowerUp,
     radiusOf,
     routesOf,
     type Rect,
@@ -52,10 +54,22 @@
   const POINTER_FOR = 2000;
   const ROUND_PAUSE = 2500;
   const SPARK_LIFE = 0.5;
+  // A new power-up every this many milliseconds, while fewer than POWER_MAX lie about.
+  const POWER_EVERY = 5000;
+  const POWER_MAX = 3;
+  // Material Design glyphs in Nerd Fonts: a bolt, a mushroom, a star, a shield.
+  const POWER_LOOKS: Readonly<Record<PowerKind, { glyph: string; color: string }>> = {
+    speed: { glyph: "\u{f140b}", color: "#f9e2af" },
+    grow: { glyph: "\u{f07df}", color: "#a6e3a1" },
+    frenzy: { glyph: "\u{f04ce}", color: "#f38ba8" },
+    shield: { glyph: "\u{f0498}", color: "#89b4fa" },
+  };
 
   let canvas = $state<HTMLCanvasElement>();
   let critters: Critter[] = [];
-  let sparks: (Meal & { age: number; angle: number })[] = [];
+  let sparks: { x: number; y: number; color: string; age: number; angle: number }[] = [];
+  let powers: PowerUp[] = [];
+  let droppedAt = 0;
   let arena: Arena = { width: 0, height: 0, solids: [] };
   let roomy = true;
   let pointer: (Point & { at: number }) | undefined;
@@ -115,12 +129,67 @@
     }
   };
 
-  const drawCritter = (context: CanvasRenderingContext2D, critter: Critter) => {
+  /** What a critter's power-ups look like: speed streaks behind it, a pulsing red ring in a frenzy, a blue ring for a shield. */
+  const drawEffects = (context: CanvasRenderingContext2D, critter: Critter, r: number, seconds: number) => {
+    const pulse = 0.5 + 0.5 * Math.sin(seconds * 12);
+    if (critter.boost > 0) {
+      const speed = Math.max(Math.hypot(critter.vx, critter.vy), 1);
+      const back = { x: -critter.vx / speed, y: -critter.vy / speed };
+      context.strokeStyle = POWER_LOOKS.speed.color;
+      context.lineWidth = 2;
+      for (const offset of [-0.5, 0, 0.5]) {
+        const side = { x: -back.y * r * offset, y: back.x * r * offset };
+        context.beginPath();
+        context.moveTo(back.x * r + side.x, back.y * r + side.y);
+        context.lineTo(back.x * r * 2.2 + side.x, back.y * r * 2.2 + side.y);
+        context.stroke();
+      }
+    }
+    if (critter.frenzy > 0) {
+      context.strokeStyle = POWER_LOOKS.frenzy.color;
+      context.lineWidth = 2 + 3 * pulse;
+      context.beginPath();
+      context.arc(0, 0, r * (1.15 + 0.15 * pulse), 0, 2 * Math.PI);
+      context.stroke();
+    }
+    if (critter.shield > 0) {
+      context.strokeStyle = POWER_LOOKS.shield.color;
+      context.globalAlpha = 0.5 + 0.4 * pulse;
+      context.lineWidth = 3;
+      context.beginPath();
+      context.arc(0, 0, r * 1.4, 0, 2 * Math.PI);
+      context.stroke();
+      context.globalAlpha = 1;
+    }
+  };
+
+  const drawPower = (context: CanvasRenderingContext2D, power: PowerUp, seconds: number) => {
+    const look = POWER_LOOKS[power.kind];
+    const fading = TUNING.powerLife - power.age < 3;
+    // Blinks for its last three seconds.
+    if (fading && Math.floor(seconds * 6) % 2 === 0) {
+      return;
+    }
+    const bob = Math.sin(seconds * 3 + power.x) * 3;
+    context.globalAlpha = 0.25;
+    context.fillStyle = look.color;
+    context.beginPath();
+    context.arc(power.x, power.y + bob, 16, 0, 2 * Math.PI);
+    context.fill();
+    context.globalAlpha = 1;
+    context.font = '22px "Hack Nerd Font", monospace';
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(look.glyph, power.x, power.y + bob);
+  };
+
+  const drawCritter = (context: CanvasRenderingContext2D, critter: Critter, seconds: number) => {
     const r = radiusOf(critter);
     const image = images[critter.kind];
     const jaw = jawOf(critter.chomp);
     context.save();
     context.translate(critter.x, critter.y);
+    drawEffects(context, critter, r, seconds);
     if (jaw === 0) {
       context.rotate(Math.max(Math.min(critter.vx / TUNING.speed, 1), -1) * 0.25);
       context.drawImage(image, -r, -r, 2 * r, 2 * r);
@@ -150,14 +219,17 @@
     context.restore();
   };
 
-  const draw = (context: CanvasRenderingContext2D) => {
+  const draw = (context: CanvasRenderingContext2D, seconds: number) => {
     const scale = devicePixelRatio;
     context.setTransform(scale, 0, 0, scale, 0, 0);
     context.clearRect(0, 0, arena.width, arena.height);
+    for (const power of powers) {
+      drawPower(context, power, seconds);
+    }
     for (const spark of sparks) {
       const reach = 10 + spark.age * 90;
       context.globalAlpha = 1 - spark.age / SPARK_LIFE;
-      context.fillStyle = COLORS[spark.kind];
+      context.fillStyle = spark.color;
       for (let ray = 0; ray < 6; ray += 1) {
         const angle = spark.angle + (ray * Math.PI) / 3;
         context.fillRect(spark.x + Math.cos(angle) * reach - 2, spark.y + Math.sin(angle) * reach - 2, 4, 4);
@@ -165,7 +237,7 @@
     }
     context.globalAlpha = 1;
     for (const critter of critters) {
-      drawCritter(context, critter);
+      drawCritter(context, critter, seconds);
     }
   };
 
@@ -210,15 +282,29 @@
         return;
       }
       if (critters.length === 0) {
+        powers = [];
+        droppedAt = now;
         critters = spawn(perKind, arena, Math.random);
         // A new round bursts out of the middle.
         critters = burst(critters, { x: arena.width / 2, y: arena.height / 2 }, 120);
       }
-      const moved = step(critters, arena, dt, Math.random);
+      if (now - droppedAt > POWER_EVERY && powers.length < POWER_MAX) {
+        powers = [...powers, dropPower(arena, Math.random)];
+        droppedAt = now;
+      }
+      const moved = step(critters, arena, dt, Math.random, powers);
       critters = moved.critters;
+      powers = moved.powers;
       sparks = [
         ...sparks.map((spark) => ({ ...spark, age: spark.age + dt })).filter((spark) => spark.age < SPARK_LIFE),
-        ...moved.meals.map((meal) => ({ ...meal, age: 0, angle: Math.random() * Math.PI })),
+        ...moved.meals.map(({ kind, x, y }) => ({ x, y, color: COLORS[kind], age: 0, angle: Math.random() * Math.PI })),
+        ...moved.pickups.map(({ power, x, y }) => ({
+          x,
+          y,
+          color: POWER_LOOKS[power].color,
+          age: 0,
+          angle: Math.random() * Math.PI,
+        })),
       ];
       const won = winner(critters);
       wonAt = won === undefined ? undefined : (wonAt ?? now);
@@ -226,7 +312,7 @@
         critters = [];
         wonAt = undefined;
       }
-      draw(context);
+      draw(context, now / 1000);
     };
     handle = requestAnimationFrame(frame);
     return () => {
