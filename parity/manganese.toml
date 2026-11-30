@@ -70,9 +70,9 @@ notes = "Ours is two rows, date over time."
 [[feature]]
 package = "bar-modules/downloads"
 feature = "Downloads panel"
-status = "partial"
+status = "done"
 ours = "packages/bar-downloads"
-notes = "The panel does not open by itself when a download starts."
+notes = "Opens by itself as a download starts, leaving the keyboard where it is."
 
 [[feature]]
 package = "bar-modules/gmail"

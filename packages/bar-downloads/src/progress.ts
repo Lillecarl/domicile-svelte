@@ -45,3 +45,12 @@ export const detail = (download: Pick<Download, "page" | "receivedBytes" | "stat
   ]
     .filter((part) => part !== undefined)
     .join(" · ");
+
+/**
+ * Whether a download in `now` started since the list whose ids are `known`.
+ * The first list is what was there already, so nothing in it started.
+ */
+export const started = (
+  known: ReadonlySet<string> | undefined,
+  now: readonly Pick<Download, "id" | "state">[],
+): boolean => known !== undefined && now.some(({ id, state }) => !known.has(id) && state === DownloadState.InProgress);

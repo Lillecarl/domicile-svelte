@@ -1,13 +1,15 @@
 <!--
   The desk's downloads, shown while there are any. The panel lists them newest
-  first: cancel one in progress, open a finished one or its folder.
+  first: cancel one in progress, open a finished one or its folder. It opens
+  by itself as a download starts, as Chromium's download bubble does, without
+  taking the keyboard, and stays until dismissed.
 -->
 <script lang="ts">
   import { type Download, DownloadState } from "@domicile-desktop/sdk/desktop/downloads";
   import { BarItem } from "@domicile-svelte/bar";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
 
-  import { detail, fileName, folder, fraction } from "./progress";
+  import { detail, fileName, folder, fraction, started } from "./progress";
 
   const {
     onclose,
@@ -33,11 +35,25 @@
   );
 
   let open = $state(false);
+  // Opened by a download starting, not by the person: the keyboard stays in
+  // the page they type in, and a press there leaves the panel up.
+  let popped = $state(false);
   let unopened = $state<{ id: string; why: string }>();
+
+  let known: ReadonlySet<string> | undefined;
+  $effect(() => {
+    const now = list.current;
+    if (started(known, now) && !open && !locked.current) {
+      open = true;
+      popped = true;
+    }
+    known = new Set(now.map(({ id }) => id));
+  });
 
   const shut = () => {
     if (open) {
       open = false;
+      popped = false;
       unopened = undefined;
       onclose?.();
     }
@@ -48,6 +64,7 @@
       shut();
     } else if (rows.length > 0) {
       open = true;
+      popped = false;
     }
   };
 
@@ -88,8 +105,11 @@
       return;
     }
     const box = panel;
-    windows.focusShell();
-    box.focus();
+    const quietly = popped;
+    if (!quietly) {
+      windows.focusShell();
+      box.focus();
+    }
     const outside = (event: Event) => {
       const target = event.target;
       if (target instanceof Node && !box.contains(target) && item?.contains(target) !== true) {
@@ -98,7 +118,7 @@
     };
     // A press in a webview reaches this page only as its focus.
     const focused = (event: Event) => {
-      if (event.target instanceof Element && event.target.localName === "webview") {
+      if (!quietly && event.target instanceof Element && event.target.localName === "webview") {
         shut();
       }
     };

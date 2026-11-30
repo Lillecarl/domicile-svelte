@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { DownloadState } from "@domicile-desktop/sdk/desktop/downloads";
 
-import { detail, fileName, folder, fraction, progress, site } from "./progress";
+import { detail, fileName, folder, fraction, progress, site, started } from "./progress";
 
 const sized = (receivedBytes: number, totalBytes: number) => ({ receivedBytes, totalBytes });
 
@@ -34,4 +34,12 @@ test("describes each state", () => {
   expect(detail({ ...download, state: DownloadState.InProgress })).toBe("10 of 20 B · a.b");
   expect(detail({ ...download, state: DownloadState.Complete })).toBe("10 B · a.b");
   expect(detail({ ...download, page: "", state: DownloadState.Failed })).toBe("Failed");
+});
+
+test("a download started since the last list pops the panel; the first list and finished ones do not", () => {
+  const download = (id: string, state = DownloadState.InProgress) => ({ id, state });
+  expect(started(undefined, [download("a")])).toBe(false);
+  expect(started(new Set(["a"]), [download("a")])).toBe(false);
+  expect(started(new Set(["a"]), [download("a"), download("b")])).toBe(true);
+  expect(started(new Set(["a"]), [download("a"), download("b", DownloadState.Complete)])).toBe(false);
 });
