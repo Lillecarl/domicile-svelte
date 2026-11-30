@@ -117,6 +117,7 @@
     Desktop: "#f9e2af",
     Focus: "#89b4fa",
     Move: "#fab387",
+    Stacks: "#94e2d5",
     Windows: "#f38ba8",
     Workspaces: "#cba6f7",
   };

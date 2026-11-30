@@ -1,5 +1,5 @@
 /** What a binding is about, in the order the explorer lists them. */
-export const GROUPS = ["Apps", "Windows", "Focus", "Move", "Workspaces", "Desktop"] as const;
+export const GROUPS = ["Apps", "Windows", "Stacks", "Focus", "Move", "Workspaces", "Desktop"] as const;
 export type Group = (typeof GROUPS)[number];
 
 /** A chord the shell grabs, what it does in words, and what it runs. */

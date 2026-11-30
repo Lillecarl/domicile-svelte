@@ -182,6 +182,62 @@
       label: "Into or out of the column on the right",
       run: () => layout?.consumeOrExpel("right"),
     },
+    // The column keys above with Shift, for stacks.
+    {
+      chord: "Meta+Shift+comma",
+      group: "Stacks",
+      label: "Take the next window into the stack",
+      run: () => layout?.pullIntoStack(),
+    },
+    {
+      chord: "Meta+Shift+period",
+      group: "Stacks",
+      label: "Put the tab in a cell of its own",
+      run: () => layout?.unstack(),
+    },
+    {
+      chord: "Meta+Shift+bracketleft",
+      group: "Stacks",
+      label: "Into or out of the stack on the left",
+      run: () => layout?.stackOrUnstack("left"),
+    },
+    {
+      chord: "Meta+Shift+bracketright",
+      group: "Stacks",
+      label: "Into or out of the stack on the right",
+      run: () => layout?.stackOrUnstack("right"),
+    },
+    ...(
+      [
+        ["h", "Left", "previous"],
+        ["l", "Right", "next"],
+      ] as const
+    ).flatMap(([letter, arrow, side]): Binding[] => [
+      {
+        chord: `Meta+Alt+${letter}`,
+        group: "Stacks",
+        label: `Focus the ${side} tab`,
+        run: () => layout?.focusTab(side),
+      },
+      {
+        chord: `Meta+Alt+${arrow}`,
+        group: "Stacks",
+        label: `Focus the ${side} tab`,
+        run: () => layout?.focusTab(side),
+      },
+      {
+        chord: `Meta+Alt+Shift+${letter.toUpperCase()}`,
+        group: "Stacks",
+        label: `Move the tab to the ${side} place`,
+        run: () => layout?.moveTab(side),
+      },
+    ]),
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((number): Binding => ({
+      chord: `Meta+Alt+${number}`,
+      group: "Stacks",
+      label: number === 9 ? "Focus the last tab" : `Focus tab ${number}`,
+      run: () => layout?.focusNthTab(number === 9 ? Infinity : number),
+    })),
     // The layout keys as croshome's niri config binds them.
     ...(
       [
@@ -424,6 +480,42 @@
           ? ran(() => layout?.consumeOrExpel(side))
           : Err("consume-or-expel takes left or right"),
     },
+    "stack-or-unstack": {
+      usage: "stack-or-unstack left|right",
+      description: "Join the stack beside the active window, or leave its own for a column on that side.",
+      run: ([side]) =>
+        side === "left" || side === "right"
+          ? ran(() => layout?.stackOrUnstack(side))
+          : Err("stack-or-unstack takes left or right"),
+    },
+    "pull-into-stack": {
+      usage: "pull-into-stack",
+      description: "Take the next column's top window into the active window's stack.",
+      run: () => ran(() => layout?.pullIntoStack()),
+    },
+    unstack: {
+      usage: "unstack",
+      description: "Move the active tab to a cell of its own under its stack.",
+      run: () => ran(() => layout?.unstack()),
+    },
+    tab: {
+      usage: "tab previous|next|<number>",
+      description: "Focus a tab of the active window's stack.",
+      run: ([which]) =>
+        which === "previous" || which === "next"
+          ? ran(() => layout?.focusTab(which))
+          : Number(which) >= 1
+            ? ran(() => layout?.focusNthTab(Number(which)))
+            : Err("tab takes previous, next or a number"),
+    },
+    "move-tab": {
+      usage: "move-tab previous|next",
+      description: "Move the active tab one place in its stack.",
+      run: ([side]) =>
+        side === "previous" || side === "next"
+          ? ran(() => layout?.moveTab(side))
+          : Err("move-tab takes previous or next"),
+    },
     overview: {
       usage: "overview",
       description: "Open the overview of every window, or close it on the active one.",
@@ -556,7 +648,12 @@
       <Clock />
     {/snippet}
   </Bar>
-  <Scrolling bind:this={layout} {settle} {letGoAfter} />
+  <Scrolling
+    bind:this={layout}
+    {settle}
+    {letGoAfter}
+    iconOf={(app) => (app === "browser" ? apps.icon("web-browser") : apps.appIcon(app))}
+  />
   <PictureInPicture onclose={() => layout?.refocus()} />
   {#if isLauncherOpen}
     <!-- Opened again, it starts from an empty query. -->
