@@ -10,6 +10,7 @@
     "build": "bun run --cwd shell build",
     "check": "prettier --check . && bun run --filter '*' check",
     "format": "prettier --write .",
+    "parity": "bun parity/check.ts",
     "test": "bun test"
   },
   "devDependencies": {

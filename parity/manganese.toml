@@ -1,0 +1,361 @@
+# What of manganese, the shell domicile ships, this shell has or wants.
+# parity/README.md says how to read and update it; `bun run parity` lists what
+# changed upstream since `checked`.
+
+[source]
+repo = "https://github.com/cprussin/domicile"
+checkout = "~/Code/domicile"
+ref = "origin/main"
+path = "shells/manganese"
+# The upstream commit every entry below was last compared against.
+checked = "95fe4fe84416504214b616433676329dbc76b71e"
+checked_on = "2026-11-30"
+
+# One entry per feature. `package` is the manganese directory under `path`,
+# and every package there has at least one entry. `status`:
+#   done     we have it
+#   partial  some of it; `notes` says what is missing
+#   todo     worth porting
+#   skip     not for this shell; `notes` says why
+#   open     not decided yet
+# `ours` is the package or file here that has it.
+
+# --- bar items ---------------------------------------------------------------
+
+[[feature]]
+package = "bar"
+feature = "Top bar, three columns, items that show and hide"
+status = "done"
+ours = "packages/bar"
+
+[[feature]]
+package = "bar-modules/battery"
+feature = "Battery meter, low-charge warning"
+status = "skip"
+notes = "shitbox has no battery. Port when a laptop runs this shell."
+
+[[feature]]
+package = "bar-modules/bluetooth"
+feature = "Bluetooth icon and devices panel"
+status = "done"
+ours = "packages/bar-bluetooth"
+
+[[feature]]
+package = "bar-modules/brightness"
+feature = "Backlight slider, automatic brightness"
+status = "skip"
+notes = "No backlight on shitbox's monitors."
+
+[[feature]]
+package = "bar-modules/brightness"
+feature = "Night light"
+status = "partial"
+ours = "packages/bar-night-light"
+notes = "A toggle at a fixed warmth. No sunset schedule, no warmth setting."
+
+[[feature]]
+package = "bar-modules/cast"
+feature = "Cast to TVs: extend or show a window"
+status = "done"
+ours = "packages/bar-cast"
+
+[[feature]]
+package = "bar-modules/clock"
+feature = "Clock"
+status = "done"
+ours = "packages/bar-clock"
+notes = "Ours is two rows, date over time."
+
+[[feature]]
+package = "bar-modules/downloads"
+feature = "Downloads panel"
+status = "partial"
+ours = "packages/bar-downloads"
+notes = "The panel does not open by itself when a download starts."
+
+[[feature]]
+package = "bar-modules/gmail"
+feature = "Gmail inbox count over the Gmail API"
+status = "open"
+notes = "Needs OAuth. The Gmail web apps notify already."
+
+[[feature]]
+package = "bar-modules/google-messages"
+feature = "Google Messages in a panel"
+status = "skip"
+notes = "Not used."
+
+[[feature]]
+package = "bar-modules/idle-inhibitor"
+feature = "Keep the screens on, and who keeps them on"
+status = "done"
+ours = "packages/bar-idle"
+
+[[feature]]
+package = "bar-modules/keymap"
+feature = "Keymap name and switcher"
+status = "done"
+ours = "packages/bar-keymap"
+
+[[feature]]
+package = "bar-modules/launcher-button"
+feature = "Button that opens the launcher"
+status = "open"
+
+[[feature]]
+package = "bar-modules/mode"
+feature = "Binding mode name"
+status = "skip"
+notes = "This shell has no binding modes."
+
+[[feature]]
+package = "bar-modules/network"
+feature = "Network icon, Wi-Fi panel"
+status = "done"
+ours = "packages/bar-network"
+
+[[feature]]
+package = "bar-modules/network"
+feature = "Captive-portal sign-in dialog"
+status = "todo"
+
+[[feature]]
+package = "bar-modules/notifications"
+feature = "Bell with count, opens the drawer"
+status = "done"
+ours = "packages/bar-notifications"
+
+[[feature]]
+package = "bar-modules/sharing"
+feature = "Screen-sharing indicator with Stop sharing"
+status = "done"
+ours = "packages/portals/src/Capturing.svelte"
+
+[[feature]]
+package = "bar-modules/sharing"
+feature = "Agent pills: what an agent can reach, Take over / Give back"
+status = "todo"
+
+[[feature]]
+package = "bar-modules/theme-switch"
+feature = "Light/dark toggle"
+status = "skip"
+notes = "The theme is Catppuccin Mocha, set in croshome."
+
+[[feature]]
+package = "bar-modules/tray"
+feature = "StatusNotifierItem icons with menus"
+status = "done"
+ours = "packages/bar-tray"
+
+[[feature]]
+package = "bar-modules/tray"
+feature = "Extension actions: popup, badge, context menu"
+status = "done"
+ours = "packages/bar-extensions"
+
+[[feature]]
+package = "bar-modules/tray"
+feature = "Drag to reorder, pin, per-profile extension switches"
+status = "todo"
+
+[[feature]]
+package = "bar-modules/volume"
+feature = "Volume icon and mixer"
+status = "done"
+ours = "packages/bar-volume"
+
+[[feature]]
+package = "bar-modules/workspace-switcher"
+feature = "Workspace squares, overview button"
+status = "done"
+ours = "packages/bar-workspaces"
+
+# --- desktop -------------------------------------------------------------------
+
+[[feature]]
+package = "address"
+feature = "Typed line: address or search, bang tags"
+status = "partial"
+ours = "packages/windows/src/address.ts"
+notes = "Address or search, yes. No bang tags (!g !gh !yt ...), no !p for private."
+
+[[feature]]
+package = "address"
+feature = "Address-bar suggestions from history"
+status = "todo"
+
+[[feature]]
+package = "browser"
+feature = "Address bar, site permissions, find bar, zoom, page menu"
+status = "done"
+ours = "packages/windows"
+
+[[feature]]
+package = "browser"
+feature = "Site shield: privacy protections with per-site off switches"
+status = "done"
+ours = "packages/windows/src/BrowserWindow.svelte"
+notes = "Blocked count, and a menu that sets the mode for the site."
+
+[[feature]]
+package = "browser"
+feature = "Electron app menu bar"
+status = "done"
+ours = "packages/windows/src/AppMenuBar.svelte"
+
+[[feature]]
+package = "clipboard"
+feature = "Clipboard history"
+status = "done"
+ours = "shell/src/Desktop.svelte"
+notes = "A launcher source (Meta+v). No image thumbnails."
+
+[[feature]]
+package = "inboxes/gmail"
+feature = "Gmail as an inbox: count, mailto: writer"
+status = "open"
+
+[[feature]]
+package = "inboxes/google-messages"
+feature = "Google Messages as a background inbox"
+status = "skip"
+notes = "Not used."
+
+[[feature]]
+package = "launcher"
+feature = "Apps, web address and search, open windows"
+status = "done"
+ours = "packages/launcher"
+
+[[feature]]
+package = "launcher"
+feature = "Home files, bookmarks, typed paths, Open with (Shift+Enter)"
+status = "todo"
+
+[[feature]]
+package = "launcher"
+feature = "Preview pane"
+status = "open"
+
+[[feature]]
+package = "lock"
+feature = "Lock screen with refusal countdown"
+status = "done"
+ours = "packages/lock"
+
+[[feature]]
+package = "notifications"
+feature = "Toasts, drawer, inline reply, critical toasts"
+status = "done"
+ours = "packages/bar-notifications"
+
+[[feature]]
+package = "notifications"
+feature = "Pause notifications (1 h / until morning / until resumed)"
+status = "todo"
+
+[[feature]]
+package = "page-requests"
+feature = "Permission, device, dialog, picker, external-app, sign-in prompts"
+status = "done"
+ours = "packages/windows"
+
+[[feature]]
+package = "portal-dialogs"
+feature = "Agent, app chooser, file chooser, print, screen cast, shortcuts"
+status = "done"
+ours = "packages/portals"
+
+[[feature]]
+package = "portal-dialogs"
+feature = "Account, dynamic launcher, input capture, remote desktop, USB, wallpaper preview, screenshot area and colour picker"
+status = "open"
+notes = "Check each against packages/portals before porting."
+
+[[feature]]
+package = "quick-settings"
+feature = "One button with network, Bluetooth, volume and toggles"
+status = "skip"
+notes = "This shell gives each its own bar item."
+
+[[feature]]
+package = "wallpaper"
+feature = "Rotating photos per theme"
+status = "skip"
+notes = "The portal's wallpaper is shown; rotation is not wanted."
+
+# --- window management ----------------------------------------------------------
+
+[[feature]]
+package = "window-management"
+feature = "Sway-style tiling, splits, scratchpad"
+status = "skip"
+notes = "This shell scrolls columns, as niri does."
+
+[[feature]]
+package = "window-management"
+feature = "Tabbed and stacked groups"
+status = "done"
+ours = "packages/windows/src/columns.ts"
+notes = "Stacks: tabs in a cell, a strip that wraps, middle-click and × close."
+
+[[feature]]
+package = "window-management"
+feature = "Overview"
+status = "done"
+ours = "packages/windows/src/overview.ts"
+
+[[feature]]
+package = "window-management"
+feature = "Floating windows and rules"
+status = "todo"
+
+[[feature]]
+package = "window-management"
+feature = "Touchpad gestures (swipe, pinch)"
+status = "open"
+notes = "shitbox has no touchpad."
+
+[[feature]]
+package = "window-management"
+feature = "Media keys: volume, mic, brightness, with a level toast"
+status = "todo"
+notes = "In manganese: shell/src/media-keys.ts and LevelNotice.tsx."
+
+[[feature]]
+package = "window-management"
+feature = "Search the clipboard (Meta+Shift+space)"
+status = "open"
+notes = "Meta+Shift+space shows the keybindings here."
+
+[[feature]]
+package = "window-management"
+feature = "Virtual monitors (virtual-monitor add|remove)"
+status = "open"
+
+[[feature]]
+package = "window-management"
+feature = "An agent's own workspace: `workspace <n>` from an agent opens its windows there"
+status = "todo"
+notes = "Upstream #2806. Here the shell refuses send_shell workspace from an agent, so agent windows open on the user's workspace."
+
+# --- shell --------------------------------------------------------------------------
+
+[[feature]]
+package = "shell"
+feature = "Keymap toast on switching"
+status = "todo"
+notes = "In manganese: shell/src/KeymapNotice.tsx."
+
+[[feature]]
+package = "shell"
+feature = "Theme wipe shader effects"
+status = "skip"
+notes = "One theme."
+
+[[feature]]
+package = "shell"
+feature = "Hide a Gmail page's notifications that its inbox already sends"
+status = "skip"
+notes = "Needs the Gmail inbox."
