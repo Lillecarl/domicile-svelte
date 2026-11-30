@@ -103,7 +103,7 @@
   />
 {:else}
   <Frame
-    title={`Print ${asked.title}`}
+    title={asked.title === "" ? "Print" : asked.title}
     accept={toPdf ? "Save…" : (asked.acceptLabel ?? "Print")}
     eager
     disabled={ranges === undefined || !copiesFine}
