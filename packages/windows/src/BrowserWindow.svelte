@@ -188,6 +188,10 @@
         tab,
       };
     };
+    // A private window suggests nothing: no engine, history or bookmarks.
+    if (browserWindow.isPrivate) {
+      return [first];
+    }
     const asked = action.kind === "search" ? action.words : "";
     const engine = offered.words === asked ? offered.list : [];
     const searches = engine.flatMap((words): Row[] => {
@@ -769,7 +773,7 @@
     highlighted = 0;
     const inserting = event instanceof InputEvent && event.inputType.startsWith("insert");
     const done =
-      inserting && input.selectionStart === input.value.length && browsing !== undefined
+      inserting && input.selectionStart === input.value.length && browsing !== undefined && !browserWindow.isPrivate
         ? completed(browsing.visits, input.value, Date.now())
         : undefined;
     if (done !== undefined) {
