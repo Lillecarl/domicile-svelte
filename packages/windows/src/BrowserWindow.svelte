@@ -83,6 +83,7 @@
     onfullscreen,
     onfavicon,
     onnewtab,
+    onreopen,
     fullscreen,
     active,
     drawn,
@@ -91,6 +92,8 @@
     onfavicon?: (url: string) => void;
     /** Ctrl+T was pressed: open a blank page as a tab of this window. */
     onnewtab?: () => void;
+    /** Ctrl+Shift+T was pressed: open the window closed last again. */
+    onreopen?: () => void;
     /** The page or the user asks for fullscreen, or out of it. */
     onfullscreen: (on: boolean) => void;
     /** Whether the window has the keyboard, or had it last. */
@@ -625,6 +628,7 @@
   const bindings: Record<string, () => void> = {
     "Ctrl+l": editAddress,
     "Ctrl+t": () => onnewtab?.(),
+    "Ctrl+Shift+T": () => onreopen?.(),
     "Ctrl+f": () => {
       finding = true;
       finder?.focus();

@@ -94,7 +94,7 @@
   import Sleeper from "./Sleeper.svelte";
   import { argvOf, claimed, type Starting } from "./native";
   import { readSession, sessionWriter } from "./session-file";
-  import { recordable } from "./visits";
+  import { recordable, samePage } from "./visits";
   import { BrowsingHistory, provideHistory } from "./visits.svelte";
   import { type Asleep, parseSession, renamed, restored, savedOf, sessionOf, sleeperOf } from "./session";
   import {
@@ -576,12 +576,18 @@
       return end;
     };
     untrack(() => {
-      // A blank page the shell opened as a tab joins the window it was asked for.
+      // A page the shell opened as a tab joins the window it was asked for. It
+      // is blank until it loads, a new tab's for good.
       const placed = new Set(workspaces.flatMap(windowsOf));
       for (const page of tiledPages) {
         const key = keyOf(page);
         const [asked, ...rest] = tabsAsked;
-        if (asked !== undefined && !placed.has(key) && !openers.has(key) && blankPage(page.url)) {
+        if (
+          asked !== undefined &&
+          !placed.has(key) &&
+          !openers.has(key) &&
+          (blankPage(page.url) || samePage(page.url, asked.url))
+        ) {
           openers.set(key, asked.key);
           tabsAsked = rest;
         }
@@ -709,6 +715,38 @@
     return history.find((key) => keys.includes(key)) ?? keys[0];
   };
 
+  // The browser windows closed, last at the end, for Ctrl+Shift+T to open
+  // again: a tab back in the stack it was in. Not a private page, nor an app.
+  const MOST_CLOSED = 25;
+  let closedPages: { url: string; profile: string | undefined; joins: string | undefined }[] = [];
+  let knownPages = new Map<string, Page>();
+  const remember = (key: string) => {
+    const page = knownPages.get(key);
+    if (page === undefined || page.isPrivate || page.isApp || !recordable(page.url)) {
+      return;
+    }
+    const columns = placedBefore.find((each) => workspaceOf([each], key) !== undefined)?.columns ?? [];
+    const joins = tabBeside(columns, key, "previous");
+    closedPages = [...closedPages, { url: page.url, profile: page.profile, joins }].slice(-MOST_CLOSED);
+  };
+
+  /** Open the browser window closed last again, in the stack it was in. */
+  export const reopenClosed = () => {
+    const last = closedPages.at(-1);
+    if (last === undefined) {
+      return;
+    }
+    closedPages = closedPages.slice(0, -1);
+    if (last.joins !== undefined && present.includes(last.joins)) {
+      const asked = { key: last.joins, url: last.url };
+      tabsAsked = [...tabsAsked, asked];
+      setTimeout(() => {
+        tabsAsked = tabsAsked.filter((each) => each !== asked);
+      }, WAKE_LIMIT_MS);
+    }
+    browser.open(last.url, last.profile === undefined ? {} : { profile: last.profile });
+  };
+
   // The active window closed: the keyboard goes to the window that takes its
   // place (successor), so it stays where it was and the view need not move;
   // else, as for a floating window, to the window of its workspace that held
@@ -720,12 +758,15 @@
       ...asleep.map(({ key }) => key),
       ...starting.map(({ key }) => key),
     ];
+    const shownPages = new Map((pages.current ?? []).map((page) => [keyOf(page), page] as const));
     untrack(() => {
       const closed = present.filter((key) => !now.includes(key));
       present = now;
       for (const key of closed) {
         fullscreen.delete(key);
+        remember(key);
       }
+      knownPages = shownPages;
       if (closed.length === 0) {
         return;
       }
@@ -1043,7 +1084,7 @@
   export const focusNthTab = (n: number) => focusIn(active === undefined ? undefined : nthTab(columns, active, n));
 
   // Windows a new tab was asked for, oldest first, until its blank page opens.
-  let tabsAsked: { key: string }[] = [];
+  let tabsAsked: { key: string; url: string }[] = [];
   const blankPage = (url: string) => url === "" || url === "about:blank";
 
   /** Open a blank page as a tab of `key`'s stack, right after it, in its profile. */
@@ -1052,9 +1093,9 @@
       return;
     }
     const profile = (pages.current ?? []).find((page) => keyOf(page) === key)?.profile;
-    const asked = { key };
+    const asked = { key, url: "about:blank" };
     tabsAsked = [...tabsAsked, asked];
-    browser.open("about:blank", profile === undefined ? {} : { profile });
+    browser.open(asked.url, profile === undefined ? {} : { profile });
     // One that never opens must not take a blank page opened later.
     setTimeout(() => {
       tabsAsked = tabsAsked.filter((each) => each !== asked);
@@ -1970,6 +2011,7 @@
           onfullscreen={(on) => setFullscreen(key, on)}
           onfavicon={(url) => favicons.set(key, url)}
           onnewtab={() => newTab(key)}
+          onreopen={reopenClosed}
           onfocus={() => {
             active = key;
             windows.focusShell();
