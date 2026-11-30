@@ -61,11 +61,8 @@
 
 <script lang="ts">
   import type { BrowserWindow as Page } from "@domicile-desktop/sdk/desktop/browser";
-  import { type PortalAnswer, PortalAnswerKind } from "@domicile-desktop/sdk/portal";
   import { PreviewedWindow } from "@domicile-desktop/sdk/previewed-window";
   import { WEBVIEW_GUEST_KEYDOWN_EVENT, WEBVIEW_GUEST_KEYUP_EVENT } from "@domicile-desktop/sdk/webview-element";
-  import { type Entry, Menu } from "@domicile-svelte/menu";
-  import { FileChooser } from "@domicile-svelte/portals";
   import { WindowRequestKind, WindowState } from "@domicile-desktop/sdk/window-state";
   import { areaOf, fromListening, useDomicile, watch } from "@domicile-svelte/svelte";
   import { type Snippet, tick, untrack } from "svelte";
@@ -116,12 +113,12 @@
     turned,
     zoomFor,
   } from "./overview";
-  import { chooserOf } from "./page-files";
   import { confinedTo, confineFor, followPointerLock } from "./pointer";
   import { type FloatRule, opensFloating } from "./floating";
   import { Floats } from "./floats.svelte";
   import { popupsOf } from "./popups";
   import { Settling } from "./settle.svelte";
+  import PageAsks from "./PageAsks.svelte";
   import Sleeper from "./Sleeper.svelte";
   import TabStrip from "./TabStrip.svelte";
   import Tile from "./Tile.svelte";
@@ -1718,42 +1715,7 @@
     }
   };
 
-  // A page's context menu. Drawn out of its tile, whose transform and clip
-  // would place it.
-  let menu = $state.raw<{ entries: Entry[]; x: number; y: number; onclose?: (() => void) | undefined }>();
-  const closeMenu = (which: typeof menu) => {
-    if (menu === which) {
-      menu = undefined;
-      refocus();
-    }
-    which?.onclose?.();
-  };
-  const openMenu = (entries: Entry[], x: number, y: number, onclose?: () => void) => {
-    const replaced = menu;
-    const next = { entries, x, y, onclose };
-    menu = next;
-    replaced?.onclose?.();
-    return () => closeMenu(next);
-  };
-
-  // What pages ask for files, one shown at a time, oldest first.
-  let choosing = $state.raw<readonly DomicileFileChooserEvent[]>([]);
-  const answerFiles = (request: DomicileFileChooserEvent) => (answer: PortalAnswer) => {
-    choosing = choosing.filter((each) => each !== request);
-    try {
-      if (answer.kind === PortalAnswerKind.FileChooser) {
-        request.choose(answer.chosen.paths);
-      } else {
-        request.cancel();
-      }
-    } catch (error) {
-      // Its page went meanwhile, or it takes no such paths.
-      console.error("[windows] files", error);
-    }
-    if (choosing.length === 0) {
-      refocus();
-    }
-  };
+  let asks = $state<ReturnType<typeof PageAsks>>();
 
   // The overview: the strip's box, drawn smaller by a transform. The windows
   // keep their layout, so no client draws anew, and stay live. A layer over
@@ -2250,8 +2212,8 @@
             windows.focusShell();
           }}
           onfocusrequest={() => focus(key)}
-          onmenu={openMenu}
-          onfiles={(request) => (choosing = [...choosing, request])}
+          onmenu={(entries, x, y, onclose) => asks?.openMenu(entries, x, y, onclose) ?? (() => {})}
+          onfiles={(request) => asks?.askFiles(request)}
           onunload={unloads
             ? () => {
                 active = key;
@@ -2386,28 +2348,7 @@
   {/if}
 </div>
 
-<!-- On the screen with the keyboard, as a size container: what is fixed in it is placed on that screen. -->
-<div
-  class="here"
-  data-screen={here}
-  style:left="{placeOf(here).box.x}px"
-  style:top="{placeOf(here).box.y}px"
-  style:width="{placeOf(here).box.width}px"
-  style:height="{placeOf(here).box.height}px"
->
-  {#if choosing[0] !== undefined}
-    {@const request = choosing[0]}
-    {#key request}
-      <FileChooser body={chooserOf(request)} answer={answerFiles(request)} />
-    {/key}
-  {/if}
-
-  {#if menu !== undefined}
-    {#key menu}
-      <Menu entries={menu.entries} x={menu.x} y={menu.y} label="Page" onclose={() => closeMenu(menu)} />
-    {/key}
-  {/if}
-</div>
+<PageAsks bind:this={asks} screen={here} box={placeOf(here).box} {refocus} />
 
 <style>
   .grabbing {
@@ -2421,23 +2362,14 @@
 
   /* The page, from its corner. Only what is drawn on it takes the pointer, so
      the bars and wallpaper of every screen show through. */
-  .view,
-  .here {
+  .view {
     position: absolute;
+    inset: 0;
+    overflow: hidden;
     pointer-events: none;
   }
 
-  .view {
-    inset: 0;
-    overflow: hidden;
-  }
-
-  .here {
-    container-type: size;
-  }
-
-  .layer,
-  .here > :global(*) {
+  .layer {
     pointer-events: auto;
   }
 
