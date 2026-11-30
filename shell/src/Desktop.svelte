@@ -83,20 +83,6 @@
     return () => document.removeEventListener("keydown", edit, { capture: true });
   });
 
-  // Escape leaves what the shell's page put fullscreen, such as a file
-  // browser's video. A browser does that in its own window code, which the
-  // shell's page has none of.
-  $effect(() => {
-    const leave = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && document.fullscreenElement !== null) {
-        event.preventDefault();
-        event.stopPropagation();
-        document.exitFullscreen().catch((error: unknown) => console.error("[shell] fullscreen", error));
-      }
-    };
-    document.addEventListener("keydown", leave, { capture: true });
-    return () => document.removeEventListener("keydown", leave, { capture: true });
-  });
   const pageBar = providePageBar();
   const search = provideSearch();
   const bookmarks = provideBookmarks(new Bookmarks(domicile.files, domicile.session));
