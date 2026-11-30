@@ -894,7 +894,8 @@
 
   /* A narrow window gives the names the room: first the preview goes, then the dates. */
   @container (width < 720px) {
-    .preview {
+    .preview,
+    .preview.media {
       display: none;
     }
   }
