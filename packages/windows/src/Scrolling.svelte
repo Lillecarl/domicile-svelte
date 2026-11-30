@@ -118,7 +118,8 @@
   } from "./overview";
   import { chooserOf } from "./page-files";
   import { confinedTo, confineFor, followPointerLock } from "./pointer";
-  import { type FloatRule, floatSize, opensFloating, resized } from "./floating";
+  import { type FloatRule, opensFloating } from "./floating";
+  import { Floats } from "./floats.svelte";
   import { popupsOf } from "./popups";
   import { Settling } from "./settle.svelte";
   import Sleeper from "./Sleeper.svelte";
@@ -248,23 +249,37 @@
   // Menus and tooltips have a parent, and are drawn over it.
   const apps = $derived(list.current.filter((window) => window.parent === undefined));
 
-  // `toggleFloating`'s choice for a window, over how it opened.
-  const floatChoice = new SvelteMap<string, boolean>();
   // Whether each client window opened floating, decided at its first frame:
   // a rule's title is the one it has then.
   const openedFloating = new SvelteMap<string, boolean>();
-  const isFloatKey = (key: string): boolean => {
-    const chosen = floatChoice.get(key);
-    if (chosen !== undefined) {
-      return chosen;
-    }
-    const page = (pages.current ?? []).find((each) => keyOf(each) === key);
-    if (page !== undefined) {
-      return floats(page);
-    }
-    const window = apps.find((each) => each.appId === key);
-    return openedFloating.get(key) ?? (window !== undefined && opensFloating(window, floatRules));
-  };
+  const afloat = new Floats({
+    opens: (key) => {
+      const page = (pages.current ?? []).find((each) => keyOf(each) === key);
+      if (page !== undefined) {
+        return floats(page);
+      }
+      const window = apps.find((each) => each.appId === key);
+      return openedFloating.get(key) ?? (window !== undefined && opensFloating(window, floatRules));
+    },
+    wanted: (key) => {
+      const page = (pages.current ?? []).find((each) => keyOf(each) === key);
+      const window = apps.find((each) => each.appId === key);
+      return page !== undefined
+        ? page
+        : window === undefined
+          ? undefined
+          : {
+              width: window.width ?? window.minWidth ?? undefined,
+              height: window.height ?? window.minHeight ?? undefined,
+            };
+    },
+    roomOf: (key) => roomOf(screenOfKey(key)),
+    placeOf: (key) => {
+      const id = workspaceOf(workspaces, key) ?? shown;
+      return { room: roomOf(screenOf(workspaces, id)), y: rows.get(id)?.y ?? 0 };
+    },
+  });
+  const isFloatKey = (key: string): boolean => afloat.isFloating(key);
   $effect(() => {
     for (const window of apps) {
       if (window.width !== null && !openedFloating.has(window.appId)) {
@@ -1562,62 +1577,6 @@
       );
   };
 
-  // How far a Meta drag moved each floating window from the middle of the view.
-  const floatMoves = new SvelteMap<string, { x: number; y: number }>();
-  // What of a floating window stays in the view, however far it is dragged.
-  const FLOAT_SHOWS = 48;
-
-  // A float's size once it was toggled or resized; else the one its window asks.
-  const floatSizes = new SvelteMap<string, Size>();
-  // The room of `key`'s screen.
-  const roomFor = (key: string): Size => {
-    const { width, height } = roomOf(screenOfKey(key));
-    return { width, height };
-  };
-  const floatSizeOf = (key: string): Size => {
-    const set = floatSizes.get(key);
-    if (set !== undefined) {
-      return set;
-    }
-    const page = (pages.current ?? []).find((each) => keyOf(each) === key);
-    const window = apps.find((each) => each.appId === key);
-    const wanted =
-      page !== undefined
-        ? page
-        : window === undefined
-          ? undefined
-          : {
-              width: window.width ?? window.minWidth ?? undefined,
-              height: window.height ?? window.minHeight ?? undefined,
-            };
-    return floatSize(wanted, roomFor(key));
-  };
-
-  // Where a floating window is `moved` from the middle, kept in the view.
-  // In page pixels, in its screen's room.
-  const floatPlace = (key: string, moved: { x: number; y: number }) => {
-    const { width: w, height: h } = floatSizeOf(key);
-    const id = workspaceOf(workspaces, key) ?? shown;
-    const room = roomOf(screenOf(workspaces, id));
-    const y = rows.get(id)?.y ?? 0;
-    const within = (offset: number, size: number, room: number) => {
-      const middle = (room - size) / 2;
-      return Math.min(Math.max(middle + offset, FLOAT_SHOWS - size), room - FLOAT_SHOWS) - middle;
-    };
-    const kept = { x: within(moved.x, w, room.width), y: within(moved.y, h, room.height) };
-    return {
-      box: {
-        x: room.x + (room.width - w) / 2 + kept.x,
-        y: room.y + y + (room.height - h) / 2 + kept.y,
-        width: w,
-        height: h,
-      },
-      kept,
-    };
-  };
-
-  const floatBox = (key: string) => floatPlace(key, floatMoves.get(key) ?? { x: 0, y: 0 }).box;
-
   const isFloating = (key: string) => !parked.includes(key) && isFloatKey(key);
 
   /** Float the active window at its tile's size, or tile it again. */
@@ -1626,27 +1585,18 @@
     if (key === undefined || parked.includes(key) || overview) {
       return;
     }
-    const floating = isFloatKey(key);
-    if (!floating) {
-      const box = boxes.get(key);
-      floatSizes.set(
-        key,
-        floatSize(box === undefined ? undefined : { width: box.width, height: box.height }, roomFor(key)),
-      );
-      floatMoves.delete(key);
-    }
-    floatChoice.set(key, !floating);
+    const box = boxes.get(key);
+    afloat.choose(key, !isFloatKey(key), box === undefined ? undefined : { width: box.width, height: box.height });
     void tick().then(() => focus(key));
   };
 
   // Closed windows' float state goes with them.
   $effect(() => {
     const open = new Set([...(pages.current ?? []).map(keyOf), ...apps.map((window) => window.appId)]);
-    for (const map of [floatChoice, openedFloating, floatSizes, floatMoves]) {
-      for (const key of [...map.keys()]) {
-        if (!open.has(key)) {
-          map.delete(key);
-        }
+    afloat.keepOnly(open);
+    for (const key of [...openedFloating.keys()]) {
+      if (!open.has(key)) {
+        openedFloating.delete(key);
       }
     }
   });
@@ -1663,7 +1613,7 @@
       if (page === undefined && !exists(key)) {
         return [];
       }
-      const fallback = isFloatKey(key) ? floatBox(key) : undefined;
+      const fallback = isFloatKey(key) ? afloat.box(key) : undefined;
       return [[key, parkedSizes[key] ?? fallback ?? { width: (viewWidth - gap) * width, height: viewHeight }]];
     });
     const own = workspaces.filter((each) => each.screen === here);
@@ -1699,7 +1649,7 @@
     }
     const corner = viewElement?.getBoundingClientRect();
     const floating = isFloating(key);
-    const box = floating ? floatBox(key) : boxes.get(key);
+    const box = floating ? afloat.box(key) : boxes.get(key);
     return corner === undefined || box === undefined
       ? undefined
       : { ...box, x: corner.x + box.x - (floating ? 0 : scroll), y: corner.y + box.y };
@@ -1915,13 +1865,7 @@
   const dragOver = (event: PointerEvent) => {
     if (sizing !== undefined) {
       const at = pointIn(event);
-      const size = resized(sizing.size, { x: at.x - sizing.from.x, y: at.y - sizing.from.y }, roomFor(sizing.key));
-      floatSizes.set(sizing.key, size);
-      // Its top left stays: the box is placed from the middle.
-      floatMoves.set(sizing.key, {
-        x: sizing.moved.x + (size.width - sizing.size.width) / 2,
-        y: sizing.moved.y + (size.height - sizing.size.height) / 2,
-      });
+      afloat.resize(sizing.key, sizing, { x: at.x - sizing.from.x, y: at.y - sizing.from.y });
       return;
     }
     const key = pressed?.key;
@@ -2048,7 +1992,7 @@
         event.preventDefault();
         event.stopPropagation();
         viewElement.setPointerCapture(event.pointerId);
-        sizing = { key, from: pointIn(event), size: floatSizeOf(key), moved: floatMoves.get(key) ?? { x: 0, y: 0 } };
+        sizing = { key, from: pointIn(event), size: afloat.sizeOf(key), moved: afloat.movedOf(key) };
         return;
       }
     }
@@ -2065,8 +2009,7 @@
     const { key } = pressed ?? {};
     pressed = undefined;
     if (drag !== undefined && isFloating(drag.key)) {
-      const was = floatMoves.get(drag.key) ?? { x: 0, y: 0 };
-      floatMoves.set(drag.key, floatPlace(drag.key, { x: was.x + drag.by.x, y: was.y + drag.by.y }).kept);
+      afloat.moveBy(drag.key, drag.by);
       active = drag.key;
       drag = undefined;
     } else if (drag !== undefined) {
@@ -2232,7 +2175,7 @@
       {@const box = isParked
         ? parkedBoxes.get(window.appId)
         : floating
-          ? floatBox(window.appId)
+          ? afloat.box(window.appId)
           : boxes.get(window.appId)}
       {@const popups = popupsOf(list.current, window.appId)}
       <Tile
@@ -2270,7 +2213,7 @@
       {@const key = keyOf(page)}
       {@const floating = isFloatKey(key)}
       {@const isParked = parked.includes(key)}
-      {@const box = isParked ? parkedBoxes.get(key) : floating ? floatBox(key) : boxes.get(key)}
+      {@const box = isParked ? parkedBoxes.get(key) : floating ? afloat.box(key) : boxes.get(key)}
       {@const drawn = isDrawn(page, floating)}
       <Tile
         {floating}
