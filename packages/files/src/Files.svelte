@@ -13,7 +13,7 @@
   import { SvelteSet } from "svelte/reactivity";
 
   import { clip } from "./clip.svelte";
-  import { MOST_BYTES, type MediaKind, mediaOf } from "./media";
+  import { homeUrl, type MediaKind, mediaOf, readable } from "./media";
   import {
     type Entry,
     freeName,
@@ -209,11 +209,13 @@
     };
   });
 
-  // What the browser draws itself, from the file's bytes: the shell's page
-  // cannot load file:// addresses. Read a moment after the cursor stops, so
-  // walking a folder of photos reads only the one it stops on.
+  // What the browser draws itself. The shell's page cannot load file://
+  // addresses; the engine streams the home as domicile://home/ instead, by
+  // ranges, so a video loads only what it shows. Elsewhere, only a small
+  // image or PDF is read into the page. A moment after the cursor stops, so
+  // walking a folder of photos loads only the one it stops on.
   const MEDIA_AFTER_MS = 150;
-  let media = $state.raw<{ kind: MediaKind; url: string } | { kind: "large"; most: number }>();
+  let media = $state.raw<{ kind: MediaKind; url: string } | { kind: "unserved" }>();
   $effect(() => {
     const entry = current;
     const kind = entry === undefined || entry.folder ? undefined : mediaOf(entry.name);
@@ -221,15 +223,19 @@
     if (entry === undefined || kind === undefined || folder === "") {
       return;
     }
-    const most = MOST_BYTES[kind.kind];
-    if ((entry.size ?? 0) > most) {
-      media = { kind: "large", most };
+    const path = joined(folder, entry.name);
+    const served = homeUrl(path, home);
+    if (served === undefined && !readable(kind.kind, entry.size)) {
+      media = { kind: "unserved" };
       return;
     }
-    const path = joined(folder, entry.name);
     let url: string | undefined;
     let live = true;
     const timer = setTimeout(() => {
+      if (served !== undefined) {
+        media = { kind: kind.kind, url: served };
+        return;
+      }
       files
         .read(path)
         .then((read) =>
@@ -605,18 +611,28 @@
           <img src={media.url} alt={current.name} />
         {:else if media.kind === "video"}
           <!-- svelte-ignore a11y_media_has_caption -->
-          <video src={media.url} controls muted></video>
+          <!-- Only enough to show a still a tenth in, as the first frame is often black; more when played. -->
+          <video
+            src={media.url}
+            controls
+            muted
+            preload="metadata"
+            onloadedmetadata={(event) => {
+              const video = event.currentTarget;
+              video.currentTime = Number.isFinite(video.duration) ? video.duration / 10 : 0;
+            }}
+          ></video>
         {:else if media.kind === "audio"}
           {#if preview?.kind === FilePreviewKind.Audio}
             {#if preview.tags.cover !== undefined}<img src={preview.tags.cover} alt="" />{/if}
             <p>{preview.tags.title ?? current.name}</p>
             <p class="dim">{[preview.tags.artist, preview.tags.album].filter(Boolean).join(" · ")}</p>
           {/if}
-          <audio src={media.url} controls></audio>
+          <audio src={media.url} controls preload="metadata"></audio>
         {:else if media.kind === "pdf"}
           <iframe src={media.url} title={current.name}></iframe>
-        {:else if media.kind === "large"}
-          <p class="dim">Over {sizeText(media.most)}: too large to preview</p>
+        {:else if media.kind === "unserved"}
+          <p class="dim">Previewed only in your home, outside hidden folders</p>
         {/if}
       </aside>
     {:else if preview !== undefined && current !== undefined}

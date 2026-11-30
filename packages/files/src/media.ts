@@ -38,14 +38,30 @@ const BY_EXTENSION: Readonly<Record<string, Media>> = {
 };
 
 /**
- * The most bytes read for a preview of each kind. The whole file is read into
- * memory, so a film is not previewed.
+ * The most bytes read into the page for a file the engine does not serve:
+ * the whole file is held in memory, so only a small image or PDF. A 225 MB
+ * video read this way hung the shell.
  */
-export const MOST_BYTES: Readonly<Record<MediaKind, number>> = {
-  image: 50_000_000,
-  pdf: 100_000_000,
-  audio: 100_000_000,
-  video: 300_000_000,
+export const MOST_READ_BYTES = 20_000_000;
+
+/** Whether a file the engine does not serve may still be read into the page for its preview. */
+export const readable = (kind: MediaKind, size: number | undefined): boolean =>
+  (kind === "image" || kind === "pdf") && size !== undefined && size <= MOST_READ_BYTES;
+
+/**
+ * The engine's address for `path`, which streams it as a browser loads a
+ * file, by ranges: `domicile://home/`, for the shell alone. `undefined`
+ * outside `home`, and for a path with a dot file or folder in it, which the
+ * engine refuses.
+ */
+export const homeUrl = (path: string, home: string): string | undefined => {
+  if (!path.startsWith(`${home}/`)) {
+    return undefined;
+  }
+  const parts = path.slice(home.length + 1).split("/");
+  return parts.some((part) => part.startsWith(".") || part === "")
+    ? undefined
+    : `domicile://home/${parts.map(encodeURIComponent).join("/")}`;
 };
 
 /** What `name` is, by its extension; `undefined` for anything not drawn. */
