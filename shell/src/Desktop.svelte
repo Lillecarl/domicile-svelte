@@ -20,6 +20,7 @@
   import Drives from "@domicile-svelte/bar-drives";
   import WindowTitle from "@domicile-svelte/bar-window-title";
   import Workspaces from "@domicile-svelte/bar-workspaces";
+  import { Files } from "@domicile-svelte/files";
   import { type Binding, Explorer } from "@domicile-svelte/keybinds";
   import { installedSource, Launcher, matching, type Source } from "@domicile-svelte/launcher";
   import { Lock } from "@domicile-svelte/lock";
@@ -85,11 +86,13 @@
   const search = provideSearch();
   const bookmarks = provideBookmarks(new Bookmarks(domicile.files, domicile.session));
   let tabWidth = $state(options.tabWidth.default);
+  let gio = $state(options.gio.default);
   $effect(() =>
     watchShellOptions(domicile, options, (values) => {
       search.engine = values.search;
       search.suggestions = values.suggest;
       tabWidth = values.tabWidth;
+      gio = values.gio;
     }),
   );
   let layout = $state<ReturnType<typeof Scrolling>>();
@@ -202,6 +205,7 @@
   const keys: Binding[] = [
     { chord: "Meta+Return", group: "Apps", label: "Terminal", run: launch(["kitty"]) },
     { chord: "Meta+b", group: "Apps", label: "New browser window", run: () => domicile.browser.open("about:blank") },
+    { chord: "Meta+e", group: "Apps", label: "Files", run: () => layout?.openOwn("files", "", "Files") },
     {
       chord: "Meta+Shift+b",
       group: "Apps",
@@ -780,8 +784,19 @@
     {settle}
     {letGoAfter}
     {tabWidth}
-    iconOf={(app) => (app === "browser" ? apps.icon("web-browser") : apps.appIcon(app))}
-  />
+    iconOf={(app) =>
+      app === "browser"
+        ? apps.icon("web-browser")
+        : app === "files"
+          ? apps.icon("system-file-manager")
+          : apps.appIcon(app)}
+  >
+    {#snippet drawOwn(window, hooks)}
+      {#if window.kind === "files"}
+        <Files start={window.start} {gio} {...hooks} />
+      {/if}
+    {/snippet}
+  </Scrolling>
   <PictureInPicture onclose={() => layout?.refocus()} />
   {#if isLauncherOpen}
     <!-- Opened again, it starts from an empty query. -->

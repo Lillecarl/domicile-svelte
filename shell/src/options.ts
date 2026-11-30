@@ -10,6 +10,10 @@ export const options = defineOptions({
     "Search suggestions as words are typed, with %s where they go, such as https://kagi.com/api/autosuggest?q=%s; empty for none",
     "",
   ),
+  gio: option.text(
+    "The gio program the file browser trashes, renames, copies and moves with: a path, or a name on PATH",
+    "gio",
+  ),
   tabWidth: option.number("Narrowest a stack's tab gets, in pixels, before the strip takes another row", 120, {
     min: 40,
     max: 2000,
