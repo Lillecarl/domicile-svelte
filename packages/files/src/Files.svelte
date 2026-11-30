@@ -13,6 +13,7 @@
   import { SvelteSet } from "svelte/reactivity";
 
   import { clip } from "./clip.svelte";
+  import { MOST_BYTES, type MediaKind, mediaOf } from "./media";
   import {
     type Entry,
     freeName,
@@ -205,6 +206,51 @@
       .catch(() => undefined);
     return () => {
       live = false;
+    };
+  });
+
+  // What the browser draws itself, from the file's bytes: the shell's page
+  // cannot load file:// addresses. Read a moment after the cursor stops, so
+  // walking a folder of photos reads only the one it stops on.
+  const MEDIA_AFTER_MS = 150;
+  let media = $state.raw<{ kind: MediaKind; url: string } | { kind: "large"; most: number }>();
+  $effect(() => {
+    const entry = current;
+    const kind = entry === undefined || entry.folder ? undefined : mediaOf(entry.name);
+    media = undefined;
+    if (entry === undefined || kind === undefined || folder === "") {
+      return;
+    }
+    const most = MOST_BYTES[kind.kind];
+    if ((entry.size ?? 0) > most) {
+      media = { kind: "large", most };
+      return;
+    }
+    const path = joined(folder, entry.name);
+    let url: string | undefined;
+    let live = true;
+    const timer = setTimeout(() => {
+      files
+        .read(path)
+        .then((read) =>
+          read.match({
+            Ok: (bytes) => {
+              if (live) {
+                url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: kind.mime }));
+                media = { kind: kind.kind, url };
+              }
+            },
+            Err: () => undefined,
+          }),
+        )
+        .catch(() => undefined);
+    }, MEDIA_AFTER_MS);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      if (url !== undefined) {
+        URL.revokeObjectURL(url);
+      }
     };
   });
 
@@ -553,7 +599,27 @@
         <li class="empty">{filter === "" ? "Empty folder" : "Nothing matches"}</li>
       {/each}
     </ul>
-    {#if preview !== undefined && current !== undefined}
+    {#if current !== undefined && media !== undefined}
+      <aside class="preview media" aria-label="Preview of {current.name}">
+        {#if media.kind === "image"}
+          <img src={media.url} alt={current.name} />
+        {:else if media.kind === "video"}
+          <!-- svelte-ignore a11y_media_has_caption -->
+          <video src={media.url} controls muted></video>
+        {:else if media.kind === "audio"}
+          {#if preview?.kind === FilePreviewKind.Audio}
+            {#if preview.tags.cover !== undefined}<img src={preview.tags.cover} alt="" />{/if}
+            <p>{preview.tags.title ?? current.name}</p>
+            <p class="dim">{[preview.tags.artist, preview.tags.album].filter(Boolean).join(" · ")}</p>
+          {/if}
+          <audio src={media.url} controls></audio>
+        {:else if media.kind === "pdf"}
+          <iframe src={media.url} title={current.name}></iframe>
+        {:else if media.kind === "large"}
+          <p class="dim">Over {sizeText(media.most)}: too large to preview</p>
+        {/if}
+      </aside>
+    {:else if preview !== undefined && current !== undefined}
       <aside class="preview" aria-label="Preview of {current.name}">
         {#if preview.kind === FilePreviewKind.Text}
           <pre>{preview.text}</pre>
@@ -753,8 +819,9 @@
     color: #a6adc8;
   }
 
+  /* Fixed, so a PDF viewer's own width does not widen it. */
   .preview {
-    flex: 0 1 40%;
+    flex: 0 0 40%;
     min-width: 0;
     padding: 8px;
     overflow: auto;
@@ -772,6 +839,32 @@
 
   .preview img {
     max-width: 100%;
+    border-radius: 6px;
+  }
+
+  .preview.media {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .preview.media img,
+  .preview.media video {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+
+  .preview.media audio {
+    width: 100%;
+  }
+
+  .preview.media iframe {
+    flex: 1;
+    align-self: stretch;
+    border: 0;
     border-radius: 6px;
   }
 
