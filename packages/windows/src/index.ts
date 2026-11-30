@@ -22,6 +22,7 @@ export {
   sync,
   toggleFull,
 } from "./columns";
+export { type FloatRule, parseRules } from "./floating";
 export { focusNewWindows } from "./focus";
 export { PageBar, providePageBar } from "./page-bar.svelte";
 export { type Listed, type OwnWindow, type OwnWindowHooks, default as Scrolling } from "./Scrolling.svelte";

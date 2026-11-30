@@ -324,8 +324,10 @@ ours = "packages/windows/src/overview.ts"
 [[feature]]
 package = "window-management"
 feature = "Floating windows and rules"
-status = "todo"
+status = "partial"
 issue = 33
+ours = "packages/windows/src/floating.ts"
+notes = "Dialogs and `floating` option rules open floating; Meta+Shift+Tab toggles; Meta+drag moves, Meta+right-drag resizes. Not ported: floating tab groups, edge resize without a modifier, moving a float to another screen, raise animation."
 
 [[feature]]
 package = "window-management"

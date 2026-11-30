@@ -14,6 +14,10 @@ export const options = defineOptions({
     "The gio program the file browser trashes, renames, copies and moves with: a path, or a name on PATH",
     "gio",
   ),
+  floating: option.list(
+    "Client windows that open floating, besides dialogs: an app id pattern, or `APP | TITLE`, each a regular expression",
+    [],
+  ),
   tabWidth: option.number("Narrowest a stack's tab gets, in pixels, before the strip takes another row", 120, {
     min: 40,
     max: 2000,

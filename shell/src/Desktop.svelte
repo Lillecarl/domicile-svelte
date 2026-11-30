@@ -30,7 +30,9 @@
   import {
     addressOf,
     Bookmarks,
+    type FloatRule,
     focusNewWindows,
+    parseRules,
     provideBookmarks,
     providePageBar,
     provideSearch,
@@ -88,12 +90,18 @@
   const bookmarks = provideBookmarks(new Bookmarks(domicile.files, domicile.session));
   let tabWidth = $state(options.tabWidth.default);
   let gio = $state(options.gio.default);
+  let floatRules = $state<FloatRule[]>([]);
   $effect(() =>
     watchShellOptions(domicile, options, (values) => {
       search.engine = values.search;
       search.suggestions = values.suggest;
       tabWidth = values.tabWidth;
       gio = values.gio;
+      const { rules, bad } = parseRules(values.floating);
+      floatRules = rules;
+      for (const line of bad) {
+        console.error("[windows] a floating rule that does not compile:", line);
+      }
     }),
   );
   let layout = $state<ReturnType<typeof Scrolling>>();
@@ -239,6 +247,7 @@
     { chord: "Meta+r", group: "Windows", label: "Cycle the column's width", run: () => layout?.cycleWidth() },
     { chord: "Meta+f", group: "Windows", label: "Maximize", run: () => layout?.maximize() },
     { chord: "Meta+Shift+F", group: "Windows", label: "Fullscreen", run: () => layout?.toggleFullscreen() },
+    { chord: "Meta+Shift+Tab", group: "Windows", label: "Float or tile", run: () => layout?.toggleFloating() },
     { chord: "Meta+c", group: "Windows", label: "Center the column", run: () => layout?.center() },
     {
       chord: "Meta+comma",
@@ -552,6 +561,11 @@
           ? ran(() => layout?.move(direction))
           : Err("focus takes left, right, up or down"),
     },
+    floating: {
+      usage: "floating",
+      description: "Float the active window over the strip, or tile it again.",
+      run: () => ran(() => layout?.toggleFloating()),
+    },
     maximize: {
       usage: "maximize",
       description: "Maximize the active column, or give it back its width.",
@@ -796,6 +810,7 @@
     {settle}
     {letGoAfter}
     {tabWidth}
+    {floatRules}
     iconOf={(app) =>
       app === "browser"
         ? apps.icon("web-browser")

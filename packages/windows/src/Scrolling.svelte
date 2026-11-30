@@ -2,7 +2,10 @@
   Windows in columns on a strip that scrolls to keep the focused column in
   view, as niri lays them out. Native windows and browser windows tile
   alike; a browser window that asked for a size (an extension's popup window,
-  a page's sized window.open) floats over the strip at that size.
+  a page's sized window.open) floats over the strip at that size, as does a
+  dialog and a client window a `floatRules` rule matches. `toggleFloating`
+  floats or tiles the active window; Meta+drag moves a float and
+  Meta+right-drag resizes it.
 
   A parked window keeps running off the strip, as a background tab does, until
   `show` brings it back beside the active window.
@@ -107,6 +110,7 @@
   } from "./overview";
   import { chooserOf } from "./page-files";
   import { confinedTo, confineFor, followPointerLock } from "./pointer";
+  import { type FloatRule, floatSize, opensFloating, resized } from "./floating";
   import { popupsOf } from "./popups";
   import Sleeper from "./Sleeper.svelte";
   import { argvOf, claimed, type Starting } from "./native";
@@ -142,7 +146,10 @@
     iconOf = () => undefined,
     tabWidth = 120,
     drawOwn,
+    floatRules = [],
   }: {
+    /** Client windows that open floating, besides dialogs. */
+    floatRules?: readonly FloatRule[];
     /** Draws a window the shell opened with `openOwn`, by its kind. */
     drawOwn?: Snippet<[OwnWindow, OwnWindowHooks]>;
     /** The narrowest a stack's tab gets, in pixels; past it, the strip takes another row. */
@@ -225,7 +232,32 @@
 
   // Menus and tooltips have a parent, and are drawn over it.
   const apps = $derived(list.current.filter((window) => window.parent === undefined));
-  const tiledPages = $derived((pages.current ?? []).filter((page) => !floats(page)));
+
+  // `toggleFloating`'s choice for a window, over how it opened.
+  const floatChoice = new SvelteMap<string, boolean>();
+  // Whether each client window opened floating, decided at its first frame:
+  // a rule's title is the one it has then.
+  const openedFloating = new SvelteMap<string, boolean>();
+  const isFloatKey = (key: string): boolean => {
+    const chosen = floatChoice.get(key);
+    if (chosen !== undefined) {
+      return chosen;
+    }
+    const page = (pages.current ?? []).find((each) => keyOf(each) === key);
+    if (page !== undefined) {
+      return floats(page);
+    }
+    const window = apps.find((each) => each.appId === key);
+    return openedFloating.get(key) ?? (window !== undefined && opensFloating(window, floatRules));
+  };
+  $effect(() => {
+    for (const window of apps) {
+      if (window.width !== null && !openedFloating.has(window.appId)) {
+        openedFloating.set(window.appId, opensFloating(window, floatRules));
+      }
+    }
+  });
+  const tiledPages = $derived((pages.current ?? []).filter((page) => !isFloatKey(keyOf(page))));
 
   let workspaces = $state.raw<Workspaces>([emptyWorkspace(1)]);
   // The workspaces as the last sync found them, with the windows it dropped:
@@ -585,13 +617,15 @@
     const out = (key: string) => !parked.includes(key);
     const open = {
       tiled: [
-        ...apps.map((window) => window.appId),
+        ...apps.map((window) => window.appId).filter((key) => !isFloatKey(key)),
         ...tiledPages.map(keyOf),
         ...asleep.map(({ key }) => key),
         ...starting.map(({ key }) => key),
         ...own.map(({ key }) => key),
       ].filter(out),
-      floating: (pages.current ?? []).filter(floats).map(keyOf).filter(out),
+      floating: [...(pages.current ?? []).map(keyOf), ...apps.map((window) => window.appId)]
+        .filter(isFloatKey)
+        .filter(out),
     };
     const at = active;
     const openers = new Map<string, string>(
@@ -717,7 +751,7 @@
     for (const page of pages.current ?? []) {
       const key = keyOf(page);
       open.add(key);
-      if (inView(key) || (floats(page) && floatInView(key))) {
+      if (inView(key) || (isFloatKey(key) && floatInView(key))) {
         clearTimeout(leaving.get(key));
         leaving.delete(key);
         // After the focus that brought it into view, which looks here.
@@ -910,7 +944,7 @@
     // A page that closed before its frame mounted, as a popup can, has none.
     const frame = frames[key];
     if (frame !== undefined && frame !== null) {
-      const drawn = isDrawn(page, floats(page));
+      const drawn = isDrawn(page, isFloatKey(key));
       active = key;
       windows.focusShell();
       if (!drawn) {
@@ -1442,11 +1476,32 @@
   // What of a floating window stays in the view, however far it is dragged.
   const FLOAT_SHOWS = 48;
 
+  // A float's size once it was toggled or resized; else the one its window asks.
+  const floatSizes = new SvelteMap<string, Size>();
+  const room = $derived({ width: viewWidth, height: viewHeight });
+  const floatSizeOf = (key: string): Size => {
+    const set = floatSizes.get(key);
+    if (set !== undefined) {
+      return set;
+    }
+    const page = (pages.current ?? []).find((each) => keyOf(each) === key);
+    const window = apps.find((each) => each.appId === key);
+    const wanted =
+      page !== undefined
+        ? page
+        : window === undefined
+          ? undefined
+          : {
+              width: window.width ?? window.minWidth ?? undefined,
+              height: window.height ?? window.minHeight ?? undefined,
+            };
+    return floatSize(wanted, room);
+  };
+
   // Where a floating window is `moved` from the middle, kept in the view.
-  const floatPlace = (page: Page, moved: { x: number; y: number }) => {
-    const w = Math.min(page.width || 480, viewWidth);
-    const h = Math.min(page.height || 640, viewHeight);
-    const y = rows.get(workspaceOf(workspaces, keyOf(page)) ?? shown)?.y ?? 0;
+  const floatPlace = (key: string, moved: { x: number; y: number }) => {
+    const { width: w, height: h } = floatSizeOf(key);
+    const y = rows.get(workspaceOf(workspaces, key) ?? shown)?.y ?? 0;
     const within = (offset: number, size: number, room: number) => {
       const middle = (room - size) / 2;
       return Math.min(Math.max(middle + offset, FLOAT_SHOWS - size), room - FLOAT_SHOWS) - middle;
@@ -1458,10 +1513,37 @@
     };
   };
 
-  const floatBox = (page: Page) => floatPlace(page, floatMoves.get(keyOf(page)) ?? { x: 0, y: 0 }).box;
+  const floatBox = (key: string) => floatPlace(key, floatMoves.get(key) ?? { x: 0, y: 0 }).box;
 
-  const isFloating = (key: string) =>
-    !parked.includes(key) && (pages.current ?? []).some((page) => keyOf(page) === key && floats(page));
+  const isFloating = (key: string) => !parked.includes(key) && isFloatKey(key);
+
+  /** Float the active window at its tile's size, or tile it again. */
+  export const toggleFloating = () => {
+    const key = active;
+    if (key === undefined || parked.includes(key) || overview) {
+      return;
+    }
+    const floating = isFloatKey(key);
+    if (!floating) {
+      const box = boxes.get(key);
+      floatSizes.set(key, floatSize(box === undefined ? undefined : { width: box.width, height: box.height }, room));
+      floatMoves.delete(key);
+    }
+    floatChoice.set(key, !floating);
+    void tick().then(() => focus(key));
+  };
+
+  // Closed windows' float state goes with them.
+  $effect(() => {
+    const open = new Set([...(pages.current ?? []).map(keyOf), ...apps.map((window) => window.appId)]);
+    for (const map of [floatChoice, openedFloating, floatSizes, floatMoves]) {
+      for (const key of [...map.keys()]) {
+        if (!open.has(key)) {
+          map.delete(key);
+        }
+      }
+    }
+  });
 
   let strip = $state<HTMLElement>();
   // Where the last workspace ends.
@@ -1475,7 +1557,7 @@
       if (page === undefined && !exists(key)) {
         return [];
       }
-      const fallback = page !== undefined && floats(page) ? floatBox(page) : undefined;
+      const fallback = isFloatKey(key) ? floatBox(key) : undefined;
       return [[key, parkedSizes[key] ?? fallback ?? { width: (viewWidth - gap) * width, height: viewHeight }]];
     });
     return parkedRow(new Map(parkedAt), { strip: widest(workspaces, sizes), height: bottom, gap });
@@ -1547,9 +1629,8 @@
       return { x: 0, y: 0, width: innerWidth, height: innerHeight };
     }
     const corner = viewElement?.getBoundingClientRect();
-    const page = (pages.current ?? []).find((each) => keyOf(each) === key);
-    const floating = page !== undefined && floats(page) && !parked.includes(key);
-    const box = floating ? floatBox(page) : boxes.get(key);
+    const floating = isFloating(key);
+    const box = floating ? floatBox(key) : boxes.get(key);
     return corner === undefined || box === undefined
       ? undefined
       : { ...box, x: corner.x + box.x - (floating ? 0 : scroll), y: corner.y + box.y };
@@ -1718,6 +1799,8 @@
   // Into a workspace, by its id, when it is empty.
   let dropping = $state<Drop | "park" | number>();
   let pressed: { key: string | undefined; from: { x: number; y: number } } | undefined;
+  // A Meta+right-drag resizing a float from its bottom right corner.
+  let sizing: { key: string; from: { x: number; y: number }; size: Size; moved: { x: number; y: number } } | undefined;
   const DRAG_AFTER = 8;
 
   // Where a point on screen is in the boxes' coordinates.
@@ -1751,6 +1834,17 @@
   };
 
   const dragOver = (event: PointerEvent) => {
+    if (sizing !== undefined) {
+      const at = pointIn(event);
+      const size = resized(sizing.size, { x: at.x - sizing.from.x, y: at.y - sizing.from.y }, room);
+      floatSizes.set(sizing.key, size);
+      // Its top left stays: the box is placed from the middle.
+      floatMoves.set(sizing.key, {
+        x: sizing.moved.x + (size.width - sizing.size.width) / 2,
+        y: sizing.moved.y + (size.height - sizing.size.height) / 2,
+      });
+      return;
+    }
     const key = pressed?.key;
     if (pressed === undefined || key === undefined) {
       return;
@@ -1862,6 +1956,16 @@
   });
 
   const metaPress = (event: PointerEvent) => {
+    if (!overview && event.button === 2 && event.metaKey && viewElement !== undefined) {
+      const key = keyAt(event);
+      if (key !== undefined && isFloating(key)) {
+        event.preventDefault();
+        event.stopPropagation();
+        viewElement.setPointerCapture(event.pointerId);
+        sizing = { key, from: pointIn(event), size: floatSizeOf(key), moved: floatMoves.get(key) ?? { x: 0, y: 0 } };
+        return;
+      }
+    }
     const key = overview || event.button !== 0 || !event.metaKey ? undefined : keyAt(event);
     if (key !== undefined && viewElement !== undefined) {
       event.preventDefault();
@@ -1874,10 +1978,9 @@
   const metaRelease = () => {
     const { key } = pressed ?? {};
     pressed = undefined;
-    const floating = drag === undefined ? undefined : (pages.current ?? []).find((page) => keyOf(page) === drag?.key);
-    if (drag !== undefined && floating !== undefined && isFloating(drag.key)) {
+    if (drag !== undefined && isFloating(drag.key)) {
       const was = floatMoves.get(drag.key) ?? { x: 0, y: 0 };
-      floatMoves.set(drag.key, floatPlace(floating, { x: was.x + drag.by.x, y: was.y + drag.by.y }).kept);
+      floatMoves.set(drag.key, floatPlace(drag.key, { x: was.x + drag.by.x, y: was.y + drag.by.y }).kept);
       active = drag.key;
       drag = undefined;
     } else if (drag !== undefined) {
@@ -1997,8 +2100,16 @@
   bind:clientHeight={viewHeight}
   onpointerdowncapture={metaPress}
   onpointermove={(event) => !overview && dragOver(event)}
-  onpointerup={() => !overview && pressed !== undefined && metaRelease()}
+  onpointerup={() => {
+    if (sizing !== undefined) {
+      sizing = undefined;
+    } else if (!overview && pressed !== undefined) {
+      metaRelease();
+    }
+  }}
+  oncontextmenu={(event) => metaHeld && event.preventDefault()}
   onpointercancel={() => {
+    sizing = undefined;
     if (!overview) {
       pressed = undefined;
       drag = undefined;
@@ -2017,17 +2128,24 @@
     style:--zoom={overview ? zoom : 1}
   >
     {#each apps as window (window.appId)}
-      {@const box = boxes.get(window.appId) ?? parkedBoxes.get(window.appId)}
+      {@const isParked = parked.includes(window.appId)}
+      {@const floating = isFloatKey(window.appId)}
+      {@const box = isParked
+        ? parkedBoxes.get(window.appId)
+        : floating
+          ? floatBox(window.appId)
+          : boxes.get(window.appId)}
       {@const popups = popupsOf(list.current, window.appId)}
       <div
         class="tile native"
+        class:floating
         class:hidden={box === undefined || behind.has(window.appId)}
         class:covering={window.appId === covering}
         class:menu={popups.some((popup) => popup.window.grab)}
         class:active={window.appId === active}
         class:dragged={window.appId === drag?.key}
         bind:this={tiles[window.appId]}
-        style:translate={translateOf(window.appId, box)}
+        style:translate={translateOf(window.appId, box, floating && !isParked)}
         style:width="{box?.width ?? 0}px"
         style:height="{box?.height ?? 0}px"
       >
@@ -2050,9 +2168,9 @@
     {/each}
     {#each pages.current ?? [] as page (page.id)}
       {@const key = keyOf(page)}
-      {@const floating = floats(page)}
+      {@const floating = isFloatKey(key)}
       {@const isParked = parked.includes(key)}
-      {@const box = isParked ? parkedBoxes.get(key) : floating ? floatBox(page) : boxes.get(key)}
+      {@const box = isParked ? parkedBoxes.get(key) : floating ? floatBox(key) : boxes.get(key)}
       {@const drawn = isDrawn(page, floating)}
       <div
         class="tile"
