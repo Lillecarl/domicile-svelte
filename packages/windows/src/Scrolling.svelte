@@ -33,6 +33,7 @@
   import type { BrowserWindow as Page } from "@domicile-desktop/sdk/desktop/browser";
   import { type PortalAnswer, PortalAnswerKind } from "@domicile-desktop/sdk/portal";
   import { PreviewedWindow } from "@domicile-desktop/sdk/previewed-window";
+  import { WEBVIEW_GUEST_KEYDOWN_EVENT, WEBVIEW_GUEST_KEYUP_EVENT } from "@domicile-desktop/sdk/webview-element";
   import { type Entry, Menu } from "@domicile-svelte/menu";
   import { FileChooser } from "@domicile-svelte/portals";
   import { WindowRequestKind, WindowState } from "@domicile-desktop/sdk/window-state";
@@ -1389,7 +1390,12 @@
   let pressed: { key: string | undefined; from: { x: number; y: number } } | undefined;
   const DRAG_AFTER = 8;
 
+  // Where a point on screen is in the boxes' coordinates.
   const pointIn = ({ clientX, clientY }: MouseEvent) => {
+    if (!overview) {
+      const corner = viewElement?.getBoundingClientRect();
+      return { x: clientX - (corner?.left ?? 0) + scroll, y: clientY - (corner?.top ?? 0) };
+    }
     const corner = layer?.getBoundingClientRect();
     return {
       x: (clientX - (corner?.left ?? 0) - viewWidth / 2) / zoom + pan,
@@ -1487,6 +1493,53 @@
     }
   };
 
+  // Meta and the left button drag a window outside the overview too, and drop
+  // it as the overview does. While Meta is held, no window takes the pointer
+  // (`grabbing` in the style), so the press reaches the shell over a browser
+  // window too, whose page would otherwise get it. The page sees every key,
+  // whichever window has the keyboard; a browser page's come as guest events.
+  // A move without Meta sets it right after a release the page did not see.
+  let metaHeld = $state(false);
+  $effect(() => {
+    const follow = (event: Event) => {
+      if (event instanceof KeyboardEvent || event instanceof PointerEvent) {
+        metaHeld = event.metaKey;
+      }
+    };
+    const letGo = () => (metaHeld = false);
+    const kinds = ["keydown", "keyup", WEBVIEW_GUEST_KEYDOWN_EVENT, WEBVIEW_GUEST_KEYUP_EVENT, "pointermove"];
+    for (const kind of kinds) {
+      document.addEventListener(kind, follow, true);
+    }
+    window.addEventListener("blur", letGo);
+    return () => {
+      for (const kind of kinds) {
+        document.removeEventListener(kind, follow, true);
+      }
+      window.removeEventListener("blur", letGo);
+    };
+  });
+
+  const metaPress = (event: PointerEvent) => {
+    const key = overview || event.button !== 0 || !event.metaKey ? undefined : keyAt(event);
+    if (key !== undefined && viewElement !== undefined) {
+      event.preventDefault();
+      event.stopPropagation();
+      viewElement.setPointerCapture(event.pointerId);
+      pressed = { key, from: pointIn(event) };
+    }
+  };
+
+  const metaRelease = () => {
+    const { key } = pressed ?? {};
+    pressed = undefined;
+    if (drag !== undefined) {
+      void drop(drag.key, dropping);
+    } else if (key !== undefined) {
+      focus(key);
+    }
+  };
+
   const wheel = (event: WheelEvent) => {
     event.preventDefault();
     // Up and down only where it reaches further than the view.
@@ -1556,11 +1609,28 @@
   {/if}
 {/snippet}
 
-<div class="view" bind:this={viewElement} bind:clientWidth={viewWidth} bind:clientHeight={viewHeight}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+  class="view"
+  bind:this={viewElement}
+  bind:clientWidth={viewWidth}
+  bind:clientHeight={viewHeight}
+  onpointerdowncapture={metaPress}
+  onpointermove={(event) => !overview && dragOver(event)}
+  onpointerup={() => !overview && pressed !== undefined && metaRelease()}
+  onpointercancel={() => {
+    if (!overview) {
+      pressed = undefined;
+      drag = undefined;
+      dropping = undefined;
+    }
+  }}
+>
   <!-- Two append-only lists, so no element ever moves in the document: a
        moved <webview> reconnects, and its page shows in one view at a time. -->
   <div
     class="strip"
+    class:grabbing={metaHeld && !overview}
     bind:this={strip}
     style:transform={camera}
     style:transition={reducedMotion.current ? "none" : `transform ${settle}ms ${SETTLE_CURVE}`}
@@ -1685,7 +1755,7 @@
         ></div>
       {/each}
     {/if}
-    {#if overview && mark !== undefined}
+    {#if (overview || drag !== undefined) && mark !== undefined}
       <div
         class="mark"
         style:translate="{mark.x - scroll}px {mark.y}px"
@@ -1730,6 +1800,15 @@
 {/if}
 
 <style>
+  .grabbing {
+    cursor: grab;
+  }
+
+  .grabbing :global(app),
+  .grabbing :global(webview) {
+    pointer-events: none;
+  }
+
   .view {
     position: relative;
     flex: 1;
