@@ -311,8 +311,8 @@
   .chooser {
     display: flex;
     flex-direction: column;
-    width: min(760px, calc(100vw - 32px));
-    height: min(560px, calc(100vh - 64px));
+    width: min(760px, calc(100cqw - 32px));
+    height: min(560px, calc(100cqh - 64px));
     border: 2px solid #74c7ec;
     border-radius: 10px;
     background: #1e1e2e;

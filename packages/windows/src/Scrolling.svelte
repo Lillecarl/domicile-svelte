@@ -59,7 +59,7 @@
   import { type Entry, Menu } from "@domicile-svelte/menu";
   import { FileChooser } from "@domicile-svelte/portals";
   import { WindowRequestKind, WindowState } from "@domicile-desktop/sdk/window-state";
-  import { fromListening, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { areaOf, fromListening, useDomicile, watch } from "@domicile-svelte/svelte";
   import { type Snippet, tick, untrack } from "svelte";
   import { MediaQuery, SvelteMap, SvelteSet } from "svelte/reactivity";
 
@@ -1626,7 +1626,8 @@
   let viewElement = $state<HTMLElement>();
   const boxOf = (key: string): Box | undefined => {
     if (key === covering) {
-      return { x: 0, y: 0, width: innerWidth, height: innerHeight };
+      const { left, top, width, height } = areaOf(viewElement);
+      return { x: left, y: top, width, height };
     }
     const corner = viewElement?.getBoundingClientRect();
     const floating = isFloating(key);
@@ -2582,8 +2583,8 @@
     position: fixed;
     inset: 0;
     z-index: 5;
-    width: 100vw !important;
-    height: 100vh !important;
+    width: 100cqw !important;
+    height: 100cqh !important;
     translate: none !important;
     border-radius: 0;
   }

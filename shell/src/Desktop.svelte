@@ -39,6 +39,7 @@
     provideSearch,
     Scrolling,
   } from "@domicile-svelte/windows";
+  import { innerHeight, innerWidth } from "svelte/reactivity/window";
 
   // Inlined, so the bundle needs no asset served beside it. Traced with
   // potrace, a layer per color, from swaylock's picture in croshome
@@ -46,6 +47,7 @@
   import lockscreen from "./assets/lockscreen.svg?inline";
   import { lineEdit } from "./line-keys";
   import { options } from "./options";
+  import { listSetting, parseScreens, type Screen, type ScreenRule, screensOf } from "./screens";
   import { type Swipe, swipes } from "./swipes";
 
   const domicile = useDomicile();
@@ -93,6 +95,7 @@
   let gio = $state(options.gio.default);
   let nightLightOptions = $state(readOptions(options, undefined).values.nightLight);
   let floatRules = $state<FloatRule[]>([]);
+  let screenRules = $state.raw<ScreenRule[]>([]);
   $effect(() =>
     watchShellOptions(domicile, options, (values) => {
       search.engine = values.search;
@@ -105,9 +108,43 @@
       for (const line of bad) {
         console.error("[windows] a floating rule that does not compile:", line);
       }
+      const screenLines = parseScreens(values.screens);
+      screenRules = screenLines.rules;
+      for (const line of screenLines.bad) {
+        console.error("[shell] a screens line that is not NAME key=value...:", line);
+      }
     }),
   );
   let layout = $state<ReturnType<typeof Scrolling>>();
+
+  const displays = watch(domicile.displays, "change", () => domicile.displays.list);
+  const screens = $derived(
+    screensOf(displays.current, screenRules, { width: innerWidth.current ?? 0, height: innerHeight.current ?? 0 }),
+  );
+  const main = $derived(screens.find(({ role }) => role === "main"));
+  const locked = watch(domicile.session, "lockchange", () => domicile.session.locked);
+  // In the order the bar shows them.
+  const LEFT = ["idle", "workspaces", "keymap"];
+  const RIGHT = [
+    "agents",
+    "capturing",
+    "monitor",
+    "volume",
+    "drives",
+    "network",
+    "bluetooth",
+    "night-light",
+    "downloads",
+    "extensions",
+    "tray",
+    "cast",
+    "notifications",
+    "clock",
+  ];
+  const OFF_BAR = ["workspaces", "title", "clock"];
+  const barOf = (screen: Screen): ReadonlySet<string> =>
+    new Set(listSetting(screen, "bar", screen.role === "main" ? [...LEFT, "title", ...RIGHT] : OFF_BAR));
+  const mainBar = $derived(main === undefined ? new Set<string>() : barOf(main));
   const launch = (argv: string[]) => () => domicile.processes.launch(argv);
 
   const apps = installedSource(domicile);
@@ -775,75 +812,177 @@
   });
 </script>
 
-<!-- Not hidden under the lock screen, only covered: a hidden <app> reports no
-     area, the compositor hides its window, and the keyboard handed back on
-     unlock reaches a window not yet shown again. -->
-<div class="desktop" style:background-image={background.url === undefined ? undefined : `url("${background.url}")`}>
-  <Bar>
-    {#snippet left()}
-      <Idle onclicked={() => layout?.refocus()} />
-      <Workspaces workspaces={layout?.listWorkspaces() ?? []} onpick={(number) => layout?.focusWorkspace(number)} />
-      <Keymap bind:this={keymap} onclicked={() => layout?.refocus()} />
-    {/snippet}
-    {#snippet center()}
-      {#if pageBar.controls === undefined}<WindowTitle />{:else}{@render pageBar.controls()}{/if}
-    {/snippet}
-    {#snippet right()}
-      <Agents onclose={() => layout?.refocus()} />
-      <Capturing />
-      <Monitor bind:this={monitor} onclose={() => layout?.refocus()} />
-      <Volume bind:this={volume} onclose={() => layout?.refocus()} />
-      <Drives onclose={() => layout?.refocus()} />
-      <Network onclose={() => layout?.refocus()} />
-      <Bluetooth onclose={() => layout?.refocus()} />
-      <NightLight bind:this={nightLight} options={nightLightOptions} onclicked={() => layout?.refocus()} />
-      <Downloads bind:this={downloads} onclose={() => layout?.refocus()} />
-      <Extensions onclose={() => layout?.refocus()} />
-      <Tray icon={apps.icon} onclose={() => layout?.refocus()} />
-      <Cast bind:this={cast} oncasting={(casting) => (isCasting = casting)} onclose={() => layout?.refocus()} />
-      <Notifications
-        bind:this={notifications}
-        quiet={isCasting}
-        onclose={() => layout?.refocus()}
-        onshow={(id) => void layout?.show(`browser:${id}`)}
-      />
-      <Clock />
-    {/snippet}
-  </Bar>
-  <Scrolling
-    bind:this={layout}
-    {settle}
-    {letGoAfter}
-    {tabWidth}
-    {floatRules}
-    iconOf={(app) =>
-      app === "browser"
-        ? apps.icon("web-browser")
-        : app === "files"
-          ? apps.icon("system-file-manager")
-          : apps.appIcon(app)}
-  >
-    {#snippet drawOwn(window, hooks)}
-      {#if window.kind === "files"}
-        <Files start={window.start} {gio} {...hooks} />
-      {/if}
-    {/snippet}
-  </Scrolling>
-  <PictureInPicture onclose={() => layout?.refocus()} />
-  <CaptivePortal onclose={() => layout?.refocus()} />
-
-  {#if isLauncherOpen}
-    <!-- Opened again, it starts from an empty query. -->
-    {#key launcher}
-      <Launcher sources={launcher.sources} placeholder={launcher.placeholder} onclose={closeLauncher} />
-    {/key}
+<!-- An item of an off monitor's bar, without the main bar's handles. -->
+{#snippet offItem(name: string)}
+  {#if name === "idle"}<Idle onclicked={() => layout?.refocus()} />
+  {:else if name === "workspaces"}<Workspaces
+      workspaces={layout?.listWorkspaces() ?? []}
+      onpick={(number) => layout?.focusWorkspace(number)}
+    />
+  {:else if name === "keymap"}<Keymap onclicked={() => layout?.refocus()} />
+  {:else if name === "title"}<WindowTitle />
+  {:else if name === "agents"}<Agents onclose={() => layout?.refocus()} />
+  {:else if name === "capturing"}<Capturing />
+  {:else if name === "monitor"}<Monitor onclose={() => layout?.refocus()} />
+  {:else if name === "volume"}<Volume onclose={() => layout?.refocus()} />
+  {:else if name === "drives"}<Drives onclose={() => layout?.refocus()} />
+  {:else if name === "network"}<Network onclose={() => layout?.refocus()} />
+  {:else if name === "bluetooth"}<Bluetooth onclose={() => layout?.refocus()} />
+  {:else if name === "night-light"}<NightLight options={nightLightOptions} onclicked={() => layout?.refocus()} />
+  {:else if name === "downloads"}<Downloads onclose={() => layout?.refocus()} />
+  {:else if name === "extensions"}<Extensions onclose={() => layout?.refocus()} />
+  {:else if name === "tray"}<Tray icon={apps.icon} onclose={() => layout?.refocus()} />
+  {:else if name === "cast"}<Cast onclose={() => layout?.refocus()} />
+  {:else if name === "notifications"}<Notifications
+      quiet
+      onclose={() => layout?.refocus()}
+      onshow={(id) => void layout?.show(`browser:${id}`)}
+    />
+  {:else if name === "clock"}<Clock />
   {/if}
-  {#if isExplorerOpen}
-    <Explorer bind:this={explorer} bindings={keys} onclose={closeExplorer} />
+{/snippet}
+
+<!-- The page spans every monitor. Each screen is a size container, so what is
+     fixed in it, and its cqw and cqh, are its own. -->
+<div class="desk">
+  {#each screens as screen (screen.name)}
+    <div
+      class="screen"
+      data-screen={screen.role === "off" ? screen.name : undefined}
+      style:left="{screen.x}px"
+      style:top="{screen.y}px"
+      style:width="{screen.width}px"
+      style:height="{screen.height}px"
+      style:background-image={background.url === undefined ? undefined : `url("${background.url}")`}
+    >
+      {#if screen.role === "off"}
+        {@const items = barOf(screen)}
+        <Bar>
+          {#snippet left()}
+            {#each LEFT.filter((name) => items.has(name)) as name (name)}{@render offItem(name)}{/each}
+          {/snippet}
+          {#snippet center()}
+            {#if items.has("title")}{@render offItem("title")}{/if}
+          {/snippet}
+          {#snippet right()}
+            {#each RIGHT.filter((name) => items.has(name)) as name (name)}{@render offItem(name)}{/each}
+          {/snippet}
+        </Bar>
+        {#if locked.current !== false}
+          <div class="blank"></div>
+        {/if}
+      {/if}
+    </div>
+  {/each}
+  <!-- Not inside the main screen's own element: a new main screen moves it,
+       and the windows keep their workspaces. -->
+  {#if main !== undefined}
+    <!-- Not hidden under the lock screen, only covered: a hidden <app> reports no
+         area, the compositor hides its window, and the keyboard handed back on
+         unlock reaches a window not yet shown again. -->
+    <div
+      class="main"
+      data-screen={main.name}
+      style:left="{main.x}px"
+      style:top="{main.y}px"
+      style:width="{main.width}px"
+      style:height="{main.height}px"
+    >
+      <!-- Every item stays mounted, shown or not: keys and commands act
+           through them, such as the volume keys. -->
+      <Bar>
+        {#snippet left()}
+          <span class="slot" class:gone={!mainBar.has("idle")}><Idle onclicked={() => layout?.refocus()} /></span>
+          <span class="slot" class:gone={!mainBar.has("workspaces")}>
+            <Workspaces
+              workspaces={layout?.listWorkspaces() ?? []}
+              onpick={(number) => layout?.focusWorkspace(number)}
+            />
+          </span>
+          <span class="slot" class:gone={!mainBar.has("keymap")}>
+            <Keymap bind:this={keymap} onclicked={() => layout?.refocus()} />
+          </span>
+        {/snippet}
+        {#snippet center()}
+          {#if pageBar.controls !== undefined}{@render pageBar.controls()}{:else if mainBar.has("title")}<WindowTitle
+            />{/if}
+        {/snippet}
+        {#snippet right()}
+          <span class="slot" class:gone={!mainBar.has("agents")}><Agents onclose={() => layout?.refocus()} /></span>
+          <span class="slot" class:gone={!mainBar.has("capturing")}><Capturing /></span>
+          <span class="slot" class:gone={!mainBar.has("monitor")}>
+            <Monitor bind:this={monitor} onclose={() => layout?.refocus()} />
+          </span>
+          <span class="slot" class:gone={!mainBar.has("volume")}>
+            <Volume bind:this={volume} onclose={() => layout?.refocus()} />
+          </span>
+          <span class="slot" class:gone={!mainBar.has("drives")}><Drives onclose={() => layout?.refocus()} /></span>
+          <span class="slot" class:gone={!mainBar.has("network")}><Network onclose={() => layout?.refocus()} /></span>
+          <span class="slot" class:gone={!mainBar.has("bluetooth")}>
+            <Bluetooth onclose={() => layout?.refocus()} />
+          </span>
+          <span class="slot" class:gone={!mainBar.has("night-light")}>
+            <NightLight bind:this={nightLight} options={nightLightOptions} onclicked={() => layout?.refocus()} />
+          </span>
+          <span class="slot" class:gone={!mainBar.has("downloads")}>
+            <Downloads bind:this={downloads} onclose={() => layout?.refocus()} />
+          </span>
+          <span class="slot" class:gone={!mainBar.has("extensions")}>
+            <Extensions onclose={() => layout?.refocus()} />
+          </span>
+          <span class="slot" class:gone={!mainBar.has("tray")}>
+            <Tray icon={apps.icon} onclose={() => layout?.refocus()} />
+          </span>
+          <span class="slot" class:gone={!mainBar.has("cast")}>
+            <Cast bind:this={cast} oncasting={(casting) => (isCasting = casting)} onclose={() => layout?.refocus()} />
+          </span>
+          <span class="slot" class:gone={!mainBar.has("notifications")}>
+            <Notifications
+              bind:this={notifications}
+              quiet={isCasting}
+              onclose={() => layout?.refocus()}
+              onshow={(id) => void layout?.show(`browser:${id}`)}
+            />
+          </span>
+          <span class="slot" class:gone={!mainBar.has("clock")}><Clock /></span>
+        {/snippet}
+      </Bar>
+      <Scrolling
+        bind:this={layout}
+        {settle}
+        {letGoAfter}
+        {tabWidth}
+        {floatRules}
+        iconOf={(app) =>
+          app === "browser"
+            ? apps.icon("web-browser")
+            : app === "files"
+              ? apps.icon("system-file-manager")
+              : apps.appIcon(app)}
+      >
+        {#snippet drawOwn(window, hooks)}
+          {#if window.kind === "files"}
+            <Files start={window.start} {gio} {...hooks} />
+          {/if}
+        {/snippet}
+      </Scrolling>
+      <PictureInPicture onclose={() => layout?.refocus()} />
+      <CaptivePortal onclose={() => layout?.refocus()} />
+
+      {#if isLauncherOpen}
+        <!-- Opened again, it starts from an empty query. -->
+        {#key launcher}
+          <Launcher sources={launcher.sources} placeholder={launcher.placeholder} onclose={closeLauncher} />
+        {/key}
+      {/if}
+      {#if isExplorerOpen}
+        <Explorer bind:this={explorer} bindings={keys} onclose={closeExplorer} />
+      {/if}
+      <Portals onclose={() => layout?.refocus()} icon={apps.appIcon} chords={Object.keys(bindings)} />
+      <Lock background={lockPicture.url ?? lockscreen} onunlock={() => layout?.refocus()} />
+    </div>
   {/if}
 </div>
-<Portals onclose={() => layout?.refocus()} icon={apps.appIcon} chords={Object.keys(bindings)} />
-<Lock background={lockPicture.url ?? lockscreen} onunlock={() => layout?.refocus()} />
 
 <style>
   :global(:root) {
@@ -855,14 +994,43 @@
     scrollbar-width: thin;
   }
 
-  .desktop {
-    display: flex;
-    flex-direction: column;
+  .desk {
+    position: relative;
+    width: 100vw;
     height: 100vh;
-    padding: 0 8px;
-    box-sizing: border-box;
-    background: #1e1e2e center / cover no-repeat;
+    overflow: hidden;
     /* A double click on an <app> selects the next <webview>, and paints it blue. */
     user-select: none;
+  }
+
+  .screen,
+  .main {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    padding: 0 8px;
+    box-sizing: border-box;
+    container-type: size;
+  }
+
+  .screen {
+    background: #1e1e2e center / cover no-repeat;
+  }
+
+  .slot {
+    display: contents;
+  }
+
+  /* Its toasts and panels too. */
+  .gone {
+    display: none;
+  }
+
+  /* Opaque, as the lock screen on the main monitor. */
+  .blank {
+    position: absolute;
+    inset: 0;
+    z-index: 1000;
+    background: #11111b;
   }
 </style>

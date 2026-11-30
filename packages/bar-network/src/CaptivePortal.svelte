@@ -85,7 +85,7 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    width: min(960px, calc(100vw - 32px));
+    width: min(960px, calc(100cqw - 32px));
     padding: 12px;
     border: 2px solid #74c7ec;
     border-radius: 10px;
@@ -127,7 +127,7 @@
   .page :global(webview) {
     display: block;
     width: 100%;
-    height: min(40rem, 70vh);
+    height: min(40rem, 70cqh);
     border-radius: 6px;
   }
 </style>

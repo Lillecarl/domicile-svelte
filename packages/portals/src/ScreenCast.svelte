@@ -159,8 +159,8 @@
   .cast {
     display: flex;
     flex-direction: column;
-    width: min(680px, calc(100vw - 32px));
-    max-height: min(560px, calc(100vh - 64px));
+    width: min(680px, calc(100cqw - 32px));
+    max-height: min(560px, calc(100cqh - 64px));
     border: 2px solid #f38ba8;
     border-radius: 10px;
     background: #1e1e2e;

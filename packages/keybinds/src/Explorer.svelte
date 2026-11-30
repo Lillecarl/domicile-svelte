@@ -227,7 +227,7 @@
   .explorer {
     /* Every row is 15 keys wide, with up to 14 gaps. */
     /* 60px holds a nine-letter word, such as Workspace, on one line. */
-    --unit: min(60px, calc((100vw - 132px) / 15));
+    --unit: min(60px, calc((100cqw - 132px) / 15));
     /* A key's binding wraps to this many lines, and a key is as tall as its
        cap and those lines, so no key has room to spare. */
     --lines: 3;
@@ -240,8 +240,8 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    width: min(calc(var(--unit) * 15 + 100px), calc(100vw - 32px));
-    max-height: calc(100vh - 64px);
+    width: min(calc(var(--unit) * 15 + 100px), calc(100cqw - 32px));
+    max-height: calc(100cqh - 64px);
     padding: 14px;
     translate: -50% -50%;
     border: 2px solid #74c7ec;

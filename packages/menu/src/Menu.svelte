@@ -3,7 +3,7 @@
   keyboard while open; whoever assigns focus takes it back in `onclose`.
 -->
 <script lang="ts">
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { areaOf, useDomicile } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
 
   import { beside, type Entry, fitted, type Item, itemOf, levels, opened, stepped } from "./walk";
@@ -134,10 +134,14 @@
     void shown[level];
     const row = level === 0 ? null : root?.querySelector(`[data-level="${level - 1}"] [aria-expanded="true"]`);
     const box = row?.getBoundingClientRect();
+    // Fixed inside its screen: placed from that screen's corner.
+    const area = areaOf(list);
     const left =
-      box === undefined ? fitted(x, list.offsetWidth, innerWidth) : beside(box, list.offsetWidth, innerWidth);
+      box === undefined
+        ? fitted(x - area.left, list.offsetWidth, area.width)
+        : beside({ left: box.left - area.left, right: box.right - area.left }, list.offsetWidth, area.width);
     list.style.left = `${left}px`;
-    list.style.top = `${fitted(box === undefined ? y : box.top - 5, list.offsetHeight, innerHeight)}px`;
+    list.style.top = `${fitted((box === undefined ? y : box.top - 5) - area.top, list.offsetHeight, area.height)}px`;
   };
 </script>
 
@@ -189,8 +193,8 @@
     display: flex;
     flex-direction: column;
     min-width: 160px;
-    max-width: min(420px, 100vw);
-    max-height: 100vh;
+    max-width: min(420px, 100cqw);
+    max-height: 100cqh;
     box-sizing: border-box;
     padding: 4px;
     border: 1px solid #45475a;

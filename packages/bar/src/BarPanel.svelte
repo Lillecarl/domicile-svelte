@@ -4,7 +4,7 @@
   Escape, on a press outside it and its item, and on a page taking focus.
 -->
 <script lang="ts">
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { areaOf, useDomicile } from "@domicile-svelte/svelte";
   import type { Snippet } from "svelte";
 
   const {
@@ -33,7 +33,9 @@
   // svelte-ignore state_referenced_locally
   const box = item?.getBoundingClientRect();
   // svelte-ignore state_referenced_locally
-  const right = atEdge || box === undefined ? 8 : Math.max(8, innerWidth - box.right);
+  const area = areaOf(item);
+  // svelte-ignore state_referenced_locally
+  const right = atEdge || box === undefined ? 8 : Math.max(8, area.left + area.width - box.right);
 
   $effect(() => {
     const own = panel;
@@ -82,8 +84,8 @@
     top: calc(var(--bar-height, 32px) + 8px);
     right: var(--right);
     z-index: 20;
-    width: min(var(--width), calc(100vw - var(--right) - 8px));
-    max-height: calc(100vh - var(--bar-height, 32px) - 16px);
+    width: min(var(--width), calc(100cqw - var(--right) - 8px));
+    max-height: calc(100cqh - var(--bar-height, 32px) - 16px);
     padding: 12px;
     border: 1px solid #45475a;
     border-radius: 10px;

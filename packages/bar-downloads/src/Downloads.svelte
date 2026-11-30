@@ -198,8 +198,8 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    width: min(460px, calc(100vw - 16px));
-    max-height: calc(100vh - var(--bar-height, 32px) - 16px);
+    width: min(460px, calc(100cqw - 16px));
+    max-height: calc(100cqh - var(--bar-height, 32px) - 16px);
     padding: 10px;
     border: 1px solid #45475a;
     border-radius: 10px;

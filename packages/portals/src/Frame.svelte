@@ -86,8 +86,8 @@
     --accent: #74c7ec;
     display: flex;
     flex-direction: column;
-    width: min(560px, calc(100vw - 32px));
-    max-height: calc(100vh - 64px);
+    width: min(560px, calc(100cqw - 32px));
+    max-height: calc(100cqh - 64px);
     border: 2px solid var(--accent);
     border-radius: 10px;
     background: #1e1e2e;

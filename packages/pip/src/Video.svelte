@@ -5,7 +5,7 @@
     DomicilePictureInPictureAction,
     DomicilePictureInPictureVideo,
   } from "@domicile-desktop/sdk/domicile-host";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { observeArea, useDomicile } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
 
   import { type Box, type Corner, kept, moved, opening, reshaped, resized } from "./box";
@@ -91,13 +91,12 @@
   ];
 </script>
 
-<svelte:window onresize={() => (screen = { width: innerWidth, height: innerHeight })} />
-
 <div
   class="video"
   class:drawn
   role="group"
   aria-label="Picture in picture"
+  {@attach (node) => observeArea(node, ({ width, height }) => (screen = { width, height }))}
   style:translate="{box.x}px {box.y}px"
   style:width="{box.width}px"
   style:height="{box.height}px"

@@ -214,7 +214,7 @@
   /* A page's own words keep their lines; many scroll. */
   .message {
     flex-shrink: 0;
-    max-height: 40vh;
+    max-height: 40cqh;
     overflow-y: auto;
     overflow-wrap: anywhere;
     white-space: pre-wrap;

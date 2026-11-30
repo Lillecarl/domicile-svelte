@@ -156,7 +156,7 @@
     flex-wrap: wrap;
     gap: 8px;
     align-items: center;
-    max-width: calc(100vw - 48px);
+    max-width: calc(100cqw - 48px);
     padding: 8px 12px;
     translate: -50% 0;
     border: 2px solid #74c7ec;

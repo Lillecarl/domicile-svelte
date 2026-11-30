@@ -6,10 +6,9 @@
 <script lang="ts">
   import { KeymapChoice } from "@domicile-desktop/sdk/keymap-choice";
   import { BarItem } from "@domicile-svelte/bar";
-  import { fromListening, listen, useDomicile } from "@domicile-svelte/svelte";
+  import { type Area, areaOf, fromListening, listen, useDomicile } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
-  import { innerHeight, innerWidth } from "svelte/reactivity/window";
   import { fade } from "svelte/transition";
 
   import { near, type Point } from "./near";
@@ -30,7 +29,9 @@
   const active = $derived(listed.find((keymap) => keymap.name === keymaps.current?.active));
 
   const reducedMotion = new MediaQuery("prefers-reduced-motion: reduce");
-  let switched = $state<{ name: string; at: Point } | undefined>();
+  // `at` is from its screen's corner, which `area` is.
+  let switched = $state<{ name: string; at: Point; area: Area } | undefined>();
+  let anchor = $state<HTMLElement>();
   let labelWidth = $state(0);
   let labelHeight = $state(0);
   const place = $derived(
@@ -38,7 +39,7 @@
       near(
         switched.at,
         { height: labelHeight, width: labelWidth },
-        { height: innerHeight.current ?? 0, width: innerWidth.current ?? 0 },
+        { height: switched.area.height, width: switched.area.width },
       ),
   );
 
@@ -58,7 +59,8 @@
   // Off the desk, the label stays where the pointer left it.
   const moved = (at: Point | undefined) => {
     if (at !== undefined) {
-      switched = { at, name: shownName };
+      const area = areaOf(anchor);
+      switched = { at: { x: at.x - area.left, y: at.y - area.top }, area, name: shownName };
     }
   };
 
@@ -120,6 +122,7 @@
   <BarItem title={active.description} onclick={clicked}>⌨ {active.name}</BarItem>
 {/if}
 
+<span class="anchor" bind:this={anchor}></span>
 {#if switched && place}
   <div
     class="switched"
@@ -135,6 +138,10 @@
 {/if}
 
 <style>
+  .anchor {
+    display: none;
+  }
+
   .switched {
     position: fixed;
     z-index: 30;

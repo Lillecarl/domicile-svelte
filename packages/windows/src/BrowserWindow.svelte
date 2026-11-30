@@ -1064,7 +1064,7 @@
   }
 
   form.in-bar {
-    width: min(80ch, 50vw);
+    width: min(80ch, 50cqw);
     height: calc(var(--bar-height, 32px) - 6px);
     padding: 0;
   }

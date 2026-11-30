@@ -163,13 +163,13 @@
 <style>
   .launcher {
     position: fixed;
-    top: 18vh;
+    top: 18cqh;
     left: 50%;
     z-index: 20;
     display: flex;
     flex-direction: column;
-    width: min(640px, calc(100vw - 32px));
-    max-height: 60vh;
+    width: min(640px, calc(100cqw - 32px));
+    max-height: 60cqh;
     translate: -50% 0;
     border: 2px solid #74c7ec;
     border-radius: 10px;

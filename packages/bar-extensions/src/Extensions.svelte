@@ -9,7 +9,7 @@
   import { BarItem } from "@domicile-svelte/bar";
   import { commandsOf, entriesOf, runsCommands } from "@domicile-svelte/extensions";
   import { type Entry, Menu } from "@domicile-svelte/menu";
-  import { useDomicile, watch } from "@domicile-svelte/svelte";
+  import { areaOf, useDomicile, watch } from "@domicile-svelte/svelte";
   import { arrange, extensionKey } from "@domicile-svelte/bar-tray/order";
   import { dragToReorder, trayPins } from "@domicile-svelte/bar-tray/pins";
 
@@ -37,7 +37,8 @@
 
   const show = (id: string, url: string, profile: string) => {
     const box = anchors[id]?.getBoundingClientRect();
-    open = { id, url, profile, right: box === undefined ? 0 : Math.max(0, window.innerWidth - box.right) };
+    const area = areaOf(anchors[id]);
+    open = { id, url, profile, right: box === undefined ? 0 : Math.max(0, area.left + area.width - box.right) };
   };
 
   const close = () => {
