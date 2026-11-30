@@ -12,6 +12,8 @@ package it comes from, a status, and the package here that has it.
 | `skip`    | not for this shell; `notes` says why     |
 | `open`    | not decided yet                          |
 
+A `todo` names its issue in `issue`. File one when you add a `todo`.
+
 `source.checked` is the upstream commit the entries were last compared
 against.
 

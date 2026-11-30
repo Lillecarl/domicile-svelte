@@ -18,7 +18,8 @@ checked_on = "2026-11-30"
 #   todo     worth porting
 #   skip     not for this shell; `notes` says why
 #   open     not decided yet
-# `ours` is the package or file here that has it.
+# `ours` is the package or file here that has it, and `issue` the
+# domicile-svelte issue that tracks porting it.
 
 # --- bar items ---------------------------------------------------------------
 
@@ -118,6 +119,7 @@ ours = "packages/bar-network"
 package = "bar-modules/network"
 feature = "Captive-portal sign-in dialog"
 status = "todo"
+issue = 31
 
 [[feature]]
 package = "bar-modules/notifications"
@@ -135,6 +137,7 @@ ours = "packages/portals/src/Capturing.svelte"
 package = "bar-modules/sharing"
 feature = "Agent pills: what an agent can reach, Take over / Give back"
 status = "todo"
+issue = 32
 
 [[feature]]
 package = "bar-modules/theme-switch"
@@ -158,6 +161,7 @@ ours = "packages/bar-extensions"
 package = "bar-modules/tray"
 feature = "Drag to reorder, pin, per-profile extension switches"
 status = "todo"
+issue = 30
 
 [[feature]]
 package = "bar-modules/volume"
@@ -177,6 +181,7 @@ ours = "packages/bar-workspaces"
 package = "address"
 feature = "Typed line: address or search, bang tags"
 status = "partial"
+issue = 29
 ours = "packages/windows/src/address.ts"
 notes = "Address or search, yes. No bang tags (!g !gh !yt ...), no !p for private."
 
@@ -184,6 +189,7 @@ notes = "Address or search, yes. No bang tags (!g !gh !yt ...), no !p for privat
 package = "address"
 feature = "Address-bar suggestions from history"
 status = "todo"
+issue = 28
 
 [[feature]]
 package = "browser"
@@ -232,6 +238,7 @@ ours = "packages/launcher"
 package = "launcher"
 feature = "Home files, bookmarks, typed paths, Open with (Shift+Enter)"
 status = "todo"
+issue = 29
 
 [[feature]]
 package = "launcher"
@@ -254,6 +261,7 @@ ours = "packages/bar-notifications"
 package = "notifications"
 feature = "Pause notifications (1 h / until morning / until resumed)"
 status = "todo"
+issue = 27
 
 [[feature]]
 package = "page-requests"
@@ -310,6 +318,7 @@ ours = "packages/windows/src/overview.ts"
 package = "window-management"
 feature = "Floating windows and rules"
 status = "todo"
+issue = 33
 
 [[feature]]
 package = "window-management"
@@ -321,6 +330,7 @@ notes = "shitbox has no touchpad."
 package = "window-management"
 feature = "Media keys: volume, mic, brightness, with a level toast"
 status = "todo"
+issue = 26
 notes = "In manganese: shell/src/media-keys.ts and LevelNotice.tsx."
 
 [[feature]]
@@ -338,6 +348,7 @@ status = "open"
 package = "window-management"
 feature = "An agent's own workspace: `workspace <n>` from an agent opens its windows there"
 status = "todo"
+issue = 25
 notes = "Upstream #2806. Here the shell refuses send_shell workspace from an agent, so agent windows open on the user's workspace."
 
 # --- shell --------------------------------------------------------------------------
@@ -345,8 +356,9 @@ notes = "Upstream #2806. Here the shell refuses send_shell workspace from an age
 [[feature]]
 package = "shell"
 feature = "Keymap toast on switching"
-status = "todo"
-notes = "In manganese: shell/src/KeymapNotice.tsx."
+status = "done"
+ours = "packages/bar-keymap/src/Keymap.svelte"
+notes = "The new keymap's name shows at the pointer for a moment."
 
 [[feature]]
 package = "shell"

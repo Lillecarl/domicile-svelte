@@ -42,16 +42,18 @@ describe("unlisted and stale", () => {
 });
 
 describe("problemsOf", () => {
-  test("a skip or partial needs notes, and a status must be known", () => {
+  test("a skip or partial needs notes, a todo an issue, and a status must be known", () => {
     expect(
       problemsOf(
         parity([
           { package: "a", feature: "A", status: "skip" },
           { package: "b", feature: "B", status: "partial", notes: "half" },
           { package: "c", feature: "C", status: "maybe" as "open" },
+          { package: "d", feature: "D", status: "todo" },
+          { package: "e", feature: "E", status: "todo", issue: 1 },
         ]),
       ),
-    ).toEqual(["a: A: a skip needs notes", 'c: C: unknown status "maybe"']);
+    ).toEqual(["a: A: a skip needs notes", 'c: C: unknown status "maybe"', "d: D: a todo needs an issue"]);
   });
 });
 

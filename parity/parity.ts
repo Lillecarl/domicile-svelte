@@ -8,6 +8,8 @@ export type Feature = {
   feature: string;
   status: Status;
   ours?: string;
+  /** The domicile-svelte issue that tracks porting it. */
+  issue?: number;
   notes?: string;
 };
 
@@ -16,15 +18,18 @@ export type Parity = {
   feature: Feature[];
 };
 
-/** What is wrong with the file: an unknown status, or a skip or partial with no reason. */
+/** What is wrong with the file: an unknown status, a skip or partial with no reason, a todo with no issue. */
 export const problemsOf = (parity: Parity): string[] =>
-  parity.feature.flatMap(({ package: name, feature, status, notes }) => {
+  parity.feature.flatMap(({ package: name, feature, status, notes, issue }) => {
     const where = `${name}: ${feature}`;
     if (!(STATUSES as readonly string[]).includes(status)) {
       return [`${where}: unknown status "${status}"`];
     }
     if ((status === "skip" || status === "partial") && (notes ?? "") === "") {
       return [`${where}: a ${status} needs notes`];
+    }
+    if (status === "todo" && issue === undefined) {
+      return [`${where}: a todo needs an issue`];
     }
     return [];
   });
