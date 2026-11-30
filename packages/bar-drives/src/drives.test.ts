@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { bytesText, drivesOf, objectsOf, plugged, sizeOf, volumeName } from "./drives";
+import { bytesText, drivesOf, objectsOf, plugged, removalOf, sizeOf, volumeName } from "./drives";
 
 const U = "org.freedesktop.UDisks2";
 const v = (signature: string, value: unknown) => ({ signature, value });
@@ -106,6 +106,18 @@ test("the reply's shape is checked, bytes read to their NUL, sizes read as sold"
   expect(objectsOf(["no"])).toBeUndefined();
   expect(bytesText(path("/boot"))).toBe("/boot");
   expect([sizeOf(31_037_849_600), sizeOf(1_406_533_632), sizeOf(512)]).toEqual(["31 GB", "1.4 GB", "512 B"]);
+});
+
+test("a drive that goes away is reported, with a warning when it was in use", () => {
+  const [sandisk, secret] = drivesOf(objects);
+  expect(sandisk === undefined ? undefined : removalOf(sandisk)).toEqual({
+    summary: "SanDisk 3.2Gen1 pulled out while in use",
+    body: "nixos-minimal was mounted. Files not yet written to it may be lost.",
+  });
+  expect(secret === undefined ? undefined : removalOf(secret)).toEqual({
+    summary: "SanDisk 3.2Gen1 removed",
+    body: "It was not in use.",
+  });
 });
 
 test("a drive plugged in is one not there before", () => {

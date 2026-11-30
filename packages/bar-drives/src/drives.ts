@@ -157,6 +157,17 @@ export const volumeName = (volume: Volume): string =>
   volume.label ||
   `${sizeOf(volume.size)} ${volume.encrypted && volume.cleartext === undefined ? "encrypted" : volume.type}`;
 
+/** What a notification says of a drive that went away, as it was last seen. */
+export const removalOf = (drive: Drive): { summary: string; body: string } => {
+  const inUse = drive.volumes.filter(({ mountPoints }) => mountPoints.length > 0).map(volumeName);
+  return inUse.length === 0
+    ? { summary: `${drive.name} removed`, body: "It was not in use." }
+    : {
+        summary: `${drive.name} pulled out while in use`,
+        body: `${inUse.join(", ")} ${inUse.length === 1 ? "was" : "were"} mounted. Files not yet written to it may be lost.`,
+      };
+};
+
 /** The drives in `now` that were not in `before`, by path. */
 export const plugged = (before: readonly Drive[], now: readonly Drive[]): Drive[] =>
   now.filter(({ path }) => !before.some((each) => each.path === path));

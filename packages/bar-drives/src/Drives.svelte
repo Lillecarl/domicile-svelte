@@ -2,7 +2,8 @@
   Removable drives on the bar, in place of udiskie: shown while one is
   plugged in, with the count of mounted volumes. A click opens the panel. A
   drive plugged in while the shell runs raises a notification whose "Mount
-  and open" mounts its volumes and opens the first.
+  and open" mounts its volumes and opens the first; one that goes away
+  replaces it, with a warning when a volume was still mounted.
 -->
 <script lang="ts">
   import type { Result } from "@cprussin/option-result";
@@ -11,7 +12,7 @@
   import { useDomicile } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
 
-  import { type Drive, plugged, sizeOf, volumeName } from "./drives";
+  import { type Drive, plugged, removalOf, sizeOf, volumeName } from "./drives";
   import DrivesPanel from "./DrivesPanel.svelte";
   import { mount, watchDrives } from "./udisks";
 
@@ -54,10 +55,11 @@
     }
   };
 
-  // Each notification this shell raised, by its id, and its drive's path.
+  // Each notification this shell raised, by its id, and its drive's path; and
+  // the last one of each drive, which the next one replaces.
   const notified = new Map<number, string>();
-  const notify = async (drive: Drive) => {
-    const volumes = drive.volumes.map(volumeName).join(", ");
+  const lastNotice = new Map<string, number>();
+  const notify = async (drive: Drive, summary: string, body: string, actions: readonly string[]) => {
     const sent = await domicile.dbus.call({
       bus: Bus.Session,
       destination: "org.freedesktop.Notifications",
@@ -65,21 +67,13 @@
       interface: "org.freedesktop.Notifications",
       member: "Notify",
       signature: "susssasa{sv}i",
-      body: [
-        "Drives",
-        0,
-        "drive-removable-media",
-        `${drive.name} plugged in`,
-        `${sizeOf(drive.size)}: ${volumes}`,
-        ["mount", "Mount and open"],
-        {},
-        -1,
-      ],
+      body: ["Drives", lastNotice.get(drive.path) ?? 0, "drive-removable-media", summary, body, actions, {}, -1],
     });
     sent.match({
       Ok: ({ body: [id] }) => {
         if (typeof id === "number") {
           notified.set(id, drive.path);
+          lastNotice.set(drive.path, id);
         }
       },
       Err: (error) => console.error("[drives] notify", error),
@@ -95,7 +89,17 @@
         Ok: (found) => {
           if (before !== undefined) {
             for (const drive of plugged(before, found)) {
-              void notify(drive);
+              const volumes = drive.volumes.map(volumeName).join(", ");
+              void notify(drive, `${drive.name} plugged in`, `${sizeOf(drive.size)}: ${volumes}`, [
+                "mount",
+                "Mount and open",
+              ]);
+            }
+            // Gone, as last seen: replacing its plug-in notice, whose button
+            // would mount nothing now.
+            for (const drive of plugged(found, before)) {
+              const { summary, body } = removalOf(drive);
+              void notify(drive, summary, body, []).finally(() => lastNotice.delete(drive.path));
             }
           }
           before = found;
