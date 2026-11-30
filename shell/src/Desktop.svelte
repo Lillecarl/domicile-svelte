@@ -632,6 +632,11 @@
       description: "Open a blank browser page as a tab of the active window's stack.",
       run: () => ran(() => layout?.newTab()),
     },
+    files: {
+      usage: "files [folder]",
+      description: "Open a file browser, in the home or in a folder (~ for the home).",
+      run: ([folder]) => ran(() => layout?.openOwn("files", folder ?? "", "Files")),
+    },
     "move-tab": {
       usage: "move-tab previous|next",
       description: "Move the active tab one place in its stack.",
