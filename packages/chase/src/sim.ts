@@ -23,8 +23,8 @@ export type Rect = { x: number; y: number; width: number; height: number };
  * One critter. `speed` is its own top speed and `agility` how fast it turns,
  * both drawn at spawn. `size` scales it, 1 at spawn, larger after each meal.
  * `chomp` is the seconds left of its bite: its jaws split open and snap shut
- * while it is above 0. `boost`, `frenzy` and `shield` are the seconds left of
- * each power-up's effect.
+ * while it is above 0. `boost`, `nimble`, `frenzy` and `shield` are the
+ * seconds left of each power-up's effect.
  */
 export type Critter = {
   kind: Kind;
@@ -37,18 +37,20 @@ export type Critter = {
   size: number;
   chomp: number;
   boost: number;
+  nimble: number;
   frenzy: number;
   shield: number;
 };
 
 /**
- * What a power-up gives: `speed` a faster top speed for a while, `grow` size
- * at once, `frenzy` the right to eat any other kind for a while, `shield`
- * safety from being eaten for a while.
+ * What a power-up gives: `speed` a faster top speed for a while, `nimble` half
+ * the turning radius for a while, `grow` size at once, `frenzy` the right to
+ * eat any other kind for a while, `shield` safety from being eaten for a
+ * while.
  */
-export type PowerKind = "speed" | "grow" | "frenzy" | "shield";
+export type PowerKind = "speed" | "nimble" | "grow" | "frenzy" | "shield";
 
-export const POWER_KINDS: readonly PowerKind[] = ["speed", "grow", "frenzy", "shield"];
+export const POWER_KINDS: readonly PowerKind[] = ["speed", "nimble", "grow", "frenzy", "shield"];
 
 /** A power-up lying on the map; `age` is its seconds there. */
 export type PowerUp = { kind: PowerKind; x: number; y: number; age: number };
@@ -116,6 +118,13 @@ export const TUNING = {
   boosted: 1.6,
   /** Seconds a speed power-up lasts. */
   boostFor: 5,
+  /**
+   * How much faster a nimble critter turns. A turn's radius is speed squared
+   * over the turning rate, so twice the rate is half the radius.
+   */
+  nimbler: 2,
+  /** Seconds a nimble power-up lasts. */
+  nimbleFor: 5,
   /** How much size a grow power-up gives at once. */
   grown: 0.45,
   /** Seconds a frenzy lasts. */
@@ -188,6 +197,7 @@ export const spawn = (perKind: number, arena: Arena, random: Random): Critter[] 
         size: 1,
         chomp: 0,
         boost: 0,
+        nimble: 0,
         frenzy: 0,
         shield: 0,
       };
@@ -476,6 +486,8 @@ export const empower = (critter: Critter, power: PowerKind): Critter => {
   switch (power) {
     case "speed":
       return { ...critter, boost: TUNING.boostFor };
+    case "nimble":
+      return { ...critter, nimble: TUNING.nimbleFor };
     case "grow":
       return { ...critter, size: Math.min(critter.size + TUNING.grown, TUNING.largest) };
     case "frenzy":
@@ -508,8 +520,9 @@ export const step = (
         ? undefined
         : { other, distance: Math.hypot(other.x - critter.x, other.y - critter.y), before: target.before };
     const want = steer(critter, prey, critters, powers, arena, random);
-    const vx = critter.vx + want.x * critter.agility * dt;
-    const vy = critter.vy + want.y * critter.agility * dt;
+    const turn = critter.nimble > 0 ? critter.agility * TUNING.nimbler : critter.agility;
+    const vx = critter.vx + want.x * turn * dt;
+    const vy = critter.vy + want.y * turn * dt;
     const speed = Math.hypot(vx, vy);
     const top = critter.boost > 0 ? critter.speed * TUNING.boosted : critter.speed;
     const scale = speed > top ? top / speed : 1;
@@ -519,6 +532,7 @@ export const step = (
       vy: vy * scale,
       chomp: Math.max(critter.chomp - dt, 0),
       boost: Math.max(critter.boost - dt, 0),
+      nimble: Math.max(critter.nimble - dt, 0),
       frenzy: Math.max(critter.frenzy - dt, 0),
       shield: Math.max(critter.shield - dt, 0),
     };
@@ -550,6 +564,7 @@ export const step = (
       size: 1,
       chomp: 0,
       boost: 0,
+      nimble: 0,
       frenzy: 0,
       shield: 0,
     };

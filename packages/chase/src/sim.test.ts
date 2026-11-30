@@ -36,6 +36,7 @@ const critter = (kind: Critter["kind"], x: number, y: number, more: Partial<Crit
   size: 1,
   chomp: 0,
   boost: 0,
+  nimble: 0,
   frenzy: 0,
   shield: 0,
   ...more,
@@ -308,6 +309,7 @@ test("a critter on a power-up takes it, and the rest age and go", () => {
 test("each power-up does its own thing", () => {
   const plain = critter("nix", 0, 0);
   expect(empower(plain, "speed").boost).toBe(TUNING.boostFor);
+  expect(empower(plain, "nimble").nimble).toBe(TUNING.nimbleFor);
   expect(empower(plain, "grow").size).toBeCloseTo(1 + TUNING.grown);
   expect(empower(critter("nix", 0, 0, { size: 1.9 }), "grow").size).toBe(TUNING.largest);
   expect(empower(plain, "frenzy").frenzy).toBe(TUNING.frenzyFor);
@@ -335,4 +337,10 @@ test("a dropped power-up lies on a free spot", () => {
   const power = dropPower({ ...open, solids: [{ x: 0, y: 0, width: 800, height: 400 }] }, random);
   expect(power.y).toBeGreaterThan(400);
   expect(power.age).toBe(0);
+});
+
+test("a nimble critter turns twice as hard, so its turns are half as wide", () => {
+  const turn = (nimble: number) =>
+    step([critter("nix", 100, 300, { nimble }), critter("python", 250, 300)], open, 0.05, still).critters[0]?.vx ?? 0;
+  expect(turn(1)).toBeCloseTo(2 * turn(0));
 });

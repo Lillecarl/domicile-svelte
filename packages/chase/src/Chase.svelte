@@ -57,9 +57,10 @@
   // A new power-up every this many milliseconds, while fewer than POWER_MAX lie about.
   const POWER_EVERY = 5000;
   const POWER_MAX = 3;
-  // Material Design glyphs in Nerd Fonts: a bolt, a mushroom, a star, a shield.
+  // Material Design glyphs in Nerd Fonts: a bolt, a tornado, a mushroom, a star, a shield.
   const POWER_LOOKS: Readonly<Record<PowerKind, { glyph: string; color: string }>> = {
     speed: { glyph: "\u{f140b}", color: "#f9e2af" },
+    nimble: { glyph: "\u{f0f38}", color: "#cba6f7" },
     grow: { glyph: "\u{f07df}", color: "#a6e3a1" },
     frenzy: { glyph: "\u{f04ce}", color: "#f38ba8" },
     shield: { glyph: "\u{f0498}", color: "#89b4fa" },
@@ -129,7 +130,11 @@
     }
   };
 
-  /** What a critter's power-ups look like: speed streaks behind it, a pulsing red ring in a frenzy, a blue ring for a shield. */
+  /**
+   * What a critter's power-ups look like: speed streaks behind it, a spinning
+   * purple arc while nimble, a pulsing red ring in a frenzy, a blue ring for a
+   * shield.
+   */
   const drawEffects = (context: CanvasRenderingContext2D, critter: Critter, r: number, seconds: number) => {
     const pulse = 0.5 + 0.5 * Math.sin(seconds * 12);
     if (critter.boost > 0) {
@@ -144,6 +149,13 @@
         context.lineTo(back.x * r * 2.2 + side.x, back.y * r * 2.2 + side.y);
         context.stroke();
       }
+    }
+    if (critter.nimble > 0) {
+      context.strokeStyle = POWER_LOOKS.nimble.color;
+      context.lineWidth = 3;
+      context.beginPath();
+      context.arc(0, 0, r * 1.25, seconds * 8, seconds * 8 + Math.PI * 0.8);
+      context.stroke();
     }
     if (critter.frenzy > 0) {
       context.strokeStyle = POWER_LOOKS.frenzy.color;
