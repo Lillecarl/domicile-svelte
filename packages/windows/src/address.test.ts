@@ -14,7 +14,7 @@ test("a dotted word loads over https", () => {
 test("anything else searches", () => {
   expect(addressOf("vim modes")).toEqual({
     kind: "search",
-    url: "https://duckduckgo.com/?q=vim%20modes",
+    url: "https://kagi.com/search?q=vim%20modes",
     words: "vim modes",
   });
 });

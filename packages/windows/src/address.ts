@@ -1,7 +1,7 @@
 /** What typed text names: an address to load, or words to search for. */
 export type Address = { kind: "url"; url: string } | { kind: "search"; url: string; words: string };
 
-const SEARCH = "https://duckduckgo.com/?q=";
+const SEARCH = "https://kagi.com/search?q=";
 
 /**
  * Read `text` as an address bar does: a URL with a scheme as typed, a dotted
