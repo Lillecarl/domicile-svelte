@@ -1,23 +1,35 @@
 #!/usr/bin/env bash
-# Build the SDK from the domicile checkout beside this one (DOMICILE_CHECKOUT)
-# into .fork-sdk/, which package.json installs: the desktop runs that
-# checkout's engine, and the published SDK lags its wire protocol. A packed
-# tarball, not a file: directory, because the checkout's package.json holds
-# catalog: and workspace: versions only its own workspace resolves.
+# Build the SDK from a revision of the domicile checkout beside this one into
+# .fork-sdk/sdk.tgz, which package.json installs: the desktop runs that
+# revision's engine, and the published SDK lags its wire protocol.
+#
+#   scripts/fork-sdk [REF]
+#
+# REF defaults to octopus, the bookmark croshome builds the engine from. The
+# tree is exported with git archive, so the checkout and its workspaces stay
+# as they are. Only .fork-sdk/sdk.tgz is replaced; other files there stay. A
+# packed tarball, not a file: directory, because the checkout's package.json
+# holds catalog: and workspace: versions only its own workspace resolves.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 checkout=${DOMICILE_CHECKOUT:-$here/../domicile}
+ref=${1:-octopus}
 
-cd "$checkout"
+tree=$(mktemp -d)
+trap 'rm -rf "$tree"' EXIT
+git -C "$checkout" archive "$ref" | tar -x -C "$tree"
+echo "fork-sdk: building $(git -C "$checkout" rev-parse "$ref")" >&2
+
+cd "$tree"
 bun install --frozen-lockfile >&2
-cd packages/chrome-sdk
+cd platform/sdk/core
 bun run build >&2
-rm -rf "$here/.fork-sdk"
-bun pm pack --destination "$here/.fork-sdk" >&2
-mv "$here"/.fork-sdk/*.tgz "$here/.fork-sdk/sdk.tgz"
+bun pm pack --destination "$tree/packed" >&2
+mkdir -p "$here/.fork-sdk"
+mv "$tree"/packed/*.tgz "$here/.fork-sdk/sdk.tgz"
 
 cd "$here"
-# The tarball keeps its name and version across rebuilds; drop the cached copy.
-rm -rf node_modules/.bun/@domicile-desktop+sdk@*
-bun install >&2
+# The tarball keeps its name and version across rebuilds, and a plain install
+# reuses the copy bun.lock's old hash names; --force reads the new one.
+bun install --force >&2
