@@ -1,0 +1,65 @@
+<!--
+  Bluetooth on the bar: off, on, or on with a device connected, and each
+  connected device's battery in the tooltip. A click opens the panel. Hidden
+  on a machine with no adapter.
+-->
+<script lang="ts">
+  import type { Result } from "@cprussin/option-result";
+  import type { SystemError } from "@domicile-desktop/sdk/system";
+  import { type Bluetooth, watchBluetooth } from "@domicile-desktop/system-bluetooth/bluetooth";
+  import { BarItem, BarPanel } from "@domicile-svelte/bar";
+  import { listen, useDomicile } from "@domicile-svelte/svelte";
+
+  import { labelOf } from "./bluetooth";
+  import BluetoothPanel from "./BluetoothPanel.svelte";
+
+  const {
+    onclose,
+  }: {
+    /** The panel closed with the keyboard in the shell: hand it back. */
+    onclose?: () => void;
+  } = $props();
+
+  const domicile = useDomicile();
+  const reading = listen<Result<Bluetooth, SystemError>>((on) => watchBluetooth(domicile, on));
+  const bluetooth = $derived(reading.current?.match({ Ok: (read) => read, Err: () => undefined }));
+  const failure = $derived(reading.current?.match({ Ok: () => undefined, Err: (error) => error.message }));
+  const on = $derived(bluetooth?.adapters.some(({ powered }) => powered) ?? false);
+  const connected = $derived(bluetooth?.devices.filter((device) => device.connected) ?? []);
+
+  let open = $state(false);
+  let item = $state<HTMLElement>();
+  const shut = () => {
+    open = false;
+    onclose?.();
+  };
+</script>
+
+{#if (bluetooth?.adapters.length ?? 0) > 0 || failure !== undefined}
+  <span class="bluetooth" bind:this={item}>
+    <BarItem
+      title={failure === undefined ? labelOf(on, connected) : `Bluetooth unavailable: ${failure}`}
+      onclick={() => (open ? shut() : (open = true))}
+    >
+      <span class:off={!on}>
+        {#if !on}{"\u{f00b2}"}{:else if connected.length > 0}{"\u{f00b1}"}{:else}{"\u{f00af}"}{/if}
+      </span>
+    </BarItem>
+  </span>
+{/if}
+
+{#if open && bluetooth !== undefined}
+  <BarPanel {item} label="Bluetooth" width="400px" onclose={shut}>
+    <BluetoothPanel {bluetooth} />
+  </BarPanel>
+{/if}
+
+<style>
+  .bluetooth {
+    display: inline-flex;
+  }
+
+  .off {
+    opacity: 0.5;
+  }
+</style>

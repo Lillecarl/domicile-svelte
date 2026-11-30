@@ -14,6 +14,7 @@
     "@domicile-svelte/bar-extensions": "workspace:*",
     "@domicile-svelte/bar-idle": "workspace:*",
     "@domicile-svelte/bar-keymap": "workspace:*",
+    "@domicile-svelte/bar-bluetooth": "workspace:*",
     "@domicile-svelte/bar-monitor": "workspace:*",
     "@domicile-svelte/bar-night-light": "workspace:*",
     "@domicile-svelte/bar-notifications": "workspace:*",
