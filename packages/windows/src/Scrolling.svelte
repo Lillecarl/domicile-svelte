@@ -1126,12 +1126,31 @@
     };
   };
 
-  const floatBox = (page: Page) => {
+  // How far a Meta drag moved each floating window from the middle of the view.
+  const floatMoves = new SvelteMap<string, { x: number; y: number }>();
+  // What of a floating window stays in the view, however far it is dragged.
+  const FLOAT_SHOWS = 48;
+
+  // Where a floating window is `moved` from the middle, kept in the view.
+  const floatPlace = (page: Page, moved: { x: number; y: number }) => {
     const w = Math.min(page.width || 480, viewWidth);
     const h = Math.min(page.height || 640, viewHeight);
     const y = rows.get(workspaceOf(workspaces, keyOf(page)) ?? shown)?.y ?? 0;
-    return { x: (viewWidth - w) / 2, y: y + (viewHeight - h) / 2, width: w, height: h };
+    const within = (offset: number, size: number, room: number) => {
+      const middle = (room - size) / 2;
+      return Math.min(Math.max(middle + offset, FLOAT_SHOWS - size), room - FLOAT_SHOWS) - middle;
+    };
+    const kept = { x: within(moved.x, w, viewWidth), y: within(moved.y, h, viewHeight) };
+    return {
+      box: { x: (viewWidth - w) / 2 + kept.x, y: y + (viewHeight - h) / 2 + kept.y, width: w, height: h },
+      kept,
+    };
   };
+
+  const floatBox = (page: Page) => floatPlace(page, floatMoves.get(keyOf(page)) ?? { x: 0, y: 0 }).box;
+
+  const isFloating = (key: string) =>
+    !parked.includes(key) && (pages.current ?? []).some((page) => keyOf(page) === key && floats(page));
 
   let strip = $state<HTMLElement>();
   // Where the last workspace ends.
@@ -1422,12 +1441,23 @@
 
   const dragOver = (event: PointerEvent) => {
     const key = pressed?.key;
-    if (pressed === undefined || key === undefined || !(boxes.has(key) || parkedBoxes.has(key))) {
+    if (pressed === undefined || key === undefined) {
       return;
     }
     const at = pointIn(event);
     const by = { x: at.x - pressed.from.x, y: at.y - pressed.from.y };
-    if (drag !== undefined || Math.hypot(by.x, by.y) * zoom >= DRAG_AFTER) {
+    const far = drag !== undefined || Math.hypot(by.x, by.y) * (overview ? zoom : 1) >= DRAG_AFTER;
+    if (!overview && isFloating(key)) {
+      // Free, with nowhere to drop: it stays where it is let go.
+      if (far) {
+        drag = { key, from: pressed.from, by };
+      }
+      return;
+    }
+    if (!(boxes.has(key) || parkedBoxes.has(key))) {
+      return;
+    }
+    if (far) {
       drag = { key, from: pressed.from, by };
       const into = workspaces.find(({ id }) => id === rowAt(rows, at.y));
       dropping =
@@ -1533,7 +1563,13 @@
   const metaRelease = () => {
     const { key } = pressed ?? {};
     pressed = undefined;
-    if (drag !== undefined) {
+    const floating = drag === undefined ? undefined : (pages.current ?? []).find((page) => keyOf(page) === drag?.key);
+    if (drag !== undefined && floating !== undefined && isFloating(drag.key)) {
+      const was = floatMoves.get(drag.key) ?? { x: 0, y: 0 };
+      floatMoves.set(drag.key, floatPlace(floating, { x: was.x + drag.by.x, y: was.y + drag.by.y }).kept);
+      active = drag.key;
+      drag = undefined;
+    } else if (drag !== undefined) {
       void drop(drag.key, dropping);
     } else if (key !== undefined) {
       focus(key);
