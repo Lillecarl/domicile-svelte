@@ -10,6 +10,9 @@ const critter = (kind: Critter["kind"], x: number, y: number, more: Partial<Crit
   y,
   vx: 0,
   vy: 0,
+  speed: TUNING.speed,
+  agility: TUNING.accel,
+  size: 1,
   chomp: 0,
   ...more,
 });
@@ -21,6 +24,33 @@ test("a hunter eats its prey, and the prey becomes its kind", () => {
   expect(meals[0]?.kind).toBe("nix");
   expect(critters[0]?.chomp).toBe(TUNING.chomp);
   expect(critters[1]?.chomp).toBe(0);
+});
+
+test("an eater grows with each meal, up to the largest, and the eaten starts small", () => {
+  const { critters } = step(
+    [critter("nix", 100, 100, { size: 1.5 }), critter("python", 110, 100, { size: 1.9 })],
+    open,
+    0.016,
+    still,
+  );
+  expect(critters[0]?.size).toBeCloseTo(1.5 + TUNING.growth);
+  expect(critters[1]?.size).toBe(1);
+  const full = step([critter("nix", 100, 100, { size: 1.95 }), critter("python", 110, 100)], open, 0.016, still);
+  expect(full.critters[0]?.size).toBe(TUNING.largest);
+});
+
+test("a larger hunter reaches further", () => {
+  const far = TUNING.bite * 1.5;
+  const small = step([critter("nix", 100, 100), critter("python", 100 + far, 100)], open, 0.001, still);
+  const large = step([critter("nix", 100, 100, { size: 2 }), critter("python", 100 + far, 100)], open, 0.001, still);
+  expect(small.meals).toHaveLength(0);
+  expect(large.meals).toHaveLength(1);
+});
+
+test("a larger critter keeps further from a solid", () => {
+  const solid = { x: 100, y: 100, width: 200, height: 100 };
+  const out = collide(critter("nix", 110, 150, { size: 2 }), { ...open, solids: [solid] });
+  expect(out.x).toBe(100 - 2 * TUNING.radius);
 });
 
 test("the jaws open twice in a bite and are shut at both ends", () => {
@@ -60,10 +90,16 @@ test("a hunter drifts toward prey out of sight", () => {
   expect(critters[0]?.vx).toBeGreaterThan(0);
 });
 
-test("no critter goes faster than the top speed", () => {
-  const { critters } = step([critter("nix", 400, 300, { vx: 900, vy: 900 })], open, 0.016, still);
+test("no critter goes faster than its own top speed", () => {
+  const { critters } = step([critter("nix", 400, 300, { vx: 900, vy: 900, speed: 100 })], open, 0.016, still);
   const [fast] = critters;
-  expect(Math.hypot(fast?.vx ?? 0, fast?.vy ?? 0)).toBeLessThanOrEqual(TUNING.speed + 1e-9);
+  expect(Math.hypot(fast?.vx ?? 0, fast?.vy ?? 0)).toBeLessThanOrEqual(100 + 1e-9);
+});
+
+test("a more agile critter turns faster", () => {
+  const turn = (agility: number) =>
+    step([critter("nix", 100, 300, { agility }), critter("python", 250, 300)], open, 0.05, still).critters[0]?.vx ?? 0;
+  expect(turn(400)).toBeGreaterThan(turn(200));
 });
 
 test("a critter flees the pointer", () => {
@@ -95,6 +131,11 @@ test("a new swarm has each kind and keeps out of solids", () => {
   const swarm = spawn(5, { ...open, solids: [solid] }, random);
   expect(swarm).toHaveLength(15);
   expect(swarm.every(({ y }) => y > 400)).toBe(true);
+  const within = (value: number, middle: number) =>
+    value >= middle * (1 - TUNING.spread) && value <= middle * (1 + TUNING.spread);
+  expect(swarm.every(({ speed, agility }) => within(speed, TUNING.speed) && within(agility, TUNING.accel))).toBe(true);
+  expect(new Set(swarm.map(({ speed }) => speed)).size).toBeGreaterThan(1);
+  expect(swarm.every(({ size }) => size === 1)).toBe(true);
 });
 
 test("a burst pushes every critter away from where it starts", () => {

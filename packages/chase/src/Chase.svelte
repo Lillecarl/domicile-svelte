@@ -20,6 +20,7 @@
     type Kind,
     type Meal,
     type Point,
+    radiusOf,
     type Rect,
     spawn,
     step,
@@ -111,7 +112,7 @@
   };
 
   const drawCritter = (context: CanvasRenderingContext2D, critter: Critter) => {
-    const r = TUNING.radius;
+    const r = radiusOf(critter);
     const image = images[critter.kind];
     const jaw = jawOf(critter.chomp);
     context.save();

@@ -17,8 +17,23 @@ export const HUNTER: Readonly<Record<Kind, Kind>> = { python: "nix", chromium: "
 
 export type Point = { x: number; y: number };
 export type Rect = { x: number; y: number; width: number; height: number };
-/** `chomp` is the seconds left of its bite: its jaws split open and snap shut while it is above 0. */
-export type Critter = { kind: Kind; x: number; y: number; vx: number; vy: number; chomp: number };
+/**
+ * One critter. `speed` is its own top speed and `agility` how fast it turns,
+ * both drawn at spawn. `size` scales it, 1 at spawn, larger after each meal.
+ * `chomp` is the seconds left of its bite: its jaws split open and snap shut
+ * while it is above 0.
+ */
+export type Critter = {
+  kind: Kind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  speed: number;
+  agility: number;
+  size: number;
+  chomp: number;
+};
 
 /** Where the critters run: the canvas's size, what they bounce off, and the pointer when it is near. */
 export type Arena = { width: number; height: number; solids: readonly Rect[]; pointer?: Point };
@@ -27,12 +42,18 @@ export type Arena = { width: number; height: number; solids: readonly Rect[]; po
 export type Meal = { kind: Kind; x: number; y: number };
 
 export const TUNING = {
-  /** Half a critter's drawn size; solids and walls keep this far from its centre. */
+  /** Half a new critter's drawn size; solids and walls keep this far from its centre. */
   radius: 18,
-  /** Top speed, in pixels a second. */
+  /** The middle top speed, in pixels a second. */
   speed: 150,
-  /** How fast a critter turns its speed toward where it wants to go. */
+  /** The middle rate a critter turns its speed toward where it wants to go. */
   accel: 320,
+  /** How far each critter's speed and agility stray from the middle, either way. */
+  spread: 0.2,
+  /** How much each meal adds to the eater's size. */
+  growth: 0.15,
+  /** The largest a critter grows. */
+  largest: 2,
   /** A critter sees prey and hunters this far away. */
   sight: 360,
   /** A hunter this near scares more than prey this near attracts. */
@@ -41,7 +62,7 @@ export const TUNING = {
   personal: 44,
   /** A critter flees the pointer this near. */
   pointer: 150,
-  /** A hunter eats prey this near, centre to centre. */
+  /** A new hunter eats prey this near, centre to centre; a larger one reaches further. */
   bite: 28,
   /** How much speed a bounce off a solid or a wall keeps. */
   bounce: 0.6,
@@ -51,6 +72,9 @@ export const TUNING = {
 
 /** A number from 0 up to 1, as Math.random gives. */
 export type Random = () => number;
+
+/** Half a critter's drawn size, for its size. */
+export const radiusOf = (critter: Critter): number => TUNING.radius * critter.size;
 
 const inside = ({ x, y }: Point, rect: Rect, margin = 0): boolean =>
   x > rect.x - margin && x < rect.x + rect.width + margin && y > rect.y - margin && y < rect.y + rect.height + margin;
@@ -84,7 +108,18 @@ export const spawn = (perKind: number, arena: Arena, random: Random): Critter[] 
     Array.from({ length: perKind }, () => {
       const angle = random() * 2 * Math.PI;
       const { x, y } = freeSpot(arena, random);
-      return { kind, x, y, vx: Math.cos(angle) * 40, vy: Math.sin(angle) * 40, chomp: 0 };
+      const stray = () => 1 + (random() * 2 - 1) * TUNING.spread;
+      return {
+        kind,
+        x,
+        y,
+        vx: Math.cos(angle) * 40,
+        vy: Math.sin(angle) * 40,
+        speed: TUNING.speed * stray(),
+        agility: TUNING.accel * stray(),
+        size: 1,
+        chomp: 0,
+      };
     }),
   );
 
@@ -137,7 +172,7 @@ const steer = (critter: Critter, critters: readonly Critter[], arena: Arena, ran
  * that a new window lands on scatters out of it.
  */
 export const collide = (critter: Critter, arena: Arena): Critter => {
-  const r = TUNING.radius;
+  const r = radiusOf(critter);
   const bounced = arena.solids.reduce((now, solid) => {
     if (!inside(now, solid, r)) {
       return now;
@@ -186,10 +221,10 @@ export const step = (
 ): { critters: Critter[]; meals: Meal[] } => {
   const moved = critters.map((critter) => {
     const want = steer(critter, critters, arena, random);
-    const vx = critter.vx + want.x * TUNING.accel * dt;
-    const vy = critter.vy + want.y * TUNING.accel * dt;
+    const vx = critter.vx + want.x * critter.agility * dt;
+    const vy = critter.vy + want.y * critter.agility * dt;
     const speed = Math.hypot(vx, vy);
-    const scale = speed > TUNING.speed ? TUNING.speed / speed : 1;
+    const scale = speed > critter.speed ? critter.speed / speed : 1;
     const next = { ...critter, vx: vx * scale, vy: vy * scale, chomp: Math.max(critter.chomp - dt, 0) };
     return collide({ ...next, x: next.x + next.vx * dt, y: next.y + next.vy * dt }, arena);
   });
@@ -202,7 +237,7 @@ export const step = (
         at !== index &&
         !eaten.has(at) &&
         PREY[other.kind] === critter.kind &&
-        Math.hypot(other.x - critter.x, other.y - critter.y) < TUNING.bite,
+        Math.hypot(other.x - critter.x, other.y - critter.y) < TUNING.bite * other.size,
     );
     if (hunter === -1) {
       return critter;
@@ -211,9 +246,13 @@ export const step = (
     eaters.add(hunter);
     const eater = moved[hunter] as Critter;
     meals.push({ kind: eater.kind, x: critter.x, y: critter.y });
-    return { ...critter, kind: eater.kind, vx: -critter.vx, vy: -critter.vy, chomp: 0 };
+    return { ...critter, kind: eater.kind, vx: -critter.vx, vy: -critter.vy, size: 1, chomp: 0 };
   });
-  const after = fed.map((critter, index) => (eaters.has(index) ? { ...critter, chomp: TUNING.chomp } : critter));
+  const after = fed.map((critter, index) =>
+    eaters.has(index)
+      ? { ...critter, size: Math.min(critter.size + TUNING.growth, TUNING.largest), chomp: TUNING.chomp }
+      : critter,
+  );
   return { critters: after, meals };
 };
 
