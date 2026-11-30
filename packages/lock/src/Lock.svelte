@@ -12,6 +12,7 @@
   const {
     background,
     onunlock,
+    onrefused,
     children,
   }: {
     /**
@@ -21,7 +22,9 @@
     background?: string;
     /** The desktop unlocked: give the keyboard back to a window. */
     onunlock?: () => void;
-    /** Drawn under the field while locked, such as the battery; it must not take the keyboard. */
+    /** The compositor refused a passphrase. */
+    onrefused?: () => void;
+    /** Drawn under the field while locked, such as the battery; it must not take the keyboard. Mark what others must keep off with `data-solid`. */
     children?: Snippet;
   } = $props();
 
@@ -40,6 +43,7 @@
   $effect(() => {
     if (refused.current !== undefined) {
       refusedAt = Date.now();
+      onrefused?.();
     }
   });
 
@@ -123,9 +127,13 @@
     {#if locked.current === true}
       <!-- 24-hour, as the bar's clock: the engine's locale comes from LANG
            (en_US, AM/PM), and it does not read LC_TIME. -->
-      <time>{clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</time>
-      <p class="date">{clock.current.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</p>
-      <form onsubmit={submit}>
+      <time data-solid>
+        {clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
+      </time>
+      <p class="date" data-solid>
+        {clock.current.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}
+      </p>
+      <form onsubmit={submit} data-solid>
         <input
           bind:this={input}
           bind:value={passphrase}

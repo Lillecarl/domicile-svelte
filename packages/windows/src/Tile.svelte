@@ -49,6 +49,7 @@
 
 <div
   class="tile"
+  data-solid
   class:native
   class:own
   class:floating

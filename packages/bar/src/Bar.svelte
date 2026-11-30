@@ -8,7 +8,7 @@
   const { left, center, right }: { left?: Snippet; center?: Snippet; right?: Snippet } = $props();
 </script>
 
-<header class="bar">
+<header class="bar" data-solid>
   <div class="left">{@render left?.()}</div>
   <div class="center">{@render center?.()}</div>
   <div class="right">{@render right?.()}</div>
