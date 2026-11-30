@@ -49,6 +49,7 @@
   import { options } from "./options";
   import { listSetting, parseScreens, roomOf, type Screen, type ScreenRule, screensOf } from "./screens";
   import { type Swipe, swipes } from "./swipes";
+  import { parseSize, virtualMonitors } from "./virtual-monitors";
 
   const domicile = useDomicile();
   $effect(() => focusNewWindows(domicile.windows));
@@ -592,6 +593,7 @@
   };
   const workspace = (word: string | undefined): number | "up" | "down" | undefined =>
     word === "up" || word === "down" ? word : Number(word) >= 1 ? Number(word) : undefined;
+  const virtual = virtualMonitors(domicile.displays);
   const screenWord = (word: string | undefined) =>
     word === undefined
       ? undefined
@@ -617,6 +619,24 @@
         return target === undefined
           ? Err(`move-to-screen takes left, right or one of: ${screens.map(({ name }) => name).join(", ")}`)
           : ran(() => layout?.moveToScreen(target));
+      },
+    },
+    "virtual-monitor": {
+      usage: "virtual-monitor add [<width>x<height>]|remove",
+      description: "Add a monitor with no connector, 1920x1080 unless given, or remove the newest added.",
+      run: async ([verb, size, ...rest]) => {
+        if (verb === "remove" && size === undefined) {
+          return virtual.remove().map((output) => ({ output: `removed ${output}` }));
+        }
+        const wanted = parseSize(size);
+        if (verb !== "add" || wanted === undefined || rest.length > 0) {
+          return Err("virtual-monitor takes add [<width>x<height>] or remove");
+        }
+        const added = await virtual.add(wanted);
+        return added.match({
+          Ok: (output): Result<CommandRan, string> => Ok({ output: `added ${output}` }),
+          Err: (error) => Err(`could not add a virtual monitor: ${error.message}`),
+        });
       },
     },
     workspace: {

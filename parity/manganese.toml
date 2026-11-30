@@ -356,7 +356,9 @@ notes = "Meta+Shift+space shows the keybindings here."
 [[feature]]
 package = "window-management"
 feature = "Virtual monitors (virtual-monitor add|remove)"
-status = "open"
+status = "done"
+ours = "shell/src/virtual-monitors.ts"
+notes = "Each monitor has its own bar and workspaces; the `screens` option names the main one and each one's bar items. focus-screen and move-to-screen; Meta+h/l past a strip's end crosses screens."
 
 [[feature]]
 package = "window-management"
