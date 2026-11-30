@@ -122,11 +122,10 @@
   import Sleeper from "./Sleeper.svelte";
   import TabStrip from "./TabStrip.svelte";
   import Tile from "./Tile.svelte";
-  import { argvOf, claimed, type Starting } from "./native";
-  import { readSession, sessionWriter } from "./session-file";
+  import { LastSession, WAKE_LIMIT_MS } from "./last-session.svelte";
   import { type OpenPage, recordable, samePage, tabShowing } from "./visits";
   import { BrowsingHistory, provideHistory } from "./visits.svelte";
-  import { type Asleep, parseSession, renamed, restored, savedOf, sessionOf, sleeperOf } from "./session";
+  import { renamed } from "./session";
   import {
     droppedIn,
     emptyWorkspace,
@@ -182,7 +181,8 @@
     gap?: number;
   } = $props();
 
-  const { browser, capture, extensions, files, pointer, processes, session: lock, windows } = useDomicile();
+  const domicile = useDomicile();
+  const { browser, capture, extensions, files, pointer, session: lock, windows } = domicile;
   const list = watch(windows, "change", () => windows.list);
   const focused = watch(windows, "focuschange", () => windows.focused);
   const listed = watch(browser, "change", () => browser.windows);
@@ -418,10 +418,6 @@
   // and keeps its place on the strip.
   const fullscreen = new SvelteSet<string>();
   const covering = $derived(!overview && active !== undefined && fullscreen.has(active) ? active : undefined);
-  // The last session's pages, until each is opened again.
-  let asleep = $state.raw<Asleep[]>([]);
-  // Asked to open, and not listed yet.
-  const waking = new Map<string, ReturnType<typeof setTimeout>>();
   // Woken by the shell, so they take no keyboard they did not have.
   const quiet = new Set<string>();
   // The windows that held the keyboard, most recent first. A closed one goes;
@@ -430,91 +426,39 @@
   let present: string[] = [];
   let seen: Set<string> | undefined;
 
-  const WAKE_LIMIT_MS = 10_000;
-  const wake = (key: string) => {
-    const page = asleep.find((each) => each.key === key);
-    if (page === undefined || waking.has(key)) {
-      return;
-    }
-    // One that never opens may be asked for again.
-    waking.set(
-      key,
-      setTimeout(() => waking.delete(key), WAKE_LIMIT_MS),
-    );
-    const { url, profile, isApp, appId } = page;
-    if (isApp) {
-      browser.openApp(url, { id: appId, profile });
-    } else {
-      browser.open(url, { profile });
-    }
-  };
-
-  const doze = (key: string) => {
-    clearTimeout(waking.get(key));
-    waking.delete(key);
-    asleep = asleep.filter((each) => each.key !== key);
-  };
-
-  // `page`'s window, if it is a sleeping page opened again, takes its place.
-  const adopt = (page: Page) => {
-    const saved = savedOf(page);
-    const asked = asleep.filter(({ key }) => waking.has(key));
-    // Any other window at a sleeping page's address is a new one, but an app
-    // is the app.
-    const apps = asleep.filter(({ isApp, appId }) => isApp && appId !== "");
-    const sleeper = saved === undefined ? undefined : (sleeperOf(asked, saved) ?? sleeperOf(apps, saved));
-    if (sleeper === undefined) {
-      return;
-    }
-    const to = keyOf(page);
-    const from = sleeper.key;
-    const rename = (key: string) => (key === from ? to : key);
-    if (waking.has(from) && active !== from) {
-      quiet.add(to);
-    }
-    doze(from);
-    workspaces = workspaces.map((each) => ({ ...each, columns: renamed(each.columns, from, to) }));
-    parked = parked.map(rename);
-    present = present.map(rename);
-    history = history.map(rename);
-    if (active === from) {
-      active = to;
-    }
-  };
-
-  // Each native window's command line, by process, to start it again after a
-  // restart. Read once: a process's command line does not change.
-  const processOf = (window: { pid?: number | undefined; pidfdInode?: number | undefined }) =>
-    window.pid === undefined ? undefined : `${window.pid}:${window.pidfdInode ?? ""}`;
-  const argvs = new SvelteMap<string, readonly string[]>();
-  $effect(() => {
-    for (const window of apps) {
-      const process = processOf(window);
-      if (process === undefined || argvs.has(process)) {
-        continue;
-      }
-      argvs.set(process, []);
-      void files.read(`/proc/${window.pid}/cmdline`).then((read) =>
-        read.match({
-          Ok: (bytes) => {
-            argvs.set(process, argvOf(bytes));
-          },
-          Err: (error) => {
-            console.error("[windows] command line of", window.appId, error);
-          },
-        }),
-      );
-    }
-  });
-
-  // The last session's native windows whose processes were started again,
-  // each in its place until a window of its app opens, or for a while.
-  let starting = $state.raw<Starting[]>([]);
-  const START_LIMIT_MS = 30_000;
-  const isStarting = (key: string) => starting.some((each) => each.key === key);
-  const stopWaiting = (key: string) => {
-    starting = starting.filter((each) => each.key !== key);
-  };
+  const session = new LastSession(
+    {
+      pages: () => pages.current,
+      apps: () => apps,
+      keyOf,
+      workspaces: () => workspaces,
+      shown: () => shown,
+      columns: () => columns,
+      parked: () => parked,
+      active: () => active,
+      overview: () => overview,
+      firstScreen: () => names[0] ?? "page",
+      isNew: (key) => !seen?.has(key),
+      restore: (all, show, lastParked) => {
+        parked = [...lastParked, ...parked.filter((key) => !lastParked.includes(key))];
+        setWorkspaces(all, show);
+        shownBefore = undefined;
+      },
+      rename: (from, to) => {
+        const rename = (key: string) => (key === from ? to : key);
+        workspaces = workspaces.map((each) => ({ ...each, columns: renamed(each.columns, from, to) }));
+        parked = parked.map(rename);
+        present = present.map(rename);
+        history = history.map(rename);
+        if (active === from) {
+          active = to;
+        }
+      },
+      focus: (key) => focus(key),
+      quiet: (key) => quiet.add(key),
+    },
+    domicile,
+  );
   // The windows the shell draws itself, oldest first.
   let own = $state.raw<OwnWindow[]>([]);
   let ownOpened = 0;
@@ -529,153 +473,6 @@
     // focused before that, it would place beside itself: nowhere, so at the end.
     void tick().then(() => focus(key));
   };
-
-  let claimedApps = new Set<string>();
-  $effect(() => {
-    const now = apps;
-    untrack(() => {
-      const fresh = now.filter((window) => !claimedApps.has(window.appId));
-      claimedApps = new Set(now.map((window) => window.appId));
-      for (const window of fresh) {
-        const place = claimed(starting, window.desktopId);
-        if (place === undefined) {
-          continue;
-        }
-        const { key: from } = place;
-        const to = window.appId;
-        const rename = (key: string) => (key === from ? to : key);
-        stopWaiting(from);
-        workspaces = workspaces.map((each) => ({ ...each, columns: renamed(each.columns, from, to) }));
-        parked = parked.map(rename);
-        history = history.map(rename);
-        if (active === from) {
-          active = to;
-        }
-      }
-    });
-  });
-
-  // A session that cannot be read is not written over.
-  let kept = $state.raw<{ text: string | null }>();
-  readSession(files, lock)
-    .then((text) => (kept = { text }))
-    .catch((error: unknown) => console.error("[windows] session", error));
-  const write = sessionWriter(files, lock, (error) => console.error("[windows] session", error));
-  let resumed = $state(false);
-  $effect(() => {
-    const current = pages.current;
-    const text = kept?.text;
-    if (current === undefined || text === undefined) {
-      return;
-    }
-    untrack(() => {
-      if (resumed) {
-        for (const page of current) {
-          if (!seen?.has(keyOf(page))) {
-            adopt(page);
-          }
-        }
-        return;
-      }
-      resumed = true;
-      const session = parseSession(text);
-      if (session === undefined) {
-        return;
-      }
-      const open = current.flatMap((page) => {
-        const saved = savedOf(page);
-        return saved === undefined ? [] : [{ key: keyOf(page), page: saved }];
-      });
-      const last = restored(
-        session,
-        open,
-        apps.map(({ appId, pid, pidfdInode }) => ({ key: appId, pid, pidfdInode })),
-      );
-      starting = last.starting;
-      for (const argv of last.commands) {
-        processes.launch(argv);
-      }
-      setTimeout(() => {
-        starting = starting.filter((each) => !last.starting.includes(each));
-      }, START_LIMIT_MS);
-      const placed = new Set(last.workspaces.flat().flatMap((column) => column.windows));
-      asleep = last.asleep;
-      parked = [...last.parked, ...parked.filter((key) => !last.parked.includes(key))];
-      const here = columns
-        .map((column) => ({ ...column, windows: column.windows.filter((key) => !placed.has(key)) }))
-        .filter((column) => column.windows.length > 0);
-      const strips = last.workspaces.length === 0 ? [[]] : last.workspaces;
-      const at = strips[last.at] === undefined ? 0 : last.at;
-      const floating = workspaces.flatMap((each) => each.floating);
-      const all = strips.map((strip, index) => ({
-        ...emptyWorkspace(index + 1, names[0] ?? "page"),
-        columns: index === at ? [...strip, ...here] : strip,
-        floating: index === at ? floating : [],
-      }));
-      setWorkspaces(all, workspaceOf(all, active) ?? at + 1);
-      shownBefore = undefined;
-      // A page has no compositor focus to follow: with none of the windows'
-      // own focused, the keyboard goes to the shown workspace's first. Its
-      // frame mounts on the next render.
-      const first = all[at]?.columns[0]?.windows[0];
-      if (active === undefined && first !== undefined) {
-        void tick().then(() => {
-          if (active === undefined) {
-            focus(first);
-          }
-        });
-      }
-      // An app notifies, so it runs whether or not it is looked at.
-      for (const { key, isApp } of asleep) {
-        if (isApp) {
-          wake(key);
-        }
-      }
-    });
-  });
-
-  // A page the focus rests on is opened, not one it passes over.
-  const REST_MS = 300;
-  $effect(() => {
-    const key = active;
-    if (key !== undefined && !overview && asleep.some((each) => each.key === key)) {
-      const timer = setTimeout(() => wake(key), REST_MS);
-      return () => clearTimeout(timer);
-    }
-    return undefined;
-  });
-
-  const SAVE_MS = 1000;
-  const save = () => {
-    const open = (pages.current ?? []).flatMap((page): Asleep[] => {
-      const saved = savedOf(page);
-      return saved === undefined ? [] : [{ ...saved, key: keyOf(page) }];
-    });
-    const native = apps.map((window) => {
-      const process = processOf(window);
-      return {
-        key: window.appId,
-        desktopId: window.desktopId,
-        title: window.title,
-        pid: window.pid,
-        pidfdInode: window.pidfdInode,
-        argv: (process === undefined ? undefined : argvs.get(process)) ?? [],
-      };
-    });
-    const strips = {
-      workspaces: workspaces.map((each) => each.columns),
-      at: workspaces.findIndex(({ id }) => id === shown),
-    };
-    write(JSON.stringify(sessionOf([...open, ...asleep], native, strips, parked)));
-  };
-  $effect(() => {
-    void [pages.current, asleep, workspaces, shown, parked, apps, argvs.size];
-    if (!resumed) {
-      return undefined;
-    }
-    const timer = setTimeout(save, SAVE_MS);
-    return () => clearTimeout(timer);
-  });
 
   // The effects below read the state they write untracked: tracked, each
   // write would rerun the effect that made it.
@@ -702,8 +499,8 @@
       tiled: [
         ...apps.map((window) => window.appId).filter((key) => !isFloatKey(key)),
         ...tiledPages.map(keyOf),
-        ...asleep.map(({ key }) => key),
-        ...starting.map(({ key }) => key),
+        ...session.asleep.map(({ key }) => key),
+        ...session.starting.map(({ key }) => key),
         ...own.map(({ key }) => key),
       ].filter(out),
       floating: [...(pages.current ?? []).map(keyOf), ...apps.map((window) => window.appId)]
@@ -937,8 +734,8 @@
     const now = [
       ...apps.map((window) => window.appId),
       ...(pages.current ?? []).map(keyOf),
-      ...asleep.map(({ key }) => key),
-      ...starting.map(({ key }) => key),
+      ...session.asleep.map(({ key }) => key),
+      ...session.starting.map(({ key }) => key),
       ...own.map(({ key }) => key),
     ];
     const shownPages = new Map((pages.current ?? []).map((page) => [keyOf(page), page] as const));
@@ -1017,8 +814,8 @@
   const exists = (key: string) =>
     apps.some((window) => window.appId === key) ||
     (pages.current ?? []).some((page) => keyOf(page) === key) ||
-    asleep.some((each) => each.key === key) ||
-    isStarting(key) ||
+    session.asleep.some((each) => each.key === key) ||
+    session.isStarting(key) ||
     isOwn(key);
 
   const focus = (key: string) => {
@@ -1028,7 +825,7 @@
       return;
     }
     // Drawn by the shell: it takes the keyboard when it sees it is active.
-    if (asleep.some((each) => each.key === key) || isStarting(key) || isOwn(key)) {
+    if (session.asleep.some((each) => each.key === key) || session.isStarting(key) || isOwn(key)) {
       active = key;
       releasePage();
       windows.focusShell();
@@ -1248,10 +1045,10 @@
     const page = (pages.current ?? []).find((each) => keyOf(each) === key);
     if (page !== undefined) {
       browser.close(page.id);
-    } else if (asleep.some((each) => each.key === key)) {
-      doze(key);
-    } else if (isStarting(key)) {
-      stopWaiting(key);
+    } else if (session.asleep.some((each) => each.key === key)) {
+      session.doze(key);
+    } else if (session.isStarting(key)) {
+      session.stopWaiting(key);
     } else if (isOwn(key)) {
       own = own.filter((each) => each.key !== key);
     } else if (exists(key)) {
@@ -1541,7 +1338,7 @@
       private: page.isPrivate,
     }));
     // The session keeps no private page, so none sleeps.
-    const sleeping = asleep.map(({ key, title, url, isApp, appId }) => ({
+    const sleeping = session.asleep.map(({ key, title, url, isApp, appId }) => ({
       key,
       title: title || url,
       app: isApp && appId !== "" ? appId : "browser",
@@ -1557,7 +1354,7 @@
   const settling = new Settling(() => settle);
   // Pictures of windows a change resizes, to cover them while they settle.
   const previewOf = (key: string): Promise<string | undefined> | undefined => {
-    if (asleep.some((each) => each.key === key) || isStarting(key) || isOwn(key)) {
+    if (session.asleep.some((each) => each.key === key) || session.isStarting(key) || isOwn(key)) {
       return undefined;
     }
     const page = (pages.current ?? []).find((each) => keyOf(each) === key);
@@ -2053,7 +1850,7 @@
     if (native !== undefined) {
       return { title: native.title, icon: iconOf(native.desktopId) };
     }
-    const sleeping = asleep.find((each) => each.key === key);
+    const sleeping = session.asleep.find((each) => each.key === key);
     if (sleeping !== undefined) {
       return { title: sleeping.title || sleeping.url, icon: iconOf(sleeping.isApp ? sleeping.appId : "browser") };
     }
@@ -2061,7 +1858,7 @@
     if (drawn !== undefined) {
       return { title: drawn.title, icon: iconOf(drawn.kind) };
     }
-    const waiting = starting.find((each) => each.key === key);
+    const waiting = session.starting.find((each) => each.key === key);
     return { title: waiting?.title ?? key, icon: waiting === undefined ? undefined : iconOf(waiting.desktopId) };
   };
 
@@ -2228,7 +2025,7 @@
         {/if}
       </Tile>
     {/each}
-    {#each asleep as page (page.key)}
+    {#each session.asleep as page (page.key)}
       {@const box = boxes.get(page.key) ?? parkedBoxes.get(page.key)}
       <Tile
         {box}
@@ -2242,7 +2039,7 @@
         <Sleeper {page} onwake={() => focus(page.key)} />
       </Tile>
     {/each}
-    {#each starting as window (window.key)}
+    {#each session.starting as window (window.key)}
       {@const box = boxes.get(window.key) ?? parkedBoxes.get(window.key)}
       <Tile
         {box}
