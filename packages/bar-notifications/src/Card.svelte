@@ -12,6 +12,7 @@
 
   const {
     notification,
+    hidden = false,
     lifetime,
     closeLabel,
     onexpire,
@@ -20,6 +21,8 @@
     ontyped,
   }: {
     notification: Notification;
+    /** A private window's page sent it: marked so agents never see it. */
+    hidden?: boolean;
     /** How long it stays up; held while the pointer or the reply field is on it. */
     lifetime?: number;
     closeLabel: string;
@@ -88,6 +91,7 @@
 {/snippet}
 
 <article
+  data-domicile-private={hidden ? "" : undefined}
   class:critical={notification.urgency === "critical"}
   onpointerenter={() => (hovered = true)}
   onpointerleave={() => (hovered = false)}

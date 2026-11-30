@@ -29,7 +29,7 @@
     onclose?: () => void;
   } = $props();
 
-  const { notifications, session, windows } = useDomicile();
+  const { browser, notifications, session, windows } = useDomicile();
   const list = watch(notifications, "change", () => notifications.list);
   const locked = watch(session, "lockchange", () => session.locked !== false);
 
@@ -45,6 +45,10 @@
   let open = $state(false);
   let up = $state<readonly string[]>([]);
 
+  // The ids of what a private window's page sent, marked so agents never see
+  // them. Told on arrival: once the window closes, nothing says it was private.
+  let fromPrivate = $state.raw<ReadonlySet<number>>(new Set());
+
   let before: readonly Notification[] | undefined;
   $effect(() => {
     const listed = list.current;
@@ -53,7 +57,15 @@
     }
     const fresh = arrivals(before, listed);
     before = listed;
+    const privateIds = fresh
+      .filter(({ browserWindow }) =>
+        (browser.windows ?? []).some((window) => window.id === browserWindow && window.isPrivate),
+      )
+      .map(({ id }) => id);
     untrack(() => {
+      if (privateIds.length > 0) {
+        fromPrivate = new Set([...fromPrivate, ...privateIds]);
+      }
       if (!locked.current && !open && !quiet) {
         up = [...up, ...fresh.filter((each) => toasts(each, paused)).map(keyOf)];
       }
@@ -185,6 +197,7 @@
     {#snippet kept(notification: Notification)}
       <Card
         {notification}
+        hidden={fromPrivate.has(notification.id)}
         closeLabel="Clear"
         onclose={() => notifications.dismiss([notification.id])}
         onpress={(key) => {
@@ -199,7 +212,11 @@
     {:else if grouping === "app"}
       {#each groups as { app, notifications: sent } (app)}
         {@const name = app === "" ? "Other apps" : app}
-        <section class="group" aria-label={name}>
+        <section
+          class="group"
+          aria-label={name}
+          data-domicile-private={sent.some(({ id }) => fromPrivate.has(id)) ? "" : undefined}
+        >
           <div class="group-head">
             <span class="app">{name}</span>
             <button
@@ -227,6 +244,7 @@
       {@const key = keyOf(notification)}
       <Card
         {notification}
+        hidden={fromPrivate.has(notification.id)}
         lifetime={toastMs(notification)}
         closeLabel="Hide"
         onexpire={() => hide(key)}
