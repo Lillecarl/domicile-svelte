@@ -3,7 +3,7 @@
  * it, seen from further away. Pure functions, in the strip's own pixels, where
  * the first column starts at 0.
  */
-import { type Box, type Columns, columnOf, columnOfWidth } from "./columns";
+import { type Box, type Columns, cellOf, columnOf, columnOfWidth, lifted, setCells, stackedWith } from "./columns";
 
 export type Size = { width: number; height: number };
 
@@ -76,10 +76,13 @@ export const panTo = (pan: number, box: Box, view: Pick<Size, "width">, zoom: nu
   return Math.max(box.x + box.width - half, Math.min(box.x + half, pan));
 };
 
-/** Where a dragged window goes, beside or in the column of another. */
-export type Drop = { anchor: string; side: "left" | "right" | "above" | "below" };
+/** Where a dragged window goes: beside or in the column of another, or into its stack. */
+export type Drop = { anchor: string; side: "left" | "right" | "above" | "below" | "into" };
 
-/** The outer part of a column, on each side, that makes a column of its own. */
+/**
+ * The outer part of a column, on each side, that makes a column of its own;
+ * of a window, above and below, that makes a cell of its own.
+ */
 const EDGE = 0.25;
 
 /** Where `id` goes when it is dropped at `point`; `undefined` leaves it where it is. */
@@ -103,15 +106,21 @@ export const dropAt = (
     const anchor = span.windows.find((key) => key !== id);
     return anchor === undefined ? undefined : { anchor, side: along < EDGE ? "left" : "right" };
   }
-  const anchor =
+  const found =
     span.windows.find((key) => {
       const box = boxes.get(key);
       return box !== undefined && point.y < box.y + box.height;
     }) ?? span.windows.at(-1);
+  // The tab that shows: every tab of a stack has its box.
+  const anchor = cellOf(columns, found)?.stack.front ?? found;
   const box = anchor === undefined ? undefined : boxes.get(anchor);
-  return anchor === undefined || box === undefined || anchor === id
-    ? undefined
-    : { anchor, side: point.y < box.y + box.height / 2 ? "above" : "below" };
+  if (anchor === undefined || box === undefined || anchor === id) {
+    return undefined;
+  }
+  // Over a stack's tab strip, above its box, is into it.
+  const down = (point.y - box.y) / Math.max(1, box.height);
+  const side = down < 0 ? "into" : down < EDGE ? "above" : down > 1 - EDGE ? "below" : "into";
+  return { anchor, side };
 };
 
 /** `columns` with `id` dropped at `drop`. A window alone in its column keeps its column's width. */
@@ -119,23 +128,22 @@ export const dropped = (columns: Columns, id: string, { anchor, side }: Drop, wi
   if (anchor === id || columnOf(columns, anchor) === -1) {
     return columns;
   }
+  if (side === "into") {
+    return stackedWith(columns, id, anchor);
+  }
   const own = columns[columnOf(columns, id)];
-  const rest = columns
-    .map((column) => ({ ...column, windows: column.windows.filter((each) => each !== id) }))
-    .filter((column) => column.windows.length > 0);
-  const at = columnOf(rest, anchor);
+  const rest = lifted(columns, id);
+  const here = cellOf(rest, anchor);
+  if (here === undefined) {
+    return columns;
+  }
   if (side === "left" || side === "right") {
     const alone = own?.windows.length === 1 ? own : columnOfWidth([id], width);
-    const index = side === "left" ? at : at + 1;
+    const index = side === "left" ? here.at : here.at + 1;
     return [...rest.slice(0, index), alone, ...rest.slice(index)];
   }
-  return rest.map((column, index) => {
-    if (index !== at) {
-      return column;
-    }
-    const row = column.windows.indexOf(anchor) + (side === "below" ? 1 : 0);
-    return { ...column, windows: [...column.windows.slice(0, row), id, ...column.windows.slice(row)] };
-  });
+  const row = here.row + (side === "below" ? 1 : 0);
+  return setCells(rest, here.at, [...here.cells.slice(0, row), { tabs: [id], front: id }, ...here.cells.slice(row)]);
 };
 
 /** Where `drop` is marked: a line beside or between windows. */
@@ -150,6 +158,8 @@ export const markOf = (
     return undefined;
   }
   switch (side) {
+    case "into":
+      return box;
     case "above":
       return { x: box.x, y: box.y - gap, width: box.width, height: gap };
     case "below":

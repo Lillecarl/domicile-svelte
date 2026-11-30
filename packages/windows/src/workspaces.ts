@@ -2,7 +2,7 @@
  * Workspaces as niri has them, one under the other: strips of columns, always
  * an empty one at the end. Pure functions over window keys.
  */
-import { type Box, type Columns, columnOf, columnOfWidth, place, type Sizes, spans, sync } from "./columns";
+import { type Box, type Columns, columnOf, columnOfWidth, lifted, place, type Sizes, spans, sync } from "./columns";
 import { type Drop, dropped } from "./overview";
 
 export type Workspace = {
@@ -67,9 +67,7 @@ export const synced = (
 const without = (workspaces: Workspaces, keys: readonly string[]): Workspaces =>
   workspaces.map((each) => ({
     ...each,
-    columns: each.columns
-      .map((column) => ({ ...column, windows: column.windows.filter((key) => !keys.includes(key)) }))
-      .filter(({ windows }) => windows.length > 0),
+    columns: keys.reduce(lifted, each.columns),
     floating: each.floating.filter((key) => !keys.includes(key)),
   }));
 
@@ -97,7 +95,7 @@ export const movedTo = (
   if (column === undefined) {
     return workspaces;
   }
-  const moved = what === "column" ? column : { ...column, windows: [key] };
+  const moved = what === "column" ? column : { ...columnOfWidth([key], column.width), full: column.full };
   return mapColumns(without(workspaces, moved.windows), to, (columns) => {
     const at = columnOf(columns, after);
     const index = at === -1 ? columns.length : at + 1;
@@ -121,7 +119,7 @@ export const droppedIn = (workspaces: Workspaces, key: string, drop: Drop | numb
   // Its column goes with it, so it keeps its width where it has a column of its own.
   const column = from.columns[columnOf(from.columns, key)] ?? columnOfWidth([key], width);
   return mapColumns(without(workspaces, [key]), to, (columns) =>
-    dropped([...columns, { ...column, windows: [key] }], key, drop, width),
+    dropped([...columns, { ...columnOfWidth([key], column.width), full: column.full }], key, drop, width),
   );
 };
 

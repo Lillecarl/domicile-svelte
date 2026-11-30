@@ -200,7 +200,7 @@ const insertAt = (columns: Columns, index: number, column: Column): Columns => [
 ];
 
 /** `columns` with column `at` holding `cells`, and gone when they are none. */
-const setCells = (columns: Columns, at: number, cells: readonly Stack[]): Columns =>
+export const setCells = (columns: Columns, at: number, cells: readonly Stack[]): Columns =>
   columns.flatMap((column, index) => (index !== at ? [column] : cells.length === 0 ? [] : [withCells(column, cells)]));
 
 /**
@@ -250,7 +250,7 @@ export const expel = (columns: Columns, id: string, width: number): Columns =>
   (cellOf(columns, id)?.cells.length ?? 0) > 1 ? consumeOrExpel(columns, id, "right", width) : columns;
 
 /** `columns` without `id`, its stack showing the tab that would take its place. */
-const lifted = (columns: Columns, id: string): Columns => {
+export const lifted = (columns: Columns, id: string): Columns => {
   const here = cellOf(columns, id);
   if (here === undefined) {
     return columns;

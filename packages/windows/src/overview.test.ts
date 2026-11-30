@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { type Columns, place } from "./columns";
+import { type Columns, place, stacksIn } from "./columns";
 import { boundsOf, clampPan, dropAt, dropped, markOf, panTo, parkedRow, ROW_GAP, zoomFor } from "./overview";
 
 const column = (...windows: string[]) => ({ windows, width: 0.5, full: false });
@@ -60,6 +60,22 @@ describe("a dragged window", () => {
     expect(dropAt(columns, boxes, "a", { x: 760, y: 10 })).toEqual({ anchor: "b", side: "above" });
     expect(dropAt(columns, boxes, "a", { x: 760, y: 390 })).toEqual({ anchor: "b", side: "below" });
     expect(dropAt(columns, boxes, "a", { x: 760, y: 790 })).toEqual({ anchor: "c", side: "below" });
+  });
+
+  test("joins a window's stack in its middle, and its strip", () => {
+    expect(dropAt(columns, boxes, "a", { x: 760, y: 200 })).toEqual({ anchor: "b", side: "into" });
+    const stacked = dropped(columns, "a", { anchor: "b", side: "into" }, 0.5);
+    expect(stacksIn(stacked)).toEqual([{ tabs: ["b", "a"], front: "a" }]);
+    const under = place(stacked, { view: view.width, gap: 8, height: view.height, tabs: 30 });
+    const front = under.get("a");
+    expect(dropAt(stacked, under, "d", { x: 250, y: (front?.y ?? 0) - 10 })).toEqual({ anchor: "a", side: "into" });
+    expect(markOf(stacked, under, { anchor: "a", side: "into" }, 8)).toEqual(front);
+  });
+
+  test("goes above the stack it leaves", () => {
+    const stacked = dropped(columns, "a", { anchor: "b", side: "into" }, 0.5);
+    expect(ids(dropped(stacked, "a", { anchor: "b", side: "above" }, 0.5))).toEqual(["a+b+c", "d"]);
+    expect(stacksIn(dropped(stacked, "a", { anchor: "b", side: "above" }, 0.5))).toEqual([]);
   });
 
   test("stays where it is when it is dropped on itself", () => {
