@@ -1,5 +1,6 @@
 <!--
-  The CPU's temperature, and the dashboard it opens. Samples all the time, so
+  Bars of CPU, memory and swap in use and of the worst pressure stall, the
+  CPU's temperature, and the dashboard they open. Samples all the time, so
   the dashboard opens with a history. The desktop runs no process while locked,
   which leaves a gap.
 -->
@@ -8,6 +9,7 @@
   import { useDomicile, watch } from "@domicile-svelte/svelte";
 
   import Dashboard from "./Dashboard.svelte";
+  import { format } from "./format";
   import { History } from "./history";
   import {
     type Counts,
@@ -18,15 +20,18 @@
     type Filesystem,
     parseFiles,
     parseFilesystems,
+    type Sample,
     SAMPLE,
     sampleOf,
   } from "./metrics";
+  import { summaryOf, worstPressure } from "./summary";
 
   const {
     every = 2000,
     keep = 3600,
     warm = 80,
     hot = 90,
+    stalled = 25,
     onclose,
   }: {
     /** Milliseconds between samples. */
@@ -35,6 +40,8 @@
     keep?: number;
     warm?: number;
     hot?: number;
+    /** The percent of time stalled that fills the pressure bar. */
+    stalled?: number;
     /** The keyboard came to the shell: hand it back. */
     onclose?: () => void;
   } = $props();
@@ -49,6 +56,49 @@
   let filesystems = $state.raw<readonly Filesystem[]>([]);
   let open = $state(false);
   const celsius = $derived(cpuTemperature(files));
+  let latest = $state.raw<Sample>(new Map());
+  const summary = $derived(summaryOf(latest));
+  const worst = $derived(worstPressure(summary.pressure));
+  const percent = (value: number) => `${Math.round(value)}%`;
+  const ofTotal = ({ used, total }: { used: number; total: number }) =>
+    `${format(used, "bytes")} of ${format(total, "bytes")}`;
+  // As a meter is: warm from three quarters full, hot from nine tenths.
+  type Bar = { name: string; share: number; text: string };
+  const bars = $derived(
+    [
+      summary.cpu === undefined ? [] : [{ name: "cpu", share: summary.cpu, text: `CPU ${percent(summary.cpu)}` }],
+      summary.memory === undefined
+        ? []
+        : [
+            {
+              name: "memory",
+              share: (summary.memory.used / summary.memory.total) * 100,
+              text: `Memory ${ofTotal(summary.memory)}`,
+            },
+          ],
+      summary.swap === undefined
+        ? []
+        : [
+            {
+              name: "swap",
+              share: (summary.swap.used / summary.swap.total) * 100,
+              text: `Swap ${ofTotal(summary.swap)}`,
+            },
+          ],
+      worst === undefined
+        ? []
+        : [
+            {
+              name: "pressure",
+              share: Math.min(100, (worst[1] / stalled) * 100),
+              text: `Pressure: ${[...summary.pressure].map(([what, value]) => `${what} ${percent(value)}`).join(", ")} stalled`,
+            },
+          ],
+    ].flat() satisfies Bar[],
+  );
+  const title = $derived(
+    [...bars.map(({ text }) => text), ...(celsius === undefined ? [] : [`CPU ${celsius}°C`])].join("\n"),
+  );
 
   const failed = (what: string) => (error: unknown) => console.error(`could not read ${what}`, error);
 
@@ -60,7 +110,8 @@
     if (text !== "") {
       files = parseFiles(text);
       const now = count(files);
-      history.push(Date.now() / 1000, sampleOf(before, now));
+      latest = sampleOf(before, now);
+      history.push(Date.now() / 1000, latest);
       before = now;
       version += 1;
     }
@@ -149,7 +200,14 @@
 </script>
 
 <span class="monitor" bind:this={item}>
-  <BarItem title="System monitor" onclick={toggle}>
+  <BarItem title={title || "System monitor"} onclick={toggle}>
+    <span class="bars" aria-hidden="true">
+      {#each bars as { name, share } (name)}
+        <span class="bar {name}" class:warm={share >= 75} class:hot={share >= 90}>
+          <span class="fill" style:height="{Math.max(0, Math.min(100, share))}%"></span>
+        </span>
+      {/each}
+    </span>
     <span
       class="temperature"
       class:warm={celsius !== undefined && celsius >= warm}
@@ -180,6 +238,55 @@
 
   .temperature {
     font-variant-numeric: tabular-nums;
+  }
+
+  .bars {
+    display: inline-flex;
+    gap: 2px;
+    align-items: stretch;
+    height: 16px;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+
+  .bar {
+    position: relative;
+    width: 5px;
+    border-radius: 2px;
+    background: #313244;
+    overflow: hidden;
+  }
+
+  .fill {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: var(--fill);
+  }
+
+  .cpu {
+    --fill: #89b4fa;
+  }
+
+  .memory {
+    --fill: #a6e3a1;
+  }
+
+  .swap {
+    --fill: #cba6f7;
+  }
+
+  .pressure {
+    --fill: #fab387;
+  }
+
+  .bar.warm {
+    --fill: #f9e2af;
+  }
+
+  .bar.hot {
+    --fill: #f38ba8;
   }
 
   .warm {
