@@ -25,7 +25,7 @@
   import { installedSource, Launcher, matching, type Source } from "@domicile-svelte/launcher";
   import { Lock } from "@domicile-svelte/lock";
   import PictureInPicture from "@domicile-svelte/pip";
-  import { Capturing, picture, Portals } from "@domicile-svelte/portals";
+  import { Agents, Capturing, picture, Portals } from "@domicile-svelte/portals";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
   import {
     addressOf,
@@ -770,6 +770,7 @@
       {#if pageBar.controls === undefined}<WindowTitle />{:else}{@render pageBar.controls()}{/if}
     {/snippet}
     {#snippet right()}
+      <Agents onclose={() => layout?.refocus()} />
       <Capturing />
       <Monitor bind:this={monitor} onclose={() => layout?.refocus()} />
       <Volume bind:this={volume} onclose={() => layout?.refocus()} />

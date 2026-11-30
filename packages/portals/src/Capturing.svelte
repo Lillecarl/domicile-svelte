@@ -1,11 +1,13 @@
-<!-- Each application that records the screen or controls input. A click stops it. -->
+<!-- Each application that records the screen or controls input. A click stops it. Agents are <Agents />'s. -->
 <script lang="ts">
   import { CapturingKind } from "@domicile-desktop/sdk/portal";
   import { BarItem } from "@domicile-svelte/bar";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
 
   const { portals } = useDomicile();
-  const sessions = watch(portals, "change", () => portals.capturing ?? []);
+  const sessions = watch(portals, "change", () =>
+    (portals.capturing ?? []).filter(({ kind }) => kind !== CapturingKind.Agent),
+  );
 </script>
 
 {#each sessions.current as session (session.id)}

@@ -136,8 +136,10 @@ ours = "packages/portals/src/Capturing.svelte"
 [[feature]]
 package = "bar-modules/sharing"
 feature = "Agent pills: what an agent can reach, Take over / Give back"
-status = "todo"
+status = "done"
 issue = 32
+ours = "packages/portals/src/Agents.svelte"
+notes = "No banner on a taken window: the panel gives it back."
 
 [[feature]]
 package = "bar-modules/theme-switch"
