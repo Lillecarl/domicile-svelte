@@ -6,14 +6,12 @@
   folder, Ctrl+H shows hidden files, Ctrl+Space marks one of several.
 -->
 <script lang="ts">
-  import { type FilePreview, FilePreviewKind, previewFile } from "@domicile-desktop/sdk/file-preview";
   import { FileType } from "@domicile-desktop/sdk/system";
   import { useDomicile } from "@domicile-svelte/svelte";
   import { tick, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
 
   import { clip } from "./clip.svelte";
-  import { homeUrl, type MediaKind, mediaOf, readable } from "./media";
   import {
     type Entry,
     freeName,
@@ -29,6 +27,7 @@
     trashArgv,
     typed,
   } from "./paths";
+  import Preview from "./Preview.svelte";
 
   const {
     start = "",
@@ -72,7 +71,6 @@
   let pathText = $state("");
   let renaming = $state<string>();
   let renameText = $state("");
-  let preview = $state.raw<FilePreview>();
   // Bumped to read the folder again after a change made here.
   let reread = $state(0);
   // A folder just made, to rename once the listing has it.
@@ -191,72 +189,6 @@
     return () => {
       live = false;
       stop?.();
-    };
-  });
-
-  $effect(() => {
-    const path = current === undefined || folder === "" ? undefined : joined(folder, current.name);
-    if (path === undefined) {
-      preview = undefined;
-      return;
-    }
-    let live = true;
-    previewFile(domicile, path)
-      .then((got) => live && (preview = got))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  });
-
-  // What the browser draws itself. The shell's page cannot load file://
-  // addresses; the engine streams the home as domicile://home/ instead, by
-  // ranges, so a video loads only what it shows. Elsewhere, only a small
-  // image or PDF is read into the page. A moment after the cursor stops, so
-  // walking a folder of photos loads only the one it stops on.
-  const MEDIA_AFTER_MS = 150;
-  let media = $state.raw<{ kind: MediaKind; url: string } | { kind: "unserved" }>();
-  $effect(() => {
-    const entry = current;
-    const kind = entry === undefined || entry.folder ? undefined : mediaOf(entry.name);
-    media = undefined;
-    if (entry === undefined || kind === undefined || folder === "") {
-      return;
-    }
-    const path = joined(folder, entry.name);
-    const served = homeUrl(path, home);
-    if (served === undefined && !readable(kind.kind, entry.size)) {
-      media = { kind: "unserved" };
-      return;
-    }
-    let url: string | undefined;
-    let live = true;
-    const timer = setTimeout(() => {
-      if (served !== undefined) {
-        media = { kind: kind.kind, url: served };
-        return;
-      }
-      files
-        .read(path)
-        .then((read) =>
-          read.match({
-            Ok: (bytes) => {
-              if (live) {
-                url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: kind.mime }));
-                media = { kind: kind.kind, url };
-              }
-            },
-            Err: () => undefined,
-          }),
-        )
-        .catch(() => undefined);
-    }, MEDIA_AFTER_MS);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-      if (url !== undefined) {
-        URL.revokeObjectURL(url);
-      }
     };
   });
 
@@ -605,53 +537,7 @@
         <li class="empty">{filter === "" ? "Empty folder" : "Nothing matches"}</li>
       {/each}
     </ul>
-    {#if current !== undefined && media !== undefined}
-      <aside class="preview media" aria-label="Preview of {current.name}">
-        {#if media.kind === "image"}
-          <img src={media.url} alt={current.name} />
-        {:else if media.kind === "video"}
-          <!-- svelte-ignore a11y_media_has_caption -->
-          <!-- Only enough to show a still a tenth in, as the first frame is often black; more when played. -->
-          <video
-            src={media.url}
-            controls
-            muted
-            preload="metadata"
-            onloadedmetadata={(event) => {
-              const video = event.currentTarget;
-              video.currentTime = Number.isFinite(video.duration) ? video.duration / 10 : 0;
-            }}
-          ></video>
-        {:else if media.kind === "audio"}
-          {#if preview?.kind === FilePreviewKind.Audio}
-            {#if preview.tags.cover !== undefined}<img src={preview.tags.cover} alt="" />{/if}
-            <p>{preview.tags.title ?? current.name}</p>
-            <p class="dim">{[preview.tags.artist, preview.tags.album].filter(Boolean).join(" · ")}</p>
-          {/if}
-          <audio src={media.url} controls preload="metadata"></audio>
-        {:else if media.kind === "pdf"}
-          <iframe src={media.url} title={current.name}></iframe>
-        {:else if media.kind === "unserved"}
-          <p class="dim">Previewed only in your home, outside hidden folders</p>
-        {/if}
-      </aside>
-    {:else if preview !== undefined && current !== undefined}
-      <aside class="preview" aria-label="Preview of {current.name}">
-        {#if preview.kind === FilePreviewKind.Text}
-          <pre>{preview.text}</pre>
-        {:else if preview.kind === FilePreviewKind.Directory}
-          <ul>
-            {#each preview.entries as name (name)}<li>{name}</li>{/each}
-          </ul>
-        {:else if preview.kind === FilePreviewKind.Audio}
-          {#if preview.tags.cover !== undefined}<img src={preview.tags.cover} alt="" />{/if}
-          <p>{preview.tags.title ?? current.name}</p>
-          <p class="dim">{[preview.tags.artist, preview.tags.album].filter(Boolean).join(" · ")}</p>
-        {:else}
-          <p class="dim">No preview</p>
-        {/if}
-      </aside>
-    {/if}
+    <Preview {folder} {home} entry={current} />
   </div>
   <footer>
     {#if problem !== undefined}
@@ -835,71 +721,11 @@
     color: #a6adc8;
   }
 
-  /* Fixed, so a PDF viewer's own width does not widen it. */
-  .preview {
-    flex: 0 0 40%;
-    min-width: 0;
-    padding: 8px;
-    overflow: auto;
-    border-left: 1px solid #313244;
-  }
-
-  .preview pre {
-    margin: 0;
-    font:
-      12px "Hack Nerd Font",
-      monospace;
-    white-space: pre-wrap;
-    word-break: break-all;
-  }
-
-  .preview img {
-    max-width: 100%;
-    border-radius: 6px;
-  }
-
-  .preview.media {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .preview.media img,
-  .preview.media video {
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-  }
-
-  .preview.media audio {
-    width: 100%;
-  }
-
-  .preview.media iframe {
-    flex: 1;
-    align-self: stretch;
-    border: 0;
-    border-radius: 6px;
-  }
-
-  .dim {
-    color: #a6adc8;
-  }
-
   .problem {
     color: #f38ba8;
   }
 
-  /* A narrow window gives the names the room: first the preview goes, then the dates. */
-  @container (width < 720px) {
-    .preview,
-    .preview.media {
-      display: none;
-    }
-  }
-
+  /* A narrow window gives the names the room: the preview goes first, then the dates. */
   @container (width < 460px) {
     .when {
       display: none;
