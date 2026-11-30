@@ -32,6 +32,7 @@
 
   import AppMenuBar from "./AppMenuBar.svelte";
   import { addressOf } from "./address";
+  import { AddressSuggestions, type Row } from "./address-suggestions.svelte";
   import { appEntries, boxAsk } from "./app-menu";
   import { Asking, type Hears } from "./asking.svelte";
   import Find from "./Find.svelte";
@@ -43,10 +44,9 @@
   import PageProblem from "./PageProblem.svelte";
   import { usePageBar } from "./page-bar.svelte";
   import { useSearch } from "./search.svelte";
-  import { isBookmarked, matching as bookmarkedMatching } from "./bookmarks";
+  import { isBookmarked } from "./bookmarks";
   import { useBookmarks } from "./bookmarks.svelte";
-  import { suggestionsOf, suggestionsUrl } from "./suggestions";
-  import { completed, recordable, samePage, shownUrl, suggested } from "./visits";
+  import { completed, recordable } from "./visits";
   import { useHistory } from "./visits.svelte";
   import { pageMenu } from "./page-menu";
   import PageView from "./PageView.svelte";
@@ -126,91 +126,22 @@
   let suggesting = $state(false);
   let literal = $state("");
   let highlighted = $state(0);
-  type Row = {
-    url: string;
-    label: string;
-    detail: string;
-    icon: string;
-    visit: boolean;
-    tab?: string;
-    /** Open in a new private window, as `!p` asks. */
-    privately?: boolean;
-  };
-  const rows = $derived.by((): Row[] => {
-    const action = suggesting ? addressOf(typed, search.engine) : undefined;
-    if (action === undefined) {
-      return [];
-    }
-    const privately = action.private === true && !browserWindow.isPrivate;
-    const where = privately ? " in a private window" : "";
-    const first: Row =
-      action.kind === "search"
-        ? { url: action.url, label: action.words, detail: `Search${where}`, icon: "\u{f0349}", visit: false, privately }
-        : {
-            url: action.url,
-            label: shownUrl(action.url),
-            detail: `Open${where}`,
-            icon: "\u{f059f}",
-            visit: false,
-            privately,
-          };
-    const rowOf = (page: { url: string; title: string }, icon: string, visit: boolean): Row => {
-      const tab = findTab?.(page.url);
-      return {
-        url: page.url,
-        label: page.title === "" ? shownUrl(page.url) : page.title,
-        detail: tab === undefined ? shownUrl(page.url) : "Switch to tab",
-        icon: tab === undefined ? icon : "\u{f04e9}",
-        visit,
-        tab,
-      };
-    };
-    // A private window suggests nothing: no engine, history or bookmarks.
-    if (browserWindow.isPrivate) {
-      return [first];
-    }
-    const asked = action.kind === "search" ? action.words : "";
-    const engine = offered.words === asked ? offered.list : [];
-    const searches = engine.flatMap((words): Row[] => {
-      const to = addressOf(words, search.engine);
-      return to === undefined ? [] : [{ url: to.url, label: words, detail: "Search", icon: "\u{f0349}", visit: false }];
-    });
-    const marks = bookmarkedMatching(bookmarks?.list ?? [], literal)
-      .filter((bookmark) => !samePage(bookmark.url, action.url))
-      .map((bookmark) => rowOf(bookmark, "\u{f04ce}", false));
-    const visits = suggested(browsing?.visits ?? [], literal, Date.now())
-      .filter((visit) => !samePage(visit.url, action.url) && !isBookmarked(bookmarks?.list ?? [], visit.url))
-      .map((visit) => rowOf(visit, "\u{f02da}", true));
-    return [first, ...searches, ...marks, ...visits];
-  });
-  // What the search engine suggested, and for which words; a late answer for
-  // other words is dropped. Never asked from a private window.
-  let offered = $state.raw<{ words: string; list: readonly string[] }>({ words: "", list: [] });
-  const SUGGEST_MS = 150;
-  $effect(() => {
-    const action = suggesting ? addressOf(literal, search.engine) : undefined;
-    const template = search.suggestions;
-    if (action?.kind !== "search" || action.private === true || template === "" || browserWindow.isPrivate) {
-      return;
-    }
-    const words = action.words;
-    const profile = browserWindow.profile;
-    let current = true;
-    const timer = setTimeout(() => {
-      browser
-        .fetch(suggestionsUrl(template, words), profile === undefined ? {} : { profile })
-        .then(({ status, body }) => {
-          if (current && status === 200) {
-            offered = { words, list: suggestionsOf(body, words) };
-          }
-        })
-        .catch((error: unknown) => console.warn("[suggestions]", error));
-    }, SUGGEST_MS);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  });
+  const suggestions = new AddressSuggestions(
+    {
+      open: () => suggesting,
+      typed: () => typed,
+      literal: () => literal,
+      isPrivate: () => browserWindow.isPrivate,
+      profile: () => browserWindow.profile,
+      engine: () => search.engine,
+      template: () => search.suggestions,
+      visits: () => browsing?.visits ?? [],
+      bookmarks: () => bookmarks?.list ?? [],
+      tabOf: (url) => findTab?.(url),
+    },
+    browser,
+  );
+  const rows = $derived(suggestions.rows);
   const bookmarks = useBookmarks();
   const starred = $derived(bookmarks !== undefined && isBookmarked(bookmarks.list, url));
   const toggleBookmark = () => {
