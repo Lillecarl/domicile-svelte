@@ -226,10 +226,11 @@
     /* Every row is 15 keys wide, with up to 14 gaps. */
     /* 60px holds a nine-letter word, such as Workspace, on one line. */
     --unit: min(60px, calc((100vw - 132px) / 15));
-    /* A key's binding wraps to this many lines; each past the first makes the
-       key one line taller. */
+    /* A key's binding wraps to this many lines, and a key is as tall as its
+       cap and those lines, so no key has room to spare. */
     --lines: 3;
     --line: 10px;
+    --cap: 14px;
     position: fixed;
     top: 50%;
     left: 50%;
@@ -329,9 +330,10 @@
     display: flex;
     flex: none;
     flex-direction: column;
-    justify-content: space-between;
     width: calc(var(--unit) * var(--width) + 4px * (var(--width) - 1));
-    height: calc(var(--unit) + var(--line) * (var(--lines) - 1));
+    /* Padding, border, cap, gap and the binding's lines. */
+    height: calc(3px * 2 + 1px * 2 + var(--cap) + 2px + var(--line) * var(--lines));
+    gap: 2px;
     padding: 3px 4px;
     border: 1px solid #313244;
     border-radius: 6px;
@@ -356,6 +358,7 @@
 
   .cap {
     font-weight: bold;
+    line-height: var(--cap);
   }
 
   .what {
