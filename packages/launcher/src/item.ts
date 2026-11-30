@@ -6,6 +6,8 @@ export type Item = {
   detail?: string;
   /** An image URL; the row keeps the space empty without one. */
   icon?: string | undefined;
+  /** It shows a private window's title or address, which agents never see. */
+  private?: boolean;
   run: () => void | Promise<void>;
 };
 

@@ -92,6 +92,7 @@
         key: `window:${window.key}`,
         label: window.title,
         detail: window.parked ? `${window.app} · parked` : window.app,
+        private: window.private,
         icon: window.app === "browser" ? apps.icon("web-browser") : apps.appIcon(window.app),
         run: () => layout?.show(window.key),
       })),

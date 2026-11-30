@@ -25,6 +25,8 @@
     /** The desktop file ID; an app window's app id; "browser" for another browser window. */
     app: string;
     parked: boolean;
+    /** A private browser window: its title is not for agents. */
+    private: boolean;
   };
 
   /** A workspace by its number from 1, the one above or below, or the one shown before. */
@@ -191,6 +193,8 @@
 
   // A browser window's key; a native window's is its appId.
   const keyOf = (page: Page) => `browser:${page.id}`;
+  /** Whether `key` is a private page's: what shows its title is marked for agents never to see. */
+  const isPrivateKey = (key: string) => (pages.current ?? []).some((page) => keyOf(page) === key && page.isPrivate);
   const openPageOf = (page: Page): OpenPage => ({
     key: keyOf(page),
     url: page.url,
@@ -1299,17 +1303,25 @@
 
   /** Every open window, the strip's first and then the parked. */
   export const listing = (): Listed[] => {
-    const native = apps.map((window) => ({ key: window.appId, title: window.title, app: window.desktopId }));
+    const native = apps.map((window) => ({
+      key: window.appId,
+      title: window.title,
+      app: window.desktopId,
+      private: false,
+    }));
     const browsers = (pages.current ?? []).map((page) => ({
       key: keyOf(page),
       title: page.title || page.url,
       // An app window's id is its desktop entry's, as croshome writes them.
       app: page.isApp && page.appId !== "" ? page.appId : "browser",
+      private: page.isPrivate,
     }));
+    // The session keeps no private page, so none sleeps.
     const sleeping = asleep.map(({ key, title, url, isApp, appId }) => ({
       key,
       title: title || url,
       app: isApp && appId !== "" ? appId : "browser",
+      private: false,
     }));
     const order = workspaces.flatMap(windowsOf);
     return [...native, ...browsers, ...sleeping]
@@ -2042,7 +2054,9 @@
             : undefined}
         />
         {#if page.isDiscarded && !drawn}
-          <div class="asleep"><Sleeper {page} onwake={() => focus(key)} /></div>
+          <div class="asleep" data-domicile-private={page.isPrivate ? "" : undefined}>
+            <Sleeper {page} onwake={() => focus(key)} />
+          </div>
         {/if}
         {@render still(key)}
       </div>
@@ -2096,6 +2110,7 @@
             role="tab"
             tabindex="-1"
             class="tab"
+            data-domicile-private={isPrivateKey(tab) ? "" : undefined}
             class:front={tab === stack.front}
             class:focused={tab === active}
             aria-selected={tab === stack.front}

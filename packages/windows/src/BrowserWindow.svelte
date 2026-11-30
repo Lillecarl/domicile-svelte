@@ -259,6 +259,10 @@
   let shown = $state<ReturnType<typeof PageAsk>>();
   // The SDK hands the engine's null as undefined. A site opened as an app
   // (`domicile open --app`) is drawn as an application, without one too.
+  // A private window's address bar, title and what is drawn over its page are
+  // marked so the engine hides them from agents: screenshots black them out,
+  // and the shell's accessibility tree names none of their text.
+  const hidden = $derived(browserWindow.isPrivate ? "" : undefined);
   const chrome = $derived(!fullscreen && browserWindow.popupWindow === undefined && !browserWindow.isApp);
 
   // The page that had the keyboard: the window's, or a view of its app's.
@@ -843,13 +847,16 @@
 </script>
 
 {#snippet appTitle()}
-  {#if browserWindow.title !== ""}<span class="app-title" title={browserWindow.title}>{browserWindow.title}</span>{/if}
+  {#if browserWindow.title !== ""}<span class="app-title" title={browserWindow.title} data-domicile-private={hidden}>
+      {browserWindow.title}
+    </span>{/if}
 {/snippet}
 
 {#snippet controls()}
   <!-- In the bar, the page's keys come here: the window's frame is not around it. -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <form
+    data-domicile-private={hidden}
     class:in-bar={pageBar !== undefined}
     onkeydown={pageBar === undefined ? undefined : keydown}
     onsubmit={(event) => {
@@ -956,7 +963,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="browser" onfocusin={onfocus} onkeydown={keydown}>
+<div class="browser" data-domicile-private={hidden} onfocusin={onfocus} onkeydown={keydown}>
   {#if chrome && pageBar === undefined}
     {@render controls()}
   {/if}

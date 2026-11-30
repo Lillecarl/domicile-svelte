@@ -92,7 +92,7 @@
   />
   <ul bind:this={list}>
     {#each items as item, index (item.key)}
-      <li>
+      <li data-domicile-private={item.private === true ? "" : undefined}>
         <button
           class:chosen={index === chosen}
           tabindex="-1"
