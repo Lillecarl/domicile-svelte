@@ -149,16 +149,34 @@
   let suggesting = $state(false);
   let literal = $state("");
   let highlighted = $state(0);
-  type Row = { url: string; label: string; detail: string; icon: string; visit: boolean; tab?: string };
+  type Row = {
+    url: string;
+    label: string;
+    detail: string;
+    icon: string;
+    visit: boolean;
+    tab?: string;
+    /** Open in a new private window, as `!p` asks. */
+    privately?: boolean;
+  };
   const rows = $derived.by((): Row[] => {
     const action = suggesting ? addressOf(typed, search.engine) : undefined;
     if (action === undefined) {
       return [];
     }
+    const privately = action.private === true && !browserWindow.isPrivate;
+    const where = privately ? " in a private window" : "";
     const first: Row =
       action.kind === "search"
-        ? { url: action.url, label: action.words, detail: "Search", icon: "\u{f0349}", visit: false }
-        : { url: action.url, label: shownUrl(action.url), detail: "Open", icon: "\u{f059f}", visit: false };
+        ? { url: action.url, label: action.words, detail: `Search${where}`, icon: "\u{f0349}", visit: false, privately }
+        : {
+            url: action.url,
+            label: shownUrl(action.url),
+            detail: `Open${where}`,
+            icon: "\u{f059f}",
+            visit: false,
+            privately,
+          };
     const rowOf = (page: { url: string; title: string }, icon: string, visit: boolean): Row => {
       const tab = findTab?.(page.url);
       return {
@@ -191,7 +209,7 @@
   $effect(() => {
     const action = suggesting ? addressOf(literal, search.engine) : undefined;
     const template = search.suggestions;
-    if (action?.kind !== "search" || template === "" || browserWindow.isPrivate) {
+    if (action?.kind !== "search" || action.private === true || template === "" || browserWindow.isPrivate) {
       return;
     }
     const words = action.words;
@@ -789,10 +807,19 @@
     }
   };
 
+  // This window keeps its page; the bar shows it again.
+  const openPrivately = (to: string) => {
+    suggesting = false;
+    typed = url;
+    browser.openPrivate(to);
+  };
+
   const choose = (row: Row) => {
     if (row.tab !== undefined && onswitch !== undefined) {
       suggesting = false;
       onswitch(row.tab);
+    } else if (row.privately === true) {
+      openPrivately(row.url);
     } else {
       open(row.url);
     }
@@ -800,11 +827,13 @@
 
   const go = (text: string) => {
     const row = rows[highlighted];
-    const to = addressOf(text, search.engine)?.url;
+    const to = addressOf(text, search.engine);
     if (row !== undefined) {
       choose(row);
+    } else if (to?.private === true && !browserWindow.isPrivate) {
+      openPrivately(to.url);
     } else if (to !== undefined) {
-      open(to);
+      open(to.url);
     }
   };
 </script>

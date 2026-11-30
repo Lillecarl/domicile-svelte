@@ -180,10 +180,10 @@ ours = "packages/bar-workspaces"
 [[feature]]
 package = "address"
 feature = "Typed line: address or search, bang tags"
-status = "partial"
+status = "done"
 issue = 29
 ours = "packages/windows/src/address.ts"
-notes = "Address or search, yes. No bang tags (!g !gh !yt ...), no !p for private."
+notes = "!p opens a private window; !gh with one name opens it on GitHub. Other tags go to the search engine, as Kagi and DuckDuckGo know them."
 
 [[feature]]
 package = "address"

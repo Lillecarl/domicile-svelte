@@ -75,9 +75,12 @@
             {
               key: "web",
               label: address.kind === "url" ? address.url : `Search the web for “${address.words}”`,
-              detail: "browser",
+              detail: address.private === true ? "private window" : "browser",
               icon: apps.icon("web-browser"),
-              run: () => domicile.browser.open(address.url),
+              run: () =>
+                address.private === true
+                  ? domicile.browser.openPrivate(address.url)
+                  : domicile.browser.open(address.url),
             },
           ];
     },
