@@ -113,6 +113,7 @@
   import TabStrip from "./TabStrip.svelte";
   import Tile from "./Tile.svelte";
   import { LastSession, WAKE_LIMIT_MS } from "./last-session.svelte";
+  import { LettingGo } from "./let-go.svelte";
   import { type OpenPage, recordable, samePage, tabShowing } from "./visits";
   import { BrowsingHistory, provideHistory } from "./visits.svelte";
   import { renamed } from "./session";
@@ -601,11 +602,6 @@
     }
   });
 
-  // The engine unloads a page only while no view shows it. One out of view for
-  // this long is let go: it runs on, and is drawn again when it is in view.
-  // The desktop an older engine hands a shell has no such call.
-  const unloads = "discard" in browser;
-  const letGo = new SvelteSet<string>();
   const inView = (key: string) => {
     const box = boxes.get(key);
     const room = roomOf(screenOfKey(key));
@@ -623,43 +619,20 @@
     const id = workspaceOf(workspaces, key);
     return id !== undefined && shownOn.get(screenOf(workspaces, id) ?? "") === id;
   };
-  const isDrawn = (page: Page, floating: boolean) => {
-    const key = keyOf(page);
-    if (page.isCaptured || (!overview && (inView(key) || (floating && floatInView(key))))) {
-      return true;
-    }
-    // The overview shows every page that runs, and wakes none that does not.
-    return page.isDiscarded !== true && (overview || !letGo.has(key));
-  };
-  const leaving = new Map<string, ReturnType<typeof setTimeout>>();
-  $effect(() => {
-    if (!unloads) {
-      return;
-    }
-    const open = new Set<string>();
-    for (const page of pages.current ?? []) {
-      const key = keyOf(page);
-      open.add(key);
-      if (inView(key) || (isFloatKey(key) && floatInView(key))) {
-        clearTimeout(leaving.get(key));
-        leaving.delete(key);
-        // After the focus that brought it into view, which looks here.
-        void tick().then(() => letGo.delete(key));
-      } else if (!leaving.has(key)) {
-        leaving.set(
-          key,
-          setTimeout(() => letGo.add(key), letGoAfter),
-        );
-      }
-    }
-    for (const [key, timer] of leaving) {
-      if (!open.has(key)) {
-        clearTimeout(timer);
-        leaving.delete(key);
-        letGo.delete(key);
-      }
-    }
-  });
+  const lettingGo = new LettingGo(
+    {
+      pages: () => pages.current,
+      keyOf,
+      inView,
+      floatInView,
+      isFloating: isFloatKey,
+      overview: () => overview,
+      after: () => letGoAfter,
+    },
+    domicile,
+  );
+  const { unloads } = lettingGo;
+  const isDrawn = (page: Page, floating: boolean) => lettingGo.isDrawn(page, floating);
 
   // The bar shows, and keys run, the extensions of the profile of the page last
   // focused. An Electron app's page is in none.
@@ -1220,7 +1193,7 @@
     }
     const key = keyOf(page);
     park();
-    letGo.add(key);
+    lettingGo.letGo(key);
     setTimeout(() => {
       if (parked.includes(key)) {
         browser.discard(page.id);
