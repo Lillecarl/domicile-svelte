@@ -224,7 +224,12 @@
 <style>
   .explorer {
     /* Every row is 15 keys wide, with up to 14 gaps. */
-    --unit: min(44px, calc((100vw - 132px) / 15));
+    /* 60px holds a nine-letter word, such as Workspace, on one line. */
+    --unit: min(60px, calc((100vw - 132px) / 15));
+    /* A key's binding wraps to this many lines; each past the first makes the
+       key one line taller. */
+    --lines: 3;
+    --line: 10px;
     position: fixed;
     top: 50%;
     left: 50%;
@@ -326,7 +331,7 @@
     flex-direction: column;
     justify-content: space-between;
     width: calc(var(--unit) * var(--width) + 4px * (var(--width) - 1));
-    height: var(--unit);
+    height: calc(var(--unit) + var(--line) * (var(--lines) - 1));
     padding: 3px 4px;
     border: 1px solid #313244;
     border-radius: 6px;
@@ -354,11 +359,14 @@
   }
 
   .what {
+    display: -webkit-box;
     overflow: hidden;
     font-size: 9px;
-    line-height: 1.1;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: var(--line);
+    overflow-wrap: break-word;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--lines);
+    line-clamp: var(--lines);
   }
 
   .list {
