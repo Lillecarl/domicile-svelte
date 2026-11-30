@@ -99,9 +99,10 @@
     toggleFull,
     unstack as unstacked,
   } from "./columns";
-  import { boundsOf, type Drop, dropAt, markOf, parkedRow, ROW_GAP, type Size } from "./overview";
+  import { boundsOf, dropAt, markOf, parkedRow, ROW_GAP, type Size } from "./overview";
   import { Camera } from "./camera.svelte";
   import { followConfinement } from "./confinement.svelte";
+  import { Dragging, type Target } from "./dragging.svelte";
   import { MetaKey } from "./meta-key.svelte";
   import { type FloatRule, opensFloating } from "./floating";
   import { Floats } from "./floats.svelte";
@@ -1461,14 +1462,6 @@
     }
   };
 
-  let drag = $state<{ key: string; from: { x: number; y: number }; by: { x: number; y: number } }>();
-  // Into a workspace, by its id, when it is empty.
-  let dropping = $state<Drop | "park" | number>();
-  let pressed: { key: string | undefined; from: { x: number; y: number } } | undefined;
-  // A Meta+right-drag resizing a float from its bottom right corner.
-  let sizing: { key: string; from: { x: number; y: number }; size: Size; moved: { x: number; y: number } } | undefined;
-  const DRAG_AFTER = 8;
-
   // Where a point on screen is in the boxes' coordinates.
   const pointIn = ({ clientX, clientY }: MouseEvent) => {
     if (!overview) {
@@ -1492,48 +1485,15 @@
       .map(([key]) => key)
       .sort((one, other) => Number(boxes.has(one)) - Number(boxes.has(other)))[0];
 
-  const press = (event: PointerEvent & { currentTarget: HTMLElement }) => {
-    if (event.button === 0) {
-      event.currentTarget.setPointerCapture(event.pointerId);
-      pressed = { key: keyAt(event), from: pointIn(event) };
-    }
-  };
-
-  const dragOver = (event: PointerEvent) => {
-    if (sizing !== undefined) {
-      const at = pointIn(event);
-      afloat.resize(sizing.key, sizing, { x: at.x - sizing.from.x, y: at.y - sizing.from.y });
-      return;
-    }
-    const key = pressed?.key;
-    if (pressed === undefined || key === undefined) {
-      return;
-    }
-    const at = pointIn(event);
-    const by = { x: at.x - pressed.from.x, y: at.y - pressed.from.y };
-    const far = drag !== undefined || Math.hypot(by.x, by.y) * (overview ? camera.zoom : 1) >= DRAG_AFTER;
-    if (!overview && isFloating(key)) {
-      // Free, with nowhere to drop: it stays where it is let go.
-      if (far) {
-        drag = { key, from: pressed.from, by };
-      }
-      return;
-    }
-    if (!(boxes.has(key) || parkedBoxes.has(key))) {
-      return;
-    }
-    if (far) {
-      drag = { key, from: pressed.from, by };
-      const onto = overview ? here : screenAt(at.x - scroll, at.y);
-      const ownRows = new Map([...rows].filter(([id]) => screenOf(workspaces, id) === onto));
-      const into = workspaces.find(({ id }) => id === rowAt(ownRows, at.y - roomOf(onto).y));
-      dropping =
-        overview && at.y - area.y > bottom + ROW_GAP / 2
-          ? "park"
-          : into?.columns.length === 0
-            ? into.id
-            : dropAt(into?.columns ?? [], boxes, key, at);
-    }
+  const targetAt = (key: string, at: { x: number; y: number }): Target | undefined => {
+    const onto = overview ? here : screenAt(at.x - scroll, at.y);
+    const ownRows = new Map([...rows].filter(([id]) => screenOf(workspaces, id) === onto));
+    const into = workspaces.find(({ id }) => id === rowAt(ownRows, at.y - roomOf(onto).y));
+    return overview && at.y - area.y > bottom + ROW_GAP / 2
+      ? "park"
+      : into?.columns.length === 0
+        ? into.id
+        : dropAt(into?.columns ?? [], boxes, key, at);
   };
 
   // The screen whose room holds a point on the page, else the one with the keyboard.
@@ -1547,11 +1507,7 @@
     await tick();
   };
 
-  const drop = async (key: string, where: Drop | "park" | number | undefined) => {
-    const letGo = () => {
-      drag = undefined;
-      dropping = undefined;
-    };
+  const drop = async (key: string, where: Target | undefined, letGo: () => void) => {
     if (where === undefined || (where === "park" && parked.includes(key))) {
       letGo();
     } else if (where === "park") {
@@ -1578,62 +1534,40 @@
     }
   };
 
-  const release = (event: PointerEvent) => {
-    const { key } = pressed ?? {};
-    pressed = undefined;
-    if (drag !== undefined) {
-      void drop(drag.key, dropping);
-    } else if (key === undefined) {
-      const y = pointIn(event).y - area.y;
-      const id = rowAt(rowsHere, y);
-      if (id !== undefined && y < bottom) {
-        showWorkspace(id);
-      }
-      toggleOverview();
-    } else {
-      void bring(key);
-    }
-  };
-
   // Meta and the left button drag a window outside the overview too, and drop
   // it as the overview does. While Meta is held, no window takes the pointer
   // (`grabbing` in the style), so the press reaches the shell over a browser
   // window too, whose page would otherwise get it.
   const meta = new MetaKey();
 
-  const metaPress = (event: PointerEvent) => {
-    if (!overview && event.button === 2 && event.metaKey && viewElement !== undefined) {
-      const key = keyAt(event);
-      if (key !== undefined && isFloating(key)) {
-        event.preventDefault();
-        event.stopPropagation();
-        viewElement.setPointerCapture(event.pointerId);
-        sizing = { key, from: pointIn(event), size: afloat.sizeOf(key), moved: afloat.movedOf(key) };
-        return;
-      }
-    }
-    const key = overview || event.button !== 0 || !event.metaKey ? undefined : keyAt(event);
-    if (key !== undefined && viewElement !== undefined) {
-      event.preventDefault();
-      event.stopPropagation();
-      viewElement.setPointerCapture(event.pointerId);
-      pressed = { key, from: pointIn(event) };
-    }
-  };
-
-  const metaRelease = () => {
-    const { key } = pressed ?? {};
-    pressed = undefined;
-    if (drag !== undefined && isFloating(drag.key)) {
-      afloat.moveBy(drag.key, drag.by);
-      active = drag.key;
-      drag = undefined;
-    } else if (drag !== undefined) {
-      void drop(drag.key, dropping);
-    } else if (key !== undefined) {
-      focus(key);
-    }
-  };
+  const dragging = new Dragging(
+    {
+      overview: () => overview,
+      zoom: () => camera.zoom,
+      pointIn,
+      keyAt,
+      isFloating,
+      isPlaced: (key) => boxes.has(key) || parkedBoxes.has(key),
+      targetAt,
+      drop: (key, where, done) => void drop(key, where, done),
+      activate: (key) => (active = key),
+      focus,
+      bring: (key) => void bring(key),
+      leave: (event) => {
+        const y = pointIn(event).y - area.y;
+        const id = rowAt(rowsHere, y);
+        if (id !== undefined && y < bottom) {
+          showWorkspace(id);
+        }
+        toggleOverview();
+      },
+      capture: (pointerId) => {
+        viewElement?.setPointerCapture(pointerId);
+        return viewElement !== undefined;
+      },
+    },
+    afloat,
+  );
 
   const wheel = (event: WheelEvent) => {
     event.preventDefault();
@@ -1662,16 +1596,8 @@
     event.preventDefault();
   };
 
-  // Closed some other way, such as by a window that took the keyboard.
-  $effect(() => {
-    if (!overview) {
-      drag = undefined;
-      dropping = undefined;
-      pressed = undefined;
-    }
-  });
-
   const mark = $derived.by(() => {
+    const { dropping } = dragging;
     if (dropping === undefined) {
       return undefined;
     }
@@ -1717,7 +1643,7 @@
   // What of a tile shows: its screen's room, in the tile's own pixels. All of
   // it in the overview, which shows one screen, and while it is dragged.
   const clipOf = (key: string, box: Box | undefined, fixed = false): string | undefined => {
-    if (box === undefined || overview || key === covering || drag?.key === key) {
+    if (box === undefined || overview || key === covering || dragging.drag?.key === key) {
       return undefined;
     }
     const room = roomOf(screenOfKey(key));
@@ -1733,7 +1659,7 @@
   const coverBox = $derived(covering === undefined ? undefined : placeOf(screenOfKey(covering)).box);
 
   const translateOf = (key: string, box: Box | undefined, fixed = false) => {
-    const by = drag?.key === key ? drag.by : { x: 0, y: 0 };
+    const by = dragging.drag?.key === key ? dragging.drag.by : { x: 0, y: 0 };
     return `${(box?.x ?? 0) - (fixed ? 0 : scroll) + by.x}px ${(box?.y ?? 0) + by.y}px`;
   };
 </script>
@@ -1751,24 +1677,11 @@
   style:--cover-y="{coverBox?.y ?? 0}px"
   style:--cover-width="{coverBox?.width ?? 0}px"
   style:--cover-height="{coverBox?.height ?? 0}px"
-  onpointerdowncapture={metaPress}
-  onpointermove={(event) => !overview && dragOver(event)}
-  onpointerup={() => {
-    if (sizing !== undefined) {
-      sizing = undefined;
-    } else if (!overview && pressed !== undefined) {
-      metaRelease();
-    }
-  }}
+  onpointerdowncapture={dragging.metaPress}
+  onpointermove={(event) => !overview && dragging.move(event)}
+  onpointerup={dragging.metaRelease}
   oncontextmenu={(event) => meta.held && event.preventDefault()}
-  onpointercancel={() => {
-    sizing = undefined;
-    if (!overview) {
-      pressed = undefined;
-      drag = undefined;
-      dropping = undefined;
-    }
-  }}
+  onpointercancel={dragging.metaCancel}
 >
   <!-- Two append-only lists, so no element ever moves in the document: a
        moved <webview> reconnects, and its page shows in one view at a time. -->
@@ -1797,7 +1710,7 @@
         covering={window.appId === covering}
         menu={popups.some((popup) => popup.window.grab)}
         active={window.appId === active}
-        dragged={window.appId === drag?.key}
+        dragged={window.appId === dragging.drag?.key}
         bind:element={settling.tiles[window.appId]}
         bind:stillImage={settling.stillImages[window.appId]}
         still={settling.stills.get(window.appId)}
@@ -1832,7 +1745,7 @@
         covering={key === covering}
         hidden={box === undefined || behind.has(key) || offView(key)}
         active={key === active}
-        dragged={key === drag?.key}
+        dragged={key === dragging.drag?.key}
         bind:element={settling.tiles[key]}
         bind:stillImage={settling.stillImages[key]}
         still={settling.stills.get(key)}
@@ -1883,7 +1796,7 @@
         {box}
         hidden={box === undefined || behind.has(page.key) || offView(page.key)}
         active={page.key === active}
-        dragged={page.key === drag?.key}
+        dragged={page.key === dragging.drag?.key}
         bind:element={settling.tiles[page.key]}
         translate={translateOf(page.key, box)}
         clip={clipOf(page.key, box)}
@@ -1961,10 +1874,10 @@
         ></div>
       {/each}
     {/if}
-    {#if (overview || drag !== undefined) && mark !== undefined}
+    {#if (overview || dragging.drag !== undefined) && mark !== undefined}
       <div
         class="mark"
-        class:into={typeof dropping === "object" && dropping.side === "into"}
+        class:into={typeof dragging.dropping === "object" && dragging.dropping.side === "into"}
         style:translate="{mark.x - scroll}px {mark.y}px"
         style:width="{mark.width}px"
         style:height="{mark.height}px"
@@ -1983,14 +1896,10 @@
       style:top="{area.y}px"
       style:width="{viewWidth}px"
       style:height="{viewHeight}px"
-      onpointerdown={press}
-      onpointermove={dragOver}
-      onpointerup={release}
-      onpointercancel={() => {
-        pressed = undefined;
-        drag = undefined;
-        dropping = undefined;
-      }}
+      onpointerdown={dragging.press}
+      onpointermove={dragging.move}
+      onpointerup={dragging.release}
+      onpointercancel={() => dragging.cancel()}
       onwheel={wheel}
       onkeydown={keydown}
     ></div>
