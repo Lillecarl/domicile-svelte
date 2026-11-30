@@ -16,11 +16,13 @@
     burst,
     type Critter,
     freeShare,
+    gridOf,
     jawOf,
     type Kind,
     type Meal,
     type Point,
     radiusOf,
+    routesOf,
     type Rect,
     spawn,
     step,
@@ -101,6 +103,8 @@
       ...(near && pointer !== undefined ? { pointer: { x: pointer.x - box.left, y: pointer.y - box.top } } : {}),
     };
     roomy = freeShare(arena) > 0.04;
+    // Three breadth-first searches over about 1,600 cells for 1280x720: well under a millisecond.
+    arena = { ...arena, routes: routesOf(gridOf(arena), critters) };
     if (pending !== undefined) {
       const from =
         pending === "middle"

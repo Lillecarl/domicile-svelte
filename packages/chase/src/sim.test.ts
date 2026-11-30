@@ -1,6 +1,22 @@
 import { expect, test } from "bun:test";
 
-import { type Arena, burst, collide, type Critter, freeShare, jawOf, spawn, step, TUNING, winner } from "./sim";
+import {
+  type Arena,
+  burst,
+  collide,
+  type Critter,
+  downhill,
+  fieldOf,
+  freeShare,
+  gridOf,
+  jawOf,
+  routesOf,
+  sees,
+  spawn,
+  step,
+  TUNING,
+  winner,
+} from "./sim";
 
 const still = () => 0.5;
 const open: Arena = { width: 800, height: 600, solids: [] };
@@ -154,4 +170,58 @@ test("the free share is what solids leave", () => {
   expect(freeShare(open)).toBe(1);
   expect(freeShare({ ...open, solids: [{ x: 0, y: 0, width: 400, height: 600 }] })).toBe(0.5);
   expect(freeShare({ ...open, solids: [{ x: -10, y: -10, width: 900, height: 700 }] })).toBe(0);
+});
+
+// A wall down the middle with a gap at the bottom: from (100, 100) to (300, 100) the way is round it.
+const walled: Arena = { width: 400, height: 300, solids: [{ x: 180, y: 0, width: 40, height: 220 }] };
+
+test("a wall blocks the line of sight, and open ground does not", () => {
+  expect(sees(walled.solids, { x: 100, y: 100 }, { x: 300, y: 100 })).toBe(false);
+  expect(sees(walled.solids, { x: 100, y: 260 }, { x: 300, y: 260 })).toBe(true);
+  expect(sees(walled.solids, { x: 100, y: 100 }, { x: 150, y: 200 })).toBe(true);
+});
+
+test("the grid blocks cells under a solid and beside it, by a critter's radius", () => {
+  const grid = gridOf(walled);
+  const at = (x: number, y: number) =>
+    grid.blocked[Math.floor(y / grid.cell) * grid.columns + Math.floor(x / grid.cell)];
+  expect(at(200, 100)).toBe(1);
+  expect(at(170, 100)).toBe(1);
+  expect(at(100, 100)).toBe(0);
+  expect(at(200, 280)).toBe(0);
+});
+
+test("a route counts the steps round a wall, and none through a closed one", () => {
+  const field = fieldOf(gridOf(walled), [{ x: 300, y: 100 }]);
+  const steps = (x: number, y: number) =>
+    field.steps[Math.floor(y / field.grid.cell) * field.grid.columns + Math.floor(x / field.grid.cell)];
+  expect(steps(300, 100)).toBe(0);
+  expect(steps(100, 100)).toBeGreaterThan(8);
+  const closed = fieldOf(gridOf({ ...walled, solids: [{ x: 180, y: -50, width: 40, height: 400 }] }), [
+    { x: 300, y: 100 },
+  ]);
+  expect(
+    closed.steps[Math.floor(100 / closed.grid.cell) * closed.grid.columns + Math.floor(100 / closed.grid.cell)],
+  ).toBe(-1);
+});
+
+test("downhill leads round the wall, toward the gap", () => {
+  const way = downhill(fieldOf(gridOf(walled), [{ x: 300, y: 100 }]), { x: 100, y: 100 });
+  expect(way?.y).toBeGreaterThan(0);
+});
+
+test("a hunter with no line of sight follows the route", () => {
+  const swarm = [critter("nix", 100, 100), critter("python", 300, 100)];
+  const routes = routesOf(gridOf(walled), swarm);
+  const { critters } = step(swarm, { ...walled, routes }, 0.1, still);
+  expect(critters[0]?.vy).toBeGreaterThan(Math.abs(critters[0]?.vx ?? 0));
+});
+
+test("a hunter behind a wall scares nothing", () => {
+  const wall: Arena = { ...open, solids: [{ x: 180, y: 0, width: 40, height: 600 }] };
+  const prey = critter("python", 230, 300);
+  const seen = step([critter("nix", 150, 300), prey], open, 0.1, still).critters[1]?.vx ?? 0;
+  const hidden = step([critter("nix", 150, 300), prey], wall, 0.1, still).critters[1]?.vx ?? 0;
+  expect(seen).toBeGreaterThan(0);
+  expect(hidden).toBe(0);
 });

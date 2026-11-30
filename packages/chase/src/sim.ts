@@ -35,8 +35,23 @@ export type Critter = {
   chomp: number;
 };
 
-/** Where the critters run: the canvas's size, what they bounce off, and the pointer when it is near. */
-export type Arena = { width: number; height: number; solids: readonly Rect[]; pointer?: Point };
+/**
+ * Where the critters run: the canvas's size, what they bounce off, the
+ * pointer when it is near, and the way round the solids to each kind.
+ */
+export type Arena = {
+  width: number;
+  height: number;
+  solids: readonly Rect[];
+  pointer?: Point;
+  routes?: Partial<Record<Kind, Field>>;
+};
+
+/** The arena in square cells, each blocked when a new critter's centre cannot reach the cell's. */
+export type Grid = { cell: number; columns: number; rows: number; blocked: Uint8Array };
+
+/** Each cell's steps to the nearest of some critters, going round blocked cells; -1 where none can be reached. */
+export type Field = { grid: Grid; steps: Int32Array };
 
 /** One critter eaten, where it was, by what kind. */
 export type Meal = { kind: Kind; x: number; y: number };
@@ -68,6 +83,10 @@ export const TUNING = {
   bounce: 0.6,
   /** How long a bite takes, in seconds. */
   chomp: 0.4,
+  /** A route cell's smallest side, in pixels. */
+  cell: 24,
+  /** At most about this many route cells: a larger screen gets larger cells. Measured: 4,000 cost 1.6 ms. */
+  cells: 4000,
 } as const;
 
 /** A number from 0 up to 1, as Math.random gives. */
@@ -133,6 +152,141 @@ export const burst = (critters: readonly Critter[], from: Point, strength: numbe
     return { ...critter, vx: critter.vx + (dx / distance) * push, vy: critter.vy + (dy / distance) * push };
   });
 
+/** Whether the straight line from `from` to `to` misses every solid. */
+export const sees = (solids: readonly Rect[], from: Point, to: Point): boolean =>
+  solids.every((solid) => {
+    // Liang-Barsky: clip the segment to the rectangle; a part left inside means it is crossed.
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const edges: [number, number][] = [
+      [-dx, from.x - solid.x],
+      [dx, solid.x + solid.width - from.x],
+      [-dy, from.y - solid.y],
+      [dy, solid.y + solid.height - from.y],
+    ];
+    let enter = 0;
+    let leave = 1;
+    for (const [p, q] of edges) {
+      if (p === 0) {
+        if (q < 0) {
+          return true;
+        }
+      } else if (p < 0) {
+        enter = Math.max(enter, q / p);
+      } else {
+        leave = Math.min(leave, q / p);
+      }
+    }
+    return enter > leave;
+  });
+
+/** The arena in cells of `cell` pixels, each blocked when a solid, grown by a new critter's radius, covers its centre. */
+export const gridOf = (
+  arena: Arena,
+  cell = Math.max(TUNING.cell, Math.sqrt((arena.width * arena.height) / TUNING.cells)),
+): Grid => {
+  const columns = Math.max(Math.ceil(arena.width / cell), 1);
+  const rows = Math.max(Math.ceil(arena.height / cell), 1);
+  const blocked = new Uint8Array(columns * rows);
+  for (let at = 0; at < blocked.length; at += 1) {
+    const centre = { x: ((at % columns) + 0.5) * cell, y: (Math.floor(at / columns) + 0.5) * cell };
+    blocked[at] = arena.solids.some((solid) => inside(centre, solid, TUNING.radius)) ? 1 : 0;
+  }
+  return { cell, columns, rows, blocked };
+};
+
+const cellAt = (grid: Grid, { x, y }: Point): number => {
+  const column = Math.min(Math.max(Math.floor(x / grid.cell), 0), grid.columns - 1);
+  const row = Math.min(Math.max(Math.floor(y / grid.cell), 0), grid.rows - 1);
+  return row * grid.columns + column;
+};
+
+const NEIGHBOURS: readonly [number, number][] = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+  [1, 1],
+];
+
+/** The free neighbours of a cell; a diagonal only where both cells beside it are free, so no route cuts a corner. */
+const neighboursOf = (grid: Grid, at: number): number[] => {
+  const column = at % grid.columns;
+  const row = Math.floor(at / grid.columns);
+  const free = (c: number, r: number) =>
+    c >= 0 && c < grid.columns && r >= 0 && r < grid.rows && grid.blocked[r * grid.columns + c] === 0;
+  return NEIGHBOURS.filter(
+    ([dc, dr]) =>
+      free(column + dc, row + dr) && (dc === 0 || dr === 0 || (free(column + dc, row) && free(column, row + dr))),
+  ).map(([dc, dr]) => (row + dr) * grid.columns + column + dc);
+};
+
+/** Steps from every cell to the nearest of `targets`, round the blocked cells: a breadth-first search from all of them at once. */
+export const fieldOf = (grid: Grid, targets: readonly Point[]): Field => {
+  const steps = new Int32Array(grid.columns * grid.rows).fill(-1);
+  const queue = new Int32Array(steps.length);
+  let head = 0;
+  let tail = 0;
+  for (const target of targets) {
+    const at = cellAt(grid, target);
+    if (steps[at] === -1) {
+      steps[at] = 0;
+      queue[tail] = at;
+      tail += 1;
+    }
+  }
+  while (head < tail) {
+    const at = queue[head] as number;
+    head += 1;
+    for (const next of neighboursOf(grid, at)) {
+      if (steps[next] === -1) {
+        steps[next] = (steps[at] as number) + 1;
+        queue[tail] = next;
+        tail += 1;
+      }
+    }
+  }
+  return { grid, steps };
+};
+
+/** The routes to each kind, from where the critters are now. */
+export const routesOf = (grid: Grid, critters: readonly Critter[]): Record<Kind, Field> => ({
+  nix: fieldOf(
+    grid,
+    critters.filter(({ kind }) => kind === "nix"),
+  ),
+  python: fieldOf(
+    grid,
+    critters.filter(({ kind }) => kind === "python"),
+  ),
+  chromium: fieldOf(
+    grid,
+    critters.filter(({ kind }) => kind === "chromium"),
+  ),
+});
+
+/** The way one cell nearer the field's critters, as a direction of length 1, or nothing where none is nearer. */
+export const downhill = (field: Field, from: Point): Point | undefined => {
+  const { grid, steps } = field;
+  const here = cellAt(grid, from);
+  const best = neighboursOf(grid, here).reduce<number | undefined>((found, next) => {
+    const nextSteps = steps[next] as number;
+    const foundSteps = found === undefined ? Infinity : (steps[found] as number);
+    return nextSteps >= 0 && nextSteps < foundSteps ? next : found;
+  }, undefined);
+  const hereSteps = steps[here] as number;
+  if (best === undefined || (hereSteps >= 0 && (steps[best] as number) >= hereSteps)) {
+    return undefined;
+  }
+  const x = ((best % grid.columns) + 0.5) * grid.cell - from.x;
+  const y = (Math.floor(best / grid.columns) + 0.5) * grid.cell - from.y;
+  const length = Math.hypot(x, y);
+  return length === 0 ? undefined : { x: x / length, y: y / length };
+};
+
 /** Where a critter wants to go: a direction no longer than 1. */
 const steer = (critter: Critter, critters: readonly Critter[], arena: Arena, random: Random): Point => {
   const pulls: Point[] = [];
@@ -140,12 +294,25 @@ const steer = (critter: Critter, critters: readonly Critter[], arena: Arena, ran
     pulls.push({ x: ((target.x - critter.x) / distance) * weight, y: ((target.y - critter.y) / distance) * weight });
   };
   const prey = nearest(critter, critters, PREY[critter.kind]);
+  const route = arena.routes?.[PREY[critter.kind]];
+  const around =
+    prey === undefined || route === undefined || sees(arena.solids, critter, prey.other)
+      ? undefined
+      : downhill(route, critter);
   // Prey out of sight still pulls a little, or a critter with none near stands still.
-  if (prey !== undefined && prey.distance > 0) {
+  if (around !== undefined) {
+    pulls.push(around);
+  } else if (prey !== undefined && prey.distance > 0) {
     toward(prey.other, prey.distance, prey.distance < TUNING.sight ? 1 : 0.35);
   }
+  // A hunter behind a window scares nothing.
   const hunter = nearest(critter, critters, HUNTER[critter.kind]);
-  if (hunter !== undefined && hunter.distance < TUNING.sight / 2 && hunter.distance > 0) {
+  if (
+    hunter !== undefined &&
+    hunter.distance < TUNING.sight / 2 &&
+    hunter.distance > 0 &&
+    sees(arena.solids, critter, hunter.other)
+  ) {
     toward(hunter.other, hunter.distance, -TUNING.fear * (1 - hunter.distance / (TUNING.sight / 2)));
   }
   for (const other of critters) {
