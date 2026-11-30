@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import type { AudioDevice, AudioStream } from "@domicile-desktop/system-audio/audio";
 
-import { byApp, onTheMeter, primary, profileName, routesOf } from "./mixer";
+import { byApp, keyStep, onTheMeter, primary, profileName, routesOf } from "./mixer";
 
 const device = (id: string, more: Partial<AudioDevice> = {}): AudioDevice => ({
   id,
@@ -73,4 +73,16 @@ test("a meter reads in dB from -60", () => {
   expect(onTheMeter(1)).toBe(1);
   expect(onTheMeter(0.001)).toBeCloseTo(0);
   expect(onTheMeter(0.1)).toBeCloseTo(2 / 3);
+});
+
+test("a volume key steps to a whole percent between 0 and 100%", () => {
+  expect(keyStep(0.5, 0.05)).toBe(0.55);
+  expect(keyStep(0.98, 0.05)).toBe(1);
+  expect(keyStep(0.02, -0.05)).toBe(0);
+  expect(keyStep(0.333, 0.05)).toBe(0.38);
+});
+
+test("a volume key never pulls a level the wheel set past 100% back down to it", () => {
+  expect(keyStep(1.3, 0.05)).toBe(1.3);
+  expect(keyStep(1.3, -0.05)).toBe(1.25);
 });

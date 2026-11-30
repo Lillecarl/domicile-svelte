@@ -1,21 +1,27 @@
 <!--
   The default output and input. Scroll changes the output by `step`; a click,
   left or right, opens the mixer under the item, and a middle click mutes the
-  output.
+  output. `up`, `down`, `mute` and `micMute` are for the media keys: each
+  shows the level it asked for in a toast at the bottom of the screen.
 -->
 <script lang="ts">
   import { soundServer } from "@domicile-desktop/system-audio/sound-server";
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
   import { listen, useDomicile } from "@domicile-svelte/svelte";
+  import { prefersReducedMotion } from "svelte/motion";
+  import { fade } from "svelte/transition";
 
-  import { ask } from "./mixer";
+  import { ask, keyStep } from "./mixer";
   import Mixer from "./Mixer.svelte";
 
   const {
     step = 0.01,
+    keyStepBy = 0.05,
     onclose,
   }: {
     step?: number;
+    /** How far a volume key moves the output. */
+    keyStepBy?: number;
     /** The mixer closed with the keyboard in the shell: hand it back. */
     onclose?: () => void;
   } = $props();
@@ -46,15 +52,58 @@
     target = undefined;
   };
 
+  const setTarget = (id: string, volume: number) => {
+    target = volume;
+    sound
+      .setVolume(id, volume)
+      .then((result) => result.match({ Err: failed, Ok: () => undefined }))
+      .catch(failed);
+  };
+
   const scrolled = (event: WheelEvent) => {
     if (output !== undefined && event.deltaY !== 0) {
       const from = target ?? output.volume;
-      const volume = Math.round(Math.max(0, Math.min(1.5, from - Math.sign(event.deltaY) * step)) * 100) / 100;
-      target = volume;
-      sound
-        .setVolume(output.id, volume)
-        .then((result) => result.match({ Err: failed, Ok: () => undefined }))
-        .catch(failed);
+      setTarget(output.id, Math.round(Math.max(0, Math.min(1.5, from - Math.sign(event.deltaY) * step)) * 100) / 100);
+    }
+  };
+
+  /** What a media key set, as the toast shows it. */
+  type Level = { label: "Volume" | "Microphone"; level: number; muted: boolean };
+  /** How long the toast stays after the last press. */
+  const SHOWN_MS = 1500;
+  let level = $state<Level>();
+  let hide: ReturnType<typeof setTimeout> | undefined;
+  const showLevel = (shown: Level) => {
+    level = shown;
+    clearTimeout(hide);
+    hide = setTimeout(() => (level = undefined), SHOWN_MS);
+  };
+  $effect(() => () => clearTimeout(hide));
+
+  const stepBy = (by: number) => {
+    if (output !== undefined) {
+      const volume = keyStep(target ?? output.volume, by);
+      setTarget(output.id, volume);
+      showLevel({ label: "Volume", level: volume, muted: output.muted });
+    }
+  };
+
+  /** Raise the output by `keyStepBy`. */
+  export const up = () => stepBy(keyStepBy);
+  /** Lower the output by `keyStepBy`. */
+  export const down = () => stepBy(-keyStepBy);
+  /** Mute or unmute the output. */
+  export const mute = () => {
+    if (output !== undefined) {
+      ask(sound.setMuted(output.id, !output.muted));
+      showLevel({ label: "Volume", level: shown, muted: !output.muted });
+    }
+  };
+  /** Mute or unmute the microphone. */
+  export const micMute = () => {
+    if (input !== undefined) {
+      ask(sound.setMuted(input.id, !input.muted));
+      showLevel({ label: "Microphone", level: input.volume, muted: !input.muted });
     }
   };
 
@@ -91,6 +140,17 @@
   </span>
 {/if}
 
+{#if level !== undefined}
+  <div class="level" role="status" transition:fade={{ duration: prefersReducedMotion.current ? 0 : 150 }}>
+    <span class="icon">
+      {#if level.label === "Volume"}{level.muted ? "🔇" : "🔊"}{:else}{level.muted ? "\u{f131}" : "\u{f130}"}{/if}
+    </span>
+    <span class="label">{level.muted ? `${level.label} muted` : level.label}</span>
+    <span class="percent">{percent(level.level)}</span>
+    <span class="meter" class:muted={level.muted}><span style:width="{Math.min(100, level.level * 100)}%"></span></span>
+  </div>
+{/if}
+
 {#if open && audio.current !== undefined}
   <BarPanel {item} label="Sound mixer" onclose={shut}>
     <Mixer audio={audio.current} {sound} />
@@ -100,5 +160,49 @@
 <style>
   .volume {
     display: inline-flex;
+  }
+  .level {
+    position: fixed;
+    z-index: 30;
+    bottom: 48px;
+    left: 50%;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 4px 10px;
+    align-items: center;
+    width: 280px;
+    padding: 10px 14px;
+    border: 1px solid #45475a;
+    border-radius: 8px;
+    background: #181825;
+    color: #cdd6f4;
+    transform: translateX(-50%);
+    pointer-events: none;
+    filter: drop-shadow(0 4px 12px #0008);
+  }
+  .icon {
+    grid-row: span 2;
+    font-size: 24px;
+  }
+  .label {
+    font-weight: bold;
+  }
+  .percent {
+    grid-row: span 2;
+    font-variant-numeric: tabular-nums;
+  }
+  .meter {
+    height: 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: #313244;
+  }
+  .meter > span {
+    display: block;
+    height: 100%;
+    background: #89b4fa;
+  }
+  .meter.muted > span {
+    background: #6c7086;
   }
 </style>

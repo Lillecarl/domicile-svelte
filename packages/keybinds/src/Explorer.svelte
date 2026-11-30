@@ -116,6 +116,7 @@
     Apps: "#a6e3a1",
     Desktop: "#f9e2af",
     Focus: "#89b4fa",
+    Media: "#f5c2e7",
     Move: "#fab387",
     Stacks: "#94e2d5",
     Windows: "#f38ba8",

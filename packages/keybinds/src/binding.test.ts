@@ -71,4 +71,9 @@ describe("shownChord", () => {
   test("writes symbol keysyms as their characters", () => {
     expect(shownChord("Meta+Shift+question")).toBe("Meta + Shift + ?");
   });
+
+  test("names the media keys as their labels read", () => {
+    expect(shownChord("XF86AudioRaiseVolume")).toBe("Volume Up");
+    expect(shownChord("XF86AudioMicMute")).toBe("Mic Mute");
+  });
 });

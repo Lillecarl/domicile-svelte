@@ -333,9 +333,10 @@ notes = "shitbox has no touchpad."
 [[feature]]
 package = "window-management"
 feature = "Media keys: volume, mic, brightness, with a level toast"
-status = "todo"
+status = "done"
 issue = 26
-notes = "In manganese: shell/src/media-keys.ts and LevelNotice.tsx."
+ours = "packages/bar-volume/src/Volume.svelte"
+notes = "Volume and mic keys, 5% a press. Brightness has no key here: shitbox has no backlight, and DDC brightness is #19."
 
 [[feature]]
 package = "window-management"

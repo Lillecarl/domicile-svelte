@@ -170,6 +170,7 @@
   let downloads = $state<ReturnType<typeof Downloads>>();
   let nightLight = $state<ReturnType<typeof NightLight>>();
   let monitor = $state<ReturnType<typeof Monitor>>();
+  let volume = $state<ReturnType<typeof Volume>>();
   let notifications = $state<ReturnType<typeof Notifications>>();
 
   // Kept while closed: the launcher still reads its sources as it goes.
@@ -415,6 +416,10 @@
       label: "Record the screen",
       run: () => logged("recording", domicile.capture.screenRecord()),
     },
+    { chord: "XF86AudioRaiseVolume", group: "Media", label: "Volume up", run: () => volume?.up() },
+    { chord: "XF86AudioLowerVolume", group: "Media", label: "Volume down", run: () => volume?.down() },
+    { chord: "XF86AudioMute", group: "Media", label: "Mute the output", run: () => volume?.mute() },
+    { chord: "XF86AudioMicMute", group: "Media", label: "Mute the microphone", run: () => volume?.micMute() },
     // croshome installs `domicile-quit`: SIGTERM to the launcher.
     { chord: "Meta+Shift+E", group: "Desktop", label: "Quit the desktop", run: launch(["domicile-quit"]) },
   ];
@@ -767,7 +772,7 @@
     {#snippet right()}
       <Capturing />
       <Monitor bind:this={monitor} onclose={() => layout?.refocus()} />
-      <Volume onclose={() => layout?.refocus()} />
+      <Volume bind:this={volume} onclose={() => layout?.refocus()} />
       <Drives onclose={() => layout?.refocus()} />
       <Network onclose={() => layout?.refocus()} />
       <Bluetooth onclose={() => layout?.refocus()} />

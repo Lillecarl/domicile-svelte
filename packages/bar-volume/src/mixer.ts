@@ -113,6 +113,14 @@ export const profileName = (profile: AudioChoice): string => {
   return mixedName(profile.name.split("+")) ?? profile.description;
 };
 
+/**
+ * The volume a key press asks for: `from` moved `by`, to a whole percent,
+ * between 0 and 100%. A level past 100%, which the wheel can set, is never
+ * pulled down by a press up.
+ */
+export const keyStep = (from: number, by: number): number =>
+  Math.round(Math.min(Math.max(1, from), Math.max(0, from + by)) * 100) / 100;
+
 /** The lowest level a meter shows, in dB. Quieter reads as empty. */
 const FLOOR_DB = -60;
 

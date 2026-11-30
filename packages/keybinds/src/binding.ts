@@ -1,5 +1,5 @@
 /** What a binding is about, in the order the explorer lists them. */
-export const GROUPS = ["Apps", "Windows", "Stacks", "Focus", "Move", "Workspaces", "Desktop"] as const;
+export const GROUPS = ["Apps", "Windows", "Stacks", "Focus", "Move", "Workspaces", "Media", "Desktop"] as const;
 export type Group = (typeof GROUPS)[number];
 
 /** A chord the shell grabs, what it does in words, and what it runs. */
@@ -77,6 +77,10 @@ const KEY_NAMES: Readonly<Record<string, string>> = {
   Return: "Enter",
   Right: "→",
   Up: "↑",
+  XF86AudioLowerVolume: "Volume Down",
+  XF86AudioMicMute: "Mic Mute",
+  XF86AudioMute: "Mute",
+  XF86AudioRaiseVolume: "Volume Up",
   bracketleft: "[",
   bracketright: "]",
   comma: ",",
