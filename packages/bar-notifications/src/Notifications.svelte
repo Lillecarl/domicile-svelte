@@ -11,6 +11,7 @@
 
   import Card from "./Card.svelte";
   import { byApp, type Grouping } from "./grouping";
+  import { type Pause, pausedFor, pauseEnd, type PauseLength, readPause, writePause } from "./pause";
   import { arrivals, keyOf, toastMs, toasts, unread } from "./toasting";
 
   const {
@@ -39,7 +40,10 @@
   const GROUPING = "notifications.grouping";
 
   // A reloaded shell keeps these.
-  let paused = $state(localStorage.getItem(PAUSED) !== null);
+  let pause = $state<Pause | undefined>(readPause(localStorage.getItem(PAUSED)));
+  const paused = $derived(pause !== undefined);
+  // Whether the Pause button's lengths are showing.
+  let choosing = $state(false);
   let grouping = $state<Grouping>(localStorage.getItem(GROUPING) === "app" ? "app" : "newest");
   let seen = $state(Number(localStorage.getItem(SEEN) ?? 0));
   let open = $state(false);
@@ -124,14 +128,32 @@
     grouping = by;
     localStorage.setItem(GROUPING, by);
   };
-  const pause = () => {
-    paused = !paused;
-    if (paused) {
-      localStorage.setItem(PAUSED, "");
-    } else {
+  const setPause = (to: Pause | undefined) => {
+    pause = to;
+    choosing = false;
+    if (to === undefined) {
       localStorage.removeItem(PAUSED);
+    } else {
+      localStorage.setItem(PAUSED, writePause(to));
     }
   };
+  const pauseFor = (length: PauseLength) => setPause({ until: pauseEnd(length, Date.now()) });
+  const LENGTHS: readonly { length: PauseLength; label: string }[] = [
+    { length: "hour", label: "For an hour" },
+    { length: "morning", label: "Until 8 tomorrow" },
+    { length: "resumed", label: "Until resumed" },
+  ];
+
+  // A pause ends by itself at its end, including one that ended while the
+  // shell was not running.
+  $effect(() => {
+    const until = pause?.until;
+    if (until === undefined) {
+      return;
+    }
+    const timer = setTimeout(() => setPause(undefined), Math.max(0, until - Date.now()));
+    return () => clearTimeout(timer);
+  });
 
   let bell = $state<HTMLElement>();
   let panel = $state<HTMLElement | null>();
@@ -185,7 +207,11 @@
         <button type="button" aria-pressed={grouping === "newest"} onclick={() => group("newest")}>Newest</button>
         <button type="button" aria-pressed={grouping === "app"} onclick={() => group("app")}>By app</button>
       </span>
-      <button type="button" onclick={pause}>{paused ? "Resume" : "Pause"}</button>
+      {#if pause === undefined}
+        <button type="button" aria-expanded={choosing} onclick={() => (choosing = !choosing)}>Pause</button>
+      {:else}
+        <button type="button" onclick={() => setPause(undefined)}>Resume</button>
+      {/if}
       <button
         type="button"
         disabled={history.length === 0}
@@ -194,6 +220,15 @@
         Clear all
       </button>
     </header>
+    {#if pause !== undefined}
+      <p class="paused">{pausedFor(pause, Date.now())}. Critical notifications still show.</p>
+    {:else if choosing}
+      <div class="lengths" role="group" aria-label="Pause notifications">
+        {#each LENGTHS as { length, label } (length)}
+          <button type="button" onclick={() => pauseFor(length)}>{label}</button>
+        {/each}
+      </div>
+    {/if}
     {#snippet kept(notification: Notification)}
       <Card
         {notification}
@@ -324,6 +359,33 @@
 
   header button:disabled {
     opacity: 0.5;
+  }
+
+  .paused {
+    margin: 0;
+    color: #f9e2af;
+    font-size: 11px;
+  }
+
+  .lengths {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+  }
+
+  .lengths button {
+    padding: 3px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: #313244;
+    color: inherit;
+    font: inherit;
+    font-size: 11px;
+  }
+
+  .lengths button:hover,
+  header button:hover:not(:disabled) {
+    background: #45475a;
   }
 
   .grouping {

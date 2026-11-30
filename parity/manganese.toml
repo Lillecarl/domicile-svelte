@@ -264,8 +264,9 @@ ours = "packages/bar-notifications"
 [[feature]]
 package = "notifications"
 feature = "Pause notifications (1 h / until morning / until resumed)"
-status = "todo"
+status = "done"
 issue = 27
+ours = "packages/bar-notifications/src/pause.ts"
 
 [[feature]]
 package = "page-requests"
