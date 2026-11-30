@@ -858,12 +858,18 @@
   <form
     data-domicile-private={hidden}
     class:in-bar={pageBar !== undefined}
+    class:private={browserWindow.isPrivate}
     onkeydown={pageBar === undefined ? undefined : keydown}
     onsubmit={(event) => {
       event.preventDefault();
       go(typed);
     }}
   >
+    {#if browserWindow.isPrivate}
+      <span class="private-badge" title="Private window: no history, no suggestions, hidden from agents">
+        {"\u{f05f9}"} Private
+      </span>
+    {/if}
     {#if page !== undefined}<PageButtons view={page} {loading} {onmenu} />{/if}
     <!-- A page may take the right click that opens this menu too. -->
     <button
@@ -1070,6 +1076,27 @@
   button.insecure,
   button.off {
     color: #f38ba8;
+  }
+
+  /* The private profile's colour in croshome. */
+  form.private {
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 1px #a78bfa;
+  }
+
+  .private-badge {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    align-items: center;
+    padding: 0 8px;
+    border-radius: 6px;
+    background: #a78bfa33;
+    color: #cba6f7;
+    font:
+      13px "Hack Nerd Font",
+      monospace;
+    white-space: nowrap;
   }
 
   button.starred {
