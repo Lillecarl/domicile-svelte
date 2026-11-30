@@ -31,6 +31,21 @@
 
   /** A workspace by its number from 1, the one above or below, or the one shown before. */
   export type WorkspaceTarget = number | "up" | "down" | "previous";
+
+  /** A window the shell draws itself, such as a file browser: `kind` says which, `start` where it opens. */
+  export type OwnWindow = { key: string; kind: string; start: string; title: string };
+
+  /** What an own window's drawing is told and may do. */
+  export type OwnWindowHooks = {
+    /** Whether it has the keyboard. */
+    active: boolean;
+    /** It shows something else now: its title for the tab strip and the switcher. */
+    ontitle: (title: string) => void;
+    /** It asks to be closed. */
+    onclose: () => void;
+    /** It was clicked or took focus: make it the active window. */
+    onfocus: () => void;
+  };
 </script>
 
 <script lang="ts">
@@ -42,7 +57,7 @@
   import { FileChooser } from "@domicile-svelte/portals";
   import { WindowRequestKind, WindowState } from "@domicile-desktop/sdk/window-state";
   import { fromListening, useDomicile, watch } from "@domicile-svelte/svelte";
-  import { tick, untrack } from "svelte";
+  import { type Snippet, tick, untrack } from "svelte";
   import { MediaQuery, SvelteMap, SvelteSet } from "svelte/reactivity";
 
   import BrowserWindow from "./BrowserWindow.svelte";
@@ -126,7 +141,10 @@
     warps = false,
     iconOf = () => undefined,
     tabWidth = 120,
+    drawOwn,
   }: {
+    /** Draws a window the shell opened with `openOwn`, by its kind. */
+    drawOwn?: Snippet<[OwnWindow, OwnWindowHooks]>;
     /** The narrowest a stack's tab gets, in pixels; past it, the strip takes another row. */
     tabWidth?: number;
     /** The icon of an app by its desktop file ID or app id, or of "browser", for a stack's tabs. */
@@ -382,6 +400,19 @@
   const stopWaiting = (key: string) => {
     starting = starting.filter((each) => each.key !== key);
   };
+  // The windows the shell draws itself, oldest first.
+  let own = $state.raw<OwnWindow[]>([]);
+  let ownOpened = 0;
+  const isOwn = (key: string) => own.some((each) => each.key === key);
+
+  /** Open a window the shell draws, of `kind`, at `start`; it takes the keyboard. */
+  export const openOwn = (kind: string, start = "", title = kind) => {
+    ownOpened += 1;
+    const key = `own:${kind}:${ownOpened}`;
+    own = [...own, { key, kind, start, title }];
+    focus(key);
+  };
+
   let claimedApps = new Set<string>();
   $effect(() => {
     const now = apps;
@@ -556,6 +587,7 @@
         ...tiledPages.map(keyOf),
         ...asleep.map(({ key }) => key),
         ...starting.map(({ key }) => key),
+        ...own.map(({ key }) => key),
       ].filter(out),
       floating: (pages.current ?? []).filter(floats).map(keyOf).filter(out),
     };
@@ -769,6 +801,7 @@
       ...(pages.current ?? []).map(keyOf),
       ...asleep.map(({ key }) => key),
       ...starting.map(({ key }) => key),
+      ...own.map(({ key }) => key),
     ];
     const shownPages = new Map((pages.current ?? []).map((page) => [keyOf(page), page] as const));
     untrack(() => {
@@ -850,7 +883,8 @@
     apps.some((window) => window.appId === key) ||
     (pages.current ?? []).some((page) => keyOf(page) === key) ||
     asleep.some((each) => each.key === key) ||
-    isStarting(key);
+    isStarting(key) ||
+    isOwn(key);
 
   const focus = (key: string) => {
     // The overview has the keyboard, and hands it to the window it closes on.
@@ -858,7 +892,8 @@
       active = key;
       return;
     }
-    if (asleep.some((each) => each.key === key) || isStarting(key)) {
+    // Drawn by the shell: it takes the keyboard when it sees it is active.
+    if (asleep.some((each) => each.key === key) || isStarting(key) || isOwn(key)) {
       active = key;
       releasePage();
       windows.focusShell();
@@ -1030,6 +1065,8 @@
       doze(key);
     } else if (isStarting(key)) {
       stopWaiting(key);
+    } else if (isOwn(key)) {
+      own = own.filter((each) => each.key !== key);
     } else if (exists(key)) {
       windows.close(key);
     }
@@ -1323,8 +1360,9 @@
       app: isApp && appId !== "" ? appId : "browser",
       private: false,
     }));
+    const drawn = own.map(({ key, kind, title }) => ({ key, title, app: kind, private: false }));
     const order = workspaces.flatMap(windowsOf);
-    return [...native, ...browsers, ...sleeping]
+    return [...native, ...browsers, ...sleeping, ...drawn]
       .map((window) => ({ ...window, parked: parked.includes(window.key) }))
       .sort((a, b) => Number(a.parked) - Number(b.parked) || order.indexOf(a.key) - order.indexOf(b.key));
   };
@@ -1355,7 +1393,7 @@
 
   // Decoded before it is shown, so its first frame has it.
   const stillOf = async (key: string): Promise<string | undefined> => {
-    if (asleep.some((each) => each.key === key) || isStarting(key)) {
+    if (asleep.some((each) => each.key === key) || isStarting(key) || isOwn(key)) {
       return undefined;
     }
     const page = (pages.current ?? []).find((each) => keyOf(each) === key);
@@ -1918,6 +1956,10 @@
     if (sleeping !== undefined) {
       return { title: sleeping.title || sleeping.url, icon: iconOf(sleeping.isApp ? sleeping.appId : "browser") };
     }
+    const drawn = own.find((each) => each.key === key);
+    if (drawn !== undefined) {
+      return { title: drawn.title, icon: iconOf(drawn.kind) };
+    }
     const waiting = starting.find((each) => each.key === key);
     return { title: waiting?.title ?? key, icon: waiting === undefined ? undefined : iconOf(waiting.desktopId) };
   };
@@ -2088,6 +2130,33 @@
         style:height="{box?.height ?? 0}px"
       >
         <Sleeper page={{ url: window.desktopId, title: window.title }} onwake={() => focus(window.key)} />
+      </div>
+    {/each}
+    {#each own as window (window.key)}
+      {@const box = boxes.get(window.key) ?? parkedBoxes.get(window.key)}
+      <div
+        class="tile own"
+        class:hidden={box === undefined || behind.has(window.key)}
+        class:active={window.key === active}
+        bind:this={tiles[window.key]}
+        style:translate={translateOf(window.key, box)}
+        style:width="{box?.width ?? 0}px"
+        style:height="{box?.height ?? 0}px"
+      >
+        {@render drawOwn?.(window, {
+          active: window.key === active,
+          ontitle: (title) => {
+            if (title !== window.title) {
+              own = own.map((each) => (each.key === window.key ? { ...each, title } : each));
+            }
+          },
+          onclose: () => closeKey(window.key),
+          onfocus: () => {
+            if (active !== window.key) {
+              focus(window.key);
+            }
+          },
+        })}
       </div>
     {/each}
     {#each tabStrips as { stack, box } (stack.tabs[0])}
