@@ -3,7 +3,7 @@ import type { Session } from "@domicile-desktop/sdk/desktop/session";
 import { getContext, setContext } from "svelte";
 
 import { readState, stateWriter } from "./session-file";
-import { forgotten, merged, parsed, recorded, serialized, type Visits } from "./visits";
+import { clearedSince, forgotten, merged, parsed, recorded, serialized, type Visits } from "./visits";
 
 const FILE = "history.json";
 // Visits come in bursts as pages load and redirect; one write after them.
@@ -43,6 +43,12 @@ export class BrowsingHistory {
 
   forget(url: string) {
     this.visits = forgotten(this.visits, url);
+    this.#saveSoon();
+  }
+
+  /** Forget every address last visited at `since` or later. */
+  clear(since: number) {
+    this.visits = clearedSince(this.visits, since);
     this.#saveSoon();
   }
 

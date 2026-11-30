@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  clearedSince,
   completed,
+  newest,
   forgotten,
   merged,
   parsed,
@@ -101,6 +103,23 @@ describe("forgotten", () => {
     expect(urls(forgotten([visit("https://a.org/", 1), visit("https://b.org/", 1)], "https://a.org/"))).toEqual([
       "https://b.org/",
     ]);
+  });
+});
+
+describe("clearedSince", () => {
+  test("drops what was last visited since then", () => {
+    const visits = [visit("https://old.org/", 1, 3), visit("https://new.org/", 1)];
+    expect(urls(clearedSince(visits, NOW - DAY))).toEqual(["https://old.org/"]);
+    expect(clearedSince(visits, 0)).toEqual([]);
+  });
+});
+
+describe("newest", () => {
+  const visits = [visit("https://a.org/", 9, 3, "Alpha"), visit("https://b.org/", 1, 1, "Beta")];
+
+  test("lists the last visited first, all of them for a blank line", () => {
+    expect(urls(newest(visits, ""))).toEqual(["https://b.org/", "https://a.org/"]);
+    expect(urls(newest(visits, "alpha"))).toEqual(["https://a.org/"]);
   });
 });
 

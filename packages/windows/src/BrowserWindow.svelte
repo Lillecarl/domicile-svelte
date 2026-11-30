@@ -54,6 +54,7 @@
   import { deviceAsk } from "./device";
   import { appIn, externalAppAsk } from "./external-app";
   import Find from "./Find.svelte";
+  import History from "./History.svelte";
   import PageAsk from "./PageAsk.svelte";
   import PageButtons from "./PageButtons.svelte";
   import PageHints from "./PageHints.svelte";
@@ -187,6 +188,8 @@
   // What the page asks, oldest first; the engine sends one of a kind at a time.
   let asking = $state.raw<readonly { kind: string; event: Asker; ask: Ask }[]>([]);
   let finding = $state(false);
+  let historyShown = $state(false);
+  let historyBox = $state<ReturnType<typeof History> | null>();
   let zoom = $state(1);
   let loading = $state(false);
   let loaded = $state(0);
@@ -653,6 +656,12 @@
     "Ctrl+t": () => onnewtab?.(),
     "Ctrl+Shift+T": () => onreopen?.(),
     "Ctrl+d": toggleBookmark,
+    "Ctrl+h": () => {
+      if (browsing !== undefined) {
+        historyShown = true;
+        historyBox?.focus();
+      }
+    },
     "Ctrl+p": () => page?.print(),
     "Ctrl+Shift+I": () => page?.inspect(),
     F12: () => page?.inspect(),
@@ -901,6 +910,20 @@
         view={page}
         onclose={() => {
           finding = false;
+          page?.focus();
+        }}
+      />
+    {/if}
+    {#if historyShown && browsing !== undefined}
+      <History
+        bind:this={historyBox}
+        history={browsing}
+        onopen={(to) => {
+          historyShown = false;
+          open(to);
+        }}
+        onclose={() => {
+          historyShown = false;
           page?.focus();
         }}
       />

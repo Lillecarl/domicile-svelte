@@ -1,6 +1,6 @@
 /** Bookmarked pages: pure functions. */
 
-import { samePage, shownUrl } from "./visits";
+import { matches, samePage } from "./visits";
 
 export type Bookmark = {
   readonly url: string;
@@ -27,22 +27,13 @@ export const merged = (saved: Bookmarks, recent: Bookmarks): Bookmarks => [
 ];
 
 /** The bookmarks with every word of `typed` in the address or title, newest first. */
-export const matching = (bookmarks: Bookmarks, typed: string, most = 4): Bookmarks => {
-  const words = typed
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((word) => word !== "");
-  if (words.length === 0) {
-    return [];
-  }
-  return bookmarks
-    .filter((bookmark) => {
-      const text = `${shownUrl(bookmark.url)} ${bookmark.title}`.toLowerCase();
-      return words.every((word) => text.includes(word));
-    })
-    .toSorted((a, b) => b.added - a.added)
-    .slice(0, most);
-};
+export const matching = (bookmarks: Bookmarks, typed: string, most = 4): Bookmarks =>
+  typed.trim() === ""
+    ? []
+    : bookmarks
+        .filter((bookmark) => matches(bookmark, typed))
+        .toSorted((a, b) => b.added - a.added)
+        .slice(0, most);
 
 export const serialized = (bookmarks: Bookmarks): string => JSON.stringify({ version: 1, bookmarks });
 

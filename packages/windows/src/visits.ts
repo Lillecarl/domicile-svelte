@@ -63,6 +63,31 @@ export const recorded = (
 
 export const forgotten = (visits: Visits, url: string): Visits => visits.filter((each) => each.url !== url);
 
+/**
+ * `visits` without the addresses last visited at `since` or later. Only the
+ * last visit is kept, so an address visited before then too goes whole.
+ */
+export const clearedSince = (visits: Visits, since: number): Visits => visits.filter((each) => each.last < since);
+
+/** The visits with every word of `typed` in the address or title, last visited first. */
+export const newest = (visits: Visits, typed: string, most = 500): Visits =>
+  visits
+    .filter((visit) => matches(visit, typed))
+    .toSorted((a, b) => b.last - a.last)
+    .slice(0, most);
+
+const wordsOf = (typed: string): string[] =>
+  typed
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((word) => word !== "");
+
+/** Whether every word of `typed` is in the page's address or title; a blank line matches all. */
+export const matches = (page: { readonly url: string; readonly title: string }, typed: string): boolean => {
+  const text = `${shownUrl(page.url)} ${page.title}`.toLowerCase();
+  return wordsOf(typed).every((word) => text.includes(word));
+};
+
 /** `saved` and `recent` as one history: counts added, the later visit and title kept. */
 export const merged = (saved: Visits, recent: Visits, most = MOST_KEPT): Visits => {
   const all = new Map(saved.map((visit) => [visit.url, visit]));
@@ -120,16 +145,12 @@ const bareHost = (host: string): string => host.replace(/^www\./, "");
  */
 export const suggested = (visits: Visits, typed: string, now: number, most = 6): Visits => {
   const line = typed.trim().toLowerCase();
-  const words = line.split(/\s+/).filter((word) => word !== "");
-  if (words.length === 0) {
+  if (wordsOf(line).length === 0) {
     return [];
   }
   const tier = (visit: Visit) => (bareHost(hostOf(visit.url)).startsWith(line) ? 0 : 1);
   return visits
-    .filter((visit) => {
-      const text = `${shownUrl(visit.url)} ${visit.title}`.toLowerCase();
-      return words.every((word) => text.includes(word));
-    })
+    .filter((visit) => matches(visit, line))
     .toSorted((a, b) => tier(a) - tier(b) || worth(b, now) - worth(a, now))
     .slice(0, most);
 };
