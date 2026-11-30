@@ -66,7 +66,12 @@ describe("a dragged window", () => {
     expect(dropAt(columns, boxes, "a", { x: 760, y: 200 })).toEqual({ anchor: "b", side: "into" });
     const stacked = dropped(columns, "a", { anchor: "b", side: "into" }, 0.5);
     expect(stacksIn(stacked)).toEqual([{ tabs: ["b", "a"], front: "a" }]);
-    const under = place(stacked, { view: view.width, gap: 8, height: view.height, tabs: 30 });
+    const under = place(stacked, {
+      view: view.width,
+      gap: 8,
+      height: view.height,
+      tabs: { row: 30, least: 100, gap: 2 },
+    });
     const front = under.get("a");
     expect(dropAt(stacked, under, "d", { x: 250, y: (front?.y ?? 0) - 10 })).toEqual({ anchor: "a", side: "into" });
     expect(markOf(stacked, under, { anchor: "a", side: "into" }, 8)).toEqual(front);

@@ -452,8 +452,24 @@ export type Sizes = {
   view: number;
   gap: number;
   height: number;
-  /** How high a stack's tab strip is, over its windows. */
-  tabs?: number;
+  /** A stack's tab strip, over its windows. */
+  tabs?: TabStrip;
+};
+
+/** A tab strip's rows: each `row` high, `gap` apart; a row holds as many tabs as fit `least` wide. */
+export type TabStrip = { row: number; least: number; gap: number };
+
+/** How many rows `count` tabs take on a strip `width` wide. */
+export const tabRows = (count: number, width: number, { least, gap }: TabStrip): number =>
+  Math.ceil(count / Math.max(1, Math.floor((width + gap) / (Math.max(1, least) + gap))));
+
+/** How high the strip of a stack of `count` windows is, `width` wide: none for a window alone. */
+export const stripHeight = (count: number, width: number, strip: TabStrip | undefined): number => {
+  if (count < 2 || strip === undefined) {
+    return 0;
+  }
+  const rows = tabRows(count, width, strip);
+  return rows * strip.row + (rows - 1) * strip.gap;
 };
 
 /** Where each column starts and ends on the strip, before scrolling. */
@@ -474,14 +490,13 @@ export const spans = (columns: Columns, { view, gap }: Pick<Sizes, "view" | "gap
  */
 export const place = (columns: Columns, sizes: Sizes): Map<string, Box> => {
   const across = spans(columns, sizes);
-  const strip = sizes.tabs ?? 0;
   return new Map(
     columns.flatMap((column, index) => {
       const { start, end } = across[index] ?? { start: 0, end: 0 };
       const cells = cellsOf(column);
       const each = Math.max(0, (sizes.height - sizes.gap * (cells.length - 1)) / cells.length);
       return cells.flatMap(({ tabs }, row) => {
-        const top = tabs.length > 1 ? Math.min(strip, each) : 0;
+        const top = Math.min(stripHeight(tabs.length, end - start, sizes.tabs), each);
         const box = { x: start, y: row * (each + sizes.gap) + top, width: end - start, height: each - top };
         return tabs.map((id): [string, Box] => [id, box]);
       });

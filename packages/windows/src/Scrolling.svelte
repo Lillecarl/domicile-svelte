@@ -68,6 +68,7 @@
     type Stack,
     stackOrUnstack as stackedOrUnstacked,
     stacksIn,
+    stripHeight,
     successor,
     tabBeside,
     toFront,
@@ -119,7 +120,10 @@
     letGoAfter = 5 * 60_000,
     warps = false,
     iconOf = () => undefined,
+    tabWidth = 120,
   }: {
+    /** The narrowest a stack's tab gets, in pixels; past it, the strip takes another row. */
+    tabWidth?: number;
     /** The icon of an app by its desktop file ID or app id, or of "browser", for a stack's tabs. */
     iconOf?: (app: string) => string | undefined;
     /** Whether the pointer goes to a window focused from the keyboard, as niri's warp-mouse-to-focus. */
@@ -167,9 +171,15 @@
   let viewHeight = $state(0);
   const scrolls = new SvelteMap<number, number>();
   const scroll = $derived(scrolls.get(shown) ?? 0);
-  // A stack's tab strip, over its windows.
-  const TABS = 28;
-  const sizes = $derived({ view: viewWidth, gap, height: viewHeight, tabs: TABS });
+  // A row of a stack's tab strip, and the space between tabs.
+  const TAB_ROW = 28;
+  const TAB_GAP = 2;
+  const sizes = $derived({
+    view: viewWidth,
+    gap,
+    height: viewHeight,
+    tabs: { row: TAB_ROW, least: tabWidth, gap: TAB_GAP },
+  });
   const across = $derived(spans(columns, sizes));
 
   // The window that holds the keyboard, or held it last while shell UI (a
@@ -204,7 +214,8 @@
   const tabStrips = $derived(
     stacks.flatMap((stack): { stack: Stack; box: Box }[] => {
       const box = boxes.get(stack.front);
-      return box === undefined ? [] : [{ stack, box: { ...box, y: box.y - TABS, height: TABS } }];
+      const height = stripHeight(stack.tabs.length, box?.width ?? 0, sizes.tabs);
+      return box === undefined ? [] : [{ stack, box: { ...box, y: box.y - height, height } }];
     }),
   );
   const setWorkspaces = (next: Workspaces, show = shown) => {
@@ -1892,6 +1903,8 @@
         style:translate={translateOf(stack.front, box)}
         style:width="{box.width}px"
         style:height="{box.height}px"
+        style:--least="{tabWidth}px"
+        style:--tab-gap="{TAB_GAP}px"
         onwheel={(event) => wheelTabs(event, stack)}
       >
         {#each stack.tabs as tab (tab)}
@@ -2037,8 +2050,9 @@
     top: 0;
     left: 0;
     display: flex;
-    gap: 2px;
-    padding-bottom: 2px;
+    flex-wrap: wrap;
+    gap: var(--tab-gap);
+    padding-bottom: var(--tab-gap);
     box-sizing: border-box;
     transform-origin: 0 0;
   }
@@ -2046,7 +2060,9 @@
   .tab {
     display: flex;
     flex: 1 1 0;
-    min-width: 0;
+    /* A strip narrower than one tab holds one per row. */
+    min-width: min(var(--least), 100%);
+    box-sizing: border-box;
     align-items: center;
     gap: 6px;
     padding: 0 10px;

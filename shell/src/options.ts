@@ -6,4 +6,8 @@ import { DEFAULT_SEARCH } from "@domicile-svelte/windows/address";
 /** What `shell_options` in the config sets, such as `{ "search": "https://duckduckgo.com/?q=%s" }`. */
 export const options = defineOptions({
   search: option.text("Search engine, with %s where the words go", DEFAULT_SEARCH),
+  tabWidth: option.number("Narrowest a stack's tab gets, in pixels, before the strip takes another row", 120, {
+    min: 40,
+    max: 2000,
+  }),
 });

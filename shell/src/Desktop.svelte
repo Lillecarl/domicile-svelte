@@ -36,7 +36,13 @@
   $effect(() => focusNewWindows(domicile.windows));
   const pageBar = providePageBar();
   const search = provideSearch();
-  $effect(() => watchShellOptions(domicile, options, (values) => (search.engine = values.search)));
+  let tabWidth = $state(options.tabWidth.default);
+  $effect(() =>
+    watchShellOptions(domicile, options, (values) => {
+      search.engine = values.search;
+      tabWidth = values.tabWidth;
+    }),
+  );
   let layout = $state<ReturnType<typeof Scrolling>>();
   const launch = (argv: string[]) => () => domicile.processes.launch(argv);
 
@@ -652,6 +658,7 @@
     bind:this={layout}
     {settle}
     {letGoAfter}
+    {tabWidth}
     iconOf={(app) => (app === "browser" ? apps.icon("web-browser") : apps.appIcon(app))}
   />
   <PictureInPicture onclose={() => layout?.refocus()} />

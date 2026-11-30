@@ -23,6 +23,8 @@ import {
   setFull,
   spans,
   stackedWith,
+  stripHeight,
+  tabRows,
   stackOrUnstack,
   stacksIn,
   successor,
@@ -247,10 +249,23 @@ describe("stacks", () => {
   const fronts = (columns: Columns) => stacksIn(columns).map(({ front }) => front);
 
   test("a stack is one cell: its tabs share a box under the strip", () => {
-    const boxes = place([cells(["a", "b"], ["c"])], { view: 410, gap: 10, height: 210, tabs: 20 });
+    const strip = { row: 20, least: 50, gap: 2 };
+    const boxes = place([cells(["a", "b"], ["c"])], { view: 410, gap: 10, height: 210, tabs: strip });
     expect(boxes.get("a")).toEqual({ x: 0, y: 20, width: 200, height: 80 });
     expect(boxes.get("b")).toEqual(boxes.get("a"));
     expect(boxes.get("c")).toEqual({ x: 0, y: 110, width: 200, height: 100 });
+  });
+
+  test("a strip takes another row when its tabs would be narrower than the least", () => {
+    const strip = { row: 20, least: 50, gap: 2 };
+    // Four fit 206 across: 4 * 50 + 3 * 2.
+    expect(tabRows(4, 206, strip)).toBe(1);
+    expect(tabRows(5, 206, strip)).toBe(2);
+    expect(tabRows(3, 10, strip)).toBe(3);
+    expect(stripHeight(5, 206, strip)).toBe(42);
+    expect(stripHeight(1, 206, strip)).toBe(0);
+    const boxes = place([cells(["a", "b", "c", "d", "e"])], { view: 422, gap: 10, height: 210, tabs: strip });
+    expect(boxes.get("a")).toEqual({ x: 0, y: 42, width: 206, height: 168 });
   });
 
   test("moving up, down and across stops once at a stack, on its front tab", () => {
