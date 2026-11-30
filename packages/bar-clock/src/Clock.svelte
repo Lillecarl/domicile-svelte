@@ -21,16 +21,27 @@
 <span class="clock" {title}><span class="date">{date}</span><span>{time}</span></span>
 
 <style>
+  /* Each row trimmed to the digits' height: a line box keeps room for
+     descenders, which digits never use, and the clock sat high in it.
+     The gap and the 1px on top are measured: on a 32px bar the ink then has
+     3px above, 2px between and 3px below. space-evenly drew 2, 3 and 3. */
   .clock {
-    --row: calc((var(--bar-height, 32px) - 2px) / 2);
     display: inline-flex;
     flex-direction: column;
+    justify-content: center;
+    gap: 3px;
     align-items: center;
-    padding: 0 8px;
-    font-size: calc(var(--row) - 1px);
-    line-height: var(--row);
+    height: var(--bar-height, 32px);
+    padding: 1px 8px 0;
+    box-sizing: border-box;
+    font-size: calc(var(--bar-height, 32px) * 0.47);
+    line-height: 1;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+
+  .clock > span {
+    text-box: trim-both cap alphabetic;
   }
 
   .date {
