@@ -1,6 +1,6 @@
 <!--
-  Bars of CPU, memory and swap in use and of the worst pressure stall, the
-  CPU's temperature, and the dashboard they open. Samples all the time, so
+  Bars of CPU, memory and swap in use and of the worst pressure stall, and
+  the dashboard they open. The tooltip adds the CPU's temperature. Samples all the time, so
   the dashboard opens with a history. The desktop runs no process while locked,
   which leaves a gap.
 -->
@@ -29,8 +29,6 @@
   const {
     every = 2000,
     keep = 3600,
-    warm = 80,
-    hot = 90,
     stalled = 25,
     onclose,
   }: {
@@ -38,8 +36,6 @@
     every?: number;
     /** Seconds of samples to keep. */
     keep?: number;
-    warm?: number;
-    hot?: number;
     /** The percent of time stalled that fills the pressure bar. */
     stalled?: number;
     /** The keyboard came to the shell: hand it back. */
@@ -208,13 +204,6 @@
         </span>
       {/each}
     </span>
-    <span
-      class="temperature"
-      class:warm={celsius !== undefined && celsius >= warm}
-      class:hot={celsius !== undefined && celsius >= hot}
-    >
-      {celsius === undefined ? "\u{f0379}" : `${celsius}°C`}
-    </span>
   </BarItem>
 </span>
 
@@ -236,16 +225,11 @@
     display: inline-flex;
   }
 
-  .temperature {
-    font-variant-numeric: tabular-nums;
-  }
-
   .bars {
     display: inline-flex;
     gap: 2px;
     align-items: stretch;
-    height: 16px;
-    margin-right: 6px;
+    height: 18px;
     vertical-align: middle;
   }
 
@@ -287,14 +271,6 @@
 
   .bar.hot {
     --fill: #f38ba8;
-  }
-
-  .warm {
-    color: #f9e2af;
-  }
-
-  .hot {
-    color: #f38ba8;
   }
 
   .panel {
