@@ -113,7 +113,7 @@
     turned,
     zoomFor,
   } from "./overview";
-  import { confinedTo, confineFor, followPointerLock } from "./pointer";
+  import { followConfinement } from "./confinement.svelte";
   import { type FloatRule, opensFloating } from "./floating";
   import { Floats } from "./floats.svelte";
   import { popupsOf } from "./popups";
@@ -1381,46 +1381,10 @@
       : { ...box, x: corner.x + box.x - (floating ? 0 : scroll), y: corner.y + box.y };
   };
 
-  $effect(() => followPointerLock(windows));
-
-  // Held once the engine holds it, and let go when the window that asked loses
-  // the keyboard.
-  const confined = $derived(confineFor(list.current, focused.current));
-  const confinedKey = $derived(confined?.appId);
-  const confinement = $derived.by(() => {
-    const box = confined === undefined || overview ? undefined : boxOf(confined.appId);
-    return confined === undefined || box === undefined ? "[]" : JSON.stringify(confinedTo(confined, box));
-  });
-  const isConfined = $derived(confinement !== "[]");
-  $effect(() => {
-    const key = confinedKey;
-    if (key === undefined || !isConfined) {
-      return undefined;
-    }
-    let held = true;
-    let said = false;
-    const stop = $effect.root(() => {
-      $effect(() => {
-        pointer
-          .confine(JSON.parse(confinement) as Box[])
-          .then(() => {
-            if (held && !said) {
-              said = true;
-              windows.pointerConstrained(key, true);
-            }
-          })
-          .catch((error: unknown) => console.error("[windows] confining the pointer", error));
-      });
-    });
-    return () => {
-      held = false;
-      stop();
-      pointer.confine([]).catch((error: unknown) => console.error("[windows] letting the pointer go", error));
-      if (said) {
-        windows.pointerConstrained(key, false);
-      }
-    };
-  });
+  followConfinement(
+    { list: () => list.current, focused: () => focused.current, boxOf, overview: () => overview },
+    domicile,
+  );
 
   // To the middle of the window, when the pointer is over another window and
   // would take focus back. A pointer over the bar stays where it is.
