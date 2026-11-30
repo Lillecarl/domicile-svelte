@@ -507,8 +507,10 @@
       floating: (pages.current ?? []).filter(floats).map(keyOf).filter(out),
     };
     const at = active;
-    const openers = new Map(
-      tiledPages.flatMap((page) => (page.opener === null ? [] : [[keyOf(page), `browser:${page.opener}`] as const])),
+    const openers = new Map<string, string>(
+      tiledPages.flatMap((page) =>
+        page.opener === undefined ? [] : [[keyOf(page), `browser:${page.opener}`] as const],
+      ),
     );
     untrack(() => {
       placedBefore = workspaces;
