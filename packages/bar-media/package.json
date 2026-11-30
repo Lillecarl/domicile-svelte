@@ -1,0 +1,22 @@
+{
+  "name": "@domicile-svelte/bar-media",
+  "description": "What plays now, from any MPRIS player, on the bar: play, pause, skip and seek, with cover art.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "svelte": "./src/Media.svelte",
+      "default": "./src/Media.svelte"
+    }
+  },
+  "scripts": {
+    "check": "svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "@domicile-svelte/bar": "workspace:*",
+    "@domicile-svelte/svelte": "workspace:*"
+  },
+  "peerDependencies": {
+    "@domicile-desktop/sdk": "^2.2.0",
+    "svelte": "^5.59.1"
+  }
+}
