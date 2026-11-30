@@ -5,13 +5,14 @@
 -->
 <script lang="ts">
   import { fromListening, listen, now, useDomicile, watch } from "@domicile-svelte/svelte";
-  import { onDestroy } from "svelte";
+  import { onDestroy, type Snippet } from "svelte";
 
   import { refusalText } from "./refusal";
 
   const {
     background,
     onunlock,
+    children,
   }: {
     /**
      * An image URL, drawn whole in the middle on black, as swaylock's
@@ -20,6 +21,8 @@
     background?: string;
     /** The desktop unlocked: give the keyboard back to a window. */
     onunlock?: () => void;
+    /** Drawn under the field while locked, such as the battery; it must not take the keyboard. */
+    children?: Snippet;
   } = $props();
 
   const { session, windows } = useDomicile();
@@ -135,6 +138,7 @@
         />
       </form>
       <p class="message" aria-live="polite">{message ?? ""}</p>
+      {@render children?.()}
     {/if}
   </div>
 {/if}
