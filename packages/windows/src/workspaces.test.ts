@@ -5,6 +5,8 @@ import {
   droppedIn,
   emptyWorkspace,
   movedTo,
+  movedToNewFirst,
+  nextId,
   placeAll,
   rowAt,
   rowsOf,
@@ -64,6 +66,24 @@ describe("synced", () => {
   test("leaves a floating window where it is", () => {
     const at2 = [workspace(1), { ...workspace(2), floating: ["f"] }];
     expect(said(synced(at2, { tiled: [], floating: ["f"] }, 1, undefined, 0.5))).toEqual(["1", "2 ~f"]);
+  });
+});
+
+describe("movedToNewFirst", () => {
+  test("puts a column, or a window, on a new workspace above the others", () => {
+    expect(nextId(three)).toBe(4);
+    expect(said(movedToNewFirst(three, "b", "column"))).toEqual(["4 b+c", "1 a", "2 d", "3"]);
+    expect(said(movedToNewFirst(three, "b", "window"))).toEqual(["4 b", "1 a c", "2 d", "3"]);
+  });
+
+  test("takes a floating window", () => {
+    const floating = [{ ...workspace(1, "a"), floating: ["f"] }, emptyWorkspace(2)];
+    expect(said(movedToNewFirst(floating, "f", "column"))).toEqual(["3 ~f", "1 a", "2"]);
+  });
+
+  test("changes nothing for what is all its workspace holds, or no window", () => {
+    expect(movedToNewFirst(three, "d", "column")).toBe(three);
+    expect(movedToNewFirst(three, "z", "column")).toBe(three);
   });
 });
 

@@ -298,7 +298,7 @@
     {
       chord: "Meta+Shift+I",
       group: "Workspaces",
-      label: "Move the column to the workspace above",
+      label: "Move the column to the workspace above, or a new first one",
       run: () => layout?.moveToWorkspace("up"),
     },
     {
@@ -459,7 +459,7 @@
     },
     "move-to-workspace": {
       usage: "move-to-workspace <number>|up|down",
-      description: "Move the active column to a workspace.",
+      description: "Move the active column to a workspace. Up from the first makes a new first one.",
       run: ([word]) => {
         const target = workspace(word);
         return target === undefined

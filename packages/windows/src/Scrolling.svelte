@@ -101,6 +101,7 @@
     isEmpty,
     mapColumns,
     movedTo,
+    movedToNewFirst,
     placeAll,
     rowAt,
     rowsOf,
@@ -894,22 +895,32 @@
 
   const takeTo = (target: WorkspaceTarget, what: "column" | "window") => {
     const key = active;
-    const id = idOf(target);
-    if (key === undefined || id === undefined || id === shown || workspaceOf(workspaces, key) !== shown) {
+    if (key === undefined || workspaceOf(workspaces, key) !== shown) {
       return;
     }
-    const after = lastIn(id);
+    // Up from the first workspace makes a new first one, as for a main app
+    // that wants a workspace of its own.
+    const onTop = target === "up" && workspaces[0]?.id === shown;
+    const id = onTop ? undefined : idOf(target);
+    if (!onTop && (id === undefined || id === shown)) {
+      return;
+    }
+    const after = id === undefined ? undefined : lastIn(id);
     rearrangeAll(
-      (now) => movedTo(now, key, id, what, after),
+      (now) => (id === undefined ? movedToNewFirst(now, key, what) : movedTo(now, key, id, what, after)),
       () => {
-        if (active === key && workspaceOf(workspaces, key) === id) {
-          setWorkspaces(workspaces, id);
+        const to = workspaceOf(workspaces, key);
+        if (active === key && to !== undefined && to !== shown) {
+          setWorkspaces(workspaces, to);
         }
       },
     );
   };
 
-  /** Move the active window's column to a workspace, and show it there. */
+  /**
+   * Move the active window's column to a workspace, and show it there. Up
+   * from the first, it gets a new first workspace of its own.
+   */
   export const moveToWorkspace = (target: WorkspaceTarget) => takeTo(target, "column");
 
   /** Move the active window up or down in its column, or from its end to the next workspace. */

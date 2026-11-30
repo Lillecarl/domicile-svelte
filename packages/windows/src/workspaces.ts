@@ -32,13 +32,14 @@ export const windowsOf = ({ columns, floating }: Workspace): string[] => [
 export const mapColumns = (workspaces: Workspaces, id: number, change: (columns: Columns) => Columns): Workspaces =>
   workspaces.map((each) => (each.id === id ? { ...each, columns: change(each.columns) } : each));
 
+/** An id no workspace in `workspaces` has. */
+export const nextId = (workspaces: Workspaces): number => Math.max(0, ...workspaces.map(({ id }) => id)) + 1;
+
 /** `workspaces` without the empty ones that are neither `current` nor the last, and with an empty one at the end. */
 export const tidied = (workspaces: Workspaces, current: number): Workspaces => {
   const end = workspaces.at(-1);
   const kept = workspaces.filter((each) => each === end || each.id === current || !isEmpty(each));
-  return end !== undefined && isEmpty(end)
-    ? kept
-    : [...kept, emptyWorkspace(Math.max(0, ...workspaces.map(({ id }) => id)) + 1)];
+  return end !== undefined && isEmpty(end) ? kept : [...kept, emptyWorkspace(nextId(workspaces))];
 };
 
 /**
@@ -111,6 +112,19 @@ export const movedTo = (
     const index = at === -1 ? columns.length : at + 1;
     return [...columns.slice(0, index), moved, ...columns.slice(index)];
   });
+};
+
+/**
+ * `key`, or its whole column, moved to a new workspace above all the others,
+ * which each move down a place. Unchanged when it is all its workspace
+ * holds: that workspace would only be left empty.
+ */
+export const movedToNewFirst = (workspaces: Workspaces, key: string, what: "column" | "window"): Workspaces => {
+  const from = workspaceOf(workspaces, key);
+  const first = nextId(workspaces);
+  const moved = movedTo([emptyWorkspace(first), ...workspaces], key, first, what, undefined);
+  const left = moved.find(({ id }) => id === from);
+  return left === undefined || isEmpty(left) ? workspaces : moved;
 };
 
 /** `key` dropped at `drop`, in any workspace, or into workspace `drop`. */
