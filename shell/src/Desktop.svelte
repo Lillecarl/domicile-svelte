@@ -13,6 +13,8 @@
   import Notifications from "@domicile-svelte/bar-notifications";
   import Tray from "@domicile-svelte/bar-tray";
   import Volume from "@domicile-svelte/bar-volume";
+  import Battery from "@domicile-svelte/bar-battery";
+  import LockBattery from "@domicile-svelte/bar-battery/lock";
   import Bluetooth from "@domicile-svelte/bar-bluetooth";
   import Network from "@domicile-svelte/bar-network";
   import CaptivePortal from "@domicile-svelte/bar-network/captive-portal";
@@ -141,6 +143,7 @@
     "drives",
     "network",
     "bluetooth",
+    "battery",
     "night-light",
     "downloads",
     "extensions",
@@ -431,6 +434,7 @@
   {:else if name === "drives"}<Drives onclose={() => layout?.refocus()} />
   {:else if name === "network"}<Network onclose={() => layout?.refocus()} />
   {:else if name === "bluetooth"}<Bluetooth onclose={() => layout?.refocus()} />
+  {:else if name === "battery"}<Battery />
   {:else if name === "night-light"}<NightLight options={nightLightOptions} onclicked={() => layout?.refocus()} />
   {:else if name === "downloads"}<Downloads onclose={() => layout?.refocus()} />
   {:else if name === "extensions"}<Extensions onclose={() => layout?.refocus()} />
@@ -510,6 +514,7 @@
           <span class="slot" class:gone={!mainBar.has("bluetooth")}>
             <Bluetooth onclose={() => layout?.refocus()} />
           </span>
+          <span class="slot" class:gone={!mainBar.has("battery")}><Battery /></span>
           <span class="slot" class:gone={!mainBar.has("night-light")}>
             <NightLight bind:this={nightLight} options={nightLightOptions} onclicked={() => layout?.refocus()} />
           </span>
@@ -572,7 +577,9 @@
         <Explorer bind:this={explorer} bindings={keys} onclose={closeExplorer} />
       {/if}
       <Portals onclose={() => layout?.refocus()} icon={apps.appIcon} chords={Object.keys(bindings)} />
-      <Lock background={lockPicture.url ?? lockscreen} onunlock={() => layout?.refocus()} />
+      <Lock background={lockPicture.url ?? lockscreen} onunlock={() => layout?.refocus()}>
+        <LockBattery />
+      </Lock>
     </div>
   {/if}
   {#each screens.filter(({ role }) => role === "off") as screen (screen.name)}
