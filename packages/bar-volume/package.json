@@ -1,6 +1,6 @@
 {
   "name": "@domicile-svelte/bar-volume",
-  "description": "The default output and input volume. Scroll to change it, click to mute, right-click for a mixer.",
+  "description": "The default output and input volume. Scroll to change it, click for the sound mixer, middle-click to mute.",
   "type": "module",
   "exports": {
     ".": {

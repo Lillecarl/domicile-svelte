@@ -656,7 +656,7 @@
     {#snippet right()}
       <Capturing />
       <Monitor bind:this={monitor} onclose={() => layout?.refocus()} />
-      <Volume />
+      <Volume onclose={() => layout?.refocus()} />
       <NightLight bind:this={nightLight} onclicked={() => layout?.refocus()} />
       <Downloads bind:this={downloads} onclose={() => layout?.refocus()} />
       <Extensions onclose={() => layout?.refocus()} />
