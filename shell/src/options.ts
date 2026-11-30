@@ -1,0 +1,9 @@
+import { defineOptions, option } from "@domicile-desktop/sdk/options";
+// Not the package index: the build reads this module, and Vite's config loader
+// cannot load the index's Svelte components.
+import { DEFAULT_SEARCH } from "@domicile-svelte/windows/address";
+
+/** What `shell_options` in the config sets, such as `{ "search": "https://duckduckgo.com/?q=%s" }`. */
+export const options = defineOptions({
+  search: option.text("Search engine, with %s where the words go", DEFAULT_SEARCH),
+});

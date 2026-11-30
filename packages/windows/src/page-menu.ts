@@ -11,6 +11,8 @@ export type PageActions = {
   forward: () => void;
   reload: () => void;
   open: (url: string) => void;
+  /** The search engine's address, with `%s` where the words go. */
+  search: string;
 };
 
 type Click = Pick<
@@ -111,7 +113,7 @@ export const pageMenu = (
       : [],
     selected === "" || click.isEditable
       ? []
-      : [does("Copy", "copy"), item(`Search for “${quoted}”`, () => page.open(searchUrl(selected)))],
+      : [does("Copy", "copy"), item(`Search for “${quoted}”`, () => page.open(searchUrl(selected, page.search)))],
     overLink || overMedia || selected !== "" || click.isEditable
       ? []
       : [

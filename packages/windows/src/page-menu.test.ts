@@ -31,6 +31,7 @@ const page = {
   forward: () => ran.push("forward"),
   reload: () => ran.push("reload"),
   open: (url: string) => ran.push(`open ${url}`),
+  search: "https://search.example/?q=%s",
 };
 const labels = (menu: ReturnType<typeof pageMenu>) =>
   menu.map((entry) => (entry.kind === "separator" ? "-" : entry.label));

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Err, Ok, type Result } from "@cprussin/option-result";
+  import { watchShellOptions } from "@domicile-desktop/sdk/options";
   import type { CommandRan, ShellCommand } from "@domicile-desktop/sdk/shell-command";
   import { type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
   import { Bar } from "@domicile-svelte/bar";
@@ -22,17 +23,20 @@
   import PictureInPicture from "@domicile-svelte/pip";
   import { Capturing, picture, Portals } from "@domicile-svelte/portals";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
-  import { addressOf, focusNewWindows, providePageBar, Scrolling } from "@domicile-svelte/windows";
+  import { addressOf, focusNewWindows, providePageBar, provideSearch, Scrolling } from "@domicile-svelte/windows";
 
   // Inlined, so the bundle needs no asset served beside it. Traced with
   // potrace, a layer per color, from swaylock's picture in croshome
   // (hosts/shitbox/lockscreen.jpg), so it is sharp at any size.
   import lockscreen from "./assets/lockscreen.svg?inline";
+  import { options } from "./options";
   import { type Swipe, swipes } from "./swipes";
 
   const domicile = useDomicile();
   $effect(() => focusNewWindows(domicile.windows));
   const pageBar = providePageBar();
+  const search = provideSearch();
+  $effect(() => watchShellOptions(domicile, options, (values) => (search.engine = values.search)));
   let layout = $state<ReturnType<typeof Scrolling>>();
   const launch = (argv: string[]) => () => domicile.processes.launch(argv);
 
@@ -45,7 +49,7 @@
 
   const web: Source = {
     search: (query) => {
-      const address = addressOf(query);
+      const address = addressOf(query, search.engine);
       return address === undefined
         ? []
         : [

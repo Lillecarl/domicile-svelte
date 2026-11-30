@@ -1,4 +1,4 @@
-export { type Address, addressOf } from "./address";
+export { type Address, addressOf, DEFAULT_SEARCH } from "./address";
 export { default as BrowserWindow } from "./BrowserWindow.svelte";
 export {
   type Box,
@@ -24,3 +24,4 @@ export {
 export { focusNewWindows } from "./focus";
 export { PageBar, providePageBar } from "./page-bar.svelte";
 export { type Listed, default as Scrolling } from "./Scrolling.svelte";
+export { provideSearch, Search } from "./search.svelte";

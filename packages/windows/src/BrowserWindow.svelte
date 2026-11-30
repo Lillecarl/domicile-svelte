@@ -60,6 +60,7 @@
   import PagePicker from "./PagePicker.svelte";
   import PageProblem from "./PageProblem.svelte";
   import { usePageBar } from "./page-bar.svelte";
+  import { useSearch } from "./search.svelte";
   import { pageMenu } from "./page-menu";
   import PageView from "./PageView.svelte";
   import Permission, { type Request } from "./Permission.svelte";
@@ -119,6 +120,7 @@
   let shield = $state.raw<Shield>();
   const site = $derived(siteOf(url));
   const pageBar = usePageBar();
+  const search = useSearch();
   let request = $state.raw<Request>();
   // What the page asks, oldest first; the engine sends one of a kind at a time.
   let asking = $state.raw<readonly { kind: string; event: Asker; ask: Ask }[]>([]);
@@ -369,6 +371,7 @@
           forward: () => view.goForward(),
           reload: () => view.reload(),
           open: (url) => browser.open(url),
+          search: search.engine,
         },
         extensionItemsOf(event),
         [
@@ -632,7 +635,7 @@
   };
 
   const go = (text: string) => {
-    const address = addressOf(text);
+    const address = addressOf(text, search.engine);
     if (page === undefined || address === undefined) {
       return;
     }
