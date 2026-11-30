@@ -8,35 +8,18 @@
   import { messageBox } from "@domicile-desktop/sdk/message-box";
   import {
     WEBVIEW_CONTEXT_MENU_EVENT,
-    WEBVIEW_DEVICE_REQUEST_CHANGE_EVENT,
-    WEBVIEW_DEVICE_REQUEST_EVENT,
-    WEBVIEW_DEVICE_REQUEST_WITHDRAWN_EVENT,
-    WEBVIEW_DIALOG_EVENT,
-    WEBVIEW_DIALOG_WITHDRAWN_EVENT,
-    WEBVIEW_EXTERNAL_APP_EVENT,
-    WEBVIEW_EXTERNAL_APP_WITHDRAWN_EVENT,
     WEBVIEW_FAVICON_CHANGE_EVENT,
     WEBVIEW_FILE_CHOOSER_EVENT,
     WEBVIEW_FOCUS_REQUEST_EVENT,
     WEBVIEW_GUEST_FOCUS_EVENT,
     WEBVIEW_GUEST_KEYDOWN_EVENT,
     WEBVIEW_GUEST_KEYUP_EVENT,
-    WEBVIEW_IDENTITY_EVENT,
-    WEBVIEW_IDENTITY_WITHDRAWN_EVENT,
     WEBVIEW_LOAD_PROGRESS_CHANGE_EVENT,
     WEBVIEW_LOADING_CHANGE_EVENT,
     WEBVIEW_PAGE_CHANGE_EVENT,
     WEBVIEW_PAGE_FAILURE_CHANGE_EVENT,
     WEBVIEW_PAGE_FULLSCREEN_CHANGE_EVENT,
-    WEBVIEW_PERMISSION_REQUEST_EVENT,
-    WEBVIEW_PERMISSION_REQUEST_WITHDRAWN_EVENT,
-    WEBVIEW_PICKER_EVENT,
-    WEBVIEW_PICKER_WITHDRAWN_EVENT,
-    WEBVIEW_PROMPT_EVENT,
-    WEBVIEW_PROMPT_WITHDRAWN_EVENT,
     WEBVIEW_RENDER_PROCESS_CHANGE_EVENT,
-    WEBVIEW_SIGN_IN_EVENT,
-    WEBVIEW_SIGN_IN_WITHDRAWN_EVENT,
     WEBVIEW_SITE_PRIVACY_CHANGE_EVENT,
     WEBVIEW_ZOOM_CHANGE_EVENT,
     WEBVIEW_ZOOM_IN_REQUEST_EVENT,
@@ -50,9 +33,7 @@
   import AppMenuBar from "./AppMenuBar.svelte";
   import { addressOf } from "./address";
   import { appEntries, boxAsk } from "./app-menu";
-  import { type Ask, dialogAsk } from "./ask";
-  import { deviceAsk } from "./device";
-  import { appIn, externalAppAsk } from "./external-app";
+  import { Asking, type Hears } from "./asking.svelte";
   import Find from "./Find.svelte";
   import History from "./History.svelte";
   import PageAsk from "./PageAsk.svelte";
@@ -69,11 +50,9 @@
   import { useHistory } from "./visits.svelte";
   import { pageMenu } from "./page-menu";
   import PageView from "./PageView.svelte";
-  import Permission, { type Request } from "./Permission.svelte";
-  import { asksTo, permissionMenu } from "./permissions";
+  import Permission from "./Permission.svelte";
+  import { permissionMenu } from "./permissions";
   import { type Problem, problemOf } from "./problem";
-  import { promptAsk } from "./prompt";
-  import { identityAsk, signInAsk } from "./sign-in";
   import { type Shield, shieldMenu, shieldOf, siteOf } from "./site";
   import { zoomedIn, zoomedOut } from "./zoom";
 
@@ -128,8 +107,6 @@
   const { browser, extensions, processes } = useDomicile();
 
   type Page = HTMLWebViewElement;
-  /** What an ask is answered to: one of the window's pages, through the event it asked with, or its app. */
-  type Asker = { readonly target: EventTarget | null };
 
   let frame = $state<HTMLElement>();
   let address = $state<HTMLInputElement>();
@@ -241,9 +218,6 @@
       bookmarks.toggle(url, browserWindow.title);
     }
   };
-  let request = $state.raw<Request>();
-  // What the page asks, oldest first; the engine sends one of a kind at a time.
-  let asking = $state.raw<readonly { kind: string; event: Asker; ask: Ask }[]>([]);
   let finding = $state(false);
   let historyShown = $state(false);
   let historyBox = $state<ReturnType<typeof History> | null>();
@@ -254,7 +228,6 @@
   let problem = $state.raw<Problem>();
   let problemBox = $state<ReturnType<typeof PageProblem> | null>();
   let finder = $state<ReturnType<typeof Find> | null>();
-  let picking = $state.raw<DomicilePickerEvent>();
   let picker = $state<ReturnType<typeof PagePicker> | null>();
   let shown = $state<ReturnType<typeof PageAsk>>();
   // The SDK hands the engine's null as undefined. A site opened as an app
@@ -310,13 +283,13 @@
     }
     const asker = { target: null };
     untrack(() =>
-      asks(
+      asking.ask(
         "app",
         asker,
         boxAsk(box, (button, ticked) => browser.answerMessageBox(window, button, ticked)),
       ),
     );
-    return () => untrack(() => asksNo("app", asker));
+    return () => untrack(() => asking.withdraw("app", asker));
   });
 
   const popupText = $derived(browserWindow.popupMenu);
@@ -354,18 +327,6 @@
   // The list hands a new object on every change; the view follows the id.
   const id = $derived(browserWindow.id);
 
-  // Ask `ask`, in the place of any other of its kind and page.
-  const asks = (kind: string, event: Asker, ask: Ask) => {
-    const next = { kind, event, ask };
-    asking = asking.some((each) => each.event === event)
-      ? asking.map((each) => (each.event === event ? next : each))
-      : [...asking.filter((each) => each.kind !== kind || each.event.target !== event.target), next];
-  };
-  const asksNo = (kind: string, { target }: Asker) => {
-    const had = hasKeyboard();
-    asking = asking.filter((each) => each.kind !== kind || each.event.target !== target);
-    regain(had);
-  };
   const hasKeyboard = () => frame?.contains(document.activeElement) === true;
   // The keyboard back to the page, if what asked had it.
   const regain = (had: boolean) => {
@@ -373,28 +334,7 @@
       void tick().then(focus);
     }
   };
-  const picked = (answer: () => void) => {
-    const had = hasKeyboard();
-    try {
-      answer();
-    } catch (error) {
-      console.error("[windows] picker", error);
-    }
-    picking = undefined;
-    regain(had);
-  };
-  const answered = (event: Asker, answer: () => void) => {
-    const had = hasKeyboard();
-    // Still asked while it is answered: the answer reads it.
-    try {
-      answer();
-    } catch (error) {
-      // Its page went meanwhile.
-      console.error("[windows] answer", error);
-    }
-    asking = asking.filter((each) => each.event !== event);
-    regain(had);
-  };
+  const asking = new Asking({ hasKeyboard, regain, focus: () => focus() }, processes);
 
   const mountView = (frame: HTMLElement, id: string) => {
     // The engine reads `window` once, when the view connects, and a window
@@ -403,8 +343,7 @@
     view.setAttribute("window", id);
     // An app's views are in the frame too, and its events bubble.
     const stop = new AbortController();
-    type Heard<Name> = Name extends keyof HTMLElementEventMap ? HTMLElementEventMap[Name] : Event;
-    const hears = <Name extends string>(name: Name, heard: (event: Heard<Name>) => void) =>
+    const hears: Hears = (name, heard) =>
       frame.addEventListener(name, heard as (event: Event) => void, { signal: stop.signal });
     let shown = "";
     const changed = () => {
@@ -515,106 +454,7 @@
       event.preventDefault();
       onfiles(event);
     });
-    // Unclaimed, the engine answers no.
-    hears(WEBVIEW_DIALOG_EVENT, (event) => {
-      const ask = dialogAsk(event);
-      if (ask !== undefined) {
-        event.preventDefault();
-        asks("dialog", event, ask);
-      }
-    });
-    hears(WEBVIEW_DIALOG_WITHDRAWN_EVENT, (event) => asksNo("dialog", event));
-    hears(WEBVIEW_PICKER_EVENT, (event) => {
-      event.preventDefault();
-      picking = event;
-    });
-    hears(WEBVIEW_PICKER_WITHDRAWN_EVENT, (event) => {
-      if (picking?.target === event.target) {
-        picked(() => undefined);
-      }
-    });
-    hears(WEBVIEW_SIGN_IN_EVENT, (event) => {
-      event.preventDefault();
-      asks("sign-in", event, signInAsk(event));
-    });
-    hears(WEBVIEW_SIGN_IN_WITHDRAWN_EVENT, (event) => asksNo("sign-in", event));
-    hears(WEBVIEW_IDENTITY_EVENT, (event) => {
-      event.preventDefault();
-      asks("identity", event, identityAsk(event));
-    });
-    hears(WEBVIEW_IDENTITY_WITHDRAWN_EVENT, (event) => asksNo("identity", event));
-    hears(WEBVIEW_PROMPT_EVENT, (event) => {
-      const ask = promptAsk(event);
-      if (ask !== undefined) {
-        event.preventDefault();
-        asks("prompt", event, ask);
-      }
-    });
-    hears(WEBVIEW_PROMPT_WITHDRAWN_EVENT, (event) => asksNo("prompt", event));
-    let link: Event | undefined;
-    hears(WEBVIEW_EXTERNAL_APP_EVENT, (event) => {
-      event.preventDefault();
-      link = event;
-      processes
-        .run(["domicile", "open", "--which", event.url])
-        .then((ran) =>
-          ran.match({
-            Ok: appIn,
-            Err: (error) => {
-              console.error("[windows] what opens", event.url, error);
-              return undefined;
-            },
-          }),
-        )
-        .then((app) => {
-          if (link === event) {
-            asks("external-app", event, externalAppAsk(event, app));
-          }
-        })
-        .catch((error: unknown) => console.error("[windows] what opens", event.url, error));
-    });
-    hears(WEBVIEW_EXTERNAL_APP_WITHDRAWN_EVENT, (event) => {
-      if (link?.target === event.target) {
-        link = undefined;
-      }
-      asksNo("external-app", event);
-    });
-    let devices: DomicileDeviceRequestEvent | undefined;
-    hears(WEBVIEW_DEVICE_REQUEST_EVENT, (event) => {
-      event.preventDefault();
-      devices = event;
-      asks("device", event, deviceAsk(event));
-    });
-    hears(WEBVIEW_DEVICE_REQUEST_CHANGE_EVENT, () => {
-      const event = devices;
-      if (event !== undefined && asking.some((each) => each.event === event)) {
-        asks("device", event, deviceAsk(event));
-      }
-    });
-    hears(WEBVIEW_DEVICE_REQUEST_WITHDRAWN_EVENT, (event) => asksNo("device", event));
-    // The browser sends one at a time. Unclaimed, the page gets nothing.
-    hears(WEBVIEW_PERMISSION_REQUEST_EVENT, (event) => {
-      const asks = asksTo(event.permissions);
-      if (asks === undefined) {
-        return;
-      }
-      event.preventDefault();
-      const answering = (answer: () => void) => () => {
-        request = undefined;
-        answer();
-        focus();
-      };
-      request = {
-        site: event.origin.replace(/^https:\/\//u, ""),
-        asks,
-        allow: answering(() => event.allow()),
-        deny: answering(() => event.deny()),
-        dismiss: answering(() => event.dismiss()),
-      };
-    });
-    hears(WEBVIEW_PERMISSION_REQUEST_WITHDRAWN_EVENT, () => {
-      request = undefined;
-    });
+    asking.hear(hears);
     frame.append(view);
     page = view;
     changed();
@@ -622,10 +462,7 @@
       stop.abort();
       view.remove();
       page = undefined;
-      // A view hears of no more; the browser asks the next one again.
-      request = undefined;
-      asking = [];
-      picking = undefined;
+      asking.clear();
       finding = false;
       problem = undefined;
       shield = undefined;
@@ -656,9 +493,9 @@
 
   /** Focus the page, or the address bar while the page is blank. */
   export const focus = () => {
-    if (shown !== undefined && shown !== null && asking[0]?.ask.aside !== true) {
+    if (shown !== undefined && shown !== null && asking.queue[0]?.ask.aside !== true) {
       shown.focus();
-    } else if (picking !== undefined) {
+    } else if (asking.picking !== undefined) {
       picker?.focus();
     } else if (problem !== undefined) {
       problemBox?.focus();
@@ -981,7 +818,7 @@
       {#each views as view (view.id)}<PageView {view} />{/each}
     {/if}
     {#if page !== undefined}<PageHints view={page} />{/if}
-    {#if request !== undefined}<Permission {request} />{/if}
+    {#if asking.request !== undefined}<Permission request={asking.request} />{/if}
     {#if problem !== undefined && page !== undefined}
       <PageProblem bind:this={problemBox} {problem} view={page} />
     {/if}
@@ -1009,27 +846,27 @@
         }}
       />
     {/if}
-    {#if picking !== undefined}
-      {@const event = picking}
+    {#if asking.picking !== undefined}
+      {@const event = asking.picking}
       {#key event}
         <PagePicker
           bind:this={picker}
           request={event}
           {active}
-          onchoose={(value) => picked(() => event.choose(value))}
-          oncancel={() => picked(() => event.cancel())}
+          onchoose={(value) => asking.picked(() => event.choose(value))}
+          oncancel={() => asking.picked(() => event.cancel())}
         />
       {/key}
     {/if}
-    {#if asking[0] !== undefined}
-      {@const { event, ask } = asking[0]}
+    {#if asking.queue[0] !== undefined}
+      {@const { event, ask } = asking.queue[0]}
       {#key event}
         <PageAsk
           bind:this={shown}
           {ask}
           {active}
           onlink={(url) => browser.open(url)}
-          onanswered={(answer) => answered(event, answer)}
+          onanswered={(answer) => asking.answered(event, answer)}
         />
       {/key}
     {/if}
