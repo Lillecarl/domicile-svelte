@@ -239,8 +239,10 @@ ours = "packages/launcher"
 [[feature]]
 package = "launcher"
 feature = "Home files, bookmarks, typed paths, Open with (Shift+Enter)"
-status = "todo"
+status = "partial"
 issue = 29
+ours = "shell/src/Desktop.svelte"
+notes = "Bookmarks, yes (#38: a star in the address bar). No home files, typed paths or Open with."
 
 [[feature]]
 package = "launcher"

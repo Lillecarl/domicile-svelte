@@ -26,7 +26,15 @@
   import PictureInPicture from "@domicile-svelte/pip";
   import { Capturing, picture, Portals } from "@domicile-svelte/portals";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
-  import { addressOf, focusNewWindows, providePageBar, provideSearch, Scrolling } from "@domicile-svelte/windows";
+  import {
+    addressOf,
+    Bookmarks,
+    focusNewWindows,
+    provideBookmarks,
+    providePageBar,
+    provideSearch,
+    Scrolling,
+  } from "@domicile-svelte/windows";
 
   // Inlined, so the bundle needs no asset served beside it. Traced with
   // potrace, a layer per color, from swaylock's picture in croshome
@@ -39,6 +47,7 @@
   $effect(() => focusNewWindows(domicile.windows));
   const pageBar = providePageBar();
   const search = provideSearch();
+  const bookmarks = provideBookmarks(new Bookmarks(domicile.files, domicile.session));
   let tabWidth = $state(options.tabWidth.default);
   $effect(() =>
     watchShellOptions(domicile, options, (values) => {
@@ -81,6 +90,17 @@
         detail: window.parked ? `${window.app} · parked` : window.app,
         icon: window.app === "browser" ? apps.icon("web-browser") : apps.appIcon(window.app),
         run: () => layout?.show(window.key),
+      })),
+  };
+
+  const bookmarked: Source = {
+    search: (query) =>
+      matching(bookmarks.list, query, ({ title, url }) => [title, url]).map((bookmark) => ({
+        key: `bookmark:${bookmark.url}`,
+        label: bookmark.title === "" ? bookmark.url : bookmark.title,
+        detail: bookmark.url,
+        icon: apps.icon("web-browser"),
+        run: () => domicile.browser.open(bookmark.url),
       })),
   };
 
@@ -147,7 +167,7 @@
       label: "Run an app, or open an address",
       run: () => {
         apps.reload().catch((error: unknown) => console.error("[launcher] apps:", error));
-        openLauncher([apps, web], "Run an app, or open an address");
+        openLauncher([apps, bookmarked, web], "Run an app, or open an address");
       },
     },
     {

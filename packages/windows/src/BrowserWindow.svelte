@@ -61,7 +61,9 @@
   import PageProblem from "./PageProblem.svelte";
   import { usePageBar } from "./page-bar.svelte";
   import { useSearch } from "./search.svelte";
-  import { completed, samePage, shownUrl, suggested } from "./visits";
+  import { isBookmarked, matching as bookmarkedMatching } from "./bookmarks";
+  import { useBookmarks } from "./bookmarks.svelte";
+  import { completed, recordable, samePage, shownUrl, suggested } from "./visits";
   import { useHistory } from "./visits.svelte";
   import { pageMenu } from "./page-menu";
   import PageView from "./PageView.svelte";
@@ -155,21 +157,32 @@
       action.kind === "search"
         ? { url: action.url, label: action.words, detail: "Search", icon: "\u{f0349}", visit: false }
         : { url: action.url, label: shownUrl(action.url), detail: "Open", icon: "\u{f059f}", visit: false };
+    const rowOf = (page: { url: string; title: string }, icon: string, visit: boolean): Row => {
+      const tab = findTab?.(page.url);
+      return {
+        url: page.url,
+        label: page.title === "" ? shownUrl(page.url) : page.title,
+        detail: tab === undefined ? shownUrl(page.url) : "Switch to tab",
+        icon: tab === undefined ? icon : "\u{f04e9}",
+        visit,
+        tab,
+      };
+    };
+    const marks = bookmarkedMatching(bookmarks?.list ?? [], literal)
+      .filter((bookmark) => !samePage(bookmark.url, action.url))
+      .map((bookmark) => rowOf(bookmark, "\u{f04ce}", false));
     const visits = suggested(browsing?.visits ?? [], literal, Date.now())
-      .filter((visit) => !samePage(visit.url, action.url))
-      .map((visit) => {
-        const tab = findTab?.(visit.url);
-        return {
-          url: visit.url,
-          label: visit.title === "" ? shownUrl(visit.url) : visit.title,
-          detail: tab === undefined ? shownUrl(visit.url) : "Switch to tab",
-          icon: tab === undefined ? "\u{f02da}" : "\u{f04e9}",
-          visit: true,
-          tab,
-        };
-      });
-    return [first, ...visits];
+      .filter((visit) => !samePage(visit.url, action.url) && !isBookmarked(bookmarks?.list ?? [], visit.url))
+      .map((visit) => rowOf(visit, "\u{f02da}", true));
+    return [first, ...marks, ...visits];
   });
+  const bookmarks = useBookmarks();
+  const starred = $derived(bookmarks !== undefined && isBookmarked(bookmarks.list, url));
+  const toggleBookmark = () => {
+    if (bookmarks !== undefined && recordable(url)) {
+      bookmarks.toggle(url, browserWindow.title);
+    }
+  };
   let request = $state.raw<Request>();
   // What the page asks, oldest first; the engine sends one of a kind at a time.
   let asking = $state.raw<readonly { kind: string; event: Asker; ask: Ask }[]>([]);
@@ -639,6 +652,7 @@
     "Ctrl+l": editAddress,
     "Ctrl+t": () => onnewtab?.(),
     "Ctrl+Shift+T": () => onreopen?.(),
+    "Ctrl+d": toggleBookmark,
     "Ctrl+p": () => page?.print(),
     "Ctrl+Shift+I": () => page?.inspect(),
     F12: () => page?.inspect(),
@@ -842,6 +856,19 @@
         <span class="host">{site.host}</span><span class="rest">{site.rest}</span>
       </button>
     {/if}
+    {#if bookmarks !== undefined && recordable(url)}
+      <button
+        type="button"
+        class:starred
+        title={starred ? "Remove the bookmark (Ctrl+D)" : "Bookmark this page (Ctrl+D)"}
+        aria-label={starred ? "Remove the bookmark" : "Bookmark this page"}
+        aria-pressed={starred}
+        onmousedown={(event) => event.preventDefault()}
+        onclick={toggleBookmark}
+      >
+        {starred ? "\u{f04ce}" : "\u{f04d2}"}
+      </button>
+    {/if}
     {#if Math.abs(zoom - 1) > 0.001}
       <button type="button" title="Reset the zoom" onmousedown={(event) => event.preventDefault()} onclick={unzoom}>
         {Math.round(zoom * 100)}%
@@ -945,6 +972,10 @@
   button.insecure,
   button.off {
     color: #f38ba8;
+  }
+
+  button.starred {
+    color: #f9e2af;
   }
 
   .count {

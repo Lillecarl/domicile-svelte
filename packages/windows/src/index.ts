@@ -1,4 +1,5 @@
 export { type Address, addressOf, DEFAULT_SEARCH } from "./address";
+export { Bookmarks, provideBookmarks } from "./bookmarks.svelte";
 export { default as BrowserWindow } from "./BrowserWindow.svelte";
 export {
   type Box,
