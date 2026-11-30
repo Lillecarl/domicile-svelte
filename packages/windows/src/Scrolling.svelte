@@ -410,7 +410,9 @@
     ownOpened += 1;
     const key = `own:${kind}:${ownOpened}`;
     own = [...own, { key, kind, start, title }];
-    focus(key);
+    // Placed first, beside the window that has the keyboard, as a new page is;
+    // focused before that, it would place beside itself: nowhere, so at the end.
+    void tick().then(() => focus(key));
   };
 
   let claimedApps = new Set<string>();
