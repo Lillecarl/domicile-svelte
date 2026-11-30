@@ -43,7 +43,8 @@ export const tidied = (workspaces: Workspaces, current: number): Workspaces => {
 
 /**
  * `workspaces` with closed windows dropped. A window in none of them goes to
- * workspace `at`: beside `focused`, or floating.
+ * workspace `at`, beside `focused`, or floating; or to the workspace
+ * `homeOf` names for it, at its end.
  */
 export const synced = (
   workspaces: Workspaces,
@@ -53,11 +54,18 @@ export const synced = (
   width: number,
   /** The window a new one joins the stack of, if any. */
   joins?: (key: string) => string | undefined,
+  /** Where a new window opens instead of `at`, such as an agent's own workspace. */
+  homeOf?: (key: string) => number | undefined,
 ): Workspaces => {
   const placed = new Set(workspaces.flatMap(windowsOf));
+  const ids = new Set(workspaces.map(({ id }) => id));
+  const home = (key: string) => {
+    const id = homeOf?.(key);
+    return id !== undefined && ids.has(id) ? id : at;
+  };
   return workspaces.map((each) => {
     const own = new Set(windowsOf(each));
-    const mine = (key: string) => own.has(key) || (each.id === at && !placed.has(key));
+    const mine = (key: string) => own.has(key) || (!placed.has(key) && home(key) === each.id);
     return {
       ...each,
       columns: sync(each.columns, open.tiled.filter(mine), focused, width, joins),

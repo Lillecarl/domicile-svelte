@@ -347,9 +347,10 @@ status = "open"
 [[feature]]
 package = "window-management"
 feature = "An agent's own workspace: `workspace <n>` from an agent opens its windows there"
-status = "todo"
+status = "done"
 issue = 25
-notes = "Upstream #2806. Here the shell refuses send_shell workspace from an agent, so agent windows open on the user's workspace."
+ours = "packages/windows/src/Scrolling.svelte"
+notes = "Upstream #2806. Every other command from an agent is refused."
 
 # --- shell --------------------------------------------------------------------------
 

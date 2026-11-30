@@ -428,6 +428,11 @@
     usage: string;
     description: string;
     run: (args: readonly string[]) => Result<CommandRan, string>;
+    /**
+     * What it does when agent seat `agent` sends it, on the agent's own desk.
+     * A command without one acts on the user's desk, so an agent's is refused.
+     */
+    forAgent?: (args: readonly string[], agent: string) => Result<CommandRan, string>;
   };
   const ran = (action: () => void): Result<CommandRan, string> => {
     action();
@@ -438,12 +443,18 @@
   const commands: Record<string, Command> = {
     workspace: {
       usage: "workspace <number>|up|down|previous",
-      description: "Show a workspace.",
+      description: "Show a workspace. From an agent: open its windows there.",
       run: ([word]) => {
         const target = word === "previous" ? word : workspace(word);
         return target === undefined
           ? Err("workspace takes a number, up, down or previous")
           : ran(() => layout?.focusWorkspace(target));
+      },
+      forAgent: ([word], agent) => {
+        const target = Number(word);
+        return Number.isInteger(target) && target >= 1
+          ? ran(() => layout?.chooseAgentWorkspace(agent, target))
+          : Err("an agent's workspace takes a number");
       },
     },
     "move-to-workspace": {
@@ -610,9 +621,19 @@
     },
   };
 
-  const runCommand = ([name, ...args]: readonly string[]): Result<CommandRan, string> => {
+  // An agent's command reaches this page once a command is marked `agent`,
+  // whatever its words: only `forAgent` may run it, never the user's `run`.
+  const runCommand = ({ words: [name, ...args], agent }: ShellCommand): Result<CommandRan, string> => {
     const command = name === undefined ? undefined : commands[name];
-    return command === undefined ? Err(`unknown command: ${name ?? ""}`) : command.run(args);
+    if (command === undefined) {
+      return Err(`unknown command: ${name ?? ""}`);
+    }
+    if (agent === undefined) {
+      return command.run(args);
+    }
+    return command.forAgent === undefined
+      ? Err(`${name} acts on the user's desk, so an agent can't run it`)
+      : command.forAgent(args, agent);
   };
 
   $effect(() => {
@@ -625,14 +646,18 @@
           return;
         }
         domicile.shell
-          .answer(value.sent, runCommand(value.words))
+          .answer(value.sent, runCommand(value))
           .then((answered) =>
             answered.match({ Ok: () => undefined, Err: (error) => console.error("[shell] answer", error) }),
           )
           .catch((error: unknown) => console.error("[shell] answer", error));
       }
     };
-    const help = Object.values(commands).map(({ usage, description }) => ({ usage, description }));
+    const help = Object.values(commands).map(({ usage, description, forAgent }) => ({
+      usage,
+      description,
+      ...(forAgent === undefined ? {} : { agent: true }),
+    }));
     domicile.shell
       .commands(help, [])
       .then((listening) =>

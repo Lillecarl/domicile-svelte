@@ -50,6 +50,17 @@ describe("synced", () => {
     expect(said(synced(three, open, 3, undefined, 0.5))).toEqual(["1 a b", "2 d", "3 new ~f"]);
   });
 
+  test("opens a window on the workspace homeOf names, else at `at`", () => {
+    const open = { tiled: ["a", "b", "c", "d", "mine", "theirs"], floating: [] };
+    const home = (key: string) => (key === "mine" ? 3 : key === "theirs" ? 9 : undefined);
+    expect(said(synced(three, open, 1, "a", 0.5, undefined, home))).toEqual(["1 a theirs b+c", "2 d", "3 mine"]);
+  });
+
+  test("leaves a placed window where it is, whatever homeOf says", () => {
+    const open = { tiled: ["a", "b", "c", "d"], floating: [] };
+    expect(said(synced(three, open, 1, "a", 0.5, undefined, () => 3))).toEqual(["1 a b+c", "2 d", "3"]);
+  });
+
   test("leaves a floating window where it is", () => {
     const at2 = [workspace(1), { ...workspace(2), floating: ["f"] }];
     expect(said(synced(at2, { tiled: [], floating: ["f"] }, 1, undefined, 0.5))).toEqual(["1", "2 ~f"]);

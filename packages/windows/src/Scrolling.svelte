@@ -166,6 +166,9 @@
   // The workspace shown, and the one before it, by id.
   let shown = $state(1);
   let shownBefore: number | undefined;
+  // Each agent seat's own workspace, by id: the windows it opens open there,
+  // off the user's.
+  const agentWorkspaces = new Map<string, number>();
   const columns = $derived(workspaces.find(({ id }) => id === shown)?.columns ?? []);
   let viewWidth = $state(0);
   let viewHeight = $state(0);
@@ -512,6 +515,28 @@
         page.opener === undefined ? [] : [[keyOf(page), `browser:${page.opener}`] as const],
       ),
     );
+    // The agent seat that opened each window: a page says so, and an app an
+    // agent started is held by its seat when it first shows.
+    const agents = new Map<string, string>([
+      ...(pages.current ?? []).flatMap((page) =>
+        page.agent === undefined ? [] : [[keyOf(page), page.agent] as const],
+      ),
+      ...apps.flatMap((window) => (window.heldBy === undefined ? [] : [[window.appId, window.heldBy] as const])),
+    ]);
+    // An agent's workspace that went away, emptied and tidied, is the empty
+    // one at the end now: never the user's.
+    const homeOf = (key: string): number | undefined => {
+      const agent = agents.get(key);
+      const id = agent === undefined ? undefined : agentWorkspaces.get(agent);
+      if (agent === undefined || id === undefined || workspaces.some((each) => each.id === id)) {
+        return id;
+      }
+      const end = workspaces.at(-1)?.id;
+      if (end !== undefined) {
+        agentWorkspaces.set(agent, end);
+      }
+      return end;
+    };
     untrack(() => {
       // A blank page the shell opened as a tab joins the window it was asked for.
       const placed = new Set(workspaces.flatMap(windowsOf));
@@ -524,7 +549,7 @@
         }
       }
       placedBefore = workspaces;
-      setWorkspaces(synced(workspaces, open, shown, at, width, (key) => openers.get(key)));
+      setWorkspaces(synced(workspaces, open, shown, at, width, (key) => openers.get(key), homeOf));
     });
   });
 
@@ -771,17 +796,20 @@
 
   // A page that opens takes the keyboard, as a native window does
   // (focusNewWindows). Pages open when the list first arrives were there
-  // before this shell, as after `domicile load-shell`, and are left alone.
+  // before this shell, as after `domicile load-shell`, and are left alone. So
+  // is one an agent opened: focusing it hands the user's keyboard to it, which
+  // takes it from the agent, and shows its workspace.
   $effect(() => {
     const current = pages.current;
     if (current === undefined) {
       return;
     }
     const keys = current.map(keyOf);
+    const agents = new Set(current.filter((page) => page.agent !== undefined).map(keyOf));
     untrack(() => {
       const fresh = seen === undefined ? [] : keys.filter((key) => !seen?.has(key) && !quiet.delete(key));
       seen = new Set(keys);
-      const last = fresh.at(-1);
+      const last = fresh.filter((key) => !agents.has(key)).at(-1);
       if (last !== undefined) {
         // Its frame mounts on the next render.
         void tick().then(() => focus(last));
@@ -850,6 +878,17 @@
     const id = idOf(target);
     if (id !== undefined) {
       showWorkspace(id);
+    }
+  };
+
+  /**
+   * Make workspace `target` agent seat `agent`'s own: the windows it opens
+   * from now on open there. Shows nothing; the user stays where they are.
+   */
+  export const chooseAgentWorkspace = (agent: string, target: number) => {
+    const id = idOf(target);
+    if (id !== undefined) {
+      agentWorkspaces.set(agent, id);
     }
   };
 
