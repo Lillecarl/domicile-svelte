@@ -64,6 +64,7 @@
   import { useSearch } from "./search.svelte";
   import { isBookmarked, matching as bookmarkedMatching } from "./bookmarks";
   import { useBookmarks } from "./bookmarks.svelte";
+  import { suggestionsOf, suggestionsUrl } from "./suggestions";
   import { completed, recordable, samePage, shownUrl, suggested } from "./visits";
   import { useHistory } from "./visits.svelte";
   import { pageMenu } from "./page-menu";
@@ -169,13 +170,47 @@
         tab,
       };
     };
+    const asked = action.kind === "search" ? action.words : "";
+    const engine = offered.words === asked ? offered.list : [];
+    const searches = engine.flatMap((words): Row[] => {
+      const to = addressOf(words, search.engine);
+      return to === undefined ? [] : [{ url: to.url, label: words, detail: "Search", icon: "\u{f0349}", visit: false }];
+    });
     const marks = bookmarkedMatching(bookmarks?.list ?? [], literal)
       .filter((bookmark) => !samePage(bookmark.url, action.url))
       .map((bookmark) => rowOf(bookmark, "\u{f04ce}", false));
     const visits = suggested(browsing?.visits ?? [], literal, Date.now())
       .filter((visit) => !samePage(visit.url, action.url) && !isBookmarked(bookmarks?.list ?? [], visit.url))
       .map((visit) => rowOf(visit, "\u{f02da}", true));
-    return [first, ...marks, ...visits];
+    return [first, ...searches, ...marks, ...visits];
+  });
+  // What the search engine suggested, and for which words; a late answer for
+  // other words is dropped. Never asked from a private window.
+  let offered = $state.raw<{ words: string; list: readonly string[] }>({ words: "", list: [] });
+  const SUGGEST_MS = 150;
+  $effect(() => {
+    const action = suggesting ? addressOf(literal, search.engine) : undefined;
+    const template = search.suggestions;
+    if (action?.kind !== "search" || template === "" || browserWindow.isPrivate) {
+      return;
+    }
+    const words = action.words;
+    const profile = browserWindow.profile;
+    let current = true;
+    const timer = setTimeout(() => {
+      browser
+        .fetch(suggestionsUrl(template, words), profile === undefined ? {} : { profile })
+        .then(({ status, body }) => {
+          if (current && status === 200) {
+            offered = { words, list: suggestionsOf(body, words) };
+          }
+        })
+        .catch((error: unknown) => console.warn("[suggestions]", error));
+    }, SUGGEST_MS);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
   });
   const bookmarks = useBookmarks();
   const starred = $derived(bookmarks !== undefined && isBookmarked(bookmarks.list, url));

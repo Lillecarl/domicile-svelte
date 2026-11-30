@@ -52,6 +52,7 @@
   $effect(() =>
     watchShellOptions(domicile, options, (values) => {
       search.engine = values.search;
+      search.suggestions = values.suggest;
       tabWidth = values.tabWidth;
     }),
   );

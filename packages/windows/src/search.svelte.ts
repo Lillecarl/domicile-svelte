@@ -6,6 +6,11 @@ import { DEFAULT_SEARCH } from "./address";
 export class Search {
   /** Its address, with `%s` where the words go. */
   engine = $state(DEFAULT_SEARCH);
+  /**
+   * Where to ask for suggestions as words are typed, with `%s` where they go;
+   * empty for none. Every keystroke goes there, so it is off by default.
+   */
+  suggestions = $state("");
 }
 
 const key = Symbol("search");
