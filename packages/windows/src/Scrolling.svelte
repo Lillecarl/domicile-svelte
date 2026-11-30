@@ -9,7 +9,9 @@
 
   Bind keys to `move`, `close`, `park`, `refocus` and niri's column actions
   (`consumeOrExpel`, `maximize`, `cycleWidth` and the rest); `listing` and
-  `show` serve a window switcher. `toggleOverview` draws it all smaller, parked
+  `show` serve a window switcher. A cell of a column can stack windows as
+  tabs under a strip of their titles: `stackOrUnstack`, `pullIntoStack`,
+  `unstack`, `focusTab`, `focusNthTab` and `moveTab`. `toggleOverview` draws it all smaller, parked
   windows too, to pick and move windows in.
 
   The strips are in workspaces, one under the other, as niri's: `focusWorkspace`
@@ -54,14 +56,23 @@
     expel as expelled,
     filled,
     moveColumn as columnMoved,
+    moveTab as tabMoved,
     moveWindow as windowMoved,
     neighbor,
     nextPreset,
+    nthTab,
+    pullIntoStack as pulledIn,
     scrollTo,
     setFull,
     spans,
+    type Stack,
+    stackOrUnstack as stackedOrUnstacked,
+    stacksIn,
     successor,
+    tabBeside,
+    toFront,
     toggleFull,
+    unstack as unstacked,
   } from "./columns";
   import {
     boundsOf,
@@ -107,7 +118,10 @@
     settle = 220,
     letGoAfter = 5 * 60_000,
     warps = false,
+    iconOf = () => undefined,
   }: {
+    /** The icon of an app by its desktop file ID or app id, or of "browser", for a stack's tabs. */
+    iconOf?: (app: string) => string | undefined;
     /** Whether the pointer goes to a window focused from the keyboard, as niri's warp-mouse-to-focus. */
     warps?: boolean;
     /** How long a tile takes to ease into a new box, in milliseconds. */
@@ -153,7 +167,9 @@
   let viewHeight = $state(0);
   const scrolls = new SvelteMap<number, number>();
   const scroll = $derived(scrolls.get(shown) ?? 0);
-  const sizes = $derived({ view: viewWidth, gap, height: viewHeight });
+  // A stack's tab strip, over its windows.
+  const TABS = 28;
+  const sizes = $derived({ view: viewWidth, gap, height: viewHeight, tabs: TABS });
   const across = $derived(spans(columns, sizes));
 
   // The window that holds the keyboard, or held it last while shell UI (a
@@ -181,6 +197,16 @@
   // As the strip's `scroll` leaves them. The overview draws every strip from
   // the same edge.
   const boxes = $derived(placeAll(workspaces, sizes, rows, (id) => (overview ? 0 : scroll - (scrolls.get(id) ?? 0))));
+  const stacks = $derived(workspaces.flatMap(({ columns }) => stacksIn(columns)));
+  // The tabs of a stack that do not show. Each keeps its size, so showing it
+  // asks its client for nothing.
+  const behind = $derived(new Set(stacks.flatMap(({ tabs, front }) => tabs.filter((tab) => tab !== front))));
+  const tabStrips = $derived(
+    stacks.flatMap((stack): { stack: Stack; box: Box }[] => {
+      const box = boxes.get(stack.front);
+      return box === undefined ? [] : [{ stack, box: { ...box, y: box.y - TABS, height: TABS } }];
+    }),
+  );
   const setWorkspaces = (next: Workspaces, show = shown) => {
     if (show !== shown) {
       shownBefore = shown;
@@ -470,9 +496,25 @@
       floating: (pages.current ?? []).filter(floats).map(keyOf).filter(out),
     };
     const at = active;
+    const openers = new Map(
+      tiledPages.flatMap((page) => (page.opener === null ? [] : [[keyOf(page), `browser:${page.opener}`] as const])),
+    );
     untrack(() => {
       placedBefore = workspaces;
-      setWorkspaces(synced(workspaces, open, shown, at, width));
+      setWorkspaces(synced(workspaces, open, shown, at, width, (key) => openers.get(key)));
+    });
+  });
+
+  // The window that takes the keyboard shows in its stack.
+  $effect(() => {
+    const key = active;
+    untrack(() => {
+      const id = workspaceOf(workspaces, key);
+      const columns = workspaces.find((each) => each.id === id)?.columns;
+      if (key === undefined || id === undefined || columns === undefined || toFront(columns, key) === columns) {
+        return;
+      }
+      setWorkspaces(mapColumns(workspaces, id, (now) => toFront(now, key)));
     });
   });
 
@@ -512,6 +554,7 @@
     const box = boxes.get(key);
     return (
       box !== undefined &&
+      !behind.has(key) &&
       box.x < scroll + viewWidth &&
       box.x + box.width > scroll &&
       box.y < viewHeight &&
@@ -856,6 +899,36 @@
   /** Move the active window up or down in its column. */
   export const moveWindow = (direction: "up" | "down") => rearrange((now, key) => windowMoved(now, key, direction));
 
+  /**
+   * The mirror of `consumeOrExpel` for stacks: the active window joins the
+   * stack beside it, or leaves its own for a column on that side.
+   */
+  export const stackOrUnstack = (side: "left" | "right") =>
+    rearrange((now, key) => stackedOrUnstacked(now, key, side, width));
+
+  /** The next column's top window joins the active window's stack. */
+  export const pullIntoStack = () => rearrange(pulledIn);
+
+  /** The active window leaves its stack for a cell of its own under it. */
+  export const unstack = () => rearrange(unstacked);
+
+  const focusIn = (next: string | undefined) => {
+    if (next !== undefined) {
+      focus(next);
+      void warp();
+    }
+  };
+
+  /** Focus the tab before or after the active window in its stack. */
+  export const focusTab = (side: "previous" | "next") =>
+    focusIn(active === undefined ? undefined : tabBeside(columns, active, side));
+
+  /** Focus the `n`th tab, from 1, of the active window's stack; past the last, the last. */
+  export const focusNthTab = (n: number) => focusIn(active === undefined ? undefined : nthTab(columns, active, n));
+
+  /** Move the active window one place in its stack. */
+  export const moveTab = (side: "previous" | "next") => rearrange((now, key) => tabMoved(now, key, side));
+
   /** Maximize the active window's column, or give it back its width. */
   export const maximize = () => rearrange(toggleFull);
 
@@ -891,9 +964,11 @@
     if (key === undefined || !exists(key)) {
       return;
     }
-    const next = (["left", "right", "up", "down"] as const)
-      .map((direction) => neighbor(columns, key, direction))
-      .find((found) => found !== undefined && found !== key);
+    const next =
+      tabBeside(columns, key, "next") ??
+      (["left", "right", "up", "down"] as const)
+        .map((direction) => neighbor(columns, key, direction))
+        .find((found) => found !== undefined && found !== key);
     const box = boxes.get(key);
     if (box !== undefined) {
       parkedSizes[key] = { width: box.width, height: box.height };
@@ -1632,6 +1707,35 @@
             ),
   );
 
+  const favicons = new SvelteMap<string, string>();
+  const tabOf = (key: string): { title: string; icon: string | undefined } => {
+    const page = (pages.current ?? []).find((each) => keyOf(each) === key);
+    if (page !== undefined) {
+      const app = page.isApp && page.appId !== "" ? page.appId : "browser";
+      return { title: page.title || page.url, icon: favicons.get(key) || iconOf(app) };
+    }
+    const native = apps.find((window) => window.appId === key);
+    if (native !== undefined) {
+      return { title: native.title, icon: iconOf(native.desktopId) };
+    }
+    const sleeping = asleep.find((each) => each.key === key);
+    if (sleeping !== undefined) {
+      return { title: sleeping.title || sleeping.url, icon: iconOf(sleeping.isApp ? sleeping.appId : "browser") };
+    }
+    const waiting = starting.find((each) => each.key === key);
+    return { title: waiting?.title ?? key, icon: waiting === undefined ? undefined : iconOf(waiting.desktopId) };
+  };
+
+  // The wheel over a strip steps through its tabs, one per notch.
+  const wheelTabs = (event: WheelEvent, stack: Stack) => {
+    event.preventDefault();
+    const at = stack.tabs.indexOf(stack.front);
+    const next = stack.tabs[(at + Math.sign(event.deltaY || event.deltaX) + stack.tabs.length) % stack.tabs.length];
+    if (next !== undefined && next !== stack.front) {
+      focus(next);
+    }
+  };
+
   const translateOf = (key: string, box: Box | undefined, fixed = false) => {
     const by = drag?.key === key ? drag.by : { x: 0, y: 0 };
     return `${(box?.x ?? 0) - (fixed ? 0 : scroll) + by.x}px ${(box?.y ?? 0) + by.y}px`;
@@ -1677,7 +1781,7 @@
       {@const popups = popupsOf(list.current, window.appId)}
       <div
         class="tile native"
-        class:hidden={box === undefined}
+        class:hidden={box === undefined || behind.has(window.appId)}
         class:covering={window.appId === covering}
         class:menu={popups.some((popup) => popup.window.grab)}
         class:active={window.appId === active}
@@ -1714,7 +1818,7 @@
         class="tile"
         class:floating
         class:covering={key === covering}
-        class:hidden={box === undefined}
+        class:hidden={box === undefined || behind.has(key)}
         class:active={key === active}
         class:dragged={key === drag?.key}
         bind:this={tiles[key]}
@@ -1729,6 +1833,7 @@
           active={key === active}
           fullscreen={fullscreen.has(key)}
           onfullscreen={(on) => setFullscreen(key, on)}
+          onfavicon={(url) => favicons.set(key, url)}
           onfocus={() => {
             active = key;
             windows.focusShell();
@@ -1753,7 +1858,7 @@
       {@const box = boxes.get(page.key) ?? parkedBoxes.get(page.key)}
       <div
         class="tile"
-        class:hidden={box === undefined}
+        class:hidden={box === undefined || behind.has(page.key)}
         class:active={page.key === active}
         class:dragged={page.key === drag?.key}
         bind:this={tiles[page.key]}
@@ -1768,7 +1873,7 @@
       {@const box = boxes.get(window.key) ?? parkedBoxes.get(window.key)}
       <div
         class="tile"
-        class:hidden={box === undefined}
+        class:hidden={box === undefined || behind.has(window.key)}
         class:active={window.key === active}
         bind:this={tiles[window.key]}
         style:translate={translateOf(window.key, box)}
@@ -1776,6 +1881,34 @@
         style:height="{box?.height ?? 0}px"
       >
         <Sleeper page={{ url: window.desktopId, title: window.title }} onwake={() => focus(window.key)} />
+      </div>
+    {/each}
+    {#each tabStrips as { stack, box } (stack.tabs[0])}
+      <div
+        class="tabs"
+        role="tablist"
+        tabindex="-1"
+        bind:this={tiles[`tabs:${stack.tabs[0]}`]}
+        style:translate={translateOf(stack.front, box)}
+        style:width="{box.width}px"
+        style:height="{box.height}px"
+        onwheel={(event) => wheelTabs(event, stack)}
+      >
+        {#each stack.tabs as tab (tab)}
+          {@const { title, icon } = tabOf(tab)}
+          <button
+            role="tab"
+            class="tab"
+            class:front={tab === stack.front}
+            class:focused={tab === active}
+            aria-selected={tab === stack.front}
+            {title}
+            onmousedown={(event) => event.preventDefault()}
+            onclick={() => focus(tab)}
+          >
+            {#if icon !== undefined && icon !== ""}<img src={icon} alt="" />{/if}<span>{title}</span>
+          </button>
+        {/each}
       </div>
     {/each}
     {#if overview}
@@ -1794,6 +1927,7 @@
     {#if (overview || drag !== undefined) && mark !== undefined}
       <div
         class="mark"
+        class:into={typeof dropping === "object" && dropping.side === "into"}
         style:translate="{mark.x - scroll}px {mark.y}px"
         style:width="{mark.width}px"
         style:height="{mark.height}px"
@@ -1888,9 +2022,67 @@
     background: #a6e3a1;
   }
 
+  /* Over the window the dragged one joins as a tab. */
+  .mark.into {
+    opacity: 0.35;
+  }
+
   .dragged {
     z-index: 3;
     opacity: 0.8;
+  }
+
+  .tabs {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    gap: 2px;
+    padding-bottom: 2px;
+    box-sizing: border-box;
+    transform-origin: 0 0;
+  }
+
+  .tab {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 6px 6px 0 0;
+    background: #181825;
+    color: #a6adc8;
+    font:
+      12px "Hack Nerd Font",
+      monospace;
+    cursor: pointer;
+  }
+
+  .tab:hover {
+    background: #313244;
+  }
+
+  .tab.front {
+    background: #313244;
+    color: #cdd6f4;
+  }
+
+  .tab.front.focused {
+    box-shadow: inset 0 2px 0 #74c7ec;
+  }
+
+  .tab img {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+
+  .tab span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   .tile {

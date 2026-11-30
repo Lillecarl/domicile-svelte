@@ -79,10 +79,13 @@
     onfiles,
     onunload,
     onfullscreen,
+    onfavicon,
     fullscreen,
     active,
     drawn,
   }: {
+    /** The page's icon changed, to this address; empty for none. */
+    onfavicon?: (url: string) => void;
     /** The page or the user asks for fullscreen, or out of it. */
     onfullscreen: (on: boolean) => void;
     /** Whether the window has the keyboard, or had it last. */
@@ -320,6 +323,7 @@
     view.addEventListener(WEBVIEW_LOAD_PROGRESS_CHANGE_EVENT, readLoading);
     const readFavicon = () => {
       favicon = view.favicon;
+      onfavicon?.(favicon);
     };
     readFavicon();
     view.addEventListener(WEBVIEW_FAVICON_CHANGE_EVENT, readFavicon);

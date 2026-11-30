@@ -133,7 +133,7 @@ export const sync = (
   const joining = added.filter((id) => columnOf(kept, joins(id)) !== -1);
   const alone = added.filter((id) => !joining.includes(id));
   const synced = [...kept.slice(0, after), ...alone.map((id) => columnOfWidth([id], width)), ...kept.slice(after)];
-  return joining.reduce((now, id) => stackedWith(now, id, joins(id) ?? id), synced);
+  return joining.reduce<Columns>((now, id) => stackedWith(now, id, joins(id) ?? id), synced);
 };
 
 /**

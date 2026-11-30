@@ -51,6 +51,8 @@ export const synced = (
   at: number,
   focused: string | undefined,
   width: number,
+  /** The window a new one joins the stack of, if any. */
+  joins?: (key: string) => string | undefined,
 ): Workspaces => {
   const placed = new Set(workspaces.flatMap(windowsOf));
   return workspaces.map((each) => {
@@ -58,7 +60,7 @@ export const synced = (
     const mine = (key: string) => own.has(key) || (each.id === at && !placed.has(key));
     return {
       ...each,
-      columns: sync(each.columns, open.tiled.filter(mine), focused, width),
+      columns: sync(each.columns, open.tiled.filter(mine), focused, width, joins),
       floating: open.floating.filter(mine),
     };
   });
