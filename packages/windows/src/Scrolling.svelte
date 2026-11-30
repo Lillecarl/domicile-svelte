@@ -513,6 +513,16 @@
       ),
     );
     untrack(() => {
+      // A blank page the shell opened as a tab joins the window it was asked for.
+      const placed = new Set(workspaces.flatMap(windowsOf));
+      for (const page of tiledPages) {
+        const key = keyOf(page);
+        const [asked, ...rest] = tabsAsked;
+        if (asked !== undefined && !placed.has(key) && !openers.has(key) && blankPage(page.url)) {
+          openers.set(key, asked.key);
+          tabsAsked = rest;
+        }
+      }
       placedBefore = workspaces;
       setWorkspaces(synced(workspaces, open, shown, at, width, (key) => openers.get(key)));
     });
@@ -938,6 +948,25 @@
 
   /** Focus the `n`th tab, from 1, of the active window's stack; past the last, the last. */
   export const focusNthTab = (n: number) => focusIn(active === undefined ? undefined : nthTab(columns, active, n));
+
+  // Windows a new tab was asked for, oldest first, until its blank page opens.
+  let tabsAsked: { key: string }[] = [];
+  const blankPage = (url: string) => url === "" || url === "about:blank";
+
+  /** Open a blank page as a tab of `key`'s stack, right after it, in its profile. */
+  export const newTab = (key = active) => {
+    if (key === undefined) {
+      return;
+    }
+    const profile = (pages.current ?? []).find((page) => keyOf(page) === key)?.profile;
+    const asked = { key };
+    tabsAsked = [...tabsAsked, asked];
+    browser.open("about:blank", profile === undefined ? {} : { profile });
+    // One that never opens must not take a blank page opened later.
+    setTimeout(() => {
+      tabsAsked = tabsAsked.filter((each) => each !== asked);
+    }, WAKE_LIMIT_MS);
+  };
 
   /** Move the active window one place in its stack. */
   export const moveTab = (side: "previous" | "next") => rearrange((now, key) => tabMoved(now, key, side));
@@ -1847,6 +1876,7 @@
           fullscreen={fullscreen.has(key)}
           onfullscreen={(on) => setFullscreen(key, on)}
           onfavicon={(url) => favicons.set(key, url)}
+          onnewtab={() => newTab(key)}
           onfocus={() => {
             active = key;
             windows.focusShell();

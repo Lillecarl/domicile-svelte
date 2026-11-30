@@ -80,12 +80,15 @@
     onunload,
     onfullscreen,
     onfavicon,
+    onnewtab,
     fullscreen,
     active,
     drawn,
   }: {
     /** The page's icon changed, to this address; empty for none. */
     onfavicon?: (url: string) => void;
+    /** Ctrl+T was pressed: open a blank page as a tab of this window. */
+    onnewtab?: () => void;
     /** The page or the user asks for fullscreen, or out of it. */
     onfullscreen: (on: boolean) => void;
     /** Whether the window has the keyboard, or had it last. */
@@ -591,6 +594,7 @@
   // The guest has none of Chrome's own keys.
   const bindings: Record<string, () => void> = {
     "Ctrl+l": editAddress,
+    "Ctrl+t": () => onnewtab?.(),
     "Ctrl+f": () => {
       finding = true;
       finder?.focus();

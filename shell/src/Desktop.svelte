@@ -188,6 +188,7 @@
       label: "Into or out of the column on the right",
       run: () => layout?.consumeOrExpel("right"),
     },
+    { chord: "Meta+t", group: "Stacks", label: "New browser tab in the stack", run: () => layout?.newTab() },
     // The column keys above with Shift, for stacks.
     {
       chord: "Meta+Shift+comma",
@@ -525,6 +526,11 @@
           : Number(which) >= 1
             ? ran(() => layout?.focusNthTab(Number(which)))
             : Err("tab takes previous, next or a number"),
+    },
+    "new-tab": {
+      usage: "new-tab",
+      description: "Open a blank browser page as a tab of the active window's stack.",
+      run: () => ran(() => layout?.newTab()),
     },
     "move-tab": {
       usage: "move-tab previous|next",
