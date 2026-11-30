@@ -63,13 +63,13 @@
   import type { BrowserWindow as Page } from "@domicile-desktop/sdk/desktop/browser";
   import { PreviewedWindow } from "@domicile-desktop/sdk/previewed-window";
   import { WEBVIEW_GUEST_KEYDOWN_EVENT, WEBVIEW_GUEST_KEYUP_EVENT } from "@domicile-desktop/sdk/webview-element";
-  import { WindowRequestKind, WindowState } from "@domicile-desktop/sdk/window-state";
-  import { areaOf, fromListening, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { useDomicile, watch } from "@domicile-svelte/svelte";
   import { type Snippet, tick, untrack } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import { innerHeight, innerWidth } from "svelte/reactivity/window";
 
   import BrowserWindow from "./BrowserWindow.svelte";
+  import { followWindowStates } from "./window-states.svelte";
   import {
     center as centered,
     type Columns,
@@ -1200,92 +1200,24 @@
     }
   };
 
-  // What native windows ask to be. None of it happens until the states say so.
-  $effect(() =>
-    fromListening(
-      () => windows.requests(),
-      "what windows ask",
-    )((request) => {
-      const { appId } = request;
-      switch (request.kind) {
-        case WindowRequestKind.Fullscreen:
-        case WindowRequestKind.Unfullscreen:
-          return setFullscreen(appId, request.kind === WindowRequestKind.Fullscreen);
-        case WindowRequestKind.Maximize:
-        case WindowRequestKind.Unmaximize:
-          return rearrange((now) => setFull(now, appId, request.kind === WindowRequestKind.Maximize), appId);
-        case WindowRequestKind.Minimize:
-          return minimize(appId);
-        default:
-          return undefined;
-      }
-    }),
-  );
-
   const isMaximized = (key: string) =>
     workspaces.some((each) => each.columns[columnOf(each.columns, key)]?.full === true);
 
-  const TILED = [WindowState.TiledLeft, WindowState.TiledRight, WindowState.TiledTop, WindowState.TiledBottom];
-  const told = new Map<string, string>();
-  $effect(() => {
-    for (const { appId } of apps) {
-      const states = [
-        ...TILED,
-        ...(isMaximized(appId) ? [WindowState.Maximized] : []),
-        ...(fullscreen.has(appId) ? [WindowState.Fullscreen] : []),
-      ];
-      const said = states.join();
-      if (told.get(appId) !== said) {
-        told.set(appId, said);
-        windows
-          .setStates(appId, states)
-          .then((set) =>
-            set.match({ Ok: () => undefined, Err: (error) => console.error("[windows] states of", appId, error) }),
-          )
-          .catch((error: unknown) => console.error("[windows] states of", appId, error));
-      }
-    }
-    for (const appId of told.keys()) {
-      if (!apps.some((window) => window.appId === appId)) {
-        told.delete(appId);
-      }
-    }
-  });
-
-  // What an Electron app asks its window to be, acted on as it changes.
-  type Wants = { fullscreen: boolean; maximized: boolean; minimized: boolean };
-  const wishes = new Map<string, Wants>();
-  $effect(() => {
-    for (const page of pages.current ?? []) {
-      const key = keyOf(page);
-      const was = wishes.get(key) ?? { fullscreen: false, maximized: false, minimized: false };
-      const now = { fullscreen: page.wantsFullscreen, maximized: page.wantsMaximized, minimized: page.wantsMinimized };
-      wishes.set(key, now);
-      untrack(() => {
-        if (now.fullscreen !== was.fullscreen) {
-          setFullscreen(key, now.fullscreen);
-        }
-        if (now.maximized !== was.maximized) {
-          rearrange((each) => setFull(each, key, now.maximized), key);
-        }
-        if (now.minimized && !was.minimized) {
-          minimize(key);
-        } else if (was.minimized && !now.minimized && parked.includes(key)) {
-          void show(key);
-        }
-      });
-    }
-  });
-  $effect(() => {
-    for (const page of pages.current ?? []) {
-      const key = keyOf(page);
-      browser.setWindowState(page.id, {
-        fullscreen: fullscreen.has(key),
-        maximized: isMaximized(key),
-        minimized: parked.includes(key),
-      });
-    }
-  });
+  followWindowStates(
+    {
+      apps: () => apps,
+      pages: () => pages.current,
+      keyOf,
+      isFullscreen: (key) => fullscreen.has(key),
+      isMaximized,
+      isParked: (key) => parked.includes(key),
+      setFullscreen,
+      setMaximized: (key, on) => rearrange((now) => setFull(now, key, on), key),
+      minimize,
+      show: (key) => void show(key),
+    },
+    domicile,
+  );
 
   // Longer than the engine takes to hear that no view shows a page.
   const HIDDEN_MS = 1000;
