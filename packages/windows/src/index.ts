@@ -23,6 +23,7 @@ export {
   toggleFull,
 } from "./columns";
 export { type FloatRule, parseRules } from "./floating";
+export type { Follower } from "./follow";
 export { focusNewWindows } from "./focus";
 export { PageBar, providePageBar } from "./page-bar.svelte";
 export { type Listed, type OwnWindow, type OwnWindowHooks, default as Scrolling } from "./Scrolling.svelte";

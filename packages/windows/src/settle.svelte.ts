@@ -33,6 +33,10 @@ export class Settling {
   #drawnBefore = new Map<string, DOMRect>();
   /** Counts measurements, for the effect that eases after each. */
   measured = $state(0);
+  // While a gesture moves things: `follow` eases nothing, so they stay under
+  // the fingers; `hold` eases paused, for the gesture to move along.
+  #gesture = $state<"follow" | "hold">();
+  #held: Animation[] = [];
 
   /** `duration` is how long a settle takes, in milliseconds. */
   constructor(duration: () => number) {
@@ -44,9 +48,73 @@ export class Settling {
     return this.#reducedMotion.current;
   }
 
-  /** A CSS `transition` of `property` as a settle eases. */
+  /** A CSS `transition` of `property` as a settle eases; none while a gesture moves things. */
   transition(property: string): string {
-    return this.still ? "none" : `${property} ${this.#duration()}ms ${SETTLE_CURVE}`;
+    return this.still || this.#gesture !== undefined ? "none" : `${property} ${this.#duration()}ms ${SETTLE_CURVE}`;
+  }
+
+  /** Whether a gesture moves things. */
+  get gesturing(): boolean {
+    return this.#gesture !== undefined;
+  }
+
+  /** Eases nothing until `stop`: a gesture moves the tiles itself. */
+  follow() {
+    this.#gesture = "follow";
+  }
+
+  /** Holds the eases that follow paused where they start, until `stop`; `seek` moves them along. */
+  hold() {
+    this.#gesture = "hold";
+    this.#held = [];
+  }
+
+  /** Holds `animation` with the eases. */
+  adopt(animation: Animation) {
+    animation.pause();
+    animation.currentTime = 0;
+    this.#held.push(animation);
+  }
+
+  /** While eases are held: holds `element` moving through `keyframes` with them. */
+  holdAlong(element: Element, keyframes: Keyframe[]) {
+    if (this.#gesture === "hold") {
+      this.adopt(element.animate(keyframes, { duration: this.#duration(), easing: "linear", fill: "both" }));
+    }
+  }
+
+  /** Moves the held eases to `progress` of the way, from 0 to 1. */
+  seek(progress: number) {
+    const at = Math.max(0, Math.min(1, progress)) * this.#duration();
+    for (const animation of this.#held) {
+      animation.currentTime = at;
+    }
+  }
+
+  /** Plays the held eases out, to their end or `back` to their start; they hold there until `stop`. */
+  async finish(back: boolean): Promise<void> {
+    await Promise.all(
+      this.#held.map((animation) => {
+        if (back) {
+          animation.reverse();
+        } else {
+          animation.play();
+        }
+        return animation.finished.then(
+          () => undefined,
+          () => undefined,
+        );
+      }),
+    );
+  }
+
+  /** Ends the gesture: what it held goes, and things ease on their own again. */
+  stop() {
+    for (const animation of this.#held) {
+      animation.cancel();
+    }
+    this.#held = [];
+    this.#gesture = undefined;
   }
 
   /**
@@ -102,7 +170,14 @@ export class Settling {
     if (this.still) {
       return;
     }
+    const holding = this.#gesture === "hold";
     for (const [key, tile] of Object.entries(this.tiles)) {
+      if (this.#gesture === "follow") {
+        for (const running of tile?.getAnimations() ?? []) {
+          running.cancel();
+        }
+        continue;
+      }
       const before = this.#drawnBefore.get(key);
       if (tile === null || before === undefined || before.width === 0 || before.height === 0) {
         this.stills.delete(key);
@@ -123,10 +198,15 @@ export class Settling {
       if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5 && Math.abs(scaleX - 1) < 0.001 && Math.abs(scaleY - 1) < 0.001) {
         continue;
       }
-      tile.animate([{ transform: `translate(${x}px, ${y}px) scale(${scaleX}, ${scaleY})` }, { transform: "none" }], {
-        duration: this.#duration(),
-        easing: SETTLE_CURVE,
-      });
+      const animation = tile.animate(
+        [{ transform: `translate(${x}px, ${y}px) scale(${scaleX}, ${scaleY})` }, { transform: "none" }],
+        holding
+          ? { duration: this.#duration(), easing: "linear", fill: "both" }
+          : { duration: this.#duration(), easing: SETTLE_CURVE },
+      );
+      if (holding) {
+        this.adopt(animation);
+      }
     }
   }
 

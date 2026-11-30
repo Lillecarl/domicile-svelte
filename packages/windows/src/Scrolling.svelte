@@ -102,6 +102,7 @@
   import { boundsOf, dropAt, markOf, parkedRow, ROW_GAP, type Size } from "./overview";
   import { Camera } from "./camera.svelte";
   import { followConfinement } from "./confinement.svelte";
+  import { followed, type Follower, landing } from "./follow";
   import { Dragging, type Target } from "./dragging.svelte";
   import { MetaKey } from "./meta-key.svelte";
   import { type FloatRule, opensFloating } from "./floating";
@@ -338,6 +339,8 @@
   // need not draw anew.
   const parkedSizes: Record<string, Size> = {};
   let overview = $state(false);
+  // How far a workspace swipe has moved the tiles of a screen, down, in page pixels.
+  let pull = $state<{ screen: string; y: number }>();
   // The part of the view's height that an empty workspace takes in the overview.
   const EMPTY = 0.2;
   // Each screen's, down from its room's top; the overview spreads the one it shows.
@@ -955,6 +958,38 @@
   };
 
   /**
+   * Show the workspace above or below as a gesture goes: the strips move
+   * with it, either way, and the one it ends nearer to, or flicks toward,
+   * is shown.
+   */
+  export const followWorkspace = (toward: "up" | "down"): Follower | undefined => {
+    if (overview || settling.gesturing) {
+      return undefined;
+    }
+    const screen = here;
+    const from = shown;
+    const allowed = { ahead: idOf("down", screen) !== from, back: idOf("up", screen) !== from };
+    const stride = (rows.get(from)?.height ?? roomOf(screen).height) + gap;
+    const sign = toward === "down" ? 1 : -1;
+    let moved = 0;
+    settling.follow();
+    return {
+      update: (progress) => {
+        moved = followed(progress * sign, allowed);
+        pull = { screen, y: -moved * stride };
+      },
+      end: (velocity, canceled) => {
+        const step = canceled ? 0 : landing(moved, velocity * sign, allowed);
+        settling.stop();
+        pull = undefined;
+        if (step !== 0) {
+          focusWorkspace(step === 1 ? "down" : "up", screen);
+        }
+      },
+    };
+  };
+
+  /**
    * Make workspace `target` agent seat `agent`'s own: the windows it opens
    * from now on open there. Shows nothing; the user stays where they are.
    */
@@ -1312,12 +1347,19 @@
 
   // Before the DOM takes the new boxes. Parked windows too: the first run is
   // at once, so all it reads is declared above.
+  // The strip's transform as drawn before the update, for an overview gesture
+  // to move it along with the tiles.
+  let stripBefore = "none";
   $effect.pre(() => {
     void boxes;
     void scroll;
     void parkedBoxes;
     void covering;
-    untrack(() => settling.measure());
+    void pull;
+    untrack(() => {
+      stripBefore = strip === undefined ? "none" : getComputedStyle(strip).transform;
+      settling.measure();
+    });
   });
 
   // Once per measurement, not on what the measurement reads: an effect before
@@ -1325,9 +1367,16 @@
   // they are measured, and ease from where the last move began.
   $effect(() => {
     void settling.measured;
-    untrack(() =>
-      settling.ease(strip === undefined || viewWidth === 0 ? 1 : strip.getBoundingClientRect().width / viewWidth),
-    );
+    untrack(() => {
+      // Held first, so the tiles are measured in the strip as it was drawn, as
+      // its transition leaves them when a settle runs on its own: the strip
+      // zooms, and the tiles only move within it.
+      const now = strip?.style.transform || "none";
+      if (strip !== undefined && stripBefore !== now) {
+        settling.holdAlong(strip, [{ transform: stripBefore }, { transform: now }]);
+      }
+      settling.ease(strip === undefined || viewWidth === 0 ? 1 : strip.getBoundingClientRect().width / viewWidth);
+    });
   });
 
   // Where a window is once it settles, in the page.
@@ -1433,6 +1482,39 @@
     if (open !== overview) {
       toggleOverview();
     }
+  };
+
+  /**
+   * Open the overview, or close it, `open` saying which or neither for
+   * whichever it is not, as a gesture goes: it opens as far as the gesture
+   * has, and stays open if it goes far or fast enough.
+   */
+  export const followOverview = (open?: boolean): Follower | undefined => {
+    const opening = open ?? !overview;
+    if (opening === overview || settling.gesturing || settling.still) {
+      return undefined;
+    }
+    settling.hold();
+    setOverview(opening);
+    let progress = 0;
+    return {
+      update: (now) => {
+        progress = now;
+        settling.seek(now);
+      },
+      end: (velocity, canceled) => {
+        const lands = !canceled && landing(progress, velocity, { back: false, ahead: true }) === 1;
+        void settling.finish(!lands).then(async () => {
+          // Taken back while the tiles still hold where they began, so
+          // nothing eases from where the overview had them.
+          if (!lands) {
+            setOverview(!opening);
+          }
+          await tick();
+          settling.stop();
+        });
+      },
+    };
   };
 
   // Where a point on screen is in the boxes' coordinates.
@@ -1621,9 +1703,10 @@
     }
     const room = roomOf(screenOfKey(key));
     const x = box.x - (fixed ? 0 : scroll);
-    const top = room.y - box.y;
+    const y = box.y + pulled(key, fixed);
+    const top = room.y - y;
     const left = room.x - x;
-    const bottom = box.y + box.height - room.y - room.height;
+    const bottom = y + box.height - room.y - room.height;
     const right = x + box.width - room.x - room.width;
     return top <= 0 && left <= 0 && bottom <= 0 && right <= 0
       ? undefined
@@ -1631,9 +1714,13 @@
   };
   const coverBox = $derived(covering === undefined ? undefined : placeOf(screenOfKey(covering)).box);
 
+  // A float stays where it is through a workspace swipe.
+  const pulled = (key: string, fixed: boolean) =>
+    pull === undefined || fixed || screenOfKey(key) !== pull.screen ? 0 : pull.y;
+
   const translateOf = (key: string, box: Box | undefined, fixed = false) => {
     const by = dragging.drag?.key === key ? dragging.drag.by : { x: 0, y: 0 };
-    return `${(box?.x ?? 0) - (fixed ? 0 : scroll) + by.x}px ${(box?.y ?? 0) + by.y}px`;
+    return `${(box?.x ?? 0) - (fixed ? 0 : scroll) + by.x}px ${(box?.y ?? 0) + by.y + pulled(key, fixed)}px`;
   };
 </script>
 
