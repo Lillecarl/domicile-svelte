@@ -48,7 +48,7 @@
   import { lineEdit } from "./line-keys";
   import { options } from "./options";
   import { listSetting, parseScreens, roomOf, type Screen, type ScreenRule, screensOf } from "./screens";
-  import { type Swipe, swipes } from "./swipes";
+  import { gestureRunner, type GestureLine, grabsOf, parseGestures } from "./gestures";
   import { parseSize, virtualMonitors } from "./virtual-monitors";
 
   const domicile = useDomicile();
@@ -97,6 +97,7 @@
   let nightLightOptions = $state(readOptions(options, undefined).values.nightLight);
   let floatRules = $state<FloatRule[]>([]);
   let screenRules = $state.raw<ScreenRule[]>([]);
+  let gestureLines = $state.raw<GestureLine[]>([]);
   $effect(() =>
     watchShellOptions(domicile, options, (values) => {
       search.engine = values.search;
@@ -113,6 +114,11 @@
       screenRules = screenLines.rules;
       for (const line of screenLines.bad) {
         console.error("[shell] a screens line that is not NAME key=value...:", line);
+      }
+      const gestures = parseGestures(values.gestures);
+      gestureLines = gestures.bindings;
+      for (const line of gestures.bad) {
+        console.error("[shell] a gestures line that is not GESTURE COMMAND...:", line);
       }
     }),
   );
@@ -243,6 +249,10 @@
     launcher = { sources, placeholder };
     isLauncherOpen = true;
   };
+  const openApps = () => {
+    apps.reload().catch((error: unknown) => console.error("[launcher] apps:", error));
+    openLauncher([apps, bookmarked, homeFiles, web], "Run an app, or open a file or an address");
+  };
   const closeLauncher = () => {
     if (isLauncherOpen) {
       isLauncherOpen = false;
@@ -281,10 +291,7 @@
       chord: "Meta+d",
       group: "Apps",
       label: "Run an app, or open a file or an address",
-      run: () => {
-        apps.reload().catch((error: unknown) => console.error("[launcher] apps:", error));
-        openLauncher([apps, bookmarked, homeFiles, web], "Run an app, or open a file or an address");
-      },
+      run: openApps,
     },
     {
       chord: "Meta+Tab",
@@ -543,24 +550,30 @@
     };
   });
 
-  // niri's: the view and the windows move with the fingers.
-  const swiped = ({ fingers, direction }: Swipe) => {
-    if (fingers === 4) {
-      if (layout !== undefined && (direction === "up" || direction === "down")) {
-        layout.setOverview(direction === "up");
-      }
-    } else if (direction === "up" || direction === "down") {
-      layout?.focusWorkspace(direction === "up" ? "down" : "up");
-    } else {
-      layout?.move(direction === "left" ? "right" : "left");
-    }
-  };
+  // The `gestures` option: each runs its shell command, as `send-shell` would.
   $effect(() => {
-    const grabbed = ["swipe:3", "swipe:4"];
-    for (const gesture of grabbed) {
-      domicile.gestures.grab(gesture);
-    }
-    const unlisten = domicile.gestures.on("gesture", swipes(swiped));
+    const grabbed = grabsOf(gestureLines).filter((gesture) => {
+      try {
+        domicile.gestures.grab(gesture);
+        return true;
+      } catch (error) {
+        console.error("[shell] grabbing", gesture, error);
+        return false;
+      }
+    });
+    const unlisten = domicile.gestures.on(
+      "gesture",
+      gestureRunner(gestureLines, (words) => {
+        runWords(words, undefined)
+          .then((result) =>
+            result.match({
+              Ok: () => undefined,
+              Err: (why) => console.error("[shell] gesture", words.join(" "), why),
+            }),
+          )
+          .catch((error: unknown) => console.error("[shell] gesture", words.join(" "), error));
+      }),
+    );
     return () => {
       unlisten();
       for (const gesture of grabbed) {
@@ -763,9 +776,19 @@
           : Err("move-tab takes previous or next"),
     },
     overview: {
-      usage: "overview",
+      usage: "overview [open|close]",
       description: "Open the overview of every window, or close it on the active one.",
-      run: () => ran(() => layout?.toggleOverview()),
+      run: ([how]) =>
+        how === undefined
+          ? ran(() => layout?.toggleOverview())
+          : how === "open" || how === "close"
+            ? ran(() => layout?.setOverview(how === "open"))
+            : Err("overview takes open, close or nothing"),
+    },
+    launcher: {
+      usage: "launcher",
+      description: "Open the launcher of apps, files and addresses, or close it.",
+      run: () => ran(() => (isLauncherOpen ? closeLauncher() : openApps())),
     },
     park: {
       usage: "park",
@@ -831,7 +854,11 @@
 
   // An agent's command reaches this page once a command is marked `agent`,
   // whatever its words: only `forAgent` may run it, never the user's `run`.
-  const runCommand = async ({ words: [name, ...args], agent }: ShellCommand): Promise<Result<CommandRan, string>> => {
+  const runCommand = ({ words, agent }: ShellCommand) => runWords(words, agent);
+  const runWords = async (
+    [name, ...args]: readonly string[],
+    agent: string | undefined,
+  ): Promise<Result<CommandRan, string>> => {
     const command = name === undefined ? undefined : commands[name];
     if (command === undefined) {
       return Err(`unknown command: ${name ?? ""}`);

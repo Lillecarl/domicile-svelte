@@ -336,8 +336,9 @@ notes = "Dialogs and `floating` option rules open floating; Meta+Shift+Tab toggl
 [[feature]]
 package = "window-management"
 feature = "Touchpad gestures (swipe, pinch)"
-status = "open"
-notes = "shitbox has no touchpad."
+status = "done"
+ours = "shell/src/gestures.ts"
+notes = "The `gestures` option binds sway's grammar to shell commands, with the SDK's gesture-binding (exported by cprussin/domicile#2855). Defaults: niri's 3- and 4-finger swipes, 4-finger pinch for the overview, 3-finger spread for the launcher, and touchscreen edges. A binding runs when its gesture ends; the view does not follow the fingers."
 
 [[feature]]
 package = "window-management"

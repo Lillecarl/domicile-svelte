@@ -3,6 +3,8 @@ import { defineOptions, option } from "@domicile-desktop/sdk/options";
 // cannot load the index's Svelte components.
 import { DEFAULT_SEARCH } from "@domicile-svelte/windows/address";
 
+import { DEFAULT_GESTURES } from "./gestures";
+
 /** What `shell_options` in the config sets, such as `{ "search": "https://duckduckgo.com/?q=%s" }`. */
 export const options = defineOptions({
   search: option.text("Search engine, with %s where the words go", DEFAULT_SEARCH),
@@ -37,6 +39,10 @@ export const options = defineOptions({
   screens: option.list(
     "Each monitor's settings: its name, or * for every one, then key=value pairs; a later line wins. role=main gives it the launcher, the dialogs and the full bar, and role=off a bar of its own; each has its own workspaces. bar=a,b lists its bar items, of idle, workspaces, keymap, title, agents, capturing, monitor, volume, drives, network, bluetooth, night-light, downloads, extensions, tray, cast, notifications and clock; an off monitor's default is workspaces,title,clock",
     [],
+  ),
+  gestures: option.list(
+    "Touchpad and touchscreen gestures, each a gesture then the shell command it runs once the gesture ends, such as `swipe:4:up overview open`. A gesture is swipe, pinch or hold with a finger count of three or more and directions, as swipe:3:up+left or pinch:4:inward, or edge:left, right, top or bottom for one finger in from a touchscreen's edge",
+    DEFAULT_GESTURES,
   ),
   tabWidth: option.number("Narrowest a stack's tab gets, in pixels, before the strip takes another row", 120, {
     min: 40,
