@@ -188,8 +188,10 @@ notes = "Address or search, yes. No bang tags (!g !gh !yt ...), no !p for privat
 [[feature]]
 package = "address"
 feature = "Address-bar suggestions from history"
-status = "todo"
+status = "done"
 issue = 28
+ours = "packages/windows/src/visits.ts"
+notes = "Ours records links followed in a page too; manganese's only addresses the shell sent a window to."
 
 [[feature]]
 package = "browser"
