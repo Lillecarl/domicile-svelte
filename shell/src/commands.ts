@@ -21,6 +21,7 @@ export type CommandDesk = {
   screens: () => readonly { name: string }[];
   toggleLauncher: () => void;
   panel: (name: Panel) => { toggle: () => void } | undefined;
+  media: () => { playPause: () => void; next: () => void; previous: () => void } | undefined;
   setLetGoAfter: (ms: number) => void;
   setSettle: (ms: number) => void;
 };
@@ -254,6 +255,20 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
       usage: "unload",
       description: "Park the active page, and free its memory until it is shown.",
       run: () => ran(() => layout()?.unload()),
+    },
+    media: {
+      usage: "media play-pause|next|previous",
+      description: "Play or pause the player the bar shows, or skip a track.",
+      run: ([what]) => {
+        const media = desk.media();
+        return what === "play-pause"
+          ? ran(() => media?.playPause())
+          : what === "next"
+            ? ran(() => media?.next())
+            : what === "previous"
+              ? ran(() => media?.previous())
+              : Err("media takes play-pause, next or previous");
+      },
     },
     notifications: {
       usage: "notifications",

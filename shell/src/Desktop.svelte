@@ -17,6 +17,7 @@
   import Network from "@domicile-svelte/bar-network";
   import CaptivePortal from "@domicile-svelte/bar-network/captive-portal";
   import Drives from "@domicile-svelte/bar-drives";
+  import Media from "@domicile-svelte/bar-media";
   import WindowTitle from "@domicile-svelte/bar-window-title";
   import Workspaces from "@domicile-svelte/bar-workspaces";
   import { Files } from "@domicile-svelte/files";
@@ -135,6 +136,7 @@
     "agents",
     "capturing",
     "monitor",
+    "media",
     "volume",
     "drives",
     "network",
@@ -238,6 +240,7 @@
   let nightLight = $state<ReturnType<typeof NightLight>>();
   let monitor = $state<ReturnType<typeof Monitor>>();
   let volume = $state<ReturnType<typeof Volume>>();
+  let media = $state<ReturnType<typeof Media>>();
   let notifications = $state<ReturnType<typeof Notifications>>();
 
   // Kept while closed: the launcher still reads its sources as it goes.
@@ -271,6 +274,7 @@
     toggleExplorer: () => toggleExplorer(),
     keymap: () => keymap,
     volume: () => volume,
+    media: () => media,
   });
   const bindings: Readonly<Record<string, () => void>> = Object.fromEntries(keys.map(({ chord, run }) => [chord, run]));
 
@@ -365,6 +369,7 @@
     screens: () => screens,
     toggleLauncher: () => (isLauncherOpen ? closeLauncher() : openApps()),
     panel: (name) => ({ notifications, cast, downloads, nightLight, monitor })[name],
+    media: () => media,
     setLetGoAfter: (ms) => (letGoAfter = ms),
     setSettle: (ms) => (settle = ms),
   });
@@ -421,6 +426,7 @@
   {:else if name === "agents"}<Agents onclose={() => layout?.refocus()} />
   {:else if name === "capturing"}<Capturing />
   {:else if name === "monitor"}<Monitor onclose={() => layout?.refocus()} />
+  {:else if name === "media"}<Media onclose={() => layout?.refocus()} />
   {:else if name === "volume"}<Volume onclose={() => layout?.refocus()} />
   {:else if name === "drives"}<Drives onclose={() => layout?.refocus()} />
   {:else if name === "network"}<Network onclose={() => layout?.refocus()} />
@@ -492,6 +498,9 @@
           <span class="slot" class:gone={!mainBar.has("capturing")}><Capturing /></span>
           <span class="slot" class:gone={!mainBar.has("monitor")}>
             <Monitor bind:this={monitor} onclose={() => layout?.refocus()} />
+          </span>
+          <span class="slot" class:gone={!mainBar.has("media")}>
+            <Media bind:this={media} onclose={() => layout?.refocus()} />
           </span>
           <span class="slot" class:gone={!mainBar.has("volume")}>
             <Volume bind:this={volume} onclose={() => layout?.refocus()} />

@@ -13,6 +13,7 @@ const keys = keysOf({
   toggleExplorer: () => undefined,
   keymap: () => undefined,
   volume: () => undefined,
+  media: () => undefined,
 });
 
 test("no chord is bound twice", () => {

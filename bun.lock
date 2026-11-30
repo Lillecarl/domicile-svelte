@@ -120,6 +120,17 @@
         "svelte": "^5.59.1",
       },
     },
+    "packages/bar-media": {
+      "name": "@domicile-svelte/bar-media",
+      "dependencies": {
+        "@domicile-svelte/bar": "workspace:*",
+        "@domicile-svelte/svelte": "workspace:*",
+      },
+      "peerDependencies": {
+        "@domicile-desktop/sdk": "^2.2.0",
+        "svelte": "^5.59.1",
+      },
+    },
     "packages/bar-monitor": {
       "name": "@domicile-svelte/bar-monitor",
       "dependencies": {
@@ -324,6 +335,7 @@
         "@domicile-svelte/bar-extensions": "workspace:*",
         "@domicile-svelte/bar-idle": "workspace:*",
         "@domicile-svelte/bar-keymap": "workspace:*",
+        "@domicile-svelte/bar-media": "workspace:*",
         "@domicile-svelte/bar-monitor": "workspace:*",
         "@domicile-svelte/bar-network": "workspace:*",
         "@domicile-svelte/bar-night-light": "workspace:*",
@@ -378,6 +390,8 @@
     "@domicile-svelte/bar-idle": ["@domicile-svelte/bar-idle@workspace:packages/bar-idle"],
 
     "@domicile-svelte/bar-keymap": ["@domicile-svelte/bar-keymap@workspace:packages/bar-keymap"],
+
+    "@domicile-svelte/bar-media": ["@domicile-svelte/bar-media@workspace:packages/bar-media"],
 
     "@domicile-svelte/bar-monitor": ["@domicile-svelte/bar-monitor@workspace:packages/bar-monitor"],
 

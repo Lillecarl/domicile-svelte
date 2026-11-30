@@ -12,6 +12,7 @@
     "@domicile-svelte/bar-clock": "workspace:*",
     "@domicile-svelte/bar-downloads": "workspace:*",
     "@domicile-svelte/bar-drives": "workspace:*",
+    "@domicile-svelte/bar-media": "workspace:*",
     "@domicile-svelte/bar-extensions": "workspace:*",
     "@domicile-svelte/bar-idle": "workspace:*",
     "@domicile-svelte/bar-keymap": "workspace:*",

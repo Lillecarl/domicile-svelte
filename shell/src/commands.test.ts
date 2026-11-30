@@ -11,6 +11,11 @@ const commands = commandsOf({
   screens: () => [{ name: "DP-1" }],
   toggleLauncher: () => toggled.push("launcher"),
   panel: (name) => ({ toggle: () => toggled.push(name) }),
+  media: () => ({
+    playPause: () => toggled.push("play-pause"),
+    next: () => toggled.push("next"),
+    previous: () => toggled.push("previous"),
+  }),
   setLetGoAfter: () => undefined,
   setSettle: () => undefined,
 });
@@ -33,5 +38,7 @@ test("a command checks its words", async () => {
 test("panels and the launcher toggle", async () => {
   await runWords(commands, ["launcher"], undefined);
   await runWords(commands, ["night-light"], undefined);
-  expect(toggled).toEqual(["launcher", "nightLight"]);
+  await runWords(commands, ["media", "next"], undefined);
+  expect(toggled).toEqual(["launcher", "nightLight", "next"]);
+  expect((await runWords(commands, ["media", "stop"], undefined)).isErr()).toBe(true);
 });

@@ -21,6 +21,7 @@ export type KeyDesk = {
   toggleExplorer: () => void;
   keymap: () => { next: () => void } | undefined;
   volume: () => { up: () => void; down: () => void; mute: () => void; micMute: () => void } | undefined;
+  media: () => { playPause: () => void; next: () => void; previous: () => void } | undefined;
 };
 
 /** Logs what `asked` fails with, unless it was canceled. */
@@ -274,6 +275,10 @@ export const keysOf = (desk: KeyDesk): Binding[] => {
     { chord: "XF86AudioLowerVolume", group: "Media", label: "Volume down", run: () => desk.volume()?.down() },
     { chord: "XF86AudioMute", group: "Media", label: "Mute the output", run: () => desk.volume()?.mute() },
     { chord: "XF86AudioMicMute", group: "Media", label: "Mute the microphone", run: () => desk.volume()?.micMute() },
+    { chord: "XF86AudioPlay", group: "Media", label: "Play or pause", run: () => desk.media()?.playPause() },
+    { chord: "XF86AudioPause", group: "Media", label: "Play or pause", run: () => desk.media()?.playPause() },
+    { chord: "XF86AudioNext", group: "Media", label: "Next track", run: () => desk.media()?.next() },
+    { chord: "XF86AudioPrev", group: "Media", label: "Previous track", run: () => desk.media()?.previous() },
     // croshome installs `domicile-quit`: SIGTERM to the launcher.
     { chord: "Meta+Shift+E", group: "Desktop", label: "Quit the desktop", run: launch(["domicile-quit"]) },
   ];
