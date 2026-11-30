@@ -882,17 +882,23 @@
     }
   };
 
-  /** Ask the active window to close. */
-  export const close = () => {
-    const page = (pages.current ?? []).find((each) => keyOf(each) === active);
+  const closeKey = (key: string) => {
+    const page = (pages.current ?? []).find((each) => keyOf(each) === key);
     if (page !== undefined) {
       browser.close(page.id);
-    } else if (active !== undefined && asleep.some(({ key }) => key === active)) {
-      doze(active);
-    } else if (active !== undefined && isStarting(active)) {
-      stopWaiting(active);
-    } else if (active !== undefined && exists(active)) {
-      windows.close(active);
+    } else if (asleep.some((each) => each.key === key)) {
+      doze(key);
+    } else if (isStarting(key)) {
+      stopWaiting(key);
+    } else if (exists(key)) {
+      windows.close(key);
+    }
+  };
+
+  /** Ask the active window to close. */
+  export const close = () => {
+    if (active !== undefined) {
+      closeKey(active);
     }
   };
 
@@ -1941,18 +1947,29 @@
       >
         {#each stack.tabs as tab (tab)}
           {@const { title, icon } = tabOf(tab)}
-          <button
+          <!-- A middle click closes the tab's window, as in a browser. -->
+          <div
             role="tab"
+            tabindex="-1"
             class="tab"
             class:front={tab === stack.front}
             class:focused={tab === active}
             aria-selected={tab === stack.front}
             {title}
             onmousedown={(event) => event.preventDefault()}
-            onclick={() => focus(tab)}
+            onauxclick={(event) => {
+              if (event.button === 1) {
+                closeKey(tab);
+              }
+            }}
           >
-            {#if icon !== undefined && icon !== ""}<img src={icon} alt="" />{/if}<span>{title}</span>
-          </button>
+            <button type="button" class="label" tabindex="-1" onclick={() => focus(tab)}>
+              {#if icon !== undefined && icon !== ""}<img src={icon} alt="" />{/if}<span>{title}</span>
+            </button>
+            <button type="button" class="shut" tabindex="-1" aria-label="Close {title}" onclick={() => closeKey(tab)}>
+              {"\u{f0156}"}
+            </button>
+          </div>
         {/each}
       </div>
     {/each}
@@ -2096,16 +2113,52 @@
     min-width: min(var(--least), 100%);
     box-sizing: border-box;
     align-items: center;
-    gap: 6px;
-    padding: 0 10px;
-    border: none;
+    gap: 2px;
+    padding: 0 4px 0 10px;
     border-radius: 6px 6px 0 0;
     background: #181825;
     color: #a6adc8;
     font:
       12px "Hack Nerd Font",
       monospace;
+  }
+
+  .tab button {
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
     cursor: pointer;
+  }
+
+  .label {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+  }
+
+  .shut {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border-radius: 4px;
+    line-height: 18px;
+    opacity: 0;
+  }
+
+  .tab:hover .shut,
+  .tab.front .shut {
+    opacity: 0.7;
+  }
+
+  .shut:hover {
+    background: #45475a;
+    opacity: 1 !important;
   }
 
   .tab:hover {
