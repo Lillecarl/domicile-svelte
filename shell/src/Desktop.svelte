@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { Err, Ok, type Result } from "@cprussin/option-result";
   import { readOptions, watchShellOptions } from "@domicile-desktop/sdk/options";
-  import type { CommandRan, ShellCommand } from "@domicile-desktop/sdk/shell-command";
+  import type { ShellCommand } from "@domicile-desktop/sdk/shell-command";
   import { Bar } from "@domicile-svelte/bar";
   import Cast from "@domicile-svelte/bar-cast";
   import Clock from "@domicile-svelte/bar-clock";
@@ -44,12 +43,12 @@
   // potrace, a layer per color, from swaylock's picture in croshome
   // (hosts/shitbox/lockscreen.jpg), so it is sharp at any size.
   import lockscreen from "./assets/lockscreen.svg?inline";
+  import { commandsOf, runWords as runCommandWords } from "./commands";
   import { keysOf } from "./keys";
   import { lineEdit } from "./line-keys";
   import { options } from "./options";
   import { listSetting, parseScreens, roomOf, type Screen, type ScreenRule, screensOf } from "./screens";
   import { gestureRunner, type GestureLine, grabsOf, parseGestures } from "./gestures";
-  import { parseSize, virtualMonitors } from "./virtual-monitors";
 
   const domicile = useDomicile();
   $effect(() => focusNewWindows(domicile.windows));
@@ -164,7 +163,6 @@
         return { name, box, room: roomOf(box, BAR_HEIGHT, GUTTER) };
       }),
   );
-  const launch = (argv: string[]) => () => domicile.processes.launch(argv);
 
   const apps = installedSource(domicile);
   const homeFiles = filesSource(domicile, apps, (path) => layout?.openOwn("files", path, "Files"));
@@ -356,288 +354,17 @@
   // `let-go-ms`, as `settle-ms`.
   let letGoAfter = $state(5 * 60_000);
 
-  // `domicile send-shell <command>...`: the layout actions by name, as niri
-  // msg has them, for scripts and for testing without the keyboard.
-  type Command = {
-    usage: string;
-    description: string;
-    run: (args: readonly string[]) => Result<CommandRan, string> | Promise<Result<CommandRan, string>>;
-    /**
-     * What it does when agent seat `agent` sends it, on the agent's own desk.
-     * A command without one acts on the user's desk, so an agent's is refused.
-     */
-    forAgent?: (args: readonly string[], agent: string) => Result<CommandRan, string>;
-  };
-  const ran = (action: () => void): Result<CommandRan, string> => {
-    action();
-    return Ok("ran");
-  };
-  const workspace = (word: string | undefined): number | "up" | "down" | undefined =>
-    word === "up" || word === "down" ? word : Number(word) >= 1 ? Number(word) : undefined;
-  const virtual = virtualMonitors(domicile.displays);
-  const screenWord = (word: string | undefined) =>
-    word === undefined
-      ? undefined
-      : word === "left" || word === "right" || screens.some(({ name }) => name === word)
-        ? word
-        : undefined;
-  const commands: Record<string, Command> = {
-    "focus-screen": {
-      usage: "focus-screen left|right|<name>",
-      description: "Give the keyboard to another screen, to the window it shows that had it last.",
-      run: ([word]) => {
-        const target = screenWord(word);
-        return target === undefined
-          ? Err(`focus-screen takes left, right or one of: ${screens.map(({ name }) => name).join(", ")}`)
-          : ran(() => layout?.focusScreen(target));
-      },
-    },
-    "move-to-screen": {
-      usage: "move-to-screen left|right|<name>",
-      description: "Move the active column to the workspace another screen shows.",
-      run: ([word]) => {
-        const target = screenWord(word);
-        return target === undefined
-          ? Err(`move-to-screen takes left, right or one of: ${screens.map(({ name }) => name).join(", ")}`)
-          : ran(() => layout?.moveToScreen(target));
-      },
-    },
-    "virtual-monitor": {
-      usage: "virtual-monitor add [<width>x<height>]|remove",
-      description: "Add a monitor with no connector, 1920x1080 unless given, or remove the newest added.",
-      run: async ([verb, size, ...rest]) => {
-        if (verb === "remove" && size === undefined) {
-          return virtual.remove().map((output) => ({ output: `removed ${output}` }));
-        }
-        const wanted = parseSize(size);
-        if (verb !== "add" || wanted === undefined || rest.length > 0) {
-          return Err("virtual-monitor takes add [<width>x<height>] or remove");
-        }
-        const added = await virtual.add(wanted);
-        return added.match({
-          Ok: (output): Result<CommandRan, string> => Ok({ output: `added ${output}` }),
-          Err: (error) => Err(`could not add a virtual monitor: ${error.message}`),
-        });
-      },
-    },
-    workspace: {
-      usage: "workspace <number>|up|down|previous",
-      description: "Show a workspace. From an agent: open its windows there.",
-      run: ([word]) => {
-        const target = word === "previous" ? word : workspace(word);
-        return target === undefined
-          ? Err("workspace takes a number, up, down or previous")
-          : ran(() => layout?.focusWorkspace(target));
-      },
-      forAgent: ([word], agent) => {
-        const target = Number(word);
-        return Number.isInteger(target) && target >= 1
-          ? ran(() => layout?.chooseAgentWorkspace(agent, target))
-          : Err("an agent's workspace takes a number");
-      },
-    },
-    "move-to-workspace": {
-      usage: "move-to-workspace <number>|up|down",
-      description: "Move the active column to a workspace. Up from the first makes a new first one.",
-      run: ([word]) => {
-        const target = workspace(word);
-        return target === undefined
-          ? Err("move-to-workspace takes a number, up or down")
-          : ran(() => layout?.moveToWorkspace(target));
-      },
-    },
-    focus: {
-      usage: "focus left|right|up|down",
-      description: "Focus the neighbor of the active window.",
-      run: ([direction]) =>
-        direction === "left" || direction === "right" || direction === "up" || direction === "down"
-          ? ran(() => layout?.move(direction))
-          : Err("focus takes left, right, up or down"),
-    },
-    floating: {
-      usage: "floating",
-      description: "Float the active window over the strip, or tile it again.",
-      run: () => ran(() => layout?.toggleFloating()),
-    },
-    maximize: {
-      usage: "maximize",
-      description: "Maximize the active column, or give it back its width.",
-      run: () => ran(() => layout?.maximize()),
-    },
-    fullscreen: {
-      usage: "fullscreen",
-      description: "Fill the screen with the active window, or put it back.",
-      run: () => ran(() => layout?.toggleFullscreen()),
-    },
-    "cycle-width": {
-      usage: "cycle-width",
-      description: "Step the active column through the preset widths.",
-      run: () => ran(() => layout?.cycleWidth()),
-    },
-    center: {
-      usage: "center",
-      description: "Scroll the active column to the middle of the view.",
-      run: () => ran(() => layout?.center()),
-    },
-    consume: {
-      usage: "consume",
-      description: "Take the next column's top window into the active column.",
-      run: () => ran(() => layout?.consume()),
-    },
-    expel: {
-      usage: "expel",
-      description: "Move the active window to a column of its own.",
-      run: () => ran(() => layout?.expel()),
-    },
-    "consume-or-expel": {
-      usage: "consume-or-expel left|right",
-      description: "niri's consume-or-expel-window-left and -right.",
-      run: ([side]) =>
-        side === "left" || side === "right"
-          ? ran(() => layout?.consumeOrExpel(side))
-          : Err("consume-or-expel takes left or right"),
-    },
-    "stack-or-unstack": {
-      usage: "stack-or-unstack left|right",
-      description: "Join the stack beside the active window, or leave its own for a column on that side.",
-      run: ([side]) =>
-        side === "left" || side === "right"
-          ? ran(() => layout?.stackOrUnstack(side))
-          : Err("stack-or-unstack takes left or right"),
-    },
-    "pull-into-stack": {
-      usage: "pull-into-stack",
-      description: "Take the next column's top window into the active window's stack.",
-      run: () => ran(() => layout?.pullIntoStack()),
-    },
-    unstack: {
-      usage: "unstack",
-      description: "Move the active tab to a cell of its own under its stack.",
-      run: () => ran(() => layout?.unstack()),
-    },
-    tab: {
-      usage: "tab previous|next|<number>",
-      description: "Focus a tab of the active window's stack.",
-      run: ([which]) =>
-        which === "previous" || which === "next"
-          ? ran(() => layout?.focusTab(which))
-          : Number(which) >= 1
-            ? ran(() => layout?.focusNthTab(Number(which)))
-            : Err("tab takes previous, next or a number"),
-    },
-    "new-tab": {
-      usage: "new-tab",
-      description: "Open a blank browser page as a tab of the active window's stack.",
-      run: () => ran(() => layout?.newTab()),
-    },
-    files: {
-      usage: "files [folder]",
-      description: "Open a file browser, in the home or in a folder (~ for the home).",
-      run: ([folder]) => ran(() => layout?.openOwn("files", folder ?? "", "Files")),
-    },
-    "move-tab": {
-      usage: "move-tab previous|next",
-      description: "Move the active tab one place in its stack.",
-      run: ([side]) =>
-        side === "previous" || side === "next"
-          ? ran(() => layout?.moveTab(side))
-          : Err("move-tab takes previous or next"),
-    },
-    overview: {
-      usage: "overview [open|close]",
-      description: "Open the overview of every window, or close it on the active one.",
-      run: ([how]) =>
-        how === undefined
-          ? ran(() => layout?.toggleOverview())
-          : how === "open" || how === "close"
-            ? ran(() => layout?.setOverview(how === "open"))
-            : Err("overview takes open, close or nothing"),
-    },
-    launcher: {
-      usage: "launcher",
-      description: "Open the launcher of apps, files and addresses, or close it.",
-      run: () => ran(() => (isLauncherOpen ? closeLauncher() : openApps())),
-    },
-    park: {
-      usage: "park",
-      description: "Take the active window off the strip.",
-      run: () => ran(() => layout?.park()),
-    },
-    close: {
-      usage: "close",
-      description: "Ask the active window to close.",
-      run: () => ran(() => layout?.close()),
-    },
-    unload: {
-      usage: "unload",
-      description: "Park the active page, and free its memory until it is shown.",
-      run: () => ran(() => layout?.unload()),
-    },
-    notifications: {
-      usage: "notifications",
-      description: "Open the notification history, or close it.",
-      run: () => ran(() => notifications?.toggle()),
-    },
-    cast: {
-      usage: "cast",
-      description: "Open the panel that casts to TVs, or close it.",
-      run: () => ran(() => cast?.toggle()),
-    },
-    downloads: {
-      usage: "downloads",
-      description: "Open the list of downloads, or close it.",
-      run: () => ran(() => downloads?.toggle()),
-    },
-    "night-light": {
-      usage: "night-light",
-      description: "Turn the night light on or off.",
-      run: () => ran(() => nightLight?.toggle()),
-    },
-    monitor: {
-      usage: "monitor",
-      description: "Open the system monitor, or close it.",
-      run: () => ran(() => monitor?.toggle()),
-    },
-    "let-go-ms": {
-      usage: "let-go-ms <ms>",
-      description: "Set how long a page is out of view before it may be unloaded.",
-      run: ([ms]) => {
-        const value = Number(ms);
-        return Number.isFinite(value) && value >= 0
-          ? ran(() => (letGoAfter = value))
-          : Err("let-go-ms takes a number of milliseconds");
-      },
-    },
-    "settle-ms": {
-      usage: "settle-ms <ms>",
-      description: "Set how long tiles take to ease into a new box.",
-      run: ([ms]) => {
-        const value = Number(ms);
-        return Number.isFinite(value) && value >= 0
-          ? ran(() => (settle = value))
-          : Err("settle-ms takes a number of milliseconds");
-      },
-    },
-  };
-
-  // An agent's command reaches this page once a command is marked `agent`,
-  // whatever its words: only `forAgent` may run it, never the user's `run`.
+  const commands = commandsOf({
+    domicile,
+    layout: () => layout,
+    screens: () => screens,
+    toggleLauncher: () => (isLauncherOpen ? closeLauncher() : openApps()),
+    panel: (name) => ({ notifications, cast, downloads, nightLight, monitor })[name],
+    setLetGoAfter: (ms) => (letGoAfter = ms),
+    setSettle: (ms) => (settle = ms),
+  });
+  const runWords = (words: readonly string[], agent: string | undefined) => runCommandWords(commands, words, agent);
   const runCommand = ({ words, agent }: ShellCommand) => runWords(words, agent);
-  const runWords = async (
-    [name, ...args]: readonly string[],
-    agent: string | undefined,
-  ): Promise<Result<CommandRan, string>> => {
-    const command = name === undefined ? undefined : commands[name];
-    if (command === undefined) {
-      return Err(`unknown command: ${name ?? ""}`);
-    }
-    if (agent === undefined) {
-      return command.run(args);
-    }
-    return command.forAgent === undefined
-      ? Err(`${name} acts on the user's desk, so an agent can't run it`)
-      : command.forAgent(args, agent);
-  };
 
   $effect(() => {
     let stop = () => {};
