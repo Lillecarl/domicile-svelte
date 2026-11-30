@@ -1,0 +1,150 @@
+/**
+ * Tiles settle as manganese's windows do (useSettling in domicile): a tile
+ * takes its new box at once, so its client is asked for the new size at once,
+ * and the engine holds the page's frame until the client draws at it. The tile
+ * is then drawn where it was, with `transform`, and eased into the new box.
+ * Only the transform animates, never the layout, so the client is configured
+ * once per change.
+ *
+ * Where it was is where it was drawn, read before the DOM updates: mid-way
+ * through a settle when a new one interrupts it, so nothing jumps.
+ *
+ * A resized window crossfades as niri's do: a still of it at its old size
+ * covers it, scaled with the tile, and fades out as the tile settles. The
+ * scale stretches the client's new drawing up to twice over; under the still,
+ * it shows only as the scale nears 1.
+ */
+
+import { MediaQuery, SvelteMap } from "svelte/reactivity";
+
+export const SETTLE_CURVE = "cubic-bezier(0.2, 0, 0, 1)";
+
+// A still slower than this is not worth holding the change for.
+const STILL_WAIT_MS = 150;
+
+export class Settling {
+  /** Each tile's element, by window key; `bind:this` sets a gone one's to null. */
+  readonly tiles: Record<string, HTMLElement | null> = {};
+  readonly stillImages: Record<string, HTMLImageElement | null> = {};
+  /** The still covering each resizing window, as a URL. */
+  readonly stills = new SvelteMap<string, string>();
+  readonly #reducedMotion = new MediaQuery("prefers-reduced-motion: reduce");
+  readonly #duration: () => number;
+  #drawnBefore = new Map<string, DOMRect>();
+  /** Counts measurements, for the effect that eases after each. */
+  measured = $state(0);
+
+  /** `duration` is how long a settle takes, in milliseconds. */
+  constructor(duration: () => number) {
+    this.#duration = duration;
+  }
+
+  /** Whether things jump to where they go, as the user asked. */
+  get still(): boolean {
+    return this.#reducedMotion.current;
+  }
+
+  /** A CSS `transition` of `property` as a settle eases. */
+  transition(property: string): string {
+    return this.still ? "none" : `${property} ${this.#duration()}ms ${SETTLE_CURVE}`;
+  }
+
+  /**
+   * Covers each of `keys` with a still from `preview` before a change resizes
+   * them. A still decoded late is not waited for.
+   */
+  async coverResized(keys: readonly string[], preview: (key: string) => Promise<string | undefined> | undefined) {
+    if (this.still) {
+      return;
+    }
+    const taken = await Promise.all(keys.map(async (key) => [key, await this.#decoded(preview(key))] as const));
+    for (const [key, still] of taken) {
+      if (still !== undefined) {
+        this.stills.set(key, still);
+      }
+    }
+  }
+
+  // Decoded before it is shown, so its first frame has it.
+  #decoded(taking: Promise<string | undefined> | undefined): Promise<string | undefined> {
+    if (taking === undefined) {
+      return Promise.resolve(undefined);
+    }
+    const decoded = taking.then(async (still) => {
+      if (still !== undefined) {
+        const image = new Image();
+        image.src = still;
+        await image.decode();
+      }
+      return still;
+    });
+    const late = new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), STILL_WAIT_MS));
+    return Promise.race([decoded, late]);
+  }
+
+  /** Where each tile is drawn now; call before the DOM takes new boxes. */
+  measure() {
+    this.#drawnBefore = new Map();
+    for (const [key, tile] of Object.entries(this.tiles)) {
+      if (tile !== null) {
+        this.#drawnBefore.set(key, tile.getBoundingClientRect());
+      }
+    }
+    this.measured += 1;
+  }
+
+  /**
+   * Eases each tile from where `measure` found it into its box now. `drawn` is
+   * how many screen pixels a strip pixel takes: rects are on the screen, and a
+   * tile moves in the strip's own pixels, which the overview draws smaller.
+   */
+  ease(drawn: number) {
+    if (this.still) {
+      return;
+    }
+    for (const [key, tile] of Object.entries(this.tiles)) {
+      const before = this.#drawnBefore.get(key);
+      if (tile === null || before === undefined || before.width === 0 || before.height === 0) {
+        this.stills.delete(key);
+        continue;
+      }
+      this.#fadeStill(key);
+      for (const running of tile.getAnimations()) {
+        running.cancel();
+      }
+      const after = tile.getBoundingClientRect();
+      if (after.width === 0 || after.height === 0) {
+        continue;
+      }
+      const x = (before.left - after.left) / drawn;
+      const y = (before.top - after.top) / drawn;
+      const scaleX = before.width / after.width;
+      const scaleY = before.height / after.height;
+      if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5 && Math.abs(scaleX - 1) < 0.001 && Math.abs(scaleY - 1) < 0.001) {
+        continue;
+      }
+      tile.animate([{ transform: `translate(${x}px, ${y}px) scale(${scaleX}, ${scaleY})` }, { transform: "none" }], {
+        duration: this.#duration(),
+        easing: SETTLE_CURVE,
+      });
+    }
+  }
+
+  #fadeStill(key: string) {
+    const still = this.stills.get(key);
+    const image = this.stillImages[key];
+    if (still === undefined || image === undefined || image === null || image.getAnimations().length > 0) {
+      return;
+    }
+    const fading = image.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: this.#duration(),
+      easing: SETTLE_CURVE,
+      fill: "forwards",
+    });
+    fading.onfinish = () => {
+      if (this.stills.get(key) === still) {
+        this.stills.delete(key);
+      }
+    };
+  }
+}

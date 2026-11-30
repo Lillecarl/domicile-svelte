@@ -69,7 +69,7 @@
   import { WindowRequestKind, WindowState } from "@domicile-desktop/sdk/window-state";
   import { areaOf, fromListening, useDomicile, watch } from "@domicile-svelte/svelte";
   import { type Snippet, tick, untrack } from "svelte";
-  import { MediaQuery, SvelteMap, SvelteSet } from "svelte/reactivity";
+  import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import { innerHeight, innerWidth } from "svelte/reactivity/window";
 
   import BrowserWindow from "./BrowserWindow.svelte";
@@ -120,6 +120,7 @@
   import { confinedTo, confineFor, followPointerLock } from "./pointer";
   import { type FloatRule, floatSize, opensFloating, resized } from "./floating";
   import { popupsOf } from "./popups";
+  import { Settling } from "./settle.svelte";
   import Sleeper from "./Sleeper.svelte";
   import TabStrip from "./TabStrip.svelte";
   import Tile from "./Tile.svelte";
@@ -958,8 +959,8 @@
   });
 
   // Rearranges the strip around the active window; it keeps the keyboard.
-  // A window the change resizes is drawn as a still of itself first (see the
-  // settle below), so the change waits for its stills; changes queue behind
+  // A window the change resizes is drawn as a still of itself first (see
+  // settle.svelte.ts), so the change waits for its stills; changes queue behind
   // each other in order.
   let rearranging = Promise.resolve();
   const rearrangeAll = (change: (workspaces: Workspaces) => Workspaces, also?: () => void) => {
@@ -972,14 +973,10 @@
           const was = before.get(each);
           return was !== undefined && (was.width !== box.width || was.height !== box.height);
         });
-        const taken = reducedMotion.current
-          ? []
-          : await Promise.all(resized.map(async ([each]) => [each, await stillOf(each)] as const));
-        for (const [each, still] of taken) {
-          if (still !== undefined) {
-            stills.set(each, still);
-          }
-        }
+        await settling.coverResized(
+          resized.map(([each]) => each),
+          previewOf,
+        );
         setWorkspaces(change(workspaces));
         // In the same update, so the tiles settle from where both left them.
         also?.();
@@ -1545,72 +1542,24 @@
       .sort((a, b) => Number(a.parked) - Number(b.parked) || order.indexOf(a.key) - order.indexOf(b.key));
   };
 
-  // Tiles settle as manganese's windows do (useSettling in domicile): a tile
-  // takes its new box at once, so its client is asked for the new size at
-  // once, and the engine holds the page's frame until the client draws at it.
-  // The tile is then drawn where it was, with `transform`, and eased into the
-  // new box. Only the transform animates, never the layout, so the client is
-  // configured once per change.
-  //
-  // Where it was is where it was drawn, read before the DOM updates: mid-way
-  // through a settle when a new one interrupts it, so nothing jumps.
-  //
-  // A resized window crossfades as niri's do: a still of it at its old size
-  // covers it, scaled with the tile, and fades out as the tile settles. The
-  // scale stretches the client's new drawing up to twice over; under the
-  // still, it shows only as the scale nears 1.
-  const reducedMotion = new MediaQuery("prefers-reduced-motion: reduce");
-  const SETTLE_CURVE = "cubic-bezier(0.2, 0, 0, 1)";
-  // A still slower than this is not worth holding the change for.
-  const STILL_WAIT_MS = 150;
-  const tiles: Record<string, HTMLElement | null> = {};
-  const stillImages: Record<string, HTMLImageElement | null> = {};
-  const stills = new SvelteMap<string, string>();
-  let drawnBefore = new Map<string, DOMRect>();
-  let measured = $state(0);
-
-  // Decoded before it is shown, so its first frame has it.
-  const stillOf = async (key: string): Promise<string | undefined> => {
+  const settling = new Settling(() => settle);
+  // Pictures of windows a change resizes, to cover them while they settle.
+  const previewOf = (key: string): Promise<string | undefined> | undefined => {
     if (asleep.some((each) => each.key === key) || isStarting(key) || isOwn(key)) {
       return undefined;
     }
     const page = (pages.current ?? []).find((each) => keyOf(each) === key);
-    const taking = capture
+    return capture
       .preview(page === undefined ? PreviewedWindow.App(key) : PreviewedWindow.Browser(page.id))
       .then((taken) =>
         taken.match({
-          Ok: async (still) => {
-            const image = new Image();
-            image.src = still;
-            await image.decode();
-            return still;
-          },
+          Ok: (still): string | undefined => still,
           Err: (error) => {
             console.error("[windows] no still of", key, error);
             return undefined;
           },
         }),
       );
-    const late = new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), STILL_WAIT_MS));
-    return Promise.race([taking, late]);
-  };
-
-  const fadeStill = (key: string) => {
-    const still = stills.get(key);
-    const image = stillImages[key];
-    if (still === undefined || image === undefined || image === null || image.getAnimations().length > 0) {
-      return;
-    }
-    const fading = image.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: settle,
-      easing: SETTLE_CURVE,
-      fill: "forwards",
-    });
-    fading.onfinish = () => {
-      if (stills.get(key) === still) {
-        stills.delete(key);
-      }
-    };
   };
 
   // How far a Meta drag moved each floating window from the middle of the view.
@@ -1729,56 +1678,17 @@
     void scroll;
     void parkedBoxes;
     void covering;
-    untrack(() => {
-      drawnBefore = new Map();
-      for (const [key, tile] of Object.entries(tiles)) {
-        if (tile !== null) {
-          drawnBefore.set(key, tile.getBoundingClientRect());
-        }
-      }
-      measured += 1;
-    });
+    untrack(() => settling.measure());
   });
 
   // Once per measurement, not on what the measurement reads: an effect before
   // this one in the same flush writes `columns`, and this would then run before
   // they are measured, and ease from where the last move began.
   $effect(() => {
-    void measured;
-    untrack(() => {
-      if (reducedMotion.current) {
-        return;
-      }
-      // Rects are on the screen; a tile moves in the strip's own pixels, which
-      // the overview draws smaller.
-      const drawn = strip === undefined || viewWidth === 0 ? 1 : strip.getBoundingClientRect().width / viewWidth;
-      for (const [key, tile] of Object.entries(tiles)) {
-        const before = drawnBefore.get(key);
-        if (tile === null || before === undefined || before.width === 0 || before.height === 0) {
-          stills.delete(key);
-          continue;
-        }
-        fadeStill(key);
-        for (const running of tile.getAnimations()) {
-          running.cancel();
-        }
-        const after = tile.getBoundingClientRect();
-        if (after.width === 0 || after.height === 0) {
-          continue;
-        }
-        const x = (before.left - after.left) / drawn;
-        const y = (before.top - after.top) / drawn;
-        const scaleX = before.width / after.width;
-        const scaleY = before.height / after.height;
-        if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5 && Math.abs(scaleX - 1) < 0.001 && Math.abs(scaleY - 1) < 0.001) {
-          continue;
-        }
-        tile.animate([{ transform: `translate(${x}px, ${y}px) scale(${scaleX}, ${scaleY})` }, { transform: "none" }], {
-          duration: settle,
-          easing: SETTLE_CURVE,
-        });
-      }
-    });
+    void settling.measured;
+    untrack(() =>
+      settling.ease(strip === undefined || viewWidth === 0 ? 1 : strip.getBoundingClientRect().width / viewWidth),
+    );
   });
 
   // Where a window is once it settles, in the page.
@@ -1987,7 +1897,7 @@
 
   // Floating windows are over the others.
   const keyAt = ({ clientX: x, clientY: y }: MouseEvent) =>
-    Object.entries(tiles)
+    Object.entries(settling.tiles)
       .filter(([, tile]) => {
         const rect = tile?.getBoundingClientRect();
         return rect !== undefined && x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
@@ -2313,7 +2223,7 @@
     class:grabbing={metaHeld && !overview}
     bind:this={strip}
     style:transform={camera}
-    style:transition={reducedMotion.current ? "none" : `transform ${settle}ms ${SETTLE_CURVE}`}
+    style:transition={settling.transition("transform")}
     style:--zoom={overview ? zoom : 1}
   >
     {#each apps as window (window.appId)}
@@ -2334,9 +2244,9 @@
         menu={popups.some((popup) => popup.window.grab)}
         active={window.appId === active}
         dragged={window.appId === drag?.key}
-        bind:element={tiles[window.appId]}
-        bind:stillImage={stillImages[window.appId]}
-        still={stills.get(window.appId)}
+        bind:element={settling.tiles[window.appId]}
+        bind:stillImage={settling.stillImages[window.appId]}
+        still={settling.stills.get(window.appId)}
         translate={translateOf(window.appId, box, floating && !isParked)}
         clip={clipOf(window.appId, box, floating && !isParked)}
       >
@@ -2369,9 +2279,9 @@
         hidden={box === undefined || behind.has(key) || offView(key)}
         active={key === active}
         dragged={key === drag?.key}
-        bind:element={tiles[key]}
-        bind:stillImage={stillImages[key]}
-        still={stills.get(key)}
+        bind:element={settling.tiles[key]}
+        bind:stillImage={settling.stillImages[key]}
+        still={settling.stills.get(key)}
         translate={translateOf(key, box, floating && !isParked)}
         clip={clipOf(key, box, floating && !isParked)}
       >
@@ -2420,7 +2330,7 @@
         hidden={box === undefined || behind.has(page.key) || offView(page.key)}
         active={page.key === active}
         dragged={page.key === drag?.key}
-        bind:element={tiles[page.key]}
+        bind:element={settling.tiles[page.key]}
         translate={translateOf(page.key, box)}
         clip={clipOf(page.key, box)}
       >
@@ -2433,7 +2343,7 @@
         {box}
         hidden={box === undefined || behind.has(window.key) || offView(window.key)}
         active={window.key === active}
-        bind:element={tiles[window.key]}
+        bind:element={settling.tiles[window.key]}
         translate={translateOf(window.key, box)}
         clip={clipOf(window.key, box)}
       >
@@ -2447,7 +2357,7 @@
         {box}
         hidden={box === undefined || behind.has(window.key) || offView(window.key)}
         active={window.key === active}
-        bind:element={tiles[window.key]}
+        bind:element={settling.tiles[window.key]}
         translate={translateOf(window.key, box)}
         clip={clipOf(window.key, box)}
       >
@@ -2475,7 +2385,7 @@
         {active}
         least={tabWidth}
         gap={TAB_GAP}
-        bind:element={tiles[`tabs:${stack.tabs[0]}`]}
+        bind:element={settling.tiles[`tabs:${stack.tabs[0]}`]}
         translate={translateOf(stack.front, box)}
         clip={clipOf(stack.front, box)}
         {tabOf}
@@ -2491,7 +2401,7 @@
           class="empty"
           class:shown={id === shown}
           style:translate="{area.x - scroll}px {area.y + (row?.y ?? 0)}px"
-          style:transition={reducedMotion.current ? "none" : `translate ${settle}ms ${SETTLE_CURVE}`}
+          style:transition={settling.transition("translate")}
           style:width="{viewWidth}px"
           style:height="{row?.height ?? 0}px"
         ></div>
