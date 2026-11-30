@@ -555,9 +555,11 @@
   };
 
   // The focused window's controls are in the shell's bar, while it has one.
+  // An app window has none, so its title is there instead: the bar's own
+  // title knows only native windows.
   $effect(() => {
-    if (pageBar !== undefined && active && chrome && drawn) {
-      return pageBar.show(controls);
+    if (pageBar !== undefined && active && drawn) {
+      return pageBar.show(chrome ? controls : appTitle);
     }
   });
 
@@ -643,6 +645,10 @@
     page.focus();
   };
 </script>
+
+{#snippet appTitle()}
+  {#if browserWindow.title !== ""}<span class="app-title" title={browserWindow.title}>{browserWindow.title}</span>{/if}
+{/snippet}
 
 {#snippet controls()}
   <!-- In the bar, the page's keys come here: the window's frame is not around it. -->
@@ -878,5 +884,12 @@
     display: block;
     width: 100%;
     height: 100%;
+  }
+
+  .app-title {
+    max-width: 60ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>
