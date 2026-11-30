@@ -1,12 +1,15 @@
 /**
  * Workspaces as niri has them, one under the other: strips of columns, always
- * an empty one at the end. Pure functions over window keys.
+ * an empty one at the end. Each screen has its own, as each of niri's
+ * monitors does. Pure functions over window keys.
  */
 import { type Box, type Columns, columnOf, columnOfWidth, lifted, place, type Sizes, spans, sync } from "./columns";
 import { type Drop, dropped } from "./overview";
 
 export type Workspace = {
   readonly id: number;
+  /** The screen it is on, by name. */
+  readonly screen: string;
   readonly columns: Columns;
   /** Its floating windows. */
   readonly floating: readonly string[];
@@ -14,7 +17,7 @@ export type Workspace = {
 
 export type Workspaces = readonly Workspace[];
 
-export const emptyWorkspace = (id: number): Workspace => ({ id, columns: [], floating: [] });
+export const emptyWorkspace = (id: number, screen: string): Workspace => ({ id, screen, columns: [], floating: [] });
 
 export const isEmpty = ({ columns, floating }: Workspace): boolean => columns.length === 0 && floating.length === 0;
 
@@ -35,11 +38,28 @@ export const mapColumns = (workspaces: Workspaces, id: number, change: (columns:
 /** An id no workspace in `workspaces` has. */
 export const nextId = (workspaces: Workspaces): number => Math.max(0, ...workspaces.map(({ id }) => id)) + 1;
 
-/** `workspaces` without the empty ones that are neither `current` nor the last, and with an empty one at the end. */
-export const tidied = (workspaces: Workspaces, current: number): Workspaces => {
-  const end = workspaces.at(-1);
-  const kept = workspaces.filter((each) => each === end || each.id === current || !isEmpty(each));
-  return end !== undefined && isEmpty(end) ? kept : [...kept, emptyWorkspace(nextId(workspaces))];
+/** The screen workspace `id` is on. */
+export const screenOf = (workspaces: Workspaces, id: number | undefined): string | undefined =>
+  workspaces.find((each) => each.id === id)?.screen;
+
+/**
+ * Each of `screens`' workspaces, in their order, without the empty ones that
+ * are neither `shown` nor its last, and with an empty one at its end. A
+ * workspace on a screen not in `screens` goes to the first.
+ */
+export const tidied = (workspaces: Workspaces, shown: ReadonlySet<number>, screens: readonly string[]): Workspaces => {
+  const [home] = screens;
+  if (home === undefined) {
+    return workspaces;
+  }
+  const placed = workspaces.map((each) => (screens.includes(each.screen) ? each : { ...each, screen: home }));
+  let next = nextId(workspaces);
+  return screens.flatMap((screen) => {
+    const own = placed.filter((each) => each.screen === screen);
+    const end = own.at(-1);
+    const kept = own.filter((each) => each === end || shown.has(each.id) || !isEmpty(each));
+    return end !== undefined && isEmpty(end) ? kept : [...kept, emptyWorkspace(next++, screen)];
+  });
 };
 
 /**
@@ -115,14 +135,20 @@ export const movedTo = (
 };
 
 /**
- * `key`, or its whole column, moved to a new workspace above all the others,
- * which each move down a place. Unchanged when it is all its workspace
- * holds: that workspace would only be left empty.
+ * `key`, or its whole column, moved to a new workspace above all the others
+ * of its screen, which each move down a place. Unchanged when it is all its
+ * workspace holds: that workspace would only be left empty.
  */
 export const movedToNewFirst = (workspaces: Workspaces, key: string, what: "column" | "window"): Workspaces => {
   const from = workspaceOf(workspaces, key);
+  const screen = screenOf(workspaces, from);
+  if (screen === undefined) {
+    return workspaces;
+  }
   const first = nextId(workspaces);
-  const moved = movedTo([emptyWorkspace(first), ...workspaces], key, first, what, undefined);
+  const at = workspaces.findIndex((each) => each.screen === screen);
+  const added = [...workspaces.slice(0, at), emptyWorkspace(first, screen), ...workspaces.slice(at)];
+  const moved = movedTo(added, key, first, what, undefined);
   const left = moved.find(({ id }) => id === from);
   return left === undefined || isEmpty(left) ? workspaces : moved;
 };
@@ -169,20 +195,24 @@ export const rowsOf = (
 export const rowAt = (rows: ReadonlyMap<number, Row>, y: number): number | undefined =>
   [...rows].findLast(([, row]) => row.y <= y)?.[0] ?? [...rows][0]?.[0];
 
-/** Each window's box, `shift` of its workspace over and its row down. */
+/**
+ * Each window's box, in its screen's `sizes`, moved by `shift` of its
+ * workspace and down its row.
+ */
 export const placeAll = (
   workspaces: Workspaces,
-  sizes: Sizes,
+  sizesOf: (screen: string) => Sizes,
   rows: ReadonlyMap<number, Row>,
-  shift: (id: number) => number,
+  shift: (workspace: Workspace) => { readonly x: number; readonly y: number },
 ): Map<string, Box> =>
   new Map(
-    workspaces.flatMap(({ id, columns }) =>
-      [...place(columns, sizes)].map(([key, box]): [string, Box] => [
+    workspaces.flatMap((each) => {
+      const by = shift(each);
+      return [...place(each.columns, sizesOf(each.screen))].map(([key, box]): [string, Box] => [
         key,
-        { ...box, x: box.x + shift(id), y: box.y + (rows.get(id)?.y ?? 0) },
-      ]),
-    ),
+        { ...box, x: box.x + by.x, y: box.y + by.y + (rows.get(each.id)?.y ?? 0) },
+      ]);
+    }),
   );
 
 /** How wide the widest strip is. */

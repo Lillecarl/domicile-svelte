@@ -35,7 +35,7 @@ export const options = defineOptions({
     }),
   },
   screens: option.list(
-    "Each monitor's settings: its name, or * for every one, then key=value pairs; a later line wins. role=main puts the windows on it, role=off keeps them off it. bar=a,b lists its bar items, of idle, workspaces, keymap, title, agents, capturing, monitor, volume, drives, network, bluetooth, night-light, downloads, extensions, tray, cast, notifications and clock; an off monitor's default is workspaces,title,clock",
+    "Each monitor's settings: its name, or * for every one, then key=value pairs; a later line wins. role=main gives it the launcher, the dialogs and the full bar, and role=off a bar of its own; each has its own workspaces. bar=a,b lists its bar items, of idle, workspaces, keymap, title, agents, capturing, monitor, volume, drives, network, bluetooth, night-light, downloads, extensions, tray, cast, notifications and clock; an off monitor's default is workspaces,title,clock",
     [],
   ),
   tabWidth: option.number("Narrowest a stack's tab gets, in pixels, before the strip takes another row", 120, {

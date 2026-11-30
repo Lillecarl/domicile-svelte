@@ -53,6 +53,16 @@ export const listSetting = (screen: Screen, key: string, fallback: readonly stri
   return value === undefined ? fallback : value.split(",").filter((item) => item !== "");
 };
 
+type Box = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+
+/** Where a screen's windows go: under its bar, `gutter` in from each edge. */
+export const roomOf = ({ x, y, width, height }: Box, bar: number, gutter: number): Box => ({
+  x: x + gutter,
+  y: y + bar + gutter,
+  width: Math.max(0, width - 2 * gutter),
+  height: Math.max(0, height - bar - 2 * gutter),
+});
+
 type Display = {
   readonly name: string;
   readonly x: number;

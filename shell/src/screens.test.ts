@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { listSetting, parseScreens, screensOf, settingsOf } from "./screens";
+import { listSetting, parseScreens, roomOf, screensOf, settingsOf } from "./screens";
 
 const page = { width: 1000, height: 500 };
 const left = { name: "left", x: -1280, y: 0, width: 1280, height: 720 };
@@ -69,6 +69,15 @@ describe("screensOf", () => {
       "main",
       "off",
     ]);
+  });
+});
+
+test("a room is under the bar, inside the gutter", () => {
+  expect(roomOf({ x: 1280, y: 0, width: 800, height: 600 }, 32, 8)).toEqual({
+    x: 1288,
+    y: 40,
+    width: 784,
+    height: 552,
   });
 });
 

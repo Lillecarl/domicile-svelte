@@ -47,7 +47,7 @@
   import lockscreen from "./assets/lockscreen.svg?inline";
   import { lineEdit } from "./line-keys";
   import { options } from "./options";
-  import { listSetting, parseScreens, type Screen, type ScreenRule, screensOf } from "./screens";
+  import { listSetting, parseScreens, roomOf, type Screen, type ScreenRule, screensOf } from "./screens";
   import { type Swipe, swipes } from "./swipes";
 
   const domicile = useDomicile();
@@ -145,6 +145,18 @@
   const barOf = (screen: Screen): ReadonlySet<string> =>
     new Set(listSetting(screen, "bar", screen.role === "main" ? [...LEFT, "title", ...RIGHT] : OFF_BAR));
   const mainBar = $derived(main === undefined ? new Set<string>() : barOf(main));
+  // Where each screen's windows go, the main screen's first: it is home to the
+  // windows of a screen that goes.
+  const BAR_HEIGHT = 32;
+  const GUTTER = 8;
+  const places = $derived(
+    [...screens]
+      .sort((one, other) => Number(other.role === "main") - Number(one.role === "main"))
+      .map(({ name, x, y, width, height }) => {
+        const box = { x, y, width, height };
+        return { name, box, room: roomOf(box, BAR_HEIGHT, GUTTER) };
+      }),
+  );
   const launch = (argv: string[]) => () => domicile.processes.launch(argv);
 
   const apps = installedSource(domicile);
@@ -411,6 +423,18 @@
     { chord: "Meta+Shift+L", group: "Move", label: "Move the column right", run: () => layout?.moveColumn("right") },
     { chord: "Meta+Shift+J", group: "Move", label: "Move the window down", run: () => layout?.moveWindow("down") },
     { chord: "Meta+Shift+K", group: "Move", label: "Move the window up", run: () => layout?.moveWindow("up") },
+    {
+      chord: "Meta+Ctrl+Shift+H",
+      group: "Move",
+      label: "Move the column to the screen on the left",
+      run: () => layout?.moveToScreen("left"),
+    },
+    {
+      chord: "Meta+Ctrl+Shift+L",
+      group: "Move",
+      label: "Move the column to the screen on the right",
+      run: () => layout?.moveToScreen("right"),
+    },
     { chord: "Meta+u", group: "Workspaces", label: "Workspace below", run: () => layout?.focusWorkspace("down") },
     { chord: "Meta+i", group: "Workspaces", label: "Workspace above", run: () => layout?.focusWorkspace("up") },
     {
@@ -555,7 +579,7 @@
   type Command = {
     usage: string;
     description: string;
-    run: (args: readonly string[]) => Result<CommandRan, string>;
+    run: (args: readonly string[]) => Result<CommandRan, string> | Promise<Result<CommandRan, string>>;
     /**
      * What it does when agent seat `agent` sends it, on the agent's own desk.
      * A command without one acts on the user's desk, so an agent's is refused.
@@ -568,7 +592,33 @@
   };
   const workspace = (word: string | undefined): number | "up" | "down" | undefined =>
     word === "up" || word === "down" ? word : Number(word) >= 1 ? Number(word) : undefined;
+  const screenWord = (word: string | undefined) =>
+    word === undefined
+      ? undefined
+      : word === "left" || word === "right" || screens.some(({ name }) => name === word)
+        ? word
+        : undefined;
   const commands: Record<string, Command> = {
+    "focus-screen": {
+      usage: "focus-screen left|right|<name>",
+      description: "Give the keyboard to another screen, to the window it shows that had it last.",
+      run: ([word]) => {
+        const target = screenWord(word);
+        return target === undefined
+          ? Err(`focus-screen takes left, right or one of: ${screens.map(({ name }) => name).join(", ")}`)
+          : ran(() => layout?.focusScreen(target));
+      },
+    },
+    "move-to-screen": {
+      usage: "move-to-screen left|right|<name>",
+      description: "Move the active column to the workspace another screen shows.",
+      run: ([word]) => {
+        const target = screenWord(word);
+        return target === undefined
+          ? Err(`move-to-screen takes left, right or one of: ${screens.map(({ name }) => name).join(", ")}`)
+          : ran(() => layout?.moveToScreen(target));
+      },
+    },
     workspace: {
       usage: "workspace <number>|up|down|previous",
       description: "Show a workspace. From an agent: open its windows there.",
@@ -761,7 +811,7 @@
 
   // An agent's command reaches this page once a command is marked `agent`,
   // whatever its words: only `forAgent` may run it, never the user's `run`.
-  const runCommand = ({ words: [name, ...args], agent }: ShellCommand): Result<CommandRan, string> => {
+  const runCommand = async ({ words: [name, ...args], agent }: ShellCommand): Promise<Result<CommandRan, string>> => {
     const command = name === undefined ? undefined : commands[name];
     if (command === undefined) {
       return Err(`unknown command: ${name ?? ""}`);
@@ -783,8 +833,8 @@
         if (done) {
           return;
         }
-        domicile.shell
-          .answer(value.sent, runCommand(value))
+        runCommand(value)
+          .then((result) => domicile.shell.answer(value.sent, result))
           .then((answered) =>
             answered.match({ Ok: () => undefined, Err: (error) => console.error("[shell] answer", error) }),
           )
@@ -813,11 +863,11 @@
 </script>
 
 <!-- An item of an off monitor's bar, without the main bar's handles. -->
-{#snippet offItem(name: string)}
+{#snippet offItem(name: string, screen: string)}
   {#if name === "idle"}<Idle onclicked={() => layout?.refocus()} />
   {:else if name === "workspaces"}<Workspaces
-      workspaces={layout?.listWorkspaces() ?? []}
-      onpick={(number) => layout?.focusWorkspace(number)}
+      workspaces={layout?.listWorkspaces(screen) ?? []}
+      onpick={(number) => layout?.focusWorkspace(number, screen)}
     />
   {:else if name === "keymap"}<Keymap onclicked={() => layout?.refocus()} />
   {:else if name === "title"}<WindowTitle />
@@ -842,37 +892,20 @@
   {/if}
 {/snippet}
 
-<!-- The page spans every monitor. Each screen is a size container, so what is
-     fixed in it, and its cqw and cqh, are its own. -->
+<!-- The page spans every monitor: under all, each one's wallpaper; then the
+     main screen, which draws every screen's windows; then each off screen's
+     bar, over the windows. Each screen is a size container, so what is fixed
+     in it, and its cqw and cqh, are its own. -->
 <div class="desk">
   {#each screens as screen (screen.name)}
     <div
-      class="screen"
-      data-screen={screen.role === "off" ? screen.name : undefined}
+      class="wallpaper"
       style:left="{screen.x}px"
       style:top="{screen.y}px"
       style:width="{screen.width}px"
       style:height="{screen.height}px"
       style:background-image={background.url === undefined ? undefined : `url("${background.url}")`}
-    >
-      {#if screen.role === "off"}
-        {@const items = barOf(screen)}
-        <Bar>
-          {#snippet left()}
-            {#each LEFT.filter((name) => items.has(name)) as name (name)}{@render offItem(name)}{/each}
-          {/snippet}
-          {#snippet center()}
-            {#if items.has("title")}{@render offItem("title")}{/if}
-          {/snippet}
-          {#snippet right()}
-            {#each RIGHT.filter((name) => items.has(name)) as name (name)}{@render offItem(name)}{/each}
-          {/snippet}
-        </Bar>
-        {#if locked.current !== false}
-          <div class="blank"></div>
-        {/if}
-      {/if}
-    </div>
+    ></div>
   {/each}
   <!-- Not inside the main screen's own element: a new main screen moves it,
        and the windows keep their workspaces. -->
@@ -895,8 +928,8 @@
           <span class="slot" class:gone={!mainBar.has("idle")}><Idle onclicked={() => layout?.refocus()} /></span>
           <span class="slot" class:gone={!mainBar.has("workspaces")}>
             <Workspaces
-              workspaces={layout?.listWorkspaces() ?? []}
-              onpick={(number) => layout?.focusWorkspace(number)}
+              workspaces={layout?.listWorkspaces(main.name) ?? []}
+              onpick={(number) => layout?.focusWorkspace(number, main.name)}
             />
           </span>
           <span class="slot" class:gone={!mainBar.has("keymap")}>
@@ -947,25 +980,29 @@
           <span class="slot" class:gone={!mainBar.has("clock")}><Clock /></span>
         {/snippet}
       </Bar>
-      <Scrolling
-        bind:this={layout}
-        {settle}
-        {letGoAfter}
-        {tabWidth}
-        {floatRules}
-        iconOf={(app) =>
-          app === "browser"
-            ? apps.icon("web-browser")
-            : app === "files"
-              ? apps.icon("system-file-manager")
-              : apps.appIcon(app)}
-      >
-        {#snippet drawOwn(window, hooks)}
-          {#if window.kind === "files"}
-            <Files start={window.start} {gio} {...hooks} />
-          {/if}
-        {/snippet}
-      </Scrolling>
+      <!-- From the page's corner: every screen's windows are drawn here. -->
+      <div class="windows" style:left="{-main.x}px" style:top="{-main.y}px">
+        <Scrolling
+          bind:this={layout}
+          screens={places}
+          {settle}
+          {letGoAfter}
+          {tabWidth}
+          {floatRules}
+          iconOf={(app) =>
+            app === "browser"
+              ? apps.icon("web-browser")
+              : app === "files"
+                ? apps.icon("system-file-manager")
+                : apps.appIcon(app)}
+        >
+          {#snippet drawOwn(window, hooks)}
+            {#if window.kind === "files"}
+              <Files start={window.start} {gio} {...hooks} />
+            {/if}
+          {/snippet}
+        </Scrolling>
+      </div>
       <PictureInPicture onclose={() => layout?.refocus()} />
       <CaptivePortal onclose={() => layout?.refocus()} />
 
@@ -982,6 +1019,35 @@
       <Lock background={lockPicture.url ?? lockscreen} onunlock={() => layout?.refocus()} />
     </div>
   {/if}
+  {#each screens.filter(({ role }) => role === "off") as screen (screen.name)}
+    {@const items = barOf(screen)}
+    <div
+      class="screen"
+      data-screen={screen.name}
+      style:left="{screen.x}px"
+      style:top="{screen.y}px"
+      style:width="{screen.width}px"
+      style:height="{screen.height}px"
+    >
+      <!-- A fullscreen window there covers it. -->
+      {#if layout?.coveredScreen() !== screen.name}
+        <Bar>
+          {#snippet left()}
+            {#each LEFT.filter((name) => items.has(name)) as name (name)}{@render offItem(name, screen.name)}{/each}
+          {/snippet}
+          {#snippet center()}
+            {#if items.has("title")}{@render offItem("title", screen.name)}{/if}
+          {/snippet}
+          {#snippet right()}
+            {#each RIGHT.filter((name) => items.has(name)) as name (name)}{@render offItem(name, screen.name)}{/each}
+          {/snippet}
+        </Bar>
+      {/if}
+      {#if locked.current !== false}
+        <div class="blank"></div>
+      {/if}
+    </div>
+  {/each}
 </div>
 
 <style>
@@ -1003,9 +1069,19 @@
     user-select: none;
   }
 
+  .wallpaper,
+  .screen,
+  .main,
+  .windows {
+    position: absolute;
+  }
+
+  .wallpaper {
+    background: #1e1e2e center / cover no-repeat;
+  }
+
   .screen,
   .main {
-    position: absolute;
     display: flex;
     flex-direction: column;
     padding: 0 8px;
@@ -1013,8 +1089,20 @@
     container-type: size;
   }
 
-  .screen {
-    background: #1e1e2e center / cover no-repeat;
+  /* Over the main screen's windows, which reach every screen: only what it
+     draws takes the pointer. */
+  .screen,
+  .windows {
+    pointer-events: none;
+  }
+
+  .screen > :global(*) {
+    pointer-events: auto;
+  }
+
+  .windows {
+    width: 100vw;
+    height: 100vh;
   }
 
   .slot {

@@ -18,9 +18,14 @@
   windows too, to pick and move windows in.
 
   The strips are in workspaces, one under the other, as niri's: `focusWorkspace`
-  and `moveToWorkspace`.
+  and `moveToWorkspace`. Each of `screens` has its own, as each of niri's
+  monitors does: `focusScreen` and `moveToScreen`. The windows are drawn in
+  page pixels, each clipped to its screen's room, so the element this is in
+  must span the page from its corner.
 -->
 <script lang="ts" module>
+  import type { Box } from "./columns";
+
   /** A window as a switcher lists it. */
   export type Listed = {
     key: string;
@@ -34,6 +39,9 @@
 
   /** A workspace by its number from 1, the one above or below, or the one shown before. */
   export type WorkspaceTarget = number | "up" | "down" | "previous";
+
+  /** A screen by name: its box on the page, and the room in it the windows have. The first is home. */
+  export type ScreenPlace = { name: string; box: Box; room: Box };
 
   /** A window the shell draws itself, such as a file browser: `kind` says which, `start` where it opens. */
   export type OwnWindow = { key: string; kind: string; start: string; title: string };
@@ -62,10 +70,10 @@
   import { areaOf, fromListening, useDomicile, watch } from "@domicile-svelte/svelte";
   import { type Snippet, tick, untrack } from "svelte";
   import { MediaQuery, SvelteMap, SvelteSet } from "svelte/reactivity";
+  import { innerHeight, innerWidth } from "svelte/reactivity/window";
 
   import BrowserWindow from "./BrowserWindow.svelte";
   import {
-    type Box,
     center as centered,
     type Columns,
     columnOf,
@@ -128,6 +136,7 @@
     placeAll,
     rowAt,
     rowsOf,
+    screenOf,
     synced,
     tidied,
     widest,
@@ -147,7 +156,10 @@
     tabWidth = 120,
     drawOwn,
     floatRules = [],
+    screens: placed = [],
   }: {
+    /** Where windows go. None: one screen, the size of the window. */
+    screens?: readonly ScreenPlace[];
     /** Client windows that open floating, besides dialogs. */
     floatRules?: readonly FloatRule[];
     /** Draws a window the shell opened with `openOwn`, by its kind. */
@@ -259,30 +271,52 @@
   });
   const tiledPages = $derived((pages.current ?? []).filter((page) => !isFloatKey(keyOf(page))));
 
-  let workspaces = $state.raw<Workspaces>([emptyWorkspace(1)]);
+  // With no screens given, one the window's size.
+  const whole = (): ScreenPlace => {
+    const box = { x: 0, y: 0, width: innerWidth.current ?? 0, height: innerHeight.current ?? 0 };
+    return { name: "page", box, room: box };
+  };
+  const screens = $derived(placed.length === 0 ? [whole()] : placed);
+  const names = $derived(screens.map(({ name }) => name));
+  const placeOf = (screen: string | undefined): ScreenPlace =>
+    screens.find(({ name }) => name === screen) ?? screens[0] ?? whole();
+  const roomOf = (screen: string | undefined): Box => placeOf(screen).room;
+
+  // svelte-ignore state_referenced_locally
+  let workspaces = $state.raw<Workspaces>([emptyWorkspace(1, names[0] ?? "page")]);
   // The workspaces as the last sync found them, with the windows it dropped:
   // where a closed window was, for the one that takes its place.
   let placedBefore: Workspaces = [];
-  // The workspace shown, and the one before it, by id.
-  let shown = $state(1);
+  // The workspace each screen shows, the screen with the keyboard, and the
+  // workspace shown before, by id.
+  const shownOn = new SvelteMap<string, number>();
+  let screenHere = $state<string>();
+  const here = $derived(screenHere !== undefined && names.includes(screenHere) ? screenHere : (names[0] ?? "page"));
+  const firstOn = (screen: string) => workspaces.find((each) => each.screen === screen)?.id;
+  const shown = $derived(shownOn.get(here) ?? firstOn(here) ?? 1);
   let shownBefore: number | undefined;
+  const screenOfKey = (key: string | undefined) => screenOf(workspaces, workspaceOf(workspaces, key));
   // Each agent seat's own workspace, by id: the windows it opens open there,
   // off the user's.
   const agentWorkspaces = new Map<string, number>();
   const columns = $derived(workspaces.find(({ id }) => id === shown)?.columns ?? []);
-  let viewWidth = $state(0);
-  let viewHeight = $state(0);
+  // The room of the screen with the keyboard.
+  const area = $derived(roomOf(here));
+  const viewWidth = $derived(area.width);
+  const viewHeight = $derived(area.height);
+  // The page's, which the view spans.
+  let pageWidth = $state(0);
+  let pageHeight = $state(0);
   const scrolls = new SvelteMap<number, number>();
   const scroll = $derived(scrolls.get(shown) ?? 0);
   // A row of a stack's tab strip, and the space between tabs.
   const TAB_ROW = 28;
   const TAB_GAP = 2;
-  const sizes = $derived({
-    view: viewWidth,
-    gap,
-    height: viewHeight,
-    tabs: { row: TAB_ROW, least: tabWidth, gap: TAB_GAP },
-  });
+  const sizesOf = (screen: string) => {
+    const { width, height } = roomOf(screen);
+    return { view: width, gap, height, tabs: { row: TAB_ROW, least: tabWidth, gap: TAB_GAP } };
+  };
+  const sizes = $derived(sizesOf(here));
   const across = $derived(spans(columns, sizes));
 
   // The window that holds the keyboard, or held it last while shell UI (a
@@ -300,16 +334,32 @@
   let overview = $state(false);
   // The part of the view's height that an empty workspace takes in the overview.
   const EMPTY = 0.2;
+  // Each screen's, down from its room's top; the overview spreads the one it shows.
   const rows = $derived(
-    rowsOf(workspaces, shown, {
-      height: viewHeight,
-      gap: overview ? ROW_GAP : gap,
-      empty: overview ? viewHeight * EMPTY : viewHeight,
+    new Map(
+      names.flatMap((name) => {
+        const { height } = roomOf(name);
+        const wide = overview && name === here;
+        return [
+          ...rowsOf(
+            workspaces.filter((each) => each.screen === name),
+            shownOn.get(name) ?? -1,
+            { height, gap: wide ? ROW_GAP : gap, empty: wide ? height * EMPTY : height },
+          ),
+        ];
+      }),
+    ),
+  );
+  const rowsHere = $derived(new Map([...rows].filter(([id]) => screenOf(workspaces, id) === here)));
+  // In page pixels and the shown strip's `scroll`: each screen's strip as its
+  // own scroll leaves it, in its room. The overview draws every strip of its
+  // screen from the same edge.
+  const boxes = $derived(
+    placeAll(workspaces, sizesOf, rows, (each) => {
+      const { x, y } = roomOf(each.screen);
+      return { x: x + (overview ? 0 : scroll - (scrolls.get(each.id) ?? 0)), y };
     }),
   );
-  // As the strip's `scroll` leaves them. The overview draws every strip from
-  // the same edge.
-  const boxes = $derived(placeAll(workspaces, sizes, rows, (id) => (overview ? 0 : scroll - (scrolls.get(id) ?? 0))));
   const stacks = $derived(workspaces.flatMap(({ columns }) => stacksIn(columns)));
   // The tabs of a stack that do not show. Each keeps its size, so showing it
   // asks its client for nothing.
@@ -321,16 +371,34 @@
       return box === undefined ? [] : [{ stack, box: { ...box, y: box.y - height, height } }];
     }),
   );
+  // `show` is shown on its screen, which takes the keyboard.
   const setWorkspaces = (next: Workspaces, show = shown) => {
     if (show !== shown) {
       shownBefore = shown;
-      shown = show;
     }
-    workspaces = tidied(next, show);
+    const on = screenOf(next, show) ?? here;
+    shownOn.set(on, show);
+    screenHere = on;
+    const kept = new Set(names.flatMap((name) => shownOn.get(name) ?? []));
+    workspaces = tidied(next, kept, names);
+    for (const name of names) {
+      const id = shownOn.get(name);
+      if (id === undefined || screenOf(workspaces, id) !== name) {
+        const first = firstOn(name);
+        if (first !== undefined) {
+          shownOn.set(name, first);
+        }
+      }
+    }
     if (!workspaces.some(({ id }) => id === shownBefore)) {
       shownBefore = undefined;
     }
   };
+  // A screen that comes or goes: each has its own workspaces.
+  $effect(() => {
+    void names;
+    untrack(() => setWorkspaces(workspaces));
+  });
   // Fullscreen windows. One fills the screen while it is the active window,
   // and keeps its place on the strip.
   const fullscreen = new SvelteSet<string>();
@@ -525,7 +593,7 @@
       const at = strips[last.at] === undefined ? 0 : last.at;
       const floating = workspaces.flatMap((each) => each.floating);
       const all = strips.map((strip, index) => ({
-        ...emptyWorkspace(index + 1),
+        ...emptyWorkspace(index + 1, names[0] ?? "page"),
         columns: index === at ? [...strip, ...here] : strip,
         floating: index === at ? floating : [],
       }));
@@ -706,13 +774,27 @@
   // the scroll reaches the DOM in the same update as the boxes: a later update
   // would settle from a start that already holds the new boxes, and the strip
   // would jump. Not in the overview, which pans instead.
+  // Each screen's shown strip, the active column on the one that has it.
   $effect.pre(() => {
+    const strips = names.map((name) => {
+      const id = shownOn.get(name);
+      const strip = spans(workspaces.find((each) => each.id === id)?.columns ?? [], sizesOf(name));
+      return { id, strip, view: roomOf(name).width };
+    });
     const span = across[columnOf(columns, active)];
-    const strip = across;
-    const view = viewWidth;
-    if (view > 0 && !overview) {
+    if (!overview) {
       untrack(() => {
-        scrolls.set(shown, filled(span === undefined ? scroll : scrollTo(scroll, span, view), strip, view));
+        for (const { id, strip, view } of strips) {
+          if (id === undefined || view <= 0) {
+            continue;
+          }
+          const now = scrolls.get(id) ?? 0;
+          const wanted = id === shown && span !== undefined ? scrollTo(now, span, view) : now;
+          const next = filled(wanted, strip, view);
+          if (next !== now) {
+            scrolls.set(id, next);
+          }
+        }
       });
     }
   });
@@ -724,16 +806,21 @@
   const letGo = new SvelteSet<string>();
   const inView = (key: string) => {
     const box = boxes.get(key);
+    const room = roomOf(screenOfKey(key));
+    const x = (box?.x ?? 0) - scroll;
     return (
       box !== undefined &&
       !behind.has(key) &&
-      box.x < scroll + viewWidth &&
-      box.x + box.width > scroll &&
-      box.y < viewHeight &&
-      box.y + box.height > 0
+      x < room.x + room.width &&
+      x + box.width > room.x &&
+      box.y < room.y + room.height &&
+      box.y + box.height > room.y
     );
   };
-  const floatInView = (key: string) => workspaceOf(workspaces, key) === shown;
+  const floatInView = (key: string) => {
+    const id = workspaceOf(workspaces, key);
+    return id !== undefined && shownOn.get(screenOf(workspaces, id) ?? "") === id;
+  };
   const isDrawn = (page: Page, floating: boolean) => {
     const key = keyOf(page);
     if (page.isCaptured || (!overview && (inView(key) || (floating && floatInView(key))))) {
@@ -876,8 +963,9 @@
   const rearrangeAll = (change: (workspaces: Workspaces) => Workspaces, also?: () => void) => {
     rearranging = rearranging
       .then(async () => {
-        const before = placeAll(workspaces, sizes, rows, () => 0);
-        const after = placeAll(change(workspaces), sizes, rows, () => 0);
+        const still = () => ({ x: 0, y: 0 });
+        const before = placeAll(workspaces, sizesOf, rows, still);
+        const after = placeAll(change(workspaces), sizesOf, rows, still);
         const resized = [...after].filter(([each, box]) => {
           const was = before.get(each);
           return was !== undefined && (was.width !== box.width || was.height !== box.height);
@@ -989,32 +1077,84 @@
     }
   };
 
-  /** Focus the neighbor of the active window in `direction`. */
+  /** Focus the neighbor of the active window in `direction`; past the strip's end, the screen beside. */
   export const move = (direction: Direction) => {
     const next = neighbor(columns, active, direction);
     if (next !== undefined) {
       focus(next);
       void warp();
+    } else if (
+      (direction === "left" || direction === "right") &&
+      edge(columns, active, direction === "left" ? "first" : "last") === active
+    ) {
+      focusScreen(direction);
     }
   };
 
-  /** Every workspace from the top, and whether it is the one shown. */
-  export const listWorkspaces = (): { id: number; shown: boolean; empty: boolean }[] =>
-    workspaces.map((each) => ({ id: each.id, shown: each.id === shown, empty: isEmpty(each) }));
+  /** The screen left or right of the one with the keyboard, by where their rooms are. */
+  const screenBeside = (side: "left" | "right"): string | undefined => {
+    const order = [...screens].sort((one, other) => one.room.x - other.room.x).map(({ name }) => name);
+    const at = order.indexOf(here);
+    return order[side === "left" ? at - 1 : at + 1];
+  };
+  const screenFor = (target: string): string | undefined =>
+    target === "left" || target === "right" ? screenBeside(target) : names.includes(target) ? target : undefined;
 
-  // A number past the last is the last.
-  const idOf = (target: WorkspaceTarget): number | undefined => {
-    const at = workspaces.findIndex(({ id }) => id === shown);
-    const last = workspaces.length - 1;
+  /** Give the keyboard to the screen left or right, or by name: its shown workspace's window that held it last. */
+  export const focusScreen = (target: string) => {
+    const screen = screenFor(target);
+    const id = screen === undefined ? undefined : (shownOn.get(screen) ?? firstOn(screen));
+    if (id !== undefined) {
+      showWorkspace(id);
+    }
+  };
+
+  /** Move the active window's column to the screen left or right, or by name, onto the workspace it shows. */
+  export const moveToScreen = (target: string) => {
+    const key = active;
+    const screen = screenFor(target);
+    const id = screen === undefined ? undefined : (shownOn.get(screen) ?? firstOn(screen));
+    if (key === undefined || id === undefined || id === workspaceOf(workspaces, key)) {
+      return;
+    }
+    const after = lastIn(id);
+    rearrangeAll(
+      (now) => movedTo(now, key, id, "column", after),
+      () => {
+        if (active === key) {
+          setWorkspaces(workspaces, id);
+          focus(key);
+        }
+      },
+    );
+  };
+
+  /** The screen the window with the keyboard is on, by name. */
+  export const focusedScreen = (): string => here;
+
+  /** The screen a fullscreen window fills, if one does. */
+  export const coveredScreen = (): string | undefined => (covering === undefined ? undefined : screenOfKey(covering));
+
+  /** Every workspace of `screen` from the top, and whether it is the one it shows. */
+  export const listWorkspaces = (screen = here): { id: number; shown: boolean; empty: boolean }[] =>
+    workspaces
+      .filter((each) => each.screen === screen)
+      .map((each) => ({ id: each.id, shown: each.id === shownOn.get(screen), empty: isEmpty(each) }));
+
+  // On `screen`. A number past the last is the last.
+  const idOf = (target: WorkspaceTarget, screen = here): number | undefined => {
+    const own = workspaces.filter((each) => each.screen === screen);
+    const at = own.findIndex(({ id }) => id === shownOn.get(screen));
+    const last = own.length - 1;
     switch (target) {
       case "up":
-        return workspaces[Math.max(0, at - 1)]?.id;
+        return own[Math.max(0, at - 1)]?.id;
       case "down":
-        return workspaces[Math.min(last, at + 1)]?.id;
+        return own[Math.min(last, at + 1)]?.id;
       case "previous":
         return shownBefore;
       default:
-        return workspaces[Math.max(0, Math.min(last, target - 1))]?.id;
+        return own[Math.max(0, Math.min(last, target - 1))]?.id;
     }
   };
 
@@ -1035,9 +1175,9 @@
     }
   };
 
-  /** Show a workspace, and focus its window that held the keyboard last. */
-  export const focusWorkspace = (target: WorkspaceTarget) => {
-    const id = idOf(target);
+  /** Show a workspace of `screen`, and focus its window that held the keyboard last. */
+  export const focusWorkspace = (target: WorkspaceTarget, screen = here) => {
+    const id = idOf(target, screen);
     if (id !== undefined) {
       showWorkspace(id);
     }
@@ -1048,7 +1188,7 @@
    * from now on open there. Shows nothing; the user stays where they are.
    */
   export const chooseAgentWorkspace = (agent: string, target: number) => {
-    const id = idOf(target);
+    const id = idOf(target, names[0]);
     if (id !== undefined) {
       agentWorkspaces.set(agent, id);
     }
@@ -1061,7 +1201,7 @@
     }
     // Up from the first workspace makes a new first one, as for a main app
     // that wants a workspace of its own.
-    const onTop = target === "up" && workspaces[0]?.id === shown;
+    const onTop = target === "up" && firstOn(here) === shown;
     const id = onTop ? undefined : idOf(target);
     if (!onTop && (id === undefined || id === shown)) {
       return;
@@ -1478,7 +1618,11 @@
 
   // A float's size once it was toggled or resized; else the one its window asks.
   const floatSizes = new SvelteMap<string, Size>();
-  const room = $derived({ width: viewWidth, height: viewHeight });
+  // The room of `key`'s screen.
+  const roomFor = (key: string): Size => {
+    const { width, height } = roomOf(screenOfKey(key));
+    return { width, height };
+  };
   const floatSizeOf = (key: string): Size => {
     const set = floatSizes.get(key);
     if (set !== undefined) {
@@ -1495,20 +1639,28 @@
               width: window.width ?? window.minWidth ?? undefined,
               height: window.height ?? window.minHeight ?? undefined,
             };
-    return floatSize(wanted, room);
+    return floatSize(wanted, roomFor(key));
   };
 
   // Where a floating window is `moved` from the middle, kept in the view.
+  // In page pixels, in its screen's room.
   const floatPlace = (key: string, moved: { x: number; y: number }) => {
     const { width: w, height: h } = floatSizeOf(key);
-    const y = rows.get(workspaceOf(workspaces, key) ?? shown)?.y ?? 0;
+    const id = workspaceOf(workspaces, key) ?? shown;
+    const room = roomOf(screenOf(workspaces, id));
+    const y = rows.get(id)?.y ?? 0;
     const within = (offset: number, size: number, room: number) => {
       const middle = (room - size) / 2;
       return Math.min(Math.max(middle + offset, FLOAT_SHOWS - size), room - FLOAT_SHOWS) - middle;
     };
-    const kept = { x: within(moved.x, w, viewWidth), y: within(moved.y, h, viewHeight) };
+    const kept = { x: within(moved.x, w, room.width), y: within(moved.y, h, room.height) };
     return {
-      box: { x: (viewWidth - w) / 2 + kept.x, y: y + (viewHeight - h) / 2 + kept.y, width: w, height: h },
+      box: {
+        x: room.x + (room.width - w) / 2 + kept.x,
+        y: room.y + y + (room.height - h) / 2 + kept.y,
+        width: w,
+        height: h,
+      },
       kept,
     };
   };
@@ -1526,7 +1678,10 @@
     const floating = isFloatKey(key);
     if (!floating) {
       const box = boxes.get(key);
-      floatSizes.set(key, floatSize(box === undefined ? undefined : { width: box.width, height: box.height }, room));
+      floatSizes.set(
+        key,
+        floatSize(box === undefined ? undefined : { width: box.width, height: box.height }, roomFor(key)),
+      );
       floatMoves.delete(key);
     }
     floatChoice.set(key, !floating);
@@ -1546,8 +1701,8 @@
   });
 
   let strip = $state<HTMLElement>();
-  // Where the last workspace ends.
-  const bottom = $derived(Math.max(viewHeight, ...[...rows.values()].map((row) => row.y + row.height)));
+  // Where the last workspace of the screen with the keyboard ends, down from its room's top.
+  const bottom = $derived(Math.max(viewHeight, ...[...rowsHere.values()].map((row) => row.y + row.height)));
   const parkedBoxes = $derived.by(() => {
     if (!overview) {
       return new Map<string, Box>();
@@ -1560,7 +1715,9 @@
       const fallback = isFloatKey(key) ? floatBox(key) : undefined;
       return [[key, parkedSizes[key] ?? fallback ?? { width: (viewWidth - gap) * width, height: viewHeight }]];
     });
-    return parkedRow(new Map(parkedAt), { strip: widest(workspaces, sizes), height: bottom, gap });
+    const own = workspaces.filter((each) => each.screen === here);
+    const row = parkedRow(new Map(parkedAt), { strip: widest(own, sizes), height: bottom, gap });
+    return new Map([...row].map(([key, box]) => [key, { ...box, x: box.x + area.x, y: box.y + area.y }]));
   });
 
   // Before the DOM takes the new boxes. Parked windows too: the first run is
@@ -1626,8 +1783,7 @@
   let viewElement = $state<HTMLElement>();
   const boxOf = (key: string): Box | undefined => {
     if (key === covering) {
-      const { left, top, width, height } = areaOf(viewElement);
-      return { x: left, y: top, width, height };
+      return placeOf(screenOfKey(key)).box;
     }
     const corner = viewElement?.getBoundingClientRect();
     const floating = isFloating(key);
@@ -1742,22 +1898,32 @@
   // them takes the pointer and the keyboard.
   let layer = $state<HTMLElement | null>();
   const view = $derived({ width: viewWidth, height: viewHeight });
-  const bounds = $derived(
-    boundsOf([
-      ...[...rows.values()].map((row) => ({ x: 0, width: 0, ...row })),
-      ...boxes.values(),
-      ...parkedBoxes.values(),
-    ]),
-  );
+  // Of the screen with the keyboard; the overview shows only its workspaces.
+  // Measured from its room's corner, which boundsOf always takes in.
+  const bounds = $derived.by(() => {
+    const local = boundsOf(
+      [
+        ...[...rowsHere.values()].map((row) => ({ x: area.x, width: 0, height: row.height, y: area.y + row.y })),
+        ...[...boxes].filter(([key]) => screenOfKey(key) === here).map(([, box]) => box),
+        ...parkedBoxes.values(),
+      ].map((box) => ({ ...box, x: box.x - area.x, y: box.y - area.y })),
+    );
+    return { ...local, x: local.x + area.x, y: local.y + area.y };
+  });
   const zoom = $derived(zoomFor(bounds, view));
   let wanted = $state(0);
   const pan = $derived(clampPan(wanted, bounds, view, zoom));
   let wantedDown = $state(0);
   const panDown = $derived(clampPan(wantedDown, turned(bounds), turned(view), zoom));
+  // Down from the room's top.
   const top = $derived(viewHeight / 2 - zoom * panDown);
   const camera = $derived(
-    overview ? `translate(${viewWidth / 2 - zoom * (pan - scroll)}px, ${top}px) scale(${zoom})` : "none",
+    overview
+      ? `translate(${area.x + viewWidth / 2 - zoom * (pan - scroll)}px, ${area.y + top}px) scale(${zoom})`
+      : "none",
   );
+  // In the overview, a window of another screen is not drawn.
+  const offView = (key: string) => overview && !parked.includes(key) && screenOfKey(key) !== here;
 
   // The active window in the overview's view.
   $effect.pre(() => {
@@ -1782,8 +1948,8 @@
       overview = false;
       refocus();
     } else {
-      wanted = scroll + viewWidth / 2;
-      wantedDown = viewHeight / 2;
+      wanted = area.x + scroll + viewWidth / 2;
+      wantedDown = area.y + viewHeight / 2;
       releasePage();
       overview = true;
     }
@@ -1837,7 +2003,7 @@
   const dragOver = (event: PointerEvent) => {
     if (sizing !== undefined) {
       const at = pointIn(event);
-      const size = resized(sizing.size, { x: at.x - sizing.from.x, y: at.y - sizing.from.y }, room);
+      const size = resized(sizing.size, { x: at.x - sizing.from.x, y: at.y - sizing.from.y }, roomFor(sizing.key));
       floatSizes.set(sizing.key, size);
       // Its top left stays: the box is placed from the middle.
       floatMoves.set(sizing.key, {
@@ -1865,15 +2031,22 @@
     }
     if (far) {
       drag = { key, from: pressed.from, by };
-      const into = workspaces.find(({ id }) => id === rowAt(rows, at.y));
+      const onto = overview ? here : screenAt(at.x - scroll, at.y);
+      const ownRows = new Map([...rows].filter(([id]) => screenOf(workspaces, id) === onto));
+      const into = workspaces.find(({ id }) => id === rowAt(ownRows, at.y - roomOf(onto).y));
       dropping =
-        at.y > bottom + ROW_GAP / 2
+        overview && at.y - area.y > bottom + ROW_GAP / 2
           ? "park"
           : into?.columns.length === 0
             ? into.id
             : dropAt(into?.columns ?? [], boxes, key, at);
     }
   };
+
+  // The screen whose room holds a point on the page, else the one with the keyboard.
+  const screenAt = (x: number, y: number): string =>
+    screens.find(({ room }) => x >= room.x && x < room.x + room.width && y >= room.y && y < room.y + room.height)
+      ?.name ?? here;
 
   const unpark = async (key: string) => {
     parked = parked.filter((each) => each !== key);
@@ -1918,8 +2091,8 @@
     if (drag !== undefined) {
       void drop(drag.key, dropping);
     } else if (key === undefined) {
-      const { y } = pointIn(event);
-      const id = rowAt(rows, y);
+      const y = pointIn(event).y - area.y;
+      const id = rowAt(rowsHere, y);
       if (id !== undefined && y < bottom) {
         showWorkspace(id);
       }
@@ -2032,20 +2205,25 @@
     }
   });
 
-  const mark = $derived(
-    dropping === "park"
-      ? { x: 0, y: bottom + ROW_GAP / 2, width: Math.max(viewWidth, bounds.width), height: gap }
-      : dropping === undefined
-        ? undefined
-        : typeof dropping === "number"
-          ? { x: 0, width: gap, ...(rows.get(dropping) ?? { y: 0, height: 0 }) }
-          : markOf(
-              workspaces.flatMap((each) => each.columns),
-              boxes,
-              dropping,
-              gap,
-            ),
-  );
+  const mark = $derived.by(() => {
+    if (dropping === undefined) {
+      return undefined;
+    }
+    if (dropping === "park") {
+      return { x: area.x, y: area.y + bottom + ROW_GAP / 2, width: Math.max(viewWidth, bounds.width), height: gap };
+    }
+    if (typeof dropping !== "number") {
+      return markOf(
+        workspaces.flatMap((each) => each.columns),
+        boxes,
+        dropping,
+        gap,
+      );
+    }
+    const room = roomOf(screenOf(workspaces, dropping));
+    const row = rows.get(dropping) ?? { y: 0, height: 0 };
+    return { x: room.x + scroll, width: gap, y: room.y + row.y, height: row.height };
+  });
 
   const favicons = new SvelteMap<string, string>();
   const tabOf = (key: string): { title: string; icon: string | undefined } => {
@@ -2080,6 +2258,24 @@
     }
   };
 
+  // What of a tile shows: its screen's room, in the tile's own pixels. All of
+  // it in the overview, which shows one screen, and while it is dragged.
+  const clipOf = (key: string, box: Box | undefined, fixed = false): string | undefined => {
+    if (box === undefined || overview || key === covering || drag?.key === key) {
+      return undefined;
+    }
+    const room = roomOf(screenOfKey(key));
+    const x = box.x - (fixed ? 0 : scroll);
+    const top = room.y - box.y;
+    const left = room.x - x;
+    const bottom = box.y + box.height - room.y - room.height;
+    const right = x + box.width - room.x - room.width;
+    return top <= 0 && left <= 0 && bottom <= 0 && right <= 0
+      ? undefined
+      : `inset(${top}px ${right}px ${bottom}px ${left}px)`;
+  };
+  const coverBox = $derived(covering === undefined ? undefined : placeOf(screenOfKey(covering)).box);
+
   const translateOf = (key: string, box: Box | undefined, fixed = false) => {
     const by = drag?.key === key ? drag.by : { x: 0, y: 0 };
     return `${(box?.x ?? 0) - (fixed ? 0 : scroll) + by.x}px ${(box?.y ?? 0) + by.y}px`;
@@ -2097,8 +2293,15 @@
 <div
   class="view"
   bind:this={viewElement}
-  bind:clientWidth={viewWidth}
-  bind:clientHeight={viewHeight}
+  bind:clientWidth={pageWidth}
+  bind:clientHeight={pageHeight}
+  style:clip-path={overview
+    ? `inset(${area.y}px ${pageWidth - area.x - area.width}px ${pageHeight - area.y - area.height}px ${area.x}px)`
+    : undefined}
+  style:--cover-x="{coverBox?.x ?? 0}px"
+  style:--cover-y="{coverBox?.y ?? 0}px"
+  style:--cover-width="{coverBox?.width ?? 0}px"
+  style:--cover-height="{coverBox?.height ?? 0}px"
   onpointerdowncapture={metaPress}
   onpointermove={(event) => !overview && dragOver(event)}
   onpointerup={() => {
@@ -2140,13 +2343,14 @@
       <div
         class="tile native"
         class:floating
-        class:hidden={box === undefined || behind.has(window.appId)}
+        class:hidden={box === undefined || behind.has(window.appId) || offView(window.appId)}
         class:covering={window.appId === covering}
         class:menu={popups.some((popup) => popup.window.grab)}
         class:active={window.appId === active}
         class:dragged={window.appId === drag?.key}
         bind:this={tiles[window.appId]}
         style:translate={translateOf(window.appId, box, floating && !isParked)}
+        style:clip-path={clipOf(window.appId, box, floating && !isParked)}
         style:width="{box?.width ?? 0}px"
         style:height="{box?.height ?? 0}px"
       >
@@ -2177,11 +2381,12 @@
         class="tile"
         class:floating
         class:covering={key === covering}
-        class:hidden={box === undefined || behind.has(key)}
+        class:hidden={box === undefined || behind.has(key) || offView(key)}
         class:active={key === active}
         class:dragged={key === drag?.key}
         bind:this={tiles[key]}
         style:translate={translateOf(key, box, floating && !isParked)}
+        style:clip-path={clipOf(key, box, floating && !isParked)}
         style:width="{box?.width ?? 0}px"
         style:height="{box?.height ?? 0}px"
       >
@@ -2228,11 +2433,12 @@
       {@const box = boxes.get(page.key) ?? parkedBoxes.get(page.key)}
       <div
         class="tile"
-        class:hidden={box === undefined || behind.has(page.key)}
+        class:hidden={box === undefined || behind.has(page.key) || offView(page.key)}
         class:active={page.key === active}
         class:dragged={page.key === drag?.key}
         bind:this={tiles[page.key]}
         style:translate={translateOf(page.key, box)}
+        style:clip-path={clipOf(page.key, box)}
         style:width="{box?.width ?? 0}px"
         style:height="{box?.height ?? 0}px"
       >
@@ -2243,10 +2449,11 @@
       {@const box = boxes.get(window.key) ?? parkedBoxes.get(window.key)}
       <div
         class="tile"
-        class:hidden={box === undefined || behind.has(window.key)}
+        class:hidden={box === undefined || behind.has(window.key) || offView(window.key)}
         class:active={window.key === active}
         bind:this={tiles[window.key]}
         style:translate={translateOf(window.key, box)}
+        style:clip-path={clipOf(window.key, box)}
         style:width="{box?.width ?? 0}px"
         style:height="{box?.height ?? 0}px"
       >
@@ -2257,10 +2464,11 @@
       {@const box = boxes.get(window.key) ?? parkedBoxes.get(window.key)}
       <div
         class="tile own"
-        class:hidden={box === undefined || behind.has(window.key)}
+        class:hidden={box === undefined || behind.has(window.key) || offView(window.key)}
         class:active={window.key === active}
         bind:this={tiles[window.key]}
         style:translate={translateOf(window.key, box)}
+        style:clip-path={clipOf(window.key, box)}
         style:width="{box?.width ?? 0}px"
         style:height="{box?.height ?? 0}px"
       >
@@ -2283,10 +2491,12 @@
     {#each tabStrips as { stack, box } (stack.tabs[0])}
       <div
         class="tabs"
+        class:hidden={offView(stack.front)}
         role="tablist"
         tabindex="-1"
         bind:this={tiles[`tabs:${stack.tabs[0]}`]}
         style:translate={translateOf(stack.front, box)}
+        style:clip-path={clipOf(stack.front, box)}
         style:width="{box.width}px"
         style:height="{box.height}px"
         style:--least="{tabWidth}px"
@@ -2323,12 +2533,12 @@
       </div>
     {/each}
     {#if overview}
-      {#each workspaces.filter(isEmpty) as { id } (id)}
+      {#each workspaces.filter((each) => each.screen === here && isEmpty(each)) as { id } (id)}
         {@const row = rows.get(id)}
         <div
           class="empty"
           class:shown={id === shown}
-          style:translate="{-scroll}px {row?.y ?? 0}px"
+          style:translate="{area.x - scroll}px {area.y + (row?.y ?? 0)}px"
           style:transition={reducedMotion.current ? "none" : `translate ${settle}ms ${SETTLE_CURVE}`}
           style:width="{viewWidth}px"
           style:height="{row?.height ?? 0}px"
@@ -2353,6 +2563,10 @@
       aria-label="Overview"
       tabindex="-1"
       bind:this={layer}
+      style:left="{area.x}px"
+      style:top="{area.y}px"
+      style:width="{viewWidth}px"
+      style:height="{viewHeight}px"
       onpointerdown={press}
       onpointermove={dragOver}
       onpointerup={release}
@@ -2367,18 +2581,28 @@
   {/if}
 </div>
 
-{#if choosing[0] !== undefined}
-  {@const request = choosing[0]}
-  {#key request}
-    <FileChooser body={chooserOf(request)} answer={answerFiles(request)} />
-  {/key}
-{/if}
+<!-- On the screen with the keyboard, as a size container: what is fixed in it is placed on that screen. -->
+<div
+  class="here"
+  data-screen={here}
+  style:left="{placeOf(here).box.x}px"
+  style:top="{placeOf(here).box.y}px"
+  style:width="{placeOf(here).box.width}px"
+  style:height="{placeOf(here).box.height}px"
+>
+  {#if choosing[0] !== undefined}
+    {@const request = choosing[0]}
+    {#key request}
+      <FileChooser body={chooserOf(request)} answer={answerFiles(request)} />
+    {/key}
+  {/if}
 
-{#if menu !== undefined}
-  {#key menu}
-    <Menu entries={menu.entries} x={menu.x} y={menu.y} label="Page" onclose={() => closeMenu(menu)} />
-  {/key}
-{/if}
+  {#if menu !== undefined}
+    {#key menu}
+      <Menu entries={menu.entries} x={menu.x} y={menu.y} label="Page" onclose={() => closeMenu(menu)} />
+    {/key}
+  {/if}
+</div>
 
 <style>
   .grabbing {
@@ -2390,12 +2614,28 @@
     pointer-events: none;
   }
 
+  /* The page, from its corner. Only what is drawn on it takes the pointer, so
+     the bars and wallpaper of every screen show through. */
+  .view,
+  .here {
+    position: absolute;
+    pointer-events: none;
+  }
+
   .view {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    margin: 8px 0;
+    inset: 0;
     overflow: hidden;
+  }
+
+  .here {
+    container-type: size;
+  }
+
+  .tile,
+  .tabs,
+  .layer,
+  .here > :global(*) {
+    pointer-events: auto;
   }
 
   .strip {
@@ -2406,7 +2646,6 @@
 
   .layer {
     position: absolute;
-    inset: 0;
     z-index: 1;
     outline: none;
   }
@@ -2578,14 +2817,12 @@
     box-shadow: 0 8px 32px #000a;
   }
 
-  /* Over the bar, under what opens over windows. */
+  /* Its whole screen, over the bar, under what opens over windows. */
   .tile.covering {
-    position: fixed;
-    inset: 0;
     z-index: 5;
-    width: 100cqw !important;
-    height: 100cqh !important;
-    translate: none !important;
+    width: var(--cover-width) !important;
+    height: var(--cover-height) !important;
+    translate: var(--cover-x) var(--cover-y) !important;
     border-radius: 0;
   }
 
