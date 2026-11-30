@@ -4,7 +4,7 @@
  * starts. A native window keeps its key over a shell reload, and its process
  * starts again after a restart (native.ts).
  */
-import { type Columns, columnOf } from "./columns";
+import { type Column, type Columns, columnOf, type Stack, stacksIn } from "./columns";
 import { isSavedNative, type OpenNative, relaunched, type SavedNative, type Starting } from "./native";
 
 /** A page to open again. */
@@ -16,10 +16,13 @@ export type SavedPage = {
   readonly appId: string;
 };
 
+type SavedWindow = number | string;
+
 type SavedColumn = {
-  readonly windows: readonly (number | string)[];
+  readonly windows: readonly SavedWindow[];
   readonly width: number;
   readonly full: boolean;
+  readonly stacks?: readonly { readonly tabs: readonly SavedWindow[]; readonly front: SavedWindow }[];
 };
 
 /** Windows are indexes into `pages`, or a native window's key. */
@@ -83,15 +86,24 @@ export const sessionOf = (
       const at = index.get(key);
       return at === undefined ? [] : [at];
     });
+  const saved = (keys: readonly string[]) =>
+    keys.flatMap((key): SavedWindow[] => (nativeKeys.includes(key) ? [key] : indexes([key])));
   return {
     pages: pages.map(({ url, title, profile, isApp, appId }) => ({ url, title, profile, isApp, appId })),
     workspaces: strips.workspaces.map((columns) =>
       columns
-        .map(({ windows, width, full }) => ({
-          windows: windows.flatMap((key): (number | string)[] => (nativeKeys.includes(key) ? [key] : indexes([key]))),
-          width,
-          full,
-        }))
+        .map((column) => {
+          const stacks = stacksIn([column]).flatMap(({ tabs, front }) => {
+            const [savedFront] = saved([front]);
+            return savedFront === undefined ? [] : [{ tabs: saved(tabs), front: savedFront }];
+          });
+          return {
+            windows: saved(column.windows),
+            width: column.width,
+            full: column.full,
+            ...(stacks.length > 0 ? { stacks } : {}),
+          };
+        })
         .filter(({ windows }) => windows.length > 0),
     ),
     at: strips.at,
@@ -132,13 +144,16 @@ export const parseSession = (text: string | null): Session | undefined => {
     return undefined;
   }
   const isIndex = (at: unknown) => typeof at === "number" && at in pages;
+  const isWindows = (windows: unknown) =>
+    Array.isArray(windows) && windows.every((each) => typeof each === "string" || isIndex(each));
+  const isStack = (stack: unknown) => isRecord(stack) && isWindows(stack["tabs"]) && isWindows([stack["front"]]);
   const isColumn = (column: unknown) =>
     isRecord(column) &&
-    Array.isArray(column["windows"]) &&
-    column["windows"].every((each) => typeof each === "string" || isIndex(each)) &&
+    isWindows(column["windows"]) &&
     typeof column["width"] === "number" &&
     column["width"] > 0 &&
-    typeof column["full"] === "boolean";
+    typeof column["full"] === "boolean" &&
+    (column["stacks"] === undefined || (Array.isArray(column["stacks"]) && column["stacks"].every(isStack)));
   const isStrip = (strip: unknown) => Array.isArray(strip) && strip.every(isColumn);
   return workspaces.every(isStrip) && parked.every(isIndex) ? { pages, workspaces, at, parked, native } : undefined;
 };
@@ -197,17 +212,21 @@ export const restored = (
     asleep: session.pages.flatMap((page, at) => (keys[at] === undefined ? [{ ...page, key: keyed(at) }] : [])),
     workspaces: session.workspaces.map((columns) =>
       columns
-        .map(({ windows, width, full }) => ({
-          windows: windows.flatMap((each) => {
-            if (typeof each === "number") {
-              return [keyed(each)];
-            }
-            const key = nativeKey(each);
-            return key === undefined ? [] : [key];
-          }),
-          width,
-          full,
-        }))
+        .map(({ windows, width, full, stacks = [] }): Column => {
+          const keysOf = (saved: readonly SavedWindow[]) =>
+            saved.flatMap((each) => {
+              if (typeof each === "number") {
+                return [keyed(each)];
+              }
+              const key = nativeKey(each);
+              return key === undefined ? [] : [key];
+            });
+          const kept = stacks.flatMap(({ tabs, front }): Stack[] => {
+            const [key] = keysOf([front]);
+            return key === undefined ? [] : [{ tabs: keysOf(tabs), front: key }];
+          });
+          return { windows: keysOf(windows), width, full, ...(kept.length > 0 ? { stacks: kept } : {}) };
+        })
         .filter(({ windows }) => windows.length > 0),
     ),
     at: session.at,
@@ -225,4 +244,8 @@ export const renamed = (columns: Columns, from: string, to: string): Columns =>
         // `to` may have a column of its own already.
         .map((column) => ({ ...column, windows: column.windows.filter((key) => key !== to) }))
         .filter(({ windows }) => windows.length > 0)
-        .map((column) => ({ ...column, windows: column.windows.map((key) => (key === from ? to : key)) }));
+        .map((column) => {
+          const rename = (key: string) => (key === from ? to : key);
+          const stacks = column.stacks?.map(({ tabs, front }) => ({ tabs: tabs.map(rename), front: rename(front) }));
+          return { ...column, windows: column.windows.map(rename), ...(stacks === undefined ? {} : { stacks }) };
+        });

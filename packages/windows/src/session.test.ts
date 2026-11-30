@@ -141,6 +141,22 @@ test("a page in another profile is another page", () => {
   expect(sleeperOf([saved(A)], saved(A))).toBeDefined();
 });
 
+test("a stack is saved, restored, and keeps a woken page in it", () => {
+  const stack = { tabs: ["kitty", "browser:1"], front: "browser:1" };
+  const stacked = sessionOf(
+    [{ ...saved(A), key: "browser:1" }],
+    [kitty("kitty")],
+    { workspaces: [[{ ...columnOfWidth(["kitty", "browser:1"], 0.5), stacks: [stack] }]], at: 0 },
+    [],
+  );
+  expect(stacked.workspaces[0]?.[0]?.stacks).toEqual([{ tabs: ["kitty", 0], front: 0 }]);
+  expect(parseSession(JSON.stringify(stacked))).toEqual(stacked);
+  const [column] = restored(stacked, [], [{ key: "kitty", pid: 10, pidfdInode: 99 }]).workspaces[0] ?? [];
+  expect(column?.stacks).toEqual([{ tabs: ["kitty", "asleep:0"], front: "asleep:0" }]);
+  const woken = renamed(column === undefined ? [] : [column], "asleep:0", "browser:5");
+  expect(woken[0]?.stacks).toEqual([{ tabs: ["kitty", "browser:5"], front: "browser:5" }]);
+});
+
 test("a woken page takes its sleeper's place", () => {
   const columns = [columnOfWidth(["x", "asleep:0"], 0.5), columnOfWidth(["browser:1"], 0.3)];
   expect(renamed(columns, "asleep:0", "browser:1")).toEqual([columnOfWidth(["x", "browser:1"], 0.5)]);
