@@ -17,6 +17,7 @@
   import Volume from "@domicile-svelte/bar-volume";
   import Bluetooth from "@domicile-svelte/bar-bluetooth";
   import Network from "@domicile-svelte/bar-network";
+  import CaptivePortal from "@domicile-svelte/bar-network/captive-portal";
   import Drives from "@domicile-svelte/bar-drives";
   import WindowTitle from "@domicile-svelte/bar-window-title";
   import Workspaces from "@domicile-svelte/bar-workspaces";
@@ -827,6 +828,8 @@
     {/snippet}
   </Scrolling>
   <PictureInPicture onclose={() => layout?.refocus()} />
+  <CaptivePortal onclose={() => layout?.refocus()} />
+
   {#if isLauncherOpen}
     <!-- Opened again, it starts from an empty query. -->
     {#key launcher}

@@ -6,6 +6,10 @@
     ".": {
       "svelte": "./src/Network.svelte",
       "default": "./src/Network.svelte"
+    },
+    "./captive-portal": {
+      "svelte": "./src/CaptivePortal.svelte",
+      "default": "./src/CaptivePortal.svelte"
     }
   },
   "scripts": {

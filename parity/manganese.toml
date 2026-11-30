@@ -118,8 +118,9 @@ ours = "packages/bar-network"
 [[feature]]
 package = "bar-modules/network"
 feature = "Captive-portal sign-in dialog"
-status = "todo"
+status = "done"
 issue = 31
+ours = "packages/bar-network/src/CaptivePortal.svelte"
 
 [[feature]]
 package = "bar-modules/notifications"
