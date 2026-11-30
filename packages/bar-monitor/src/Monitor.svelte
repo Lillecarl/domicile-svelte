@@ -5,7 +5,7 @@
   which leaves a gap.
 -->
 <script lang="ts">
-  import { BarItem } from "@domicile-svelte/bar";
+  import { BarItem, BarPanel } from "@domicile-svelte/bar";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
 
   import Dashboard from "./Dashboard.svelte";
@@ -42,7 +42,7 @@
     onclose?: () => void;
   } = $props();
 
-  const { processes, session, windows } = useDomicile();
+  const { processes, session } = useDomicile();
   const locked = watch(session, "lockchange", () => session.locked !== false);
 
   // svelte-ignore state_referenced_locally
@@ -166,33 +166,6 @@
   };
 
   let item = $state<HTMLElement>();
-  let panel = $state<HTMLElement | null>();
-  $effect(() => {
-    if (panel === undefined || panel === null) {
-      return;
-    }
-    const box = panel;
-    windows.focusShell();
-    box.focus();
-    const outside = (event: Event) => {
-      const target = event.target;
-      if (target instanceof Node && !box.contains(target) && item?.contains(target) !== true) {
-        shut();
-      }
-    };
-    // A press in a webview reaches this page only as its focus.
-    const focused = (event: Event) => {
-      if (event.target instanceof Element && event.target.localName === "webview") {
-        shut();
-      }
-    };
-    document.addEventListener("pointerdown", outside, true);
-    document.addEventListener("focusin", focused);
-    return () => {
-      document.removeEventListener("pointerdown", outside, true);
-      document.removeEventListener("focusin", focused);
-    };
-  });
 </script>
 
 <span class="monitor" bind:this={item}>
@@ -208,16 +181,11 @@
 </span>
 
 {#if open}
-  <div
-    class="panel"
-    role="dialog"
-    aria-label="System monitor"
-    tabindex="-1"
-    bind:this={panel}
-    onkeydown={(event) => event.key === "Escape" && shut()}
-  >
-    <Dashboard {history} {version} {files} {filesystems} />
-  </div>
+  <BarPanel {item} label="System monitor" width="1400px" atEdge onclose={shut}>
+    <div class="dashboard">
+      <Dashboard {history} {version} {files} {filesystems} />
+    </div>
+  </BarPanel>
 {/if}
 
 <style>
@@ -273,28 +241,9 @@
     --fill: #f38ba8;
   }
 
-  .panel {
-    position: fixed;
-    top: calc(var(--bar-height, 32px) + 8px);
-    right: 8px;
-    z-index: 20;
+  .dashboard {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    width: min(1400px, calc(100vw - 16px));
-    max-height: calc(100vh - var(--bar-height, 32px) - 16px);
-    padding: 12px;
-    border: 1px solid #45475a;
-    border-radius: 10px;
-    background: #181825;
-    color: #cdd6f4;
-    font:
-      13px "Hack Nerd Font",
-      monospace;
-    white-space: normal;
-    box-sizing: border-box;
-    overflow-y: auto;
-    outline: none;
-    filter: drop-shadow(0 4px 12px #0008);
   }
 </style>

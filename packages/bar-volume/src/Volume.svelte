@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { soundServer } from "@domicile-desktop/system-audio/sound-server";
-  import { BarItem } from "@domicile-svelte/bar";
+  import { BarItem, BarPanel } from "@domicile-svelte/bar";
   import { listen, useDomicile } from "@domicile-svelte/svelte";
 
   import { ask } from "./mixer";
@@ -59,10 +59,7 @@
   };
 
   let open = $state(false);
-  // The panel's right edge, under the item's.
-  let right = $state(8);
   let item = $state<HTMLElement>();
-  let panel = $state<HTMLElement | null>();
 
   const shut = () => {
     open = false;
@@ -72,44 +69,15 @@
     event.preventDefault();
     if (open) {
       shut();
-      return;
+    } else {
+      open = true;
     }
-    const box = item?.getBoundingClientRect();
-    right = box === undefined ? 8 : Math.max(8, innerWidth - box.right);
-    open = true;
   };
   const middle = (event: MouseEvent) => {
     if (event.button === 1 && output !== undefined) {
       ask(sound.setMuted(output.id, !output.muted));
     }
   };
-
-  $effect(() => {
-    if (panel === undefined || panel === null) {
-      return;
-    }
-    const box = panel;
-    domicile.windows.focusShell();
-    box.focus();
-    const outside = (event: Event) => {
-      const target = event.target;
-      if (target instanceof Node && !box.contains(target) && item?.contains(target) !== true) {
-        shut();
-      }
-    };
-    // A press in a webview reaches this page only as its focus.
-    const focused = (event: Event) => {
-      if (event.target instanceof Element && event.target.localName === "webview") {
-        shut();
-      }
-    };
-    document.addEventListener("pointerdown", outside, true);
-    document.addEventListener("focusin", focused);
-    return () => {
-      document.removeEventListener("pointerdown", outside, true);
-      document.removeEventListener("focusin", focused);
-    };
-  });
 </script>
 
 {#if output !== undefined}
@@ -124,42 +92,13 @@
 {/if}
 
 {#if open && audio.current !== undefined}
-  <div
-    class="panel"
-    role="dialog"
-    aria-label="Sound mixer"
-    tabindex="-1"
-    style:right="{right}px"
-    bind:this={panel}
-    onkeydown={(event) => event.key === "Escape" && shut()}
-  >
+  <BarPanel {item} label="Sound mixer" onclose={shut}>
     <Mixer audio={audio.current} {sound} />
-  </div>
+  </BarPanel>
 {/if}
 
 <style>
   .volume {
     display: inline-flex;
-  }
-
-  .panel {
-    position: fixed;
-    top: calc(var(--bar-height, 32px) + 8px);
-    z-index: 20;
-    width: min(440px, calc(100vw - 16px));
-    max-height: calc(100vh - var(--bar-height, 32px) - 16px);
-    padding: 12px;
-    border: 1px solid #45475a;
-    border-radius: 10px;
-    background: #181825;
-    color: #cdd6f4;
-    font:
-      13px "Hack Nerd Font",
-      monospace;
-    white-space: normal;
-    box-sizing: border-box;
-    overflow-y: auto;
-    outline: none;
-    filter: drop-shadow(0 4px 12px #0008);
   }
 </style>
