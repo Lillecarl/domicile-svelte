@@ -8,7 +8,7 @@ checkout = "~/Code/domicile"
 ref = "origin/main"
 path = "shells/manganese"
 # The upstream commit every entry below was last compared against.
-checked = "95fe4fe84416504214b616433676329dbc76b71e"
+checked = "d095a028b7ae6682667ad1b404ff26b4c0167a02"
 checked_on = "2026-11-30"
 
 # One entry per feature. `package` is the manganese directory under `path`,
@@ -355,6 +355,13 @@ status = "done"
 issue = 25
 ours = "packages/windows/src/Scrolling.svelte"
 notes = "Upstream #2806. Every other command from an agent is refused."
+
+[[feature]]
+package = "window-management"
+feature = "A private window's title and tab icon hidden from agents' screenshots"
+status = "done"
+ours = "packages/windows/src/Scrolling.svelte"
+notes = "Upstream #2849. The whole tab is marked, icon included."
 
 # --- shell --------------------------------------------------------------------------
 
