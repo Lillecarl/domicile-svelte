@@ -166,6 +166,12 @@
     { chord: "Meta+Return", group: "Apps", label: "Terminal", run: launch(["kitty"]) },
     { chord: "Meta+b", group: "Apps", label: "New browser window", run: () => domicile.browser.open("about:blank") },
     {
+      chord: "Meta+Shift+b",
+      group: "Apps",
+      label: "New private browser window",
+      run: () => domicile.browser.openPrivate("about:blank"),
+    },
+    {
       chord: "Meta+d",
       group: "Apps",
       label: "Run an app, or open an address",
