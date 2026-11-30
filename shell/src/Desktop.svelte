@@ -40,11 +40,47 @@
   // potrace, a layer per color, from swaylock's picture in croshome
   // (hosts/shitbox/lockscreen.jpg), so it is sharp at any size.
   import lockscreen from "./assets/lockscreen.svg?inline";
+  import { lineEdit } from "./line-keys";
   import { options } from "./options";
   import { type Swipe, swipes } from "./swipes";
 
   const domicile = useDomicile();
   $effect(() => focusNewWindows(domicile.windows));
+
+  // Readline's line keys in every text field the shell draws. Captured, so a
+  // window's own chord, such as the browser's, never sees one it took.
+  $effect(() => {
+    const edit = (event: KeyboardEvent) => {
+      const field = event.target;
+      const isText =
+        (field instanceof HTMLInputElement && /^(text|search|url|email|password)$/.test(field.type)) ||
+        field instanceof HTMLTextAreaElement;
+      if (!isText || event.metaKey || (event.ctrlKey && event.altKey) || event.shiftKey) {
+        return;
+      }
+      const chord = `${event.ctrlKey ? "Ctrl+" : event.altKey ? "Alt+" : ""}${event.key}`;
+      const value = field.value;
+      const start = field.selectionStart ?? value.length;
+      const end = field.selectionEnd ?? start;
+      // A text area edits the line the caret is on.
+      const lineStart = value.lastIndexOf("\n", start - 1) + 1;
+      const lineEnd = value.indexOf("\n", end) === -1 ? value.length : value.indexOf("\n", end);
+      const done = lineEdit(chord, value.slice(lineStart, lineEnd), start - lineStart, end - lineStart);
+      if (done === undefined) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (done.kind === "move") {
+        field.setSelectionRange(lineStart + done.to, lineStart + done.to);
+      } else if (done.from !== done.to) {
+        field.setRangeText("", lineStart + done.from, lineStart + done.to, "end");
+        field.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+      }
+    };
+    document.addEventListener("keydown", edit, { capture: true });
+    return () => document.removeEventListener("keydown", edit, { capture: true });
+  });
   const pageBar = providePageBar();
   const search = provideSearch();
   const bookmarks = provideBookmarks(new Bookmarks(domicile.files, domicile.session));
