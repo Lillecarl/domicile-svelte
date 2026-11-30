@@ -1,0 +1,264 @@
+<!--
+  The login screen, as greetd's greeter: user and passphrase, then the
+  session the config names. greetd ends this desktop once the session is
+  ready, so "started" is the last thing it shows.
+-->
+<script lang="ts">
+  import {
+    answer,
+    begin,
+    connectGreetd,
+    type Greetd,
+    type Login,
+    type Phase,
+    reply,
+    type Step,
+  } from "@domicile-svelte/greetd";
+  import { now, useDomicile } from "@domicile-svelte/svelte";
+  import { onDestroy, untrack } from "svelte";
+
+  import { CONFIG_PATH, type GreeterConfig, parseConfig } from "./config";
+
+  const { files, processes, windows } = useDomicile();
+  const clock = now();
+
+  let config = $state<GreeterConfig>();
+  let problem = $state<string>();
+  let username = $state("");
+  let passphrase = $state("");
+  let answerText = $state("");
+  let phase = $state<Phase>();
+  let note = $state<string>();
+  let busy = $state(false);
+
+  let userField = $state<HTMLInputElement | null>();
+  let passField = $state<HTMLInputElement | null>();
+  let answerField = $state<HTMLInputElement | null>();
+
+  let greetd: Greetd | undefined;
+  let login: Login | undefined;
+
+  files.readText(CONFIG_PATH).then((read) =>
+    read.match({
+      Ok: (text) => {
+        try {
+          config = parseConfig(text);
+          username = config.username ?? "";
+        } catch (error) {
+          problem = String(error);
+        }
+      },
+      Err: (error) => {
+        problem = `${CONFIG_PATH}: ${error.message}`;
+      },
+    }),
+  );
+
+  // The page takes the keyboard; the first empty field gets it. Not on each
+  // keystroke in the user field, or the first letter would jump to the next.
+  $effect(() => {
+    // Again once the config fills in the user.
+    void config;
+    const field = phase?.kind === "asked" ? answerField : untrack(() => username) === "" ? userField : passField;
+    if (field !== undefined && field !== null && !busy) {
+      windows.focusShell();
+      field.focus();
+    }
+  });
+
+  const connection = async (): Promise<Greetd> => {
+    if (greetd === undefined) {
+      const connected = await connectGreetd(processes.spawn);
+      greetd = connected.match({
+        Ok: (client) => client,
+        Err: (error) => {
+          throw new Error(`greetd: ${error.message}`);
+        },
+      });
+    }
+    return greetd;
+  };
+
+  /** Send each step's request and take greetd's answer, until one needs the person. */
+  const run = async (first: Step) => {
+    if (login === undefined) {
+      return;
+    }
+    busy = true;
+    let step = first;
+    try {
+      const client = await connection();
+      for (;;) {
+        phase = step.phase;
+        if (step.note !== undefined) {
+          note = step.note;
+        }
+        if (step.send === undefined) {
+          break;
+        }
+        step = answer(login, step.phase, await client.request(step.send));
+      }
+    } catch (error) {
+      greetd?.close();
+      greetd = undefined;
+      phase = { kind: "failed", reason: String(error) };
+    } finally {
+      busy = false;
+    }
+    if (phase?.kind === "failed") {
+      passphrase = "";
+    }
+  };
+
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (busy || config === undefined) {
+      return;
+    }
+    if (username === "") {
+      userField?.focus();
+      return;
+    }
+    if (passphrase === "") {
+      passField?.focus();
+      return;
+    }
+    note = undefined;
+    login = { username, passphrase, command: config.command, env: config.env };
+    void run(begin(login));
+  };
+
+  const submitAnswer = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (!busy && phase?.kind === "asked") {
+      const text = answerText;
+      answerText = "";
+      void run(reply(text));
+    }
+  };
+
+  onDestroy(() => greetd?.close());
+
+  const message = $derived(
+    problem ??
+      (phase?.kind === "failed"
+        ? phase.reason
+        : phase?.kind === "starting" || phase?.kind === "started"
+          ? "Starting…"
+          : busy
+            ? "Checking…"
+            : (note ?? "")),
+  );
+</script>
+
+<div class="greeter" role="dialog" aria-label="Log in">
+  <time>
+    {clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
+  </time>
+  <p class="date">
+    {clock.current.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}
+  </p>
+  {#if phase?.kind === "asked"}
+    <form onsubmit={submitAnswer}>
+      <input
+        bind:this={answerField}
+        bind:value={answerText}
+        type={phase.secret ? "password" : "text"}
+        placeholder={phase.prompt.trim()}
+        aria-label={phase.prompt.trim()}
+        readonly={busy}
+      />
+    </form>
+  {:else}
+    <form onsubmit={submit}>
+      <input
+        bind:this={userField}
+        bind:value={username}
+        type="text"
+        autocomplete="username"
+        placeholder="User"
+        aria-label="User"
+        readonly={busy}
+      />
+      <input
+        bind:this={passField}
+        bind:value={passphrase}
+        type="password"
+        autocomplete="current-password"
+        placeholder="Passphrase"
+        aria-label="Passphrase"
+        readonly={busy}
+      />
+      <!-- Enter in either field submits. -->
+      <button type="submit" hidden>Log in</button>
+    </form>
+  {/if}
+  <p class="message" class:failed={phase?.kind === "failed" || problem !== undefined} aria-live="polite">
+    {message}
+  </p>
+</div>
+
+<style>
+  .greeter {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: #11111b;
+    color: #cdd6f4;
+    font-family: "Hack Nerd Font", monospace;
+  }
+
+  time {
+    font-size: 96px;
+    font-weight: 300;
+    line-height: 1;
+  }
+
+  .date {
+    margin: 0 0 32px;
+    color: #a6adc8;
+    font-size: 18px;
+  }
+
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  input {
+    width: 320px;
+    padding: 10px 14px;
+    border: 2px solid #313244;
+    border-radius: 10px;
+    background: #1e1e2e;
+    color: inherit;
+    font: inherit;
+    font-size: 16px;
+    text-align: center;
+    outline: none;
+  }
+
+  input:focus {
+    border-color: #74c7ec;
+  }
+
+  input:read-only {
+    opacity: 0.6;
+  }
+
+  .message {
+    min-height: 1.5em;
+    margin: 0;
+    color: #a6adc8;
+    font-size: 14px;
+  }
+
+  .failed {
+    color: #f38ba8;
+  }
+</style>

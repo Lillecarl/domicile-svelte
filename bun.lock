@@ -21,6 +21,13 @@
         "vite": "^8.3.8",
       },
     },
+    "greeter": {
+      "name": "@domicile-svelte/greeter-shell",
+      "dependencies": {
+        "@domicile-svelte/greeter": "workspace:*",
+        "@domicile-svelte/svelte": "workspace:*",
+      },
+    },
     "packages/bar": {
       "name": "@domicile-svelte/bar",
       "dependencies": {
@@ -259,6 +266,23 @@
         "svelte": "^5.59.1",
       },
     },
+    "packages/greetd": {
+      "name": "@domicile-svelte/greetd",
+      "peerDependencies": {
+        "@domicile-desktop/sdk": "^2.2.0",
+      },
+    },
+    "packages/greeter": {
+      "name": "@domicile-svelte/greeter",
+      "dependencies": {
+        "@domicile-svelte/greetd": "workspace:*",
+        "@domicile-svelte/svelte": "workspace:*",
+      },
+      "peerDependencies": {
+        "@domicile-desktop/sdk": "^2.2.0",
+        "svelte": "^5.59.1",
+      },
+    },
     "packages/keybinds": {
       "name": "@domicile-svelte/keybinds",
       "dependencies": {
@@ -439,6 +463,12 @@
     "@domicile-svelte/extensions": ["@domicile-svelte/extensions@workspace:packages/extensions"],
 
     "@domicile-svelte/files": ["@domicile-svelte/files@workspace:packages/files"],
+
+    "@domicile-svelte/greetd": ["@domicile-svelte/greetd@workspace:packages/greetd"],
+
+    "@domicile-svelte/greeter": ["@domicile-svelte/greeter@workspace:packages/greeter"],
+
+    "@domicile-svelte/greeter-shell": ["@domicile-svelte/greeter-shell@workspace:greeter"],
 
     "@domicile-svelte/keybinds": ["@domicile-svelte/keybinds@workspace:packages/keybinds"],
 
