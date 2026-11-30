@@ -99,19 +99,8 @@
     toggleFull,
     unstack as unstacked,
   } from "./columns";
-  import {
-    boundsOf,
-    clampPan,
-    type Drop,
-    dropAt,
-    markOf,
-    panTo,
-    parkedRow,
-    ROW_GAP,
-    type Size,
-    turned,
-    zoomFor,
-  } from "./overview";
+  import { boundsOf, type Drop, dropAt, markOf, parkedRow, ROW_GAP, type Size } from "./overview";
+  import { Camera } from "./camera.svelte";
   import { followConfinement } from "./confinement.svelte";
   import { MetaKey } from "./meta-key.svelte";
   import { type FloatRule, opensFloating } from "./floating";
@@ -1427,16 +1416,13 @@
     );
     return { ...local, x: local.x + area.x, y: local.y + area.y };
   });
-  const zoom = $derived(zoomFor(bounds, view));
-  let wanted = $state(0);
-  const pan = $derived(clampPan(wanted, bounds, view, zoom));
-  let wantedDown = $state(0);
-  const panDown = $derived(clampPan(wantedDown, turned(bounds), turned(view), zoom));
-  // Down from the room's top.
-  const top = $derived(viewHeight / 2 - zoom * panDown);
-  const camera = $derived(
+  const camera = new Camera(
+    () => bounds,
+    () => view,
+  );
+  const lens = $derived(
     overview
-      ? `translate(${area.x + viewWidth / 2 - zoom * (pan - scroll)}px, ${area.y + top}px) scale(${zoom})`
+      ? `translate(${area.x + viewWidth / 2 - camera.zoom * (camera.pan - scroll)}px, ${area.y + camera.top}px) scale(${camera.zoom})`
       : "none",
   );
   // In the overview, a window of another screen is not drawn.
@@ -1446,10 +1432,7 @@
   $effect.pre(() => {
     const box = active === undefined ? undefined : (boxes.get(active) ?? parkedBoxes.get(active));
     if (overview && box !== undefined) {
-      untrack(() => {
-        wanted = panTo(pan, box, view, zoom);
-        wantedDown = panTo(panDown, turned(box), turned(view), zoom);
-      });
+      untrack(() => camera.lookAt(box));
     }
   });
 
@@ -1465,8 +1448,7 @@
       overview = false;
       refocus();
     } else {
-      wanted = area.x + scroll + viewWidth / 2;
-      wantedDown = area.y + viewHeight / 2;
+      camera.center(area.x + scroll + viewWidth / 2, area.y + viewHeight / 2);
       releasePage();
       overview = true;
     }
@@ -1495,8 +1477,8 @@
     }
     const corner = layer?.getBoundingClientRect();
     return {
-      x: (clientX - (corner?.left ?? 0) - viewWidth / 2) / zoom + pan,
-      y: (clientY - (corner?.top ?? 0) - top) / zoom,
+      x: (clientX - (corner?.left ?? 0) - viewWidth / 2) / camera.zoom + camera.pan,
+      y: (clientY - (corner?.top ?? 0) - camera.top) / camera.zoom,
     };
   };
 
@@ -1529,7 +1511,7 @@
     }
     const at = pointIn(event);
     const by = { x: at.x - pressed.from.x, y: at.y - pressed.from.y };
-    const far = drag !== undefined || Math.hypot(by.x, by.y) * (overview ? zoom : 1) >= DRAG_AFTER;
+    const far = drag !== undefined || Math.hypot(by.x, by.y) * (overview ? camera.zoom : 1) >= DRAG_AFTER;
     if (!overview && isFloating(key)) {
       // Free, with nowhere to drop: it stays where it is let go.
       if (far) {
@@ -1655,12 +1637,7 @@
 
   const wheel = (event: WheelEvent) => {
     event.preventDefault();
-    // Up and down only where it reaches further than the view.
-    const tall = bounds.height * zoom > viewHeight;
-    wanted = clampPan(pan + (event.deltaX || (tall ? 0 : event.deltaY)) / zoom, bounds, view, zoom);
-    if (tall) {
-      wantedDown = clampPan(panDown + event.deltaY / zoom, turned(bounds), turned(view), zoom);
-    }
+    camera.wheel(event);
   };
 
   const ARROWS: Record<string, Direction> = {
@@ -1799,9 +1776,9 @@
     class="strip"
     class:grabbing={meta.held && !overview}
     bind:this={strip}
-    style:transform={camera}
+    style:transform={lens}
     style:transition={settling.transition("transform")}
-    style:--zoom={overview ? zoom : 1}
+    style:--zoom={overview ? camera.zoom : 1}
   >
     {#each apps as window (window.appId)}
       {@const isParked = parked.includes(window.appId)}
