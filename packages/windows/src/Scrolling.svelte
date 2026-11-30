@@ -94,6 +94,8 @@
   import Sleeper from "./Sleeper.svelte";
   import { argvOf, claimed, type Starting } from "./native";
   import { readSession, sessionWriter } from "./session-file";
+  import { recordable } from "./visits";
+  import { BrowsingHistory, provideHistory } from "./visits.svelte";
   import { type Asleep, parseSession, renamed, restored, savedOf, sessionOf, sleeperOf } from "./session";
   import {
     droppedIn,
@@ -151,6 +153,41 @@
       return visible;
     },
   };
+
+  // Every address a browser window reaches, links followed in its page too,
+  // for the address bar to suggest. Not a private window's, nor an app's.
+  const browsing = provideHistory(new BrowsingHistory(files, lock));
+  // What each window showed last: a new address counts as a visit, a new title
+  // for it does not. Windows open before this shell were counted already.
+  const lastSeen = new Map<string, { url: string; title: string }>();
+  let firstList = true;
+  $effect(() => {
+    const now = listed.current;
+    if (now === undefined) {
+      return;
+    }
+    untrack(() => {
+      for (const page of now) {
+        const was = lastSeen.get(page.id);
+        if (
+          page.isPrivate ||
+          page.isApp ||
+          !recordable(page.url) ||
+          (was?.url === page.url && was.title === page.title)
+        ) {
+          continue;
+        }
+        browsing.record(page.url, page.title, was === undefined ? !firstList : was.url !== page.url);
+        lastSeen.set(page.id, { url: page.url, title: page.title });
+      }
+      for (const id of lastSeen.keys()) {
+        if (!now.some((page) => page.id === id)) {
+          lastSeen.delete(id);
+        }
+      }
+      firstList = false;
+    });
+  });
 
   // A browser window's key; a native window's is its appId.
   const keyOf = (page: Page) => `browser:${page.id}`;

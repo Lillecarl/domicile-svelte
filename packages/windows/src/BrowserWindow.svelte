@@ -61,6 +61,8 @@
   import PageProblem from "./PageProblem.svelte";
   import { usePageBar } from "./page-bar.svelte";
   import { useSearch } from "./search.svelte";
+  import { completed, samePage, shownUrl, suggested } from "./visits";
+  import { useHistory } from "./visits.svelte";
   import { pageMenu } from "./page-menu";
   import PageView from "./PageView.svelte";
   import Permission, { type Request } from "./Permission.svelte";
@@ -127,6 +129,34 @@
   const site = $derived(siteOf(url));
   const pageBar = usePageBar();
   const search = useSearch();
+  const browsing = useHistory();
+  // The list under the address bar: shown from the first key typed until the
+  // bar is left or Escape. `literal` is the line as typed, without the host
+  // the bar completed it to.
+  let suggesting = $state(false);
+  let literal = $state("");
+  let highlighted = $state(0);
+  type Row = { url: string; label: string; detail: string; icon: string; visit: boolean };
+  const rows = $derived.by((): Row[] => {
+    const action = suggesting ? addressOf(typed, search.engine) : undefined;
+    if (action === undefined) {
+      return [];
+    }
+    const first: Row =
+      action.kind === "search"
+        ? { url: action.url, label: action.words, detail: "Search", icon: "\u{f0349}", visit: false }
+        : { url: action.url, label: shownUrl(action.url), detail: "Open", icon: "\u{f059f}", visit: false };
+    const visits = suggested(browsing?.visits ?? [], literal, Date.now())
+      .filter((visit) => !samePage(visit.url, action.url))
+      .map((visit) => ({
+        url: visit.url,
+        label: visit.title === "" ? shownUrl(visit.url) : visit.title,
+        detail: shownUrl(visit.url),
+        icon: "\u{f02da}",
+        visit: true,
+      }));
+    return [first, ...visits];
+  });
   let request = $state.raw<Request>();
   // What the page asks, oldest first; the engine sends one of a kind at a time.
   let asking = $state.raw<readonly { kind: string; event: Asker; ask: Ask }[]>([]);
@@ -615,12 +645,52 @@
     [event.ctrlKey && "Ctrl", event.altKey && "Alt", event.shiftKey && "Shift", event.key].filter(Boolean).join("+");
 
   const addressKey = (event: KeyboardEvent) => {
-    if (event.key === "Escape") {
+    const chord = chordOf(event);
+    if (event.key === "Escape" && suggesting) {
+      // The first Escape closes the list and drops the completion, as Firefox's.
+      event.preventDefault();
+      suggesting = false;
+      typed = literal;
+    } else if (event.key === "Escape") {
       typed = page?.url ?? "";
       page?.focus();
-    } else if (chordOf(event) === "Ctrl+l") {
+    } else if (chord === "Ctrl+l") {
       event.preventDefault();
       address?.select();
+    } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && rows.length > 0) {
+      event.preventDefault();
+      highlighted = (highlighted + (event.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length;
+    } else if (chord === "Shift+Delete" && rows[highlighted]?.visit === true) {
+      event.preventDefault();
+      browsing?.forget(rows[highlighted]?.url ?? "");
+      highlighted = Math.min(highlighted, rows.length - 2);
+    }
+  };
+
+  // Typing at the end of the line completes it to a visited host, selected so
+  // the next key replaces it. Deleting never completes, or it would come back.
+  const addressInput = (event: Event & { currentTarget: HTMLInputElement }) => {
+    const input = event.currentTarget;
+    literal = input.value;
+    suggesting = true;
+    highlighted = 0;
+    const inserting = event instanceof InputEvent && event.inputType.startsWith("insert");
+    const done =
+      inserting && input.selectionStart === input.value.length && browsing !== undefined
+        ? completed(browsing.visits, input.value, Date.now())
+        : undefined;
+    if (done !== undefined) {
+      input.value = done;
+      typed = done;
+      input.setSelectionRange(literal.length, done.length);
+    }
+  };
+
+  const open = (to: string) => {
+    suggesting = false;
+    if (page !== undefined) {
+      page.src = to;
+      page.focus();
     }
   };
 
@@ -645,12 +715,11 @@
   };
 
   const go = (text: string) => {
-    const address = addressOf(text, search.engine);
-    if (page === undefined || address === undefined) {
-      return;
+    const row = rows[highlighted];
+    const to = row?.url ?? addressOf(text, search.engine)?.url;
+    if (to !== undefined) {
+      open(to);
     }
-    page.src = address.url;
-    page.focus();
   };
 </script>
 
@@ -709,13 +778,37 @@
         bind:this={address}
         bind:value={typed}
         onkeydown={addressKey}
+        oninput={addressInput}
         onblur={() => {
           editingAddress = false;
+          suggesting = false;
           typed = url;
         }}
         spellcheck="false"
         placeholder="Search or type a URL"
+        aria-autocomplete="both"
+        aria-expanded={rows.length > 0}
       />
+      {#if rows.length > 0}
+        <div class="suggestions" role="listbox" aria-label="Suggestions">
+          {#each rows as row, index (row.url)}
+            <button
+              type="button"
+              role="option"
+              tabindex="-1"
+              class:highlighted={index === highlighted}
+              aria-selected={index === highlighted}
+              title={row.url}
+              onmousedown={(event) => event.preventDefault()}
+              onclick={() => open(row.url)}
+            >
+              <span class="icon" aria-hidden="true">{row.icon}</span>
+              <span class="label">{row.label}</span>
+              <span class="detail">{row.detail}</span>
+            </button>
+          {/each}
+        </div>
+      {/if}
     {:else}
       <button type="button" class="site" title={url} onclick={editAddress}>
         <span class="host">{site.host}</span><span class="rest">{site.rest}</span>
@@ -867,6 +960,56 @@
     width: 16px;
     height: 16px;
     object-fit: contain;
+  }
+
+  .suggestions {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    padding: 4px;
+    border-radius: 0 0 8px 8px;
+    background: #181825;
+    box-shadow: 0 6px 16px #11111b;
+  }
+
+  .suggestions button {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    padding: 5px 8px;
+    color: #cdd6f4;
+    text-align: left;
+  }
+
+  .suggestions button.highlighted {
+    background: #313244;
+  }
+
+  .suggestions .icon {
+    flex: none;
+    color: #89b4fa;
+  }
+
+  .suggestions .label,
+  .suggestions .detail {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .suggestions .label {
+    flex: 0 1 auto;
+  }
+
+  .suggestions .detail {
+    flex: 1 1 0;
+    min-width: 0;
+    color: #6c7086;
+    font-size: 12px;
   }
 
   .progress {
