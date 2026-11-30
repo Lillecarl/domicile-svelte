@@ -16,6 +16,10 @@ export const options = defineOptions({
     "The gio program the file browser trashes, renames, copies and moves with: a path, or a name on PATH",
     "gio",
   ),
+  chase: option.toggle(
+    "Nix, Python and Chromium icons chase and eat each other on the wallpaper and the lock screen, around the windows",
+    true,
+  ),
   floating: option.list(
     "Client windows that open floating, besides dialogs: an app id pattern, or `APP | TITLE`, each a regular expression",
     [],

@@ -18,6 +18,7 @@
     "@domicile-svelte/bar-keymap": "workspace:*",
     "@domicile-svelte/bar-battery": "workspace:*",
     "@domicile-svelte/bar-bluetooth": "workspace:*",
+    "@domicile-svelte/chase": "workspace:*",
     "@domicile-svelte/bar-monitor": "workspace:*",
     "@domicile-svelte/bar-network": "workspace:*",
     "@domicile-svelte/bar-night-light": "workspace:*",

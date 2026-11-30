@@ -16,6 +16,7 @@
   import Battery from "@domicile-svelte/bar-battery";
   import LockBattery from "@domicile-svelte/bar-battery/lock";
   import Bluetooth from "@domicile-svelte/bar-bluetooth";
+  import Chase from "@domicile-svelte/chase";
   import Network from "@domicile-svelte/bar-network";
   import CaptivePortal from "@domicile-svelte/bar-network/captive-portal";
   import Drives from "@domicile-svelte/bar-drives";
@@ -96,6 +97,8 @@
   const bookmarks = provideBookmarks(new Bookmarks(domicile.files, domicile.session));
   let tabWidth = $state(options.tabWidth.default);
   let gio = $state(options.gio.default);
+  let chase = $state(options.chase.default);
+  let lockChase = $state<ReturnType<typeof Chase>>();
   let nightLightOptions = $state(readOptions(options, undefined).values.nightLight);
   let floatRules = $state<FloatRule[]>([]);
   let screenRules = $state.raw<ScreenRule[]>([]);
@@ -107,6 +110,7 @@
       tabWidth = values.tabWidth;
       nightLightOptions = values.nightLight;
       gio = values.gio;
+      chase = values.chase;
       const { rules, bad } = parseRules(values.floating);
       floatRules = rules;
       for (const line of bad) {
@@ -462,7 +466,9 @@
       style:width="{screen.width}px"
       style:height="{screen.height}px"
       style:background-image={background.url === undefined ? undefined : `url("${background.url}")`}
-    ></div>
+    >
+      {#if chase}<Chase running={locked.current !== true} />{/if}
+    </div>
   {/each}
   <!-- Not inside the main screen's own element: a new main screen moves it,
        and the windows keep their workspaces. -->
@@ -577,7 +583,12 @@
         <Explorer bind:this={explorer} bindings={keys} onclose={closeExplorer} />
       {/if}
       <Portals onclose={() => layout?.refocus()} icon={apps.appIcon} chords={Object.keys(bindings)} />
-      <Lock background={lockPicture.url ?? lockscreen} onunlock={() => layout?.refocus()}>
+      <Lock
+        background={lockPicture.url ?? lockscreen}
+        onunlock={() => layout?.refocus()}
+        onrefused={() => lockChase?.startle()}
+      >
+        {#if chase}<Chase scope="parent" bind:this={lockChase} />{/if}
         <LockBattery />
       </Lock>
     </div>

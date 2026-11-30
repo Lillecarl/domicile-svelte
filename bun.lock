@@ -233,6 +233,12 @@
         "svelte": "^5.59.1",
       },
     },
+    "packages/chase": {
+      "name": "@domicile-svelte/chase",
+      "peerDependencies": {
+        "svelte": "^5.59.1",
+      },
+    },
     "packages/extensions": {
       "name": "@domicile-svelte/extensions",
       "dependencies": {
@@ -358,6 +364,7 @@
         "@domicile-svelte/bar-volume": "workspace:*",
         "@domicile-svelte/bar-window-title": "workspace:*",
         "@domicile-svelte/bar-workspaces": "workspace:*",
+        "@domicile-svelte/chase": "workspace:*",
         "@domicile-svelte/files": "workspace:*",
         "@domicile-svelte/keybinds": "workspace:*",
         "@domicile-svelte/launcher": "workspace:*",
@@ -426,6 +433,8 @@
     "@domicile-svelte/bar-window-title": ["@domicile-svelte/bar-window-title@workspace:packages/bar-window-title"],
 
     "@domicile-svelte/bar-workspaces": ["@domicile-svelte/bar-workspaces@workspace:packages/bar-workspaces"],
+
+    "@domicile-svelte/chase": ["@domicile-svelte/chase@workspace:packages/chase"],
 
     "@domicile-svelte/extensions": ["@domicile-svelte/extensions@workspace:packages/extensions"],
 
