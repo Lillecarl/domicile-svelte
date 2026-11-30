@@ -50,6 +50,8 @@
   const URLS: Readonly<Record<Kind, string>> = { nix: nixUrl, python: pythonUrl, chromium: chromiumUrl };
   // Solids move with windows, but a layout read every frame is wasted work.
   const MEASURE_EVERY = 150;
+  /** How often a chase with no room looks for some. */
+  const ROOM_EVERY = 500;
   // The pointer stops scaring once it has been still this long, or left.
   const POINTER_FOR = 2000;
   const ROUND_PAUSE = 2500;
@@ -276,22 +278,52 @@
     }
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let handle = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let last = performance.now();
     let measuredAt = -Infinity;
+    let cleared = false;
+    // A timer, then one animation frame: requestAnimationFrame alone runs the
+    // page's main frame at the monitor's rate (measured: 136 a second at
+    // 144 Hz) even when it skips the drawing.
+    const after = (delay: number) => {
+      timer = setTimeout(() => {
+        handle = requestAnimationFrame(frame);
+      }, delay);
+    };
+    // With no room it asks for no frame at all: a timer measures the layout,
+    // and the animation resumes only once there is room.
+    const waitForRoom = () => {
+      timer = setTimeout(() => {
+        const now = performance.now();
+        measure(target, now);
+        measuredAt = now;
+        if (roomy) {
+          last = now;
+          handle = requestAnimationFrame(frame);
+        } else {
+          waitForRoom();
+        }
+      }, ROOM_EVERY);
+    };
     const frame = (now: number) => {
-      handle = still ? 0 : requestAnimationFrame(frame);
-      if (now - last < 1000 / fps - 2 && !still) {
-        return;
-      }
       const dt = Math.min((now - last) / 1000, 0.1);
       last = now;
       if (now - measuredAt > MEASURE_EVERY) {
         measure(target, now);
         measuredAt = now;
       }
+      // Cleared once: clearing an empty canvas still damages the screen.
       if (!roomy) {
-        context.clearRect(0, 0, target.width, target.height);
+        if (!cleared) {
+          context.clearRect(0, 0, target.width, target.height);
+          cleared = true;
+        }
+        waitForRoom();
         return;
+      }
+      cleared = false;
+      if (!still) {
+        after(1000 / fps);
       }
       if (critters.length === 0) {
         powers = [];
@@ -328,6 +360,7 @@
     };
     handle = requestAnimationFrame(frame);
     return () => {
+      clearTimeout(timer);
       cancelAnimationFrame(handle);
       context.clearRect(0, 0, target.width, target.height);
     };
