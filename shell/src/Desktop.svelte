@@ -286,6 +286,18 @@
     { chord: "Meta+u", group: "Workspaces", label: "Workspace below", run: () => layout?.focusWorkspace("down") },
     { chord: "Meta+i", group: "Workspaces", label: "Workspace above", run: () => layout?.focusWorkspace("up") },
     {
+      chord: "Meta+Shift+U",
+      group: "Workspaces",
+      label: "Move the column to the workspace below",
+      run: () => layout?.moveToWorkspace("down"),
+    },
+    {
+      chord: "Meta+Shift+I",
+      group: "Workspaces",
+      label: "Move the column to the workspace above",
+      run: () => layout?.moveToWorkspace("up"),
+    },
+    {
       chord: "Alt+Tab",
       group: "Workspaces",
       label: "The workspace before",
