@@ -13,6 +13,7 @@ import {
   routesOf,
   sees,
   spawn,
+  targetsOf,
   step,
   TUNING,
   winner,
@@ -224,4 +225,37 @@ test("a hunter behind a wall scares nothing", () => {
   const hidden = step([critter("nix", 150, 300), prey], wall, 0.1, still).critters[1]?.vx ?? 0;
   expect(seen).toBeGreaterThan(0);
   expect(hidden).toBe(0);
+});
+
+test("hunters spread over several prey instead of all taking the nearest", () => {
+  const swarm = [
+    critter("nix", 100, 100),
+    critter("nix", 110, 100),
+    critter("nix", 120, 100),
+    critter("python", 200, 100),
+    critter("python", 300, 100),
+    critter("python", 400, 100),
+  ];
+  const targets = targetsOf(swarm);
+  expect(new Set(targets.slice(0, 3).map((target) => target?.at)).size).toBe(3);
+  expect(targets.slice(3)).toEqual([undefined, undefined, undefined]);
+});
+
+test("a lone hunter takes the nearest prey", () => {
+  expect(targetsOf([critter("nix", 100, 100), critter("python", 400, 100), critter("python", 150, 100)])[0]).toEqual({
+    at: 2,
+    before: 0,
+  });
+});
+
+test("a hunter that shares its prey chases it less hard", () => {
+  const alone = step([critter("nix", 100, 300), critter("python", 250, 300)], open, 0.05, still).critters[0]?.vx ?? 0;
+  const third = targetsOf([
+    critter("nix", 100, 300),
+    critter("nix", 100, 200),
+    critter("nix", 100, 400),
+    critter("python", 250, 300),
+  ]);
+  expect(third.slice(0, 3).map((target) => target?.before)).toEqual([0, 1, 2]);
+  expect(alone).toBeGreaterThan(0);
 });

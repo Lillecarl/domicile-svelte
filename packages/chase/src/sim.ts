@@ -74,7 +74,9 @@ export const TUNING = {
   /** A hunter this near scares more than prey this near attracts. */
   fear: 1.4,
   /** A critter keeps this far from its own kind. */
-  personal: 44,
+  personal: 80,
+  /** How much each hunter already after a prey makes it look further away to the next. */
+  crowding: 3,
   /** A critter flees the pointer this near. */
   pointer: 150,
   /** A new hunter eats prey this near, centre to centre; a larger one reaches further. */
@@ -287,23 +289,55 @@ export const downhill = (field: Field, from: Point): Point | undefined => {
   return length === 0 ? undefined : { x: x / length, y: y / length };
 };
 
+/**
+ * The prey each hunter goes after, by index. Each picks the prey that looks
+ * nearest, and a prey looks further away for each hunter already after it,
+ * so a pack spreads over several prey instead of one. `before` counts the
+ * hunters that took the same prey first.
+ */
+export const targetsOf = (critters: readonly Critter[]): ({ at: number; before: number } | undefined)[] => {
+  const claims = new Map<number, number>();
+  return critters.map((hunter) => {
+    const best = critters.reduce<{ at: number; score: number } | undefined>((found, prey, at) => {
+      if (prey.kind !== PREY[hunter.kind]) {
+        return found;
+      }
+      const score = Math.hypot(prey.x - hunter.x, prey.y - hunter.y) * (1 + TUNING.crowding * (claims.get(at) ?? 0));
+      return found === undefined || score < found.score ? { at, score } : found;
+    }, undefined);
+    if (best === undefined) {
+      return undefined;
+    }
+    const before = claims.get(best.at) ?? 0;
+    claims.set(best.at, before + 1);
+    return { at: best.at, before };
+  });
+};
+
 /** Where a critter wants to go: a direction no longer than 1. */
-const steer = (critter: Critter, critters: readonly Critter[], arena: Arena, random: Random): Point => {
+const steer = (
+  critter: Critter,
+  prey: { other: Critter; distance: number; before: number } | undefined,
+  critters: readonly Critter[],
+  arena: Arena,
+  random: Random,
+): Point => {
   const pulls: Point[] = [];
   const toward = (target: Point, distance: number, weight: number) => {
     pulls.push({ x: ((target.x - critter.x) / distance) * weight, y: ((target.y - critter.y) / distance) * weight });
   };
-  const prey = nearest(critter, critters, PREY[critter.kind]);
   const route = arena.routes?.[PREY[critter.kind]];
   const around =
     prey === undefined || route === undefined || sees(arena.solids, critter, prey.other)
       ? undefined
       : downhill(route, critter);
   // Prey out of sight still pulls a little, or a critter with none near stands still.
+  // A hunter that shares its prey chases it less hard, and drifts apart from the others more.
+  const share = 1 / (1 + (prey?.before ?? 0));
   if (around !== undefined) {
-    pulls.push(around);
+    pulls.push({ x: around.x * share, y: around.y * share });
   } else if (prey !== undefined && prey.distance > 0) {
-    toward(prey.other, prey.distance, prey.distance < TUNING.sight ? 1 : 0.35);
+    toward(prey.other, prey.distance, (prey.distance < TUNING.sight ? 1 : 0.35) * share);
   }
   // A hunter behind a window scares nothing.
   const hunter = nearest(critter, critters, HUNTER[critter.kind]);
@@ -318,7 +352,7 @@ const steer = (critter: Critter, critters: readonly Critter[], arena: Arena, ran
   for (const other of critters) {
     const distance = Math.hypot(other.x - critter.x, other.y - critter.y);
     if (other !== critter && other.kind === critter.kind && distance < TUNING.personal && distance > 0) {
-      toward(other, distance, -(1 - distance / TUNING.personal));
+      toward(other, distance, -3 * (1 - distance / TUNING.personal));
     }
   }
   const { pointer } = arena;
@@ -386,8 +420,15 @@ export const step = (
   dt: number,
   random: Random,
 ): { critters: Critter[]; meals: Meal[] } => {
-  const moved = critters.map((critter) => {
-    const want = steer(critter, critters, arena, random);
+  const targets = targetsOf(critters);
+  const moved = critters.map((critter, index) => {
+    const target = targets[index];
+    const other = target === undefined ? undefined : critters[target.at];
+    const prey =
+      target === undefined || other === undefined
+        ? undefined
+        : { other, distance: Math.hypot(other.x - critter.x, other.y - critter.y), before: target.before };
+    const want = steer(critter, prey, critters, arena, random);
     const vx = critter.vx + want.x * critter.agility * dt;
     const vy = critter.vy + want.y * critter.agility * dt;
     const speed = Math.hypot(vx, vy);
