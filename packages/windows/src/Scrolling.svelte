@@ -62,7 +62,6 @@
 <script lang="ts">
   import type { BrowserWindow as Page } from "@domicile-desktop/sdk/desktop/browser";
   import { PreviewedWindow } from "@domicile-desktop/sdk/previewed-window";
-  import { WEBVIEW_GUEST_KEYDOWN_EVENT, WEBVIEW_GUEST_KEYUP_EVENT } from "@domicile-desktop/sdk/webview-element";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
   import { type Snippet, tick, untrack } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
@@ -114,6 +113,7 @@
     zoomFor,
   } from "./overview";
   import { followConfinement } from "./confinement.svelte";
+  import { MetaKey } from "./meta-key.svelte";
   import { type FloatRule, opensFloating } from "./floating";
   import { Floats } from "./floats.svelte";
   import { popupsOf } from "./popups";
@@ -1616,29 +1616,8 @@
   // Meta and the left button drag a window outside the overview too, and drop
   // it as the overview does. While Meta is held, no window takes the pointer
   // (`grabbing` in the style), so the press reaches the shell over a browser
-  // window too, whose page would otherwise get it. The page sees every key,
-  // whichever window has the keyboard; a browser page's come as guest events.
-  // A move without Meta sets it right after a release the page did not see.
-  let metaHeld = $state(false);
-  $effect(() => {
-    const follow = (event: Event) => {
-      if (event instanceof KeyboardEvent || event instanceof PointerEvent) {
-        metaHeld = event.metaKey;
-      }
-    };
-    const letGo = () => (metaHeld = false);
-    const kinds = ["keydown", "keyup", WEBVIEW_GUEST_KEYDOWN_EVENT, WEBVIEW_GUEST_KEYUP_EVENT, "pointermove"];
-    for (const kind of kinds) {
-      document.addEventListener(kind, follow, true);
-    }
-    window.addEventListener("blur", letGo);
-    return () => {
-      for (const kind of kinds) {
-        document.removeEventListener(kind, follow, true);
-      }
-      window.removeEventListener("blur", letGo);
-    };
-  });
+  // window too, whose page would otherwise get it.
+  const meta = new MetaKey();
 
   const metaPress = (event: PointerEvent) => {
     if (!overview && event.button === 2 && event.metaKey && viewElement !== undefined) {
@@ -1804,7 +1783,7 @@
       metaRelease();
     }
   }}
-  oncontextmenu={(event) => metaHeld && event.preventDefault()}
+  oncontextmenu={(event) => meta.held && event.preventDefault()}
   onpointercancel={() => {
     sizing = undefined;
     if (!overview) {
@@ -1818,7 +1797,7 @@
        moved <webview> reconnects, and its page shows in one view at a time. -->
   <div
     class="strip"
-    class:grabbing={metaHeld && !overview}
+    class:grabbing={meta.held && !overview}
     bind:this={strip}
     style:transform={camera}
     style:transition={settling.transition("transform")}
