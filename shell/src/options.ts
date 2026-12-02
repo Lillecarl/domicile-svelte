@@ -1,12 +1,17 @@
 import { defineOptions, option } from "@domicile-desktop/sdk/options";
 // Not the package index: the build reads this module, and Vite's config loader
 // cannot load the index's Svelte components.
+import { DEFAULT_SCHEME } from "@domicile-svelte/theme/schemes";
 import { DEFAULT_SEARCH } from "@domicile-svelte/windows/address";
 
 import { DEFAULT_GESTURES } from "./gestures";
 
 /** What `shell_options` in the config sets, such as `{ "search": "https://duckduckgo.com/?q=%s" }`. */
 export const options = defineOptions({
+  theme: option.text(
+    "The colour scheme, by tinted-theming's name for it, such as catppuccin-mocha, nord or gruvbox-light-medium; `domicile send-shell theme list` prints every one. Its light or dark goes to pages and apps too",
+    DEFAULT_SCHEME,
+  ),
   search: option.text("Search engine, with %s where the words go", DEFAULT_SEARCH),
   suggest: option.text(
     "Search suggestions as words are typed, with %s where they go, such as https://kagi.com/api/autosuggest?q=%s; empty for none",

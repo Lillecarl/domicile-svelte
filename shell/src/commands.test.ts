@@ -5,6 +5,7 @@ import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import { commandsOf, runWords } from "./commands";
 
 const toggled: string[] = [];
+const theme = { worn: "catppuccin-mocha", configured: "catppuccin-mocha", chosen: undefined as string | undefined };
 const commands = commandsOf({
   domicile: { displays: {} } as Domicile,
   layout: () => undefined,
@@ -18,6 +19,8 @@ const commands = commandsOf({
   }),
   setLetGoAfter: () => undefined,
   setSettle: () => undefined,
+  theme,
+  pickTheme: () => toggled.push("theme picker"),
 });
 
 test("an unknown command is refused", async () => {
@@ -41,4 +44,15 @@ test("panels and the launcher toggle", async () => {
   await runWords(commands, ["media", "next"], undefined);
   expect(toggled).toEqual(["launcher", "nightLight", "next"]);
   expect((await runWords(commands, ["media", "stop"], undefined)).isErr()).toBe(true);
+});
+
+test("theme wears a scheme by name until reset, and refuses one that does not exist", async () => {
+  expect((await runWords(commands, ["theme", "nord"], undefined)).isOk()).toBe(true);
+  expect(theme.chosen).toBe("nord");
+  expect((await runWords(commands, ["theme", "no-such-scheme"], undefined)).isErr()).toBe(true);
+  expect(theme.chosen).toBe("nord");
+  await runWords(commands, ["theme", "reset"], undefined);
+  expect(theme.chosen).toBeUndefined();
+  const listed = await runWords(commands, ["theme", "list"], undefined);
+  expect(listed.map((ran) => (ran === "ran" ? "" : ran.output.split("\n").length)).unwrapOr(0)).toBeGreaterThan(500);
 });

@@ -31,6 +31,7 @@
   import PictureInPicture from "@domicile-svelte/pip";
   import { Agents, Capturing, picture, Portals } from "@domicile-svelte/portals";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
+  import { DeskTheme, paint, schemeNamed } from "@domicile-svelte/theme";
   import {
     addressOf,
     Bookmarks,
@@ -42,6 +43,7 @@
     provideSearch,
     Scrolling,
   } from "@domicile-svelte/windows";
+  import { untrack } from "svelte";
   import { innerHeight, innerWidth } from "svelte/reactivity/window";
 
   // Inlined, so the bundle needs no asset served beside it. Traced with
@@ -54,9 +56,41 @@
   import { options } from "./options";
   import { listSetting, parseScreens, roomOf, type Screen, type ScreenRule, screensOf } from "./screens";
   import { gestureRunner, type GestureLine, grabsOf, parseGestures } from "./gestures";
+  import { themeSource } from "./theme-picker";
 
   const domicile = useDomicile();
   $effect(() => focusNewWindows(domicile.windows));
+
+  // The scheme paints the shell, and its light or dark turns the desk, which
+  // tells pages (prefers-color-scheme) and apps (the settings portal).
+  const deskTheme = new DeskTheme();
+  $effect(() => paint(document.documentElement, deskTheme.theme));
+  $effect(() => {
+    const { variant } = deskTheme.theme;
+    untrack(() => {
+      if (domicile.theme.current !== variant) domicile.theme.set(variant);
+    });
+  });
+  // Windows turn once the shell has captured its old frame, for a wipe. This
+  // shell draws none, so it lets them turn at once rather than after domicile's
+  // one-second wait.
+  $effect(() =>
+    domicile.theme.on("change", () => {
+      const turned = domicile.theme.current;
+      if (turned !== undefined) domicile.theme.captured(turned);
+    }),
+  );
+  const accent = watch(domicile.appearance, "change", () => {
+    try {
+      return domicile.appearance.accentColor;
+    } catch (error) {
+      console.error("[theme] the config's accent_color:", error);
+      return undefined;
+    }
+  });
+  $effect(() => {
+    deskTheme.accent = accent.current;
+  });
 
   // Readline's line keys in every text field the shell draws. Captured, so a
   // window's own chord, such as the browser's, never sees one it took.
@@ -106,6 +140,10 @@
   let gestureLines = $state.raw<GestureLine[]>([]);
   $effect(() =>
     watchShellOptions(domicile, options, (values) => {
+      deskTheme.configured = values.theme;
+      if (schemeNamed(values.theme) === undefined) {
+        console.error("[theme] no scheme named", values.theme, "in tinted-theming's; wearing", deskTheme.worn);
+      }
       search.engine = values.search;
       search.suggestions = values.suggest;
       tabWidth = values.tabWidth;
@@ -380,6 +418,8 @@
     media: () => media,
     setLetGoAfter: (ms) => (letGoAfter = ms),
     setSettle: (ms) => (settle = ms),
+    theme: deskTheme,
+    pickTheme: () => openLauncher([themeSource(deskTheme)], "Colour scheme"),
   });
   const runWords = (words: readonly string[], agent: string | undefined) => runCommandWords(commands, words, agent);
   const runCommand = ({ words, agent }: ShellCommand) => runWords(words, agent);

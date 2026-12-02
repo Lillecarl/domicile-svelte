@@ -6,6 +6,7 @@
 import { Err, Ok, type Result } from "@cprussin/option-result";
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import type { CommandRan } from "@domicile-desktop/sdk/shell-command";
+import { schemeNamed, SCHEMES } from "@domicile-svelte/theme/schemes";
 import type { Follower } from "@domicile-svelte/windows";
 
 import type { Layout } from "./keys";
@@ -24,6 +25,18 @@ export type CommandDesk = {
   media: () => { playPause: () => void; next: () => void; previous: () => void } | undefined;
   setLetGoAfter: (ms: number) => void;
   setSettle: (ms: number) => void;
+  theme: DeskScheme;
+  pickTheme: () => void;
+};
+
+/** The desk's colour scheme, by tinted-theming's slug. */
+export type DeskScheme = {
+  /** The scheme the desk wears. */
+  readonly worn: string;
+  /** The config's `theme`. */
+  readonly configured: string;
+  /** The scheme chosen over the config's until the shell restarts, or undefined to wear the config's. */
+  chosen: string | undefined;
 };
 
 export type Command = {
@@ -213,6 +226,31 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
       usage: "files [folder]",
       description: "Open a file browser, in the home or in a folder (~ for the home).",
       run: ([folder]) => ran(() => layout()?.openOwn("files", folder ?? "", "Files")),
+    },
+    theme: {
+      usage: "theme [pick|reset|list|<scheme>]",
+      description:
+        "Print the colour scheme the desk wears. pick chooses one with a live preview, a scheme's name wears it until the shell restarts, reset goes back to the config's, and list prints them all.",
+      run: ([word]) => {
+        const { theme } = desk;
+        switch (word) {
+          case undefined:
+            return Ok({
+              output:
+                theme.chosen === undefined ? theme.worn : `${theme.worn} (chosen; the config's is ${theme.configured})`,
+            });
+          case "pick":
+            return ran(desk.pickTheme);
+          case "reset":
+            return ran(() => (theme.chosen = undefined));
+          case "list":
+            return Ok({ output: SCHEMES.map(({ slug, variant, name }) => `${slug}\t${variant}\t${name}`).join("\n") });
+          default:
+            return schemeNamed(word) === undefined
+              ? Err(`no scheme named ${word}; theme list prints them`)
+              : ran(() => (theme.chosen = word));
+        }
+      },
     },
     patchbay: {
       usage: "patchbay",

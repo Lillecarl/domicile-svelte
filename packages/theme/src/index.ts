@@ -1,5 +1,7 @@
 export { paint, propertiesOf } from "./css";
-export { schemeNamed, SCHEMES } from "./schemes";
+export { DeskTheme } from "./desk.svelte";
+export { DEFAULT_SCHEME, schemeNamed, SCHEMES } from "./schemes";
+export { swatchOf } from "./swatch";
 export {
   COLORS,
   type Palette,

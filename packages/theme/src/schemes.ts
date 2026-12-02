@@ -8,4 +8,7 @@ import type { Scheme } from "./tinted8";
  */
 export const SCHEMES = schemes as unknown as readonly Scheme[];
 
+/** What the desk wears when the config names no scheme, or one that does not exist. */
+export const DEFAULT_SCHEME = "catppuccin-mocha";
+
 export const schemeNamed = (slug: string): Scheme | undefined => SCHEMES.find((scheme) => scheme.slug === slug);

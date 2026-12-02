@@ -35,6 +35,7 @@
     "@domicile-svelte/pip": "workspace:*",
     "@domicile-svelte/portals": "workspace:*",
     "@domicile-svelte/svelte": "workspace:*",
+    "@domicile-svelte/theme": "workspace:*",
     "@domicile-svelte/windows": "workspace:*"
   }
 }
