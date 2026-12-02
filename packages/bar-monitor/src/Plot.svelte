@@ -20,20 +20,20 @@
   } = $props();
 
   const COLORS = [
-    "#89b4fa",
-    "#a6e3a1",
-    "#f9e2af",
-    "#f38ba8",
-    "#cba6f7",
-    "#94e2d5",
-    "#fab387",
-    "#74c7ec",
-    "#f5c2e7",
-    "#b4befe",
-    "#eba0ac",
-    "#89dceb",
-    "#f5e0dc",
-    "#f2cdcd",
+    "var(--palette-blue)",
+    "var(--palette-green)",
+    "var(--palette-yellow)",
+    "var(--palette-red)",
+    "var(--palette-magenta)",
+    "var(--palette-cyan)",
+    "var(--palette-orange)",
+    "var(--ui-accent-normal)",
+    "var(--palette-magenta-bright)",
+    "var(--palette-blue-bright)",
+    "var(--palette-red-bright)",
+    "var(--palette-cyan-bright)",
+    "var(--palette-brown)",
+    "var(--palette-brown)",
   ];
   const HEIGHT = 150;
   // The steps of a bytes axis.
@@ -56,7 +56,11 @@
 
   const options = (width: number): uPlot.Options => {
     const { unit, stacked, max } = track.chart;
-    const axis = { stroke: "#a6adc8", grid: { stroke: "#31324480", width: 1 }, ticks: { show: false } };
+    const axis = {
+      stroke: "var(--ui-global-dark-foreground)",
+      grid: { stroke: "#31324480", width: 1 },
+      ticks: { show: false },
+    };
     const font = '10px "Hack Nerd Font", monospace';
     return {
       width,
@@ -91,7 +95,7 @@
       series: [
         { label: "time", value: "{HH}:{mm}:{ss}" },
         ...names.map((label, index): uPlot.Series => {
-          const color = COLORS[index % COLORS.length] ?? "#cdd6f4";
+          const color = COLORS[index % COLORS.length] ?? "var(--ui-global-normal-foreground)";
           return {
             label,
             stroke: color,
@@ -168,7 +172,7 @@
     margin: 0;
     padding: 8px;
     border-radius: 8px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
   }
 
   figcaption {
@@ -203,6 +207,6 @@
     min-width: 11ch;
     text-align: right;
     font-variant-numeric: tabular-nums;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 </style>

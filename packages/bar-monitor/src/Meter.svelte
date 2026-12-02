@@ -26,31 +26,31 @@
   .label {
     overflow: hidden;
     text-overflow: ellipsis;
-    color: #74c7ec;
+    color: var(--ui-accent-normal);
   }
 
   .bar {
     height: 8px;
     border-radius: 4px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     overflow: hidden;
   }
 
   .fill {
     display: block;
     height: 100%;
-    background: #a6e3a1;
+    background: var(--palette-green);
   }
 
   .warm {
-    background: #f9e2af;
+    background: var(--palette-yellow);
   }
 
   .hot {
-    background: #f38ba8;
+    background: var(--palette-red);
   }
 
   .text {
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 </style>

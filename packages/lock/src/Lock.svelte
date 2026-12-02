@@ -162,8 +162,8 @@
     align-items: center;
     justify-content: center;
     gap: 12px;
-    background: #11111b;
-    color: #cdd6f4;
+    background: var(--ui-global-dark-background);
+    color: var(--ui-global-normal-foreground);
     font-family: "Hack Nerd Font", monospace;
   }
 
@@ -201,16 +201,16 @@
 
   .date {
     margin: 0 0 32px;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
     font-size: 18px;
   }
 
   input {
     width: 320px;
     padding: 10px 14px;
-    border: 2px solid #313244;
+    border: 2px solid var(--ui-global-light-background);
     border-radius: 10px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
     color: inherit;
     font: inherit;
     font-size: 16px;
@@ -219,7 +219,7 @@
   }
 
   input:focus {
-    border-color: #74c7ec;
+    border-color: var(--ui-accent-normal);
   }
 
   /* Read-only, not disabled, while the passphrase is checked: disabled, it
@@ -231,7 +231,7 @@
   .message {
     min-height: 1.5em;
     margin: 0;
-    color: #f38ba8;
+    color: var(--palette-red);
     font-size: 14px;
   }
 </style>

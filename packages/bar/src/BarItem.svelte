@@ -45,6 +45,6 @@
   }
 
   button.item:hover {
-    background: var(--bar-theme-hover, #313244);
+    background: var(--bar-theme-hover, var(--ui-global-light-background));
   }
 </style>

@@ -74,11 +74,11 @@
     box-sizing: border-box;
     max-width: calc(100% - 32px);
     padding: 4px;
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 8px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
     box-shadow: 0 8px 24px #000a;
-    color: #cdd6f4;
+    color: var(--ui-global-normal-foreground);
     font:
       13px "Hack Nerd Font",
       monospace;
@@ -89,19 +89,19 @@
     padding: 4px 8px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
   }
 
   .count {
     min-width: 4em;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
     text-align: center;
   }
 
   .none {
-    color: #f38ba8;
+    color: var(--palette-red);
   }
 
   button {
@@ -114,7 +114,7 @@
   }
 
   button:not(:disabled):hover {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   button:disabled {

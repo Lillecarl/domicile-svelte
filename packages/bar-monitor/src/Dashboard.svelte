@@ -147,7 +147,7 @@
     gap: 6px;
     align-items: center;
     padding: 4px 0;
-    background: #181825;
+    background: var(--ui-global-dark-background);
   }
 
   .facts {
@@ -162,20 +162,20 @@
     padding: 3px 10px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
   }
 
   button.chosen {
-    background: #74c7ec;
-    color: #1e1e2e;
+    background: var(--ui-accent-normal);
+    color: var(--ui-accent-on);
   }
 
   h2 {
     margin: 4px 0 0;
     font-size: 14px;
-    color: #74c7ec;
+    color: var(--ui-accent-normal);
   }
 
   .meters {

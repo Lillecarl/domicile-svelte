@@ -413,11 +413,11 @@
     max-width: 100%;
     max-height: 100%;
     padding: 8px;
-    border: 1px solid #74c7ec;
+    border: 1px solid var(--ui-accent-normal);
     border-radius: 8px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
     box-shadow: 0 8px 24px #000a;
-    color: #cdd6f4;
+    color: var(--ui-global-normal-foreground);
     font:
       13px "Hack Nerd Font",
       monospace;
@@ -456,15 +456,15 @@
     padding: 4px 8px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
   }
 
   .done,
   .grid .chosen {
-    background: #74c7ec;
-    color: #1e1e2e;
+    background: var(--ui-accent-normal);
+    color: var(--ui-accent-on);
   }
 
   button:disabled {
@@ -490,11 +490,11 @@
 
   .options button:hover,
   .options button:focus {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   small {
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 
   .grid {
@@ -517,19 +517,19 @@
   }
 
   .grid button:not(:disabled, .chosen):hover {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .grid .today {
-    box-shadow: inset 0 0 0 1px #74c7ec;
+    box-shadow: inset 0 0 0 1px var(--ui-accent-normal);
   }
 
   .grid .outside {
-    color: #7f849c;
+    color: var(--palette-gray);
   }
 
   .name {
-    color: #7f849c;
+    color: var(--palette-gray);
     text-align: center;
   }
 
@@ -538,7 +538,7 @@
     padding: 4px 8px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
   }
@@ -586,7 +586,7 @@
     appearance: none;
     width: 8px;
     height: 16px;
-    border: 2px solid #1e1e2e;
+    border: 2px solid var(--ui-global-normal-background);
     border-radius: 4px;
     background: #fff;
   }
@@ -606,6 +606,6 @@
   }
 
   .card :focus-visible {
-    outline: 2px solid #cdd6f4;
+    outline: 2px solid var(--ui-global-normal-foreground);
   }
 </style>

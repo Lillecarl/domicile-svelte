@@ -562,8 +562,8 @@
     height: 100%;
     overflow: hidden;
     border-radius: 8px;
-    background: #1e1e2e;
-    color: #cdd6f4;
+    background: var(--ui-global-normal-background);
+    color: var(--ui-global-normal-foreground);
     font:
       13px "Hack Nerd Font",
       monospace;
@@ -579,12 +579,12 @@
   }
 
   header {
-    border-bottom: 1px solid #313244;
+    border-bottom: 1px solid var(--ui-global-light-background);
   }
 
   footer {
-    border-top: 1px solid #313244;
-    color: #a6adc8;
+    border-top: 1px solid var(--ui-global-light-background);
+    color: var(--ui-global-dark-foreground);
   }
 
   button {
@@ -597,7 +597,7 @@
   }
 
   button:not(:disabled):hover {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   button:disabled {
@@ -605,7 +605,7 @@
   }
 
   button[aria-pressed="true"] {
-    color: #cba6f7;
+    color: var(--palette-magenta);
   }
 
   input {
@@ -613,7 +613,7 @@
     padding: 4px 8px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
   }
@@ -640,11 +640,11 @@
   }
 
   .crumbs .here {
-    color: #89b4fa;
+    color: var(--palette-blue);
   }
 
   .sep {
-    color: #6c7086;
+    color: var(--palette-gray);
   }
 
   .body {
@@ -676,21 +676,21 @@
   }
 
   li.marked {
-    background: #45475a;
+    background: var(--ui-border-normal);
   }
 
   li.at {
-    background: #313244;
-    box-shadow: inset 2px 0 0 #89b4fa;
+    background: var(--ui-global-light-background);
+    box-shadow: inset 2px 0 0 var(--palette-blue);
   }
 
   .body > ul:focus li.at {
-    background: #45475a;
+    background: var(--ui-border-normal);
   }
 
   .icon {
     flex: none;
-    color: #89b4fa;
+    color: var(--palette-blue);
   }
 
   .name,
@@ -705,7 +705,7 @@
   .size,
   .when {
     flex: none;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
     text-align: right;
   }
 
@@ -718,11 +718,11 @@
   }
 
   .empty {
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 
   .problem {
-    color: #f38ba8;
+    color: var(--palette-red);
   }
 
   /* A narrow window gives the names the room: the preview goes first, then the dates. */

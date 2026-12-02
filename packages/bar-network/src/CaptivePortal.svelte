@@ -87,11 +87,11 @@
     gap: 8px;
     width: min(960px, calc(100cqw - 32px));
     padding: 12px;
-    border: 2px solid #74c7ec;
+    border: 2px solid var(--ui-accent-normal);
     border-radius: 10px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
     box-shadow: 0 12px 48px #000c;
-    color: #cdd6f4;
+    color: var(--ui-global-normal-foreground);
     font:
       14px "Hack Nerd Font",
       monospace;
@@ -110,7 +110,7 @@
 
   button {
     padding: 4px 12px;
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 6px;
     background: transparent;
     color: inherit;
@@ -119,7 +119,7 @@
   }
 
   button:hover {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   /* A portal page is laid out for a phone or a laptop; this fits either. */

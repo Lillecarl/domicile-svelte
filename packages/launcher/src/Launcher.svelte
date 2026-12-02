@@ -186,21 +186,21 @@
     width: min(640px, calc(100cqw - 32px));
     max-height: 60cqh;
     translate: -50% 0;
-    border: 2px solid #74c7ec;
+    border: 2px solid var(--ui-accent-normal);
     border-radius: 10px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
     box-shadow: 0 12px 48px #000c;
     overflow: hidden;
     font:
       14px "Hack Nerd Font",
       monospace;
-    color: #cdd6f4;
+    color: var(--ui-global-normal-foreground);
   }
 
   input {
     padding: 10px 14px;
     border: 0;
-    border-bottom: 1px solid #313244;
+    border-bottom: 1px solid var(--ui-global-light-background);
     background: transparent;
     color: inherit;
     font: inherit;
@@ -231,7 +231,7 @@
   }
 
   .chosen {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .icon {
@@ -258,19 +258,19 @@
   .note {
     margin: 0;
     padding: 8px 14px;
-    color: #7f849c;
+    color: var(--palette-gray);
   }
 
   .hint {
     flex: none;
-    color: #6c7086;
+    color: var(--palette-gray);
     font-size: 11px;
   }
 
   .detail {
     flex: 1;
     overflow: hidden;
-    color: #7f849c;
+    color: var(--palette-gray);
     font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;

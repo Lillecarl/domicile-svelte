@@ -21,15 +21,15 @@
     height: 100%;
     padding: 16px;
     border: 0;
-    background: #181825;
-    color: #6c7086;
+    background: var(--ui-global-dark-background);
+    color: var(--palette-gray);
     font: 13px sans-serif;
     text-align: center;
     overflow-wrap: anywhere;
   }
 
   .title {
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
     font-size: 16px;
   }
 </style>

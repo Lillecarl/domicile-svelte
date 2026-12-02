@@ -72,7 +72,7 @@
     border: 0;
     border-radius: 6px;
     background: none;
-    color: #cdd6f4;
+    color: var(--ui-global-normal-foreground);
     font:
       13px "Hack Nerd Font",
       monospace;
@@ -80,10 +80,10 @@
   }
 
   button:not(:disabled):hover {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   button:disabled {
-    color: #6c7086;
+    color: var(--palette-gray);
   }
 </style>

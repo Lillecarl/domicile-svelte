@@ -172,10 +172,10 @@
     align-items: center;
     width: 280px;
     padding: 10px 14px;
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 8px;
-    background: #181825;
-    color: #cdd6f4;
+    background: var(--ui-global-dark-background);
+    color: var(--ui-global-normal-foreground);
     transform: translateX(-50%);
     pointer-events: none;
     filter: drop-shadow(0 4px 12px #0008);
@@ -195,14 +195,14 @@
     height: 6px;
     overflow: hidden;
     border-radius: 3px;
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
   .meter > span {
     display: block;
     height: 100%;
-    background: #89b4fa;
+    background: var(--palette-blue);
   }
   .meter.muted > span {
-    background: #6c7086;
+    background: var(--palette-gray);
   }
 </style>

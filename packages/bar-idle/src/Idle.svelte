@@ -34,10 +34,10 @@
 
 <style>
   .held {
-    color: #f9e2af;
+    color: var(--palette-yellow);
   }
 
   .on {
-    color: #a6e3a1;
+    color: var(--palette-green);
   }
 </style>

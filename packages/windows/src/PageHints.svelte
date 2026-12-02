@@ -48,9 +48,9 @@
     position: absolute;
     z-index: 1;
     box-sizing: border-box;
-    border: 1px solid #45475a;
-    background: #1e1e2e;
-    color: #cdd6f4;
+    border: 1px solid var(--ui-border-normal);
+    background: var(--ui-global-normal-background);
+    color: var(--ui-global-normal-foreground);
     font:
       12px "Hack Nerd Font",
       monospace;

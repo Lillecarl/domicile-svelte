@@ -113,14 +113,14 @@
   };
 
   const COLORS: Readonly<Record<Group, string>> = {
-    Apps: "#a6e3a1",
-    Desktop: "#f9e2af",
-    Focus: "#89b4fa",
-    Media: "#f5c2e7",
-    Move: "#fab387",
-    Stacks: "#94e2d5",
-    Windows: "#f38ba8",
-    Workspaces: "#cba6f7",
+    Apps: "var(--palette-green)",
+    Desktop: "var(--palette-yellow)",
+    Focus: "var(--palette-blue)",
+    Media: "var(--palette-magenta-bright)",
+    Move: "var(--palette-orange)",
+    Stacks: "var(--palette-cyan)",
+    Windows: "var(--palette-red)",
+    Workspaces: "var(--palette-magenta)",
   };
 
   const isPicked = (on: readonly Binding[]) => on.some((binding) => picked.includes(binding));
@@ -244,15 +244,15 @@
     max-height: calc(100cqh - 64px);
     padding: 14px;
     translate: -50% -50%;
-    border: 2px solid #74c7ec;
+    border: 2px solid var(--ui-accent-normal);
     border-radius: 10px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
     box-shadow: 0 12px 48px #000c;
     box-sizing: border-box;
     font:
       13px "Hack Nerd Font",
       monospace;
-    color: #cdd6f4;
+    color: var(--ui-global-normal-foreground);
     outline: none;
   }
 
@@ -271,20 +271,20 @@
   .modifier {
     padding: 4px 10px;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .modifier.on {
-    background: #74c7ec;
-    color: #1e1e2e;
+    background: var(--ui-accent-normal);
+    color: var(--ui-accent-on);
   }
 
   input {
     flex: 1;
     padding: 4px 10px;
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 6px;
-    background: #181825;
+    background: var(--ui-global-dark-background);
     color: inherit;
     font: inherit;
     outline: none;
@@ -297,7 +297,7 @@
     align-items: center;
     min-height: 24px;
     margin: 0;
-    color: #7f849c;
+    color: var(--palette-gray);
   }
 
   .chord {
@@ -308,10 +308,10 @@
 
   kbd {
     padding: 1px 6px;
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 4px;
-    background: #181825;
-    color: #cdd6f4;
+    background: var(--ui-global-dark-background);
+    color: var(--ui-global-normal-foreground);
     font: inherit;
     white-space: nowrap;
   }
@@ -337,25 +337,25 @@
     height: calc(3px * 2 + 1px * 2 + var(--cap) + 2px + var(--line) * var(--lines));
     gap: 2px;
     padding: 3px 4px;
-    border: 1px solid #313244;
+    border: 1px solid var(--ui-global-light-background);
     border-radius: 6px;
-    background: #181825;
+    background: var(--ui-global-dark-background);
     text-align: left;
     overflow: hidden;
   }
 
   .key.bound {
     border-color: var(--color);
-    background: color-mix(in srgb, var(--color) 18%, #181825);
+    background: color-mix(in srgb, var(--color) 18%, var(--ui-global-dark-background));
   }
 
   .key.held {
-    background: #74c7ec;
-    color: #1e1e2e;
+    background: var(--ui-accent-normal);
+    color: var(--ui-accent-on);
   }
 
   .key.picked {
-    background: color-mix(in srgb, var(--color) 45%, #181825);
+    background: color-mix(in srgb, var(--color) 45%, var(--ui-global-dark-background));
   }
 
   .cap {
@@ -395,7 +395,7 @@
   }
 
   .list button.picked {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .label {
@@ -408,6 +408,6 @@
 
   .none {
     padding: 4px 8px;
-    color: #7f849c;
+    color: var(--palette-gray);
   }
 </style>

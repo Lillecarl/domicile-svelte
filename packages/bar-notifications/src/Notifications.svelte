@@ -306,8 +306,8 @@
   .count {
     padding: 0 5px;
     border-radius: 8px;
-    background: #f38ba8;
-    color: #1e1e2e;
+    background: var(--palette-red);
+    color: var(--palette-red-on);
     font-size: 10px;
     line-height: 14px;
   }
@@ -330,9 +330,9 @@
 
   .history {
     padding: 10px;
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 10px;
-    background: #181825;
+    background: var(--ui-global-dark-background);
     box-sizing: border-box;
     outline: none;
   }
@@ -352,7 +352,7 @@
     padding: 3px 10px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
   }
@@ -363,7 +363,7 @@
 
   .paused {
     margin: 0;
-    color: #f9e2af;
+    color: var(--palette-yellow);
     font-size: 11px;
   }
 
@@ -377,7 +377,7 @@
     padding: 3px 10px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
     font-size: 11px;
@@ -385,7 +385,7 @@
 
   .lengths button:hover,
   header button:hover:not(:disabled) {
-    background: #45475a;
+    background: var(--ui-border-normal);
   }
 
   .grouping {
@@ -406,7 +406,7 @@
   }
 
   .grouping button[aria-pressed="true"] {
-    background: #585b70;
+    background: var(--ui-border-normal);
   }
 
   .group {
@@ -419,7 +419,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
     font-size: 12px;
   }
 
@@ -432,13 +432,13 @@
     padding: 2px 8px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
   }
 
   p {
     margin: 0;
-    color: #7f849c;
+    color: var(--palette-gray);
   }
 </style>

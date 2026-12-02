@@ -2007,13 +2007,13 @@
     position: absolute;
     top: 0;
     left: 0;
-    border: calc(1px / var(--zoom, 1)) solid #45475a;
+    border: calc(1px / var(--zoom, 1)) solid var(--ui-border-normal);
     border-radius: 8px;
     box-sizing: border-box;
   }
 
   .empty.shown {
-    border: calc(2px / var(--zoom, 1)) solid #74c7ec;
+    border: calc(2px / var(--zoom, 1)) solid var(--ui-accent-normal);
   }
 
   .mark {
@@ -2022,7 +2022,7 @@
     left: 0;
     z-index: 2;
     border-radius: 4px;
-    background: #a6e3a1;
+    background: var(--palette-green);
   }
 
   /* Over the window the dragged one joins as a tab. */

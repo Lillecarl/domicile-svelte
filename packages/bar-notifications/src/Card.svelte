@@ -136,18 +136,18 @@
     flex-direction: column;
     gap: 8px;
     padding: 10px;
-    border: 1px solid #45475a;
-    border-left: 3px solid #74c7ec;
+    border: 1px solid var(--ui-border-normal);
+    border-left: 3px solid var(--ui-accent-normal);
     border-radius: 8px;
-    background: #1e1e2e;
-    color: #cdd6f4;
+    background: var(--ui-global-normal-background);
+    color: var(--ui-global-normal-foreground);
     font:
       13px "Hack Nerd Font",
       monospace;
   }
 
   article.critical {
-    border-left-color: #f38ba8;
+    border-left-color: var(--palette-red);
   }
 
   .top {
@@ -185,7 +185,7 @@
   }
 
   .from {
-    color: #7f849c;
+    color: var(--palette-gray);
     font-size: 11px;
   }
 
@@ -218,7 +218,7 @@
     padding: 3px 10px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
   }
@@ -226,11 +226,11 @@
   .close {
     padding: 0 6px;
     background: none;
-    color: #7f849c;
+    color: var(--palette-gray);
   }
 
   button:not(:disabled):hover {
-    background: #45475a;
+    background: var(--ui-border-normal);
   }
 
   .content:hover {

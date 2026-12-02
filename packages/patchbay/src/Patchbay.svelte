@@ -161,10 +161,10 @@
 
 <style>
   .patchbay {
-    --audio: #89b4fa;
-    --midi: #f38ba8;
-    --video: #a6e3a1;
-    --other: #9399b2;
+    --audio: var(--palette-blue);
+    --midi: var(--palette-red);
+    --video: var(--palette-green);
+    --other: var(--palette-gray);
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
@@ -173,8 +173,8 @@
     overflow: hidden;
     border-radius: 8px;
     outline: none;
-    background: #1e1e2e;
-    color: #cdd6f4;
+    background: var(--ui-global-normal-background);
+    color: var(--ui-global-normal-foreground);
     font:
       13px "Hack Nerd Font",
       monospace;
@@ -186,7 +186,7 @@
     gap: 12px;
     align-items: baseline;
     padding: 6px 10px;
-    border-bottom: 1px solid #313244;
+    border-bottom: 1px solid var(--ui-global-light-background);
   }
 
   .title {
@@ -194,11 +194,11 @@
   }
 
   .counts {
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 
   .problem {
-    color: #f9e2af;
+    color: var(--palette-yellow);
   }
 
   .scroll {
@@ -228,9 +228,9 @@
     position: relative;
     z-index: 2;
     padding: 6px 0;
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 8px;
-    background: #181825;
+    background: var(--ui-global-dark-background);
   }
 
   h2 {
@@ -246,7 +246,7 @@
     margin: 0 0 4px;
     padding: 0 10px;
     overflow: hidden;
-    color: #7f849c;
+    color: var(--palette-gray);
     font-size: 11px;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -292,7 +292,7 @@
   }
 
   li.monitor {
-    color: #7f849c;
+    color: var(--palette-gray);
   }
 
   .dot {
@@ -356,6 +356,6 @@
 
   .empty {
     padding: 16px;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 </style>

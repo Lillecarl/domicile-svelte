@@ -77,6 +77,6 @@
   }
 
   .offline {
-    color: #f9e2af;
+    color: var(--palette-yellow);
   }
 </style>

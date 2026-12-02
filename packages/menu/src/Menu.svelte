@@ -197,11 +197,11 @@
     max-height: 100cqh;
     box-sizing: border-box;
     padding: 4px;
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 8px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
     box-shadow: 0 4px 16px #0008;
-    color: #cdd6f4;
+    color: var(--ui-global-normal-foreground);
     font:
       13px "Hack Nerd Font",
       monospace;
@@ -224,11 +224,11 @@
   }
 
   button.lit {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   button[aria-disabled="true"] {
-    color: #6c7086;
+    color: var(--palette-gray);
   }
 
   .mark {
@@ -253,7 +253,7 @@
   }
 
   .hint {
-    color: #7f849c;
+    color: var(--palette-gray);
   }
 
   /* Between two are items the application hides. */
@@ -268,6 +268,6 @@
     width: calc(100% - 8px);
     margin: 4px;
     border: 0;
-    border-top: 1px solid #45475a;
+    border-top: 1px solid var(--ui-border-normal);
   }
 </style>

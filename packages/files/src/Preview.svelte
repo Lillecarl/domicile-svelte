@@ -145,7 +145,7 @@
     min-width: 0;
     padding: 8px;
     overflow: auto;
-    border-left: 1px solid #313244;
+    border-left: 1px solid var(--ui-global-light-background);
   }
 
   .preview pre {
@@ -189,7 +189,7 @@
   }
 
   .dim {
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 
   /* A narrow window gives the names the room. */

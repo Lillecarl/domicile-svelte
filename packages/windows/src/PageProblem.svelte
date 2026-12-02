@@ -54,8 +54,8 @@
     align-items: center;
     justify-content: safe center;
     padding: 24px;
-    background: #181825;
-    color: #cdd6f4;
+    background: var(--ui-global-dark-background);
+    color: var(--ui-global-normal-foreground);
     font:
       14px "Hack Nerd Font",
       monospace;
@@ -73,7 +73,7 @@
   }
 
   .code {
-    color: #7f849c;
+    color: var(--palette-gray);
     font-size: 12px;
   }
 
@@ -87,22 +87,22 @@
     padding: 4px 12px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
   }
 
   .yes {
-    background: #74c7ec;
-    color: #1e1e2e;
+    background: var(--ui-accent-normal);
+    color: var(--ui-accent-on);
   }
 
   .risk {
-    background: #f38ba8;
-    color: #1e1e2e;
+    background: var(--palette-red);
+    color: var(--palette-red-on);
   }
 
   button:focus-visible {
-    outline: 2px solid #cdd6f4;
+    outline: 2px solid var(--ui-global-normal-foreground);
   }
 </style>

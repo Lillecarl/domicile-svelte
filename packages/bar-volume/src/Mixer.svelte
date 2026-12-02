@@ -229,7 +229,7 @@
 
   .app {
     padding-top: 6px;
-    border-top: 1px solid #313244;
+    border-top: 1px solid var(--ui-global-light-background);
   }
 
   header {
@@ -242,7 +242,7 @@
 
   h3 {
     margin: 0;
-    color: #74c7ec;
+    color: var(--ui-accent-normal);
     font-size: 12px;
     font-weight: bold;
     text-transform: uppercase;
@@ -257,17 +257,17 @@
 
   .device,
   .where {
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 
   select {
     min-width: 0;
     max-width: 260px;
     padding: 3px 6px;
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 6px;
-    background: #313244;
-    color: #cdd6f4;
+    background: var(--ui-global-light-background);
+    color: var(--ui-global-normal-foreground);
     font: inherit;
   }
 
@@ -299,7 +299,7 @@
   }
 
   .mute:hover {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .muted .track,
@@ -322,7 +322,7 @@
     left: calc(7px + (100% - 14px) * var(--full));
     width: 2px;
     margin-left: -1px;
-    background: #6c7086;
+    background: var(--palette-gray);
     pointer-events: none;
   }
 
@@ -332,7 +332,7 @@
     left: 0;
     height: 3px;
     border-radius: 2px;
-    background: #a6e3a1;
+    background: var(--palette-green);
     transition: width 80ms linear;
   }
 
@@ -341,7 +341,7 @@
     height: 6px;
     margin: 0;
     border-radius: 3px;
-    background: linear-gradient(to right, #89b4fa var(--fill), #45475a var(--fill));
+    background: linear-gradient(to right, var(--palette-blue) var(--fill), var(--ui-border-normal) var(--fill));
     appearance: none;
     cursor: pointer;
   }
@@ -350,18 +350,18 @@
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background: #cdd6f4;
+    background: var(--ui-global-normal-foreground);
     appearance: none;
   }
 
   .percent {
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
     font-variant-numeric: tabular-nums;
     text-align: right;
   }
 
   details summary {
-    color: #74c7ec;
+    color: var(--ui-accent-normal);
     font-size: 12px;
     font-weight: bold;
     text-transform: uppercase;
@@ -378,6 +378,6 @@
 
   .empty {
     margin: 0;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 </style>

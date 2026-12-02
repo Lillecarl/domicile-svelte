@@ -190,7 +190,7 @@
   }
 
   .live {
-    color: #a6e3a1;
+    color: var(--palette-green);
   }
 
   .panel {
@@ -204,10 +204,10 @@
     width: min(400px, calc(100cqw - 16px));
     max-height: calc(100cqh - var(--bar-height, 32px) - 16px);
     padding: 10px;
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 10px;
-    background: #181825;
-    color: #cdd6f4;
+    background: var(--ui-global-dark-background);
+    color: var(--ui-global-normal-foreground);
     font:
       13px "Hack Nerd Font",
       monospace;
@@ -228,7 +228,7 @@
     align-items: center;
     padding: 8px;
     border-radius: 8px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
   }
 
   .name {
@@ -240,12 +240,12 @@
   }
 
   .detail {
-    color: #7f849c;
+    color: var(--palette-gray);
     font-size: 11px;
   }
 
   .why {
-    color: #f9e2af;
+    color: var(--palette-yellow);
     font-size: 11px;
   }
 
@@ -253,13 +253,13 @@
     padding: 3px 10px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
   }
 
   button:not(:disabled):hover {
-    background: #45475a;
+    background: var(--ui-border-normal);
   }
 
   button:disabled {

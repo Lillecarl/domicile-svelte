@@ -83,24 +83,26 @@
   }
 
   form {
-    --accent: #74c7ec;
+    --accent: var(--ui-accent-normal);
+    --accent-on: var(--ui-accent-on);
     display: flex;
     flex-direction: column;
     width: min(560px, calc(100cqw - 32px));
     max-height: calc(100cqh - 64px);
     border: 2px solid var(--accent);
     border-radius: 10px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
     box-shadow: 0 12px 48px #000c;
     overflow: hidden;
     font:
       14px "Hack Nerd Font",
       monospace;
-    color: #cdd6f4;
+    color: var(--ui-global-normal-foreground);
   }
 
   form.danger {
-    --accent: #f38ba8;
+    --accent: var(--palette-red);
+    --accent-on: var(--palette-red-on);
   }
 
   header {
@@ -113,7 +115,7 @@
     flex-direction: column;
     gap: 8px;
     padding: 12px;
-    border-top: 1px solid #313244;
+    border-top: 1px solid var(--ui-global-light-background);
     overflow-y: auto;
   }
 
@@ -129,12 +131,12 @@
   }
 
   main :global(.note) {
-    color: #7f849c;
+    color: var(--palette-gray);
     font-size: 12px;
   }
 
   main :global(.bad) {
-    color: #f38ba8;
+    color: var(--palette-red);
   }
 
   form :global(button),
@@ -143,13 +145,13 @@
     padding: 4px 12px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
   }
 
   form :global(:focus-visible) {
-    outline: 2px solid #cdd6f4;
+    outline: 2px solid var(--ui-global-normal-foreground);
   }
 
   form :global(button:disabled) {
@@ -160,7 +162,7 @@
     display: flex;
     gap: 8px;
     padding: 12px;
-    border-top: 1px solid #313244;
+    border-top: 1px solid var(--ui-global-light-background);
   }
 
   .space {
@@ -169,6 +171,6 @@
 
   form .accept {
     background: var(--accent);
-    color: #1e1e2e;
+    color: var(--accent-on);
   }
 </style>

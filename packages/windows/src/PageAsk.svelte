@@ -175,11 +175,11 @@
     width: min(480px, 100%);
     max-height: 100%;
     padding: 14px;
-    border: 2px solid #74c7ec;
+    border: 2px solid var(--ui-accent-normal);
     border-radius: 10px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
     box-shadow: 0 12px 48px #000c;
-    color: #cdd6f4;
+    color: var(--ui-global-normal-foreground);
     font:
       13px "Hack Nerd Font",
       monospace;
@@ -222,14 +222,14 @@
 
   .detail {
     flex-shrink: 0;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
     font-size: 12px;
     overflow-wrap: anywhere;
   }
 
   .note,
   small {
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
     font-size: 12px;
   }
 
@@ -254,7 +254,7 @@
     padding: 5px 8px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
   }
@@ -281,7 +281,7 @@
     padding: 4px 12px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
   }
@@ -289,13 +289,13 @@
   .link {
     padding: 0;
     background: none;
-    color: #74c7ec;
+    color: var(--ui-accent-normal);
     text-decoration: underline;
   }
 
   .yes {
-    background: #74c7ec;
-    color: #1e1e2e;
+    background: var(--ui-accent-normal);
+    color: var(--ui-accent-on);
   }
 
   button:disabled {
@@ -303,6 +303,6 @@
   }
 
   form :focus-visible {
-    outline: 2px solid #cdd6f4;
+    outline: 2px solid var(--ui-global-normal-foreground);
   }
 </style>

@@ -132,7 +132,7 @@
   h3 {
     margin: 0;
     font-size: 11px;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
     text-transform: uppercase;
   }
 
@@ -173,7 +173,7 @@
     gap: 4px;
     padding: 6px;
     border-radius: 8px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
   }
 
   .profiles {
@@ -198,7 +198,7 @@
   button,
   select {
     padding: 2px 8px;
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 6px;
     background: transparent;
     color: inherit;
@@ -208,21 +208,21 @@
   }
 
   button:hover {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .danger {
-    border-color: #f38ba8;
-    color: #f38ba8;
+    border-color: var(--palette-red);
+    color: var(--palette-red);
   }
 
   .none {
     margin: 0;
-    color: #7f849c;
+    color: var(--palette-gray);
   }
 
   .error {
     margin: 0;
-    color: #f38ba8;
+    color: var(--palette-red);
   }
 </style>

@@ -69,7 +69,7 @@
   }
 
   ul button.chosen {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .icon,

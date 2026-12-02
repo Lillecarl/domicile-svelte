@@ -87,10 +87,10 @@
     width: min(var(--width), calc(100cqw - var(--right) - 8px));
     max-height: calc(100cqh - var(--bar-height, 32px) - 16px);
     padding: 12px;
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 10px;
-    background: #181825;
-    color: #cdd6f4;
+    background: var(--ui-global-dark-background);
+    color: var(--ui-global-normal-foreground);
     font:
       13px "Hack Nerd Font",
       monospace;

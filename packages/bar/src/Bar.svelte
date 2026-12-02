@@ -16,8 +16,8 @@
 
 <style>
   .bar {
-    --bar-base: var(--bar-theme-base, #1e1e2e);
-    --bar-text: var(--bar-theme-text, #cdd6f4);
+    --bar-base: var(--bar-theme-base, var(--ui-global-normal-background));
+    --bar-text: var(--bar-theme-text, var(--ui-global-normal-foreground));
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;

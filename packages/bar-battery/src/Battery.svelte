@@ -30,6 +30,6 @@
   }
 
   .low {
-    color: #f38ba8;
+    color: var(--palette-red);
   }
 </style>

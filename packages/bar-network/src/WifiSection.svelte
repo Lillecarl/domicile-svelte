@@ -287,7 +287,7 @@
 
   h3 {
     margin: 0;
-    color: #74c7ec;
+    color: var(--ui-accent-normal);
     font-size: 12px;
     font-weight: bold;
     text-transform: uppercase;
@@ -314,12 +314,12 @@
   .ghost {
     padding: 1px 6px;
     background: none;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
     font-size: 12px;
   }
 
   .ghost:hover {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .spinning {
@@ -340,25 +340,25 @@
     align-items: center;
     padding: 6px 8px;
     border-radius: 8px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
     color: inherit;
     text-align: left;
   }
 
   .network-row:hover:not(:disabled) {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .connected {
-    outline: 1px solid #45475a;
+    outline: 1px solid var(--ui-border-normal);
   }
 
   .icon {
-    color: #89b4fa;
+    color: var(--palette-blue);
   }
 
   .lock {
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 
   .text {
@@ -374,19 +374,19 @@
   }
 
   .detail {
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
     font-size: 11px;
   }
 
   .action {
     padding: 3px 10px;
-    background: #89b4fa;
-    color: #11111b;
+    background: var(--palette-blue);
+    color: var(--palette-blue-on);
   }
 
   .action.quiet {
-    background: #45475a;
-    color: #cdd6f4;
+    background: var(--ui-border-normal);
+    color: var(--ui-global-normal-foreground);
   }
 
   .passphrase {
@@ -399,10 +399,10 @@
     flex: 1;
     min-width: 0;
     padding: 3px 6px;
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 6px;
-    background: #313244;
-    color: #cdd6f4;
+    background: var(--ui-global-light-background);
+    color: var(--ui-global-normal-foreground);
     font: inherit;
   }
 
@@ -421,29 +421,29 @@
     display: flex;
     gap: 4px;
     align-items: center;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
     font-size: 11px;
   }
 
   .forget {
     padding: 3px 6px;
     background: none;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 
   .forget:hover {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .failure {
     margin: 0;
-    color: #f9e2af;
+    color: var(--palette-yellow);
     font-size: 12px;
   }
 
   .empty {
     margin: 0;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 
   .switch {
@@ -465,7 +465,7 @@
     position: absolute;
     inset: 0;
     border-radius: 9px;
-    background: #45475a;
+    background: var(--ui-border-normal);
     pointer-events: none;
     transition: background 120ms;
   }
@@ -478,12 +478,12 @@
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background: #cdd6f4;
+    background: var(--ui-global-normal-foreground);
     transition: translate 120ms;
   }
 
   input:checked + .slider {
-    background: #89b4fa;
+    background: var(--palette-blue);
   }
 
   input:checked + .slider::after {
@@ -491,7 +491,7 @@
   }
 
   input:focus-visible + .slider {
-    outline: 2px solid #74c7ec;
+    outline: 2px solid var(--ui-accent-normal);
   }
 
   .hidden {

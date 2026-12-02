@@ -153,7 +153,7 @@
 
   h3 {
     margin: 0;
-    color: #74c7ec;
+    color: var(--ui-accent-normal);
     font-size: 12px;
     font-weight: bold;
     text-transform: uppercase;
@@ -179,11 +179,11 @@
     align-items: center;
     padding: 6px 8px;
     border-radius: 8px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
   }
 
   .icon {
-    color: #89b4fa;
+    color: var(--palette-blue);
   }
 
   .text {
@@ -200,7 +200,7 @@
   }
 
   .detail {
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
     font-size: 11px;
   }
 
@@ -223,13 +223,13 @@
 
   .action {
     padding: 3px 10px;
-    background: #89b4fa;
-    color: #11111b;
+    background: var(--palette-blue);
+    color: var(--palette-blue-on);
   }
 
   .action.quiet {
-    background: #45475a;
-    color: #cdd6f4;
+    background: var(--ui-border-normal);
+    color: var(--ui-global-normal-foreground);
   }
 
   .passphrase {
@@ -242,16 +242,16 @@
     flex: 1;
     min-width: 0;
     padding: 3px 6px;
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 6px;
-    background: #313244;
-    color: #cdd6f4;
+    background: var(--ui-global-light-background);
+    color: var(--ui-global-normal-foreground);
     font: inherit;
   }
 
   .failure {
     margin: 0;
-    color: #f9e2af;
+    color: var(--palette-yellow);
     font-size: 12px;
   }
 </style>

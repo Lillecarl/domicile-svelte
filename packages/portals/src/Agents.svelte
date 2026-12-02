@@ -155,13 +155,13 @@
     gap: 6px;
     padding: 1px 8px;
     border-radius: 6px;
-    background: #cba6f7;
-    color: #1e1e2e;
+    background: var(--palette-magenta);
+    color: var(--palette-magenta-on);
     font-weight: bold;
   }
 
   .pill.paused {
-    background: #f9e2af;
+    background: var(--palette-yellow);
   }
 
   .count {
@@ -182,7 +182,7 @@
 
   section {
     padding-top: 10px;
-    border-top: 1px solid #313244;
+    border-top: 1px solid var(--ui-global-light-background);
   }
 
   .head {
@@ -195,7 +195,7 @@
   .when {
     flex-shrink: 0;
     font-size: 11px;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 
   .rows {
@@ -204,7 +204,7 @@
     margin: 0;
     padding: 4px;
     border-radius: 8px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
     list-style: none;
   }
 
@@ -238,7 +238,7 @@
   button {
     flex-shrink: 0;
     padding: 3px 10px;
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 6px;
     background: transparent;
     color: inherit;
@@ -247,22 +247,22 @@
   }
 
   button:hover {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .danger {
-    border-color: #f38ba8;
-    background: #f38ba8;
-    color: #1e1e2e;
+    border-color: var(--palette-red);
+    background: var(--palette-red);
+    color: var(--palette-red-on);
   }
 
   .danger.quiet {
     background: transparent;
-    color: #f38ba8;
+    color: var(--palette-red);
   }
 
   .danger:hover {
-    background: color-mix(in srgb, #f38ba8 80%, black);
-    color: #1e1e2e;
+    background: color-mix(in srgb, var(--palette-red) 80%, black);
+    color: var(--palette-red-on);
   }
 </style>

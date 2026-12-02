@@ -247,7 +247,7 @@
   input {
     flex: 1;
     min-width: 0;
-    accent-color: #74c7ec;
+    accent-color: var(--ui-accent-normal);
   }
 
   button {
@@ -260,7 +260,7 @@
   }
 
   button:hover {
-    background: #45475a;
+    background: var(--ui-border-normal);
   }
 
   .corner {

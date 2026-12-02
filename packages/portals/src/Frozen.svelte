@@ -142,7 +142,7 @@
 
   .area {
     position: absolute;
-    border: 2px solid #74c7ec;
+    border: 2px solid var(--ui-accent-normal);
     background: #74c7ec33;
     box-sizing: border-box;
     pointer-events: none;
@@ -159,10 +159,10 @@
     max-width: calc(100cqw - 48px);
     padding: 8px 12px;
     translate: -50% 0;
-    border: 2px solid #74c7ec;
+    border: 2px solid var(--ui-accent-normal);
     border-radius: 10px;
-    background: #1e1e2e;
-    color: #cdd6f4;
+    background: var(--ui-global-normal-background);
+    color: var(--ui-global-normal-foreground);
     font:
       14px "Hack Nerd Font",
       monospace;
@@ -174,7 +174,7 @@
     padding: 4px 12px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
     overflow: hidden;

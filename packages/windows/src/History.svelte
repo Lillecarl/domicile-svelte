@@ -137,11 +137,11 @@
     display: flex;
     flex-direction: column;
     max-height: calc(100% - 16px);
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 8px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
     box-shadow: 0 8px 24px #000a;
-    color: #cdd6f4;
+    color: var(--ui-global-normal-foreground);
     font:
       13px "Hack Nerd Font",
       monospace;
@@ -157,8 +157,8 @@
 
   footer {
     flex-wrap: wrap;
-    border-top: 1px solid #45475a;
-    color: #a6adc8;
+    border-top: 1px solid var(--ui-border-normal);
+    color: var(--ui-global-dark-foreground);
   }
 
   input {
@@ -167,7 +167,7 @@
     padding: 4px 8px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
   }
@@ -186,12 +186,12 @@
   }
 
   li.highlighted {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .empty {
     padding: 8px;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 
   button {
@@ -204,7 +204,7 @@
   }
 
   button:hover {
-    background: #45475a;
+    background: var(--ui-border-normal);
   }
 
   .open {
@@ -228,19 +228,19 @@
 
   .url {
     flex: 1 1 0;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 
   .when {
     flex: none;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 
   .remove {
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 
   .armed {
-    color: #f38ba8;
+    color: var(--palette-red);
   }
 </style>

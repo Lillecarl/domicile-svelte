@@ -313,16 +313,16 @@
     flex-direction: column;
     width: min(760px, calc(100cqw - 32px));
     height: min(560px, calc(100cqh - 64px));
-    border: 2px solid #74c7ec;
+    border: 2px solid var(--ui-accent-normal);
     border-radius: 10px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
     box-shadow: 0 12px 48px #000c;
     overflow: hidden;
     outline: none;
     font:
       14px "Hack Nerd Font",
       monospace;
-    color: #cdd6f4;
+    color: var(--ui-global-normal-foreground);
   }
 
   header,
@@ -336,13 +336,13 @@
 
   .path {
     overflow: hidden;
-    color: #7f849c;
+    color: var(--palette-gray);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .field {
-    border-block: 1px solid #313244;
+    border-block: 1px solid var(--ui-global-light-background);
   }
 
   .field input {
@@ -361,19 +361,19 @@
     padding: 4px 12px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
   }
 
   button:hover {
-    background: #45475a;
+    background: var(--ui-border-normal);
   }
 
   .problem {
     margin: 0;
     padding: 8px 12px;
-    color: #f38ba8;
+    color: var(--palette-red);
   }
 
   ul {
@@ -393,11 +393,11 @@
   }
 
   .row.chosen {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .row.marked {
-    color: #a6e3a1;
+    color: var(--palette-green);
   }
 
   .row.dim {
@@ -417,27 +417,28 @@
 
   .empty {
     padding: 12px;
-    color: #7f849c;
+    color: var(--palette-gray);
   }
 
   footer {
-    border-top: 1px solid #313244;
+    border-top: 1px solid var(--ui-global-light-background);
   }
 
   .note {
     flex: 1;
     overflow: hidden;
-    color: #f9e2af;
+    color: var(--palette-yellow);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .accept {
-    background: #74c7ec;
-    color: #1e1e2e;
+    background: var(--ui-accent-normal);
+    color: var(--ui-accent-on);
   }
 
   .accept.replace {
-    background: #f38ba8;
+    background: var(--palette-red);
+    color: var(--palette-red-on);
   }
 </style>

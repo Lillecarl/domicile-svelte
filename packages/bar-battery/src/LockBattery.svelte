@@ -30,7 +30,7 @@
     align-items: center;
     gap: 6px;
     margin: 0;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
     font-size: 16px;
   }
 
@@ -39,6 +39,6 @@
   }
 
   .low {
-    color: #f38ba8;
+    color: var(--palette-red);
   }
 </style>

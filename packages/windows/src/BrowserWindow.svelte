@@ -810,7 +810,7 @@
     flex-direction: column;
     width: 100%;
     height: 100%;
-    background: #181825;
+    background: var(--ui-global-dark-background);
   }
 
   form {
@@ -825,7 +825,7 @@
     border: 0;
     border-radius: 6px;
     background: none;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
     font:
       13px "Hack Nerd Font",
       monospace;
@@ -838,12 +838,12 @@
   }
 
   button:hover {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   button.insecure,
   button.off {
-    color: #f38ba8;
+    color: var(--palette-red);
   }
 
   /* The private profile's colour in croshome. */
@@ -860,7 +860,7 @@
     padding: 0 8px;
     border-radius: 6px;
     background: #a78bfa33;
-    color: #cba6f7;
+    color: var(--palette-magenta);
     font:
       13px "Hack Nerd Font",
       monospace;
@@ -868,7 +868,7 @@
   }
 
   button.starred {
-    color: #f9e2af;
+    color: var(--palette-yellow);
   }
 
   .count {
@@ -883,15 +883,15 @@
     text-align: left;
     white-space: nowrap;
     text-overflow: ellipsis;
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .host {
-    color: #cdd6f4;
+    color: var(--ui-global-normal-foreground);
   }
 
   .rest {
-    color: #6c7086;
+    color: var(--palette-gray);
   }
 
   input,
@@ -900,8 +900,8 @@
     padding: 3px 8px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
-    color: #cdd6f4;
+    background: var(--ui-global-light-background);
+    color: var(--ui-global-normal-foreground);
     font:
       13px "Hack Nerd Font",
       monospace;
@@ -924,8 +924,8 @@
     flex-direction: column;
     padding: 4px;
     border-radius: 0 0 8px 8px;
-    background: #181825;
-    box-shadow: 0 6px 16px #11111b;
+    background: var(--ui-global-dark-background);
+    box-shadow: 0 6px 16px var(--ui-global-dark-background);
   }
 
   .suggestions button {
@@ -933,17 +933,17 @@
     gap: 8px;
     align-items: baseline;
     padding: 5px 8px;
-    color: #cdd6f4;
+    color: var(--ui-global-normal-foreground);
     text-align: left;
   }
 
   .suggestions button.highlighted {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .suggestions .icon {
     flex: none;
-    color: #89b4fa;
+    color: var(--palette-blue);
   }
 
   .suggestions .label,
@@ -960,7 +960,7 @@
   .suggestions .detail {
     flex: 1 1 0;
     min-width: 0;
-    color: #6c7086;
+    color: var(--palette-gray);
     font-size: 12px;
   }
 
@@ -969,7 +969,7 @@
     bottom: 0;
     left: 0;
     height: 2px;
-    background: #89b4fa;
+    background: var(--palette-blue);
     transition: width 0.2s;
     pointer-events: none;
   }

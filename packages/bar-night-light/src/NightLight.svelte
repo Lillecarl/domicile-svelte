@@ -88,6 +88,6 @@
 
 <style>
   .on {
-    color: #fab387;
+    color: var(--palette-orange);
   }
 </style>

@@ -161,16 +161,16 @@
     flex-direction: column;
     width: min(680px, calc(100cqw - 32px));
     max-height: min(560px, calc(100cqh - 64px));
-    border: 2px solid #f38ba8;
+    border: 2px solid var(--palette-red);
     border-radius: 10px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
     box-shadow: 0 12px 48px #000c;
     overflow: hidden;
     outline: none;
     font:
       14px "Hack Nerd Font",
       monospace;
-    color: #cdd6f4;
+    color: var(--ui-global-normal-foreground);
   }
 
   header,
@@ -184,14 +184,14 @@
   header span,
   .note,
   .detail {
-    color: #7f849c;
+    color: var(--palette-gray);
   }
 
   ul {
     flex: 1;
     margin: 0;
     padding: 4px;
-    border-block: 1px solid #313244;
+    border-block: 1px solid var(--ui-global-light-background);
     list-style: none;
     overflow-y: auto;
   }
@@ -200,7 +200,7 @@
     padding: 4px 12px;
     border: 0;
     border-radius: 6px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
   }
@@ -219,11 +219,11 @@
   }
 
   .row.chosen {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .row.picked {
-    color: #a6e3a1;
+    color: var(--palette-green);
   }
 
   .icon {
@@ -249,7 +249,7 @@
   }
 
   .accept {
-    background: #f38ba8;
-    color: #1e1e2e;
+    background: var(--palette-red);
+    color: var(--palette-red-on);
   }
 </style>

@@ -205,7 +205,7 @@
     position: relative;
     width: 5px;
     border-radius: 2px;
-    background: #313244;
+    background: var(--ui-global-light-background);
     overflow: hidden;
   }
 
@@ -218,27 +218,27 @@
   }
 
   .cpu {
-    --fill: #89b4fa;
+    --fill: var(--palette-blue);
   }
 
   .memory {
-    --fill: #a6e3a1;
+    --fill: var(--palette-green);
   }
 
   .swap {
-    --fill: #cba6f7;
+    --fill: var(--palette-magenta);
   }
 
   .pressure {
-    --fill: #fab387;
+    --fill: var(--palette-orange);
   }
 
   .bar.warm {
-    --fill: #f9e2af;
+    --fill: var(--palette-yellow);
   }
 
   .bar.hot {
-    --fill: #f38ba8;
+    --fill: var(--palette-red);
   }
 
   .dashboard {

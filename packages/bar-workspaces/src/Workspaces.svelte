@@ -20,11 +20,11 @@
 
 <style>
   .empty {
-    color: #7f849c;
+    color: var(--palette-gray);
   }
 
   .shown {
-    color: #74c7ec;
+    color: var(--ui-accent-normal);
     font-weight: bold;
   }
 </style>

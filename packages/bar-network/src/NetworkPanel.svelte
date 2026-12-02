@@ -69,7 +69,7 @@
 
   h3 {
     margin: 0 0 4px;
-    color: #74c7ec;
+    color: var(--ui-accent-normal);
     font-size: 12px;
     font-weight: bold;
     text-transform: uppercase;
@@ -82,11 +82,11 @@
     align-items: center;
     padding: 6px 8px;
     border-radius: 8px;
-    background: #1e1e2e;
+    background: var(--ui-global-normal-background);
   }
 
   .icon {
-    color: #89b4fa;
+    color: var(--palette-blue);
   }
 
   .text {
@@ -95,12 +95,12 @@
   }
 
   .detail {
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
     font-size: 11px;
   }
 
   .empty {
     margin: 0;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 </style>

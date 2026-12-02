@@ -129,7 +129,7 @@
     position: absolute;
     inset: 0;
     z-index: 1;
-    border: calc(2px / var(--zoom, 1)) solid #74c7ec;
+    border: calc(2px / var(--zoom, 1)) solid var(--ui-accent-normal);
     border-radius: inherit;
     pointer-events: none;
   }

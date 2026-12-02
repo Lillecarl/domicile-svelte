@@ -146,10 +146,10 @@
     position: fixed;
     z-index: 30;
     padding: 4px 10px;
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 8px;
-    background: #181825;
-    color: #cdd6f4;
+    background: var(--ui-global-dark-background);
+    color: var(--ui-global-normal-foreground);
     font-weight: bold;
     white-space: nowrap;
     pointer-events: none;

@@ -671,7 +671,7 @@
 
 <style>
   :global(:root) {
-    scrollbar-color: #45475a transparent;
+    scrollbar-color: var(--ui-border-normal) transparent;
   }
 
   /* Not inherited, unlike the color. */
@@ -696,7 +696,7 @@
   }
 
   .wallpaper {
-    background: #1e1e2e center / cover no-repeat;
+    background: var(--ui-global-normal-background) center / cover no-repeat;
   }
 
   .screen,
@@ -738,6 +738,6 @@
     position: absolute;
     inset: 0;
     z-index: 1000;
-    background: #11111b;
+    background: var(--ui-global-dark-background);
   }
 </style>

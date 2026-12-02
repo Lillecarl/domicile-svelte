@@ -45,6 +45,6 @@
   }
 
   .date {
-    color: var(--bar-theme-dim, #a6adc8);
+    color: var(--bar-theme-dim, var(--ui-global-dark-foreground));
   }
 </style>

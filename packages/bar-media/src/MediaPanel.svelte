@@ -190,7 +190,7 @@
     display: grid;
     place-items: center;
     font-size: 32px;
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .texts {
@@ -211,7 +211,7 @@
   }
 
   .dim {
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 
   .seek {
@@ -222,7 +222,7 @@
 
   .seek input {
     flex: 1;
-    accent-color: #89b4fa;
+    accent-color: var(--palette-blue);
   }
 
   /* Buttons take no font from the page, and the icons are the Nerd Font's. */
@@ -233,7 +233,7 @@
   .time {
     font-size: 12px;
     font-variant-numeric: tabular-nums;
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 
   .controls {
@@ -253,11 +253,11 @@
   }
 
   .controls button:hover:not(:disabled) {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .controls .play {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .controls button:disabled {
@@ -272,14 +272,14 @@
 
   .players button {
     padding: 4px 10px;
-    border: 1px solid #45475a;
+    border: 1px solid var(--ui-border-normal);
     border-radius: 12px;
     background: transparent;
     color: inherit;
   }
 
   .players button[aria-pressed="true"] {
-    border-color: #89b4fa;
-    color: #89b4fa;
+    border-color: var(--palette-blue);
+    color: var(--palette-blue);
   }
 </style>

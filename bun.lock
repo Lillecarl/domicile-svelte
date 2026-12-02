@@ -26,6 +26,7 @@
       "dependencies": {
         "@domicile-svelte/greeter": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
     },
     "packages/bar": {

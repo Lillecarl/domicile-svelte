@@ -120,8 +120,8 @@
     gap: 2px;
     padding: 0 4px 0 10px;
     border-radius: 6px 6px 0 0;
-    background: #181825;
-    color: #a6adc8;
+    background: var(--ui-global-dark-background);
+    color: var(--ui-global-dark-foreground);
     font:
       12px "Hack Nerd Font",
       monospace;
@@ -161,21 +161,21 @@
   }
 
   .shut:hover {
-    background: #45475a;
+    background: var(--ui-border-normal);
     opacity: 1 !important;
   }
 
   .tab:hover {
-    background: #313244;
+    background: var(--ui-global-light-background);
   }
 
   .tab.front {
-    background: #313244;
-    color: #cdd6f4;
+    background: var(--ui-global-light-background);
+    color: var(--ui-global-normal-foreground);
   }
 
   .tab.front.focused {
-    box-shadow: inset 0 2px 0 #74c7ec;
+    box-shadow: inset 0 2px 0 var(--ui-accent-normal);
   }
 
   .tab img {

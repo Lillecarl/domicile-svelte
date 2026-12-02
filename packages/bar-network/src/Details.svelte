@@ -25,7 +25,7 @@
   }
 
   summary {
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
     font-size: 11px;
     cursor: pointer;
   }
@@ -39,7 +39,7 @@
   }
 
   dt {
-    color: #a6adc8;
+    color: var(--ui-global-dark-foreground);
   }
 
   dd {
