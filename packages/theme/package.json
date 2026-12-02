@@ -1,0 +1,20 @@
+{
+  "name": "@domicile-svelte/theme",
+  "description": "Colour schemes from tinted-theming's base16, base24 and tinted8 collections, as one tinted8 palette and its UI roles in CSS custom properties.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "svelte": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "schemes": "bun scripts/schemes.ts",
+    "test": "bun test"
+  },
+  "peerDependencies": {
+    "@domicile-desktop/sdk": "^2.2.0",
+    "svelte": "^5.59.1"
+  }
+}

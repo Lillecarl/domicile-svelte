@@ -363,6 +363,13 @@
         "svelte": "^5.59.1",
       },
     },
+    "packages/theme": {
+      "name": "@domicile-svelte/theme",
+      "peerDependencies": {
+        "@domicile-desktop/sdk": "^2.2.0",
+        "svelte": "^5.59.1",
+      },
+    },
     "packages/windows": {
       "name": "@domicile-svelte/windows",
       "dependencies": {
@@ -498,6 +505,8 @@
     "@domicile-svelte/shell": ["@domicile-svelte/shell@workspace:shell"],
 
     "@domicile-svelte/svelte": ["@domicile-svelte/svelte@workspace:packages/svelte"],
+
+    "@domicile-svelte/theme": ["@domicile-svelte/theme@workspace:packages/theme"],
 
     "@domicile-svelte/windows": ["@domicile-svelte/windows@workspace:packages/windows"],
 
