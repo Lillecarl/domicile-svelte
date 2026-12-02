@@ -31,7 +31,7 @@
   import PictureInPicture from "@domicile-svelte/pip";
   import { Agents, Capturing, picture, Portals } from "@domicile-svelte/portals";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
-  import { DeskTheme, paint, schemeNamed } from "@domicile-svelte/theme";
+  import { DeskTheme, paint, propertiesOf, schemeNamed } from "@domicile-svelte/theme";
   import {
     addressOf,
     Bookmarks,
@@ -42,6 +42,7 @@
     providePageBar,
     provideSearch,
     Scrolling,
+    stateWriter,
   } from "@domicile-svelte/windows";
   import { untrack } from "svelte";
   import { innerHeight, innerWidth } from "svelte/reactivity/window";
@@ -65,6 +66,15 @@
   // tells pages (prefers-color-scheme) and apps (the settings portal).
   const deskTheme = new DeskTheme();
   $effect(() => paint(document.documentElement, deskTheme.theme));
+  // ~/.local/state/domicile-svelte/theme.json, for programs that paint in the
+  // desk's colours, such as a browser extension's native messaging host.
+  const saveTheme = stateWriter(domicile.files, domicile.session, "theme.json", (error) =>
+    console.error("[theme]", error),
+  );
+  $effect(() => {
+    const { slug, variant } = deskTheme.theme;
+    saveTheme(JSON.stringify({ slug, variant, properties: propertiesOf(deskTheme.theme) }));
+  });
   $effect(() => {
     const { variant } = deskTheme.theme;
     untrack(() => {
