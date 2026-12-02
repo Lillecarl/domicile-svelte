@@ -214,6 +214,11 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
       description: "Open a file browser, in the home or in a folder (~ for the home).",
       run: ([folder]) => ran(() => layout()?.openOwn("files", folder ?? "", "Files")),
     },
+    patchbay: {
+      usage: "patchbay",
+      description: "Open the PipeWire graph: sources, sinks, streams and the links between them.",
+      run: () => ran(() => layout()?.openOwn("patchbay", "", "Patchbay")),
+    },
     "move-tab": {
       usage: "move-tab previous|next",
       description: "Move the active tab one place in its stack.",

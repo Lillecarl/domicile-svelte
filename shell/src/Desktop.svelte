@@ -24,6 +24,7 @@
   import WindowTitle from "@domicile-svelte/bar-window-title";
   import Workspaces from "@domicile-svelte/bar-workspaces";
   import { Files } from "@domicile-svelte/files";
+  import { Patchbay } from "@domicile-svelte/patchbay";
   import { Explorer } from "@domicile-svelte/keybinds";
   import { filesSource, installedSource, Launcher, matching, type Source, typedPath } from "@domicile-svelte/launcher";
   import { Lock } from "@domicile-svelte/lock";
@@ -561,11 +562,15 @@
               ? apps.icon("web-browser")
               : app === "files"
                 ? apps.icon("system-file-manager")
-                : apps.appIcon(app)}
+                : app === "patchbay"
+                  ? apps.icon("audio-card")
+                  : apps.appIcon(app)}
         >
           {#snippet drawOwn(window, hooks)}
             {#if window.kind === "files"}
               <Files start={window.start} {gio} {...hooks} />
+            {:else if window.kind === "patchbay"}
+              <Patchbay {...hooks} />
             {/if}
           {/snippet}
         </Scrolling>
