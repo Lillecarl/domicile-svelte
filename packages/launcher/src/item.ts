@@ -9,6 +9,8 @@ export type Item = {
   /** It shows a private window's title or address, which agents never see. */
   private?: boolean;
   run: () => void | Promise<void>;
+  /** Shown while it is the chosen row, such as a colour scheme painting the desk. */
+  preview?: () => void;
   /** Other ways to run it, which Shift+Enter lists, such as the apps that open a file. */
   alternatives?: { title: string; items: () => Promise<Item[]> };
 };
@@ -17,6 +19,8 @@ export type Item = {
 export type Source = {
   /** The rows for `query`, best first. */
   search: (query: string) => Item[];
+  /** The launcher closed without running a row: undo what a row's `preview` did. */
+  cancel?: () => void;
 };
 
 /**

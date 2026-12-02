@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
   import { useDomicile } from "@domicile-svelte/svelte";
+  import { untrack } from "svelte";
 
   import { type Item, matching, type Source } from "./item";
 
@@ -48,10 +49,24 @@
     list?.children[chosen]?.scrollIntoView({ block: "nearest" });
   });
 
+  $effect(() => {
+    const item = items[chosen];
+    untrack(() => item?.preview?.());
+  });
+
+  // However it closes, a launcher that ran nothing undoes the previews.
+  let ran = false;
+  $effect(() => () => {
+    if (!ran) {
+      for (const source of sources) source.cancel?.();
+    }
+  });
+
   const run = (item: Item | undefined) => {
     if (item === undefined) {
       return;
     }
+    ran = true;
     onclose();
     Promise.resolve(item.run()).catch((error: unknown) => console.error("[launcher]", item.key, error));
   };
