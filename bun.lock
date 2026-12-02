@@ -324,6 +324,16 @@
         "svelte": "^5.59.1",
       },
     },
+    "packages/patchbay": {
+      "name": "@domicile-svelte/patchbay",
+      "dependencies": {
+        "@domicile-svelte/svelte": "workspace:*",
+      },
+      "peerDependencies": {
+        "@domicile-desktop/sdk": "^2.2.0",
+        "svelte": "^5.59.1",
+      },
+    },
     "packages/pip": {
       "name": "@domicile-svelte/pip",
       "dependencies": {
@@ -393,6 +403,7 @@
         "@domicile-svelte/keybinds": "workspace:*",
         "@domicile-svelte/launcher": "workspace:*",
         "@domicile-svelte/lock": "workspace:*",
+        "@domicile-svelte/patchbay": "workspace:*",
         "@domicile-svelte/pip": "workspace:*",
         "@domicile-svelte/portals": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
@@ -477,6 +488,8 @@
     "@domicile-svelte/lock": ["@domicile-svelte/lock@workspace:packages/lock"],
 
     "@domicile-svelte/menu": ["@domicile-svelte/menu@workspace:packages/menu"],
+
+    "@domicile-svelte/patchbay": ["@domicile-svelte/patchbay@workspace:packages/patchbay"],
 
     "@domicile-svelte/pip": ["@domicile-svelte/pip@workspace:packages/pip"],
 

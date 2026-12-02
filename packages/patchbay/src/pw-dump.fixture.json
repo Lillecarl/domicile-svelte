@@ -1,0 +1,216 @@
+[
+  {
+    "id": 24,
+    "type": "PipeWire:Interface:Node",
+    "info": {
+      "state": "running",
+      "props": {
+        "node.name": "pymux-clock"
+      }
+    }
+  },
+  {
+    "id": 35,
+    "type": "PipeWire:Interface:Node",
+    "info": {
+      "state": "running",
+      "props": {
+        "media.class": "Audio/Source",
+        "node.description": "pymux: the client's microphone",
+        "node.name": "pymux-microphone"
+      }
+    }
+  },
+  {
+    "id": 36,
+    "type": "PipeWire:Interface:Node",
+    "info": {
+      "state": "running",
+      "props": {
+        "media.class": "Audio/Sink",
+        "node.description": "pymux: the client's speaker",
+        "node.name": "pymux-speaker"
+      }
+    }
+  },
+  {
+    "id": 37,
+    "type": "PipeWire:Interface:Port",
+    "info": {
+      "direction": "output",
+      "props": {
+        "format.dsp": "32 bit float mono audio",
+        "node.id": 35,
+        "port.id": 0,
+        "port.name": "capture_MONO"
+      }
+    }
+  },
+  {
+    "id": 38,
+    "type": "PipeWire:Interface:Port",
+    "info": {
+      "direction": "input",
+      "props": {
+        "format.dsp": "32 bit float mono audio",
+        "node.id": 36,
+        "port.id": 0,
+        "port.name": "playback_FL"
+      }
+    }
+  },
+  {
+    "id": 39,
+    "type": "PipeWire:Interface:Port",
+    "info": {
+      "direction": "input",
+      "props": {
+        "format.dsp": "32 bit float mono audio",
+        "node.id": 36,
+        "port.id": 1,
+        "port.name": "playback_FR"
+      }
+    }
+  },
+  {
+    "id": 40,
+    "type": "PipeWire:Interface:Port",
+    "info": {
+      "direction": "output",
+      "props": {
+        "format.dsp": "32 bit float mono audio",
+        "node.id": 36,
+        "port.id": 0,
+        "port.monitor": true,
+        "port.name": "monitor_FL"
+      }
+    }
+  },
+  {
+    "id": 41,
+    "type": "PipeWire:Interface:Port",
+    "info": {
+      "direction": "output",
+      "props": {
+        "format.dsp": "32 bit float mono audio",
+        "node.id": 36,
+        "port.id": 1,
+        "port.monitor": true,
+        "port.name": "monitor_FR"
+      }
+    }
+  },
+  {
+    "id": 48,
+    "type": "PipeWire:Interface:Node",
+    "info": {
+      "state": "running",
+      "props": {
+        "media.class": "Stream/Output/Audio",
+        "node.description": "pw-loopback-805742",
+        "node.name": "output.pw-loopback-805742"
+      }
+    }
+  },
+  {
+    "id": 51,
+    "type": "PipeWire:Interface:Node",
+    "info": {
+      "state": "running",
+      "props": {
+        "media.class": "Stream/Input/Audio",
+        "node.description": "pw-loopback-805742",
+        "node.name": "input.pw-loopback-805742"
+      }
+    }
+  },
+  {
+    "id": 49,
+    "type": "PipeWire:Interface:Port",
+    "info": {
+      "direction": "output",
+      "props": {
+        "format.dsp": "32 bit float mono audio",
+        "node.id": 48,
+        "port.id": 0,
+        "port.name": "output_FL"
+      }
+    }
+  },
+  {
+    "id": 52,
+    "type": "PipeWire:Interface:Port",
+    "info": {
+      "direction": "output",
+      "props": {
+        "format.dsp": "32 bit float mono audio",
+        "node.id": 48,
+        "port.id": 1,
+        "port.name": "output_FR"
+      }
+    }
+  },
+  {
+    "id": 54,
+    "type": "PipeWire:Interface:Link",
+    "info": {
+      "state": "active",
+      "output-node-id": 48,
+      "output-port-id": 49,
+      "input-node-id": 36,
+      "input-port-id": 38,
+      "props": {}
+    }
+  },
+  {
+    "id": 50,
+    "type": "PipeWire:Interface:Link",
+    "info": {
+      "state": "active",
+      "output-node-id": 48,
+      "output-port-id": 52,
+      "input-node-id": 36,
+      "input-port-id": 39,
+      "props": {}
+    }
+  },
+  {
+    "id": 53,
+    "type": "PipeWire:Interface:Port",
+    "info": {
+      "direction": "input",
+      "props": {
+        "format.dsp": "32 bit float mono audio",
+        "node.id": 51,
+        "port.id": 0,
+        "port.name": "input_MONO"
+      }
+    }
+  },
+  {
+    "id": 55,
+    "type": "PipeWire:Interface:Port",
+    "info": {
+      "direction": "output",
+      "props": {
+        "format.dsp": "32 bit float mono audio",
+        "node.id": 51,
+        "port.id": 0,
+        "port.monitor": true,
+        "port.name": "monitor_MONO"
+      }
+    }
+  },
+  {
+    "id": 44,
+    "type": "PipeWire:Interface:Link",
+    "info": {
+      "state": "active",
+      "output-node-id": 35,
+      "output-port-id": 37,
+      "input-node-id": 51,
+      "input-port-id": 53,
+      "props": {}
+    }
+  }
+]
