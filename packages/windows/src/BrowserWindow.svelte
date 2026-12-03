@@ -491,7 +491,8 @@
     "Ctrl+l": editAddress,
     "Ctrl+t": () => onnewtab?.(),
     "Ctrl+Shift+T": () => onreopen?.(),
-    "Ctrl+d": toggleBookmark,
+    // Not Ctrl+D, which pagekeys scrolls with, as vim does.
+    "Ctrl+Shift+D": toggleBookmark,
     "Ctrl+h": () => {
       if (browsing !== undefined) {
         historyShown = true;
@@ -728,7 +729,7 @@
       <button
         type="button"
         class:starred
-        title={starred ? "Remove the bookmark (Ctrl+D)" : "Bookmark this page (Ctrl+D)"}
+        title={starred ? "Remove the bookmark (Ctrl+Shift+D)" : "Bookmark this page (Ctrl+Shift+D)"}
         aria-label={starred ? "Remove the bookmark" : "Bookmark this page"}
         aria-pressed={starred}
         onmousedown={(event) => event.preventDefault()}

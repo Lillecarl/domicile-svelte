@@ -1,7 +1,7 @@
 // Vim keys for pages: j/k/d/u/gg/G scroll, smoothly and faster while held,
-// and J/K/D/U three times as far. f follows a link by its hint, F opens it in
-// a new window, i focuses the field the page wanted focused, H and L go back
-// and forward, Escape leaves an input or the hints.
+// Ctrl+d/Ctrl+u as d/u, and J/K/D/U three times as far. f follows a link by
+// its hint, F opens it in a new window, i focuses the field the page wanted
+// focused, H and L go back and forward, Escape leaves an input or the hints.
 //
 // The clickable rules follow Vimium's content_scripts/link_hints.js (MIT),
 // the hint strings Vimium C's content/hint_filters.ts (Apache-2.0, Gong
@@ -544,9 +544,19 @@
     H: () => history.back(),
     L: () => history.forward(),
   };
+  // Vim's half-page chords, as d and u. Not in a field, where they edit text.
+  const ctrlCommands = { d: commands.d, u: commands.u };
 
   // The g of a gg.
   let pending = false;
+
+  const run = (command, event) => {
+    // The key's own repeats: its glide carries on into a held scroll.
+    if (!(event.repeat && motion?.code === event.code)) {
+      down.add(event.code);
+      command(event);
+    }
+  };
 
   const consume = (event) => {
     event.preventDefault();
@@ -564,11 +574,17 @@
         hintKey(event);
         return;
       }
+      const target = event.composedPath()[0];
       if (event.ctrlKey || event.altKey || event.metaKey) {
         pending = false;
+        const chord = event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey;
+        const command = chord ? ctrlCommands[event.key] : undefined;
+        if (command !== undefined && !editable(target)) {
+          consume(event);
+          run(command, event);
+        }
         return;
       }
-      const target = event.composedPath()[0];
       if (editable(target) && !grabBack(target)) {
         // Escape hands the keys back from an input, as in Vimium, and only
         // that: the page never sees it, so a dialog the input is in stays
@@ -592,11 +608,7 @@
       const command = commands[event.key];
       if (command !== undefined) {
         consume(event);
-        // The key's own repeats: its glide carries on into a held scroll.
-        if (!(event.repeat && motion?.code === event.code)) {
-          down.add(event.code);
-          command(event);
-        }
+        run(command, event);
       } else {
         interacted ||= event.isTrusted;
       }
