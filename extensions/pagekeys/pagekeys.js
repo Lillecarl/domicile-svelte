@@ -16,6 +16,8 @@
   const quit = new AbortController();
   const on = (type, listener, capture = false) =>
     window.addEventListener(type, listener, { capture, signal: quit.signal });
+  // Keys whose keydown was ours: their keyup is too, as a page may act on it.
+  const swallowed = new Set();
 
   // Vimium C's letters, in its order: the first hints are home row.
   const HINT_CHARS = "sadjklewcmpgh";
@@ -259,7 +261,17 @@
     }
   };
 
-  on("keyup", (event) => down.delete(event.code), true);
+  on(
+    "keyup",
+    (event) => {
+      down.delete(event.code);
+      if (swallowed.delete(event.code)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },
+    true,
+  );
   on("blur", () => {
     down.clear();
     stopMotion();
@@ -558,8 +570,12 @@
       }
       const target = event.composedPath()[0];
       if (editable(target) && !grabBack(target)) {
-        // Escape hands the keys back from an input, as in Vimium.
+        // Escape hands the keys back from an input, as in Vimium, and only
+        // that: the page never sees it, so a dialog the input is in stays
+        // open, ready for a hint.
         if (event.key === "Escape") {
+          consume(event);
+          swallowed.add(event.code);
           target.blur();
         }
         return;
