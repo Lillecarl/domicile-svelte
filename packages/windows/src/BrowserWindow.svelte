@@ -464,11 +464,18 @@
       return;
     }
     const box = event.currentTarget.getBoundingClientRect();
+    // A mode or protection applies from the next request.
     onmenu(
-      shieldMenu(shield, (mode) => {
-        view.setBlockAdsAndTrackers(mode, "site");
-        // It applies from the next request.
-        view.reload();
+      shieldMenu(shield, {
+        setMode: (mode, scope) => {
+          view.setBlockAdsAndTrackers(mode, scope);
+          view.reload();
+        },
+        setProtection: (protection, on, scope) => {
+          view.setPrivacyProtection(protection, on, scope);
+          view.reload();
+        },
+        openPopup: (id) => view.openBlockedPopup(id),
       }),
       box.left,
       box.bottom,
@@ -653,9 +660,12 @@
     {#if shield !== undefined}
       <button
         type="button"
-        title="Ads and trackers"
-        aria-label="Ads and trackers: {shield.blocked} blocked"
+        title={shield.popups.length === 0
+          ? "Ads, trackers and privacy"
+          : `Ads, trackers and privacy · ${shield.popups.length} popup${shield.popups.length === 1 ? "" : "s"} blocked`}
+        aria-label="Ads, trackers and privacy: {shield.blocked} blocked"
         class:off={shield.mode === "off"}
+        class:popups={shield.popups.length > 0}
         onmousedown={(event) => event.preventDefault()}
         onclick={showShield}
       >
@@ -874,6 +884,11 @@
   .count {
     margin-left: 3px;
     font-size: 11px;
+  }
+
+  /* A popup waits in the shield's menu to be opened. */
+  button.popups {
+    color: var(--palette-yellow);
   }
 
   .site {
