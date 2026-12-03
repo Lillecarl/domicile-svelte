@@ -7,11 +7,29 @@
 </script>
 
 <script lang="ts">
+  import { APP_FOCUS_RELEASE_REQUESTED_EVENT, type AppFocusReleaseRequest } from "@domicile-desktop/sdk/app-element";
+
   const {
     onstep,
   }: {
     onstep: (step: Step) => void;
   } = $props();
+
+  let keys: HTMLElement | undefined = $state();
+
+  // A press on the keys would hand the keyboard from a native window to the
+  // page, and a step with nowhere to go, such as left from the leftmost
+  // column, would then leave no window focused.
+  $effect(() => {
+    const keep = (event: Event) => {
+      const { pressed } = (event as CustomEvent<AppFocusReleaseRequest>).detail;
+      if (keys !== undefined && pressed !== undefined && keys.contains(pressed)) {
+        event.preventDefault();
+      }
+    };
+    document.addEventListener(APP_FOCUS_RELEASE_REQUESTED_EVENT, keep);
+    return () => document.removeEventListener(APP_FOCUS_RELEASE_REQUESTED_EVENT, keep);
+  });
 
   const KEYS: readonly { step: Step; glyph: string; title: string }[] = [
     { step: "up", glyph: "\u{f0143}", title: "The workspace above" },
@@ -21,7 +39,7 @@
   ];
 </script>
 
-<span class="keys" role="group" aria-label="Move around the desk">
+<span bind:this={keys} class="keys" role="group" aria-label="Move around the desk">
   {#each KEYS as key (key.step)}
     <button
       type="button"
