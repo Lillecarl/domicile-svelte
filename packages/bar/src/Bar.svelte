@@ -19,7 +19,10 @@
     --bar-base: var(--bar-theme-base, var(--ui-global-normal-background));
     --bar-text: var(--bar-theme-text, var(--ui-global-normal-foreground));
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    /* The sides keep their items whole, and the center gives way. A center
+       sized on its own draws over the left side's last items on a narrow
+       screen, and takes the presses meant for them. */
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
     align-items: center;
     gap: 8px;
     height: var(--bar-height, 32px);
@@ -44,6 +47,7 @@
 
   .center {
     justify-content: center;
+    overflow: hidden;
   }
 
   .right {
