@@ -58,7 +58,8 @@ export const dragToReorder = (event: PointerEvent, key: string, move: (target: s
   }
   const from = { x: event.clientX, y: event.clientY };
   let dragging = false;
-  on.setPointerCapture(event.pointerId);
+  // Followed on the window, not by capturing the pointer: a captured pointer's
+  // click lands on `on`, and the button inside it never sees one.
   const over = (moved: PointerEvent) => {
     if (!dragging && Math.hypot(moved.clientX - from.x, moved.clientY - from.y) < 6) {
       return;
@@ -75,15 +76,15 @@ export const dragToReorder = (event: PointerEvent, key: string, move: (target: s
     click.preventDefault();
   };
   const up = () => {
-    on.removeEventListener("pointermove", over);
-    on.removeEventListener("pointerup", up);
-    on.removeEventListener("pointercancel", up);
+    window.removeEventListener("pointermove", over);
+    window.removeEventListener("pointerup", up);
+    window.removeEventListener("pointercancel", up);
     if (dragging) {
       window.addEventListener("click", swallow, { capture: true, once: true });
       setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
     }
   };
-  on.addEventListener("pointermove", over);
-  on.addEventListener("pointerup", up);
-  on.addEventListener("pointercancel", up);
+  window.addEventListener("pointermove", over);
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", up);
 };
