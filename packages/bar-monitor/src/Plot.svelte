@@ -19,22 +19,36 @@
     version: number;
   } = $props();
 
+  // Theme tokens, by custom property name. uPlot draws on a canvas, which
+  // takes no var(): each is read as the hex the theme sets on the root.
   const COLORS = [
-    "var(--palette-blue)",
-    "var(--palette-green)",
-    "var(--palette-yellow)",
-    "var(--palette-red)",
-    "var(--palette-magenta)",
-    "var(--palette-cyan)",
-    "var(--palette-orange)",
-    "var(--ui-accent-normal)",
-    "var(--palette-magenta-bright)",
-    "var(--palette-blue-bright)",
-    "var(--palette-red-bright)",
-    "var(--palette-cyan-bright)",
-    "var(--palette-brown)",
-    "var(--palette-brown)",
+    "palette-blue",
+    "palette-green",
+    "palette-yellow",
+    "palette-red",
+    "palette-magenta",
+    "palette-cyan",
+    "palette-orange",
+    "ui-accent-normal",
+    "palette-magenta-bright",
+    "palette-blue-bright",
+    "palette-red-bright",
+    "palette-cyan-bright",
+    "palette-brown",
+    "palette-brown-bright",
   ];
+  const token = (name: string): string =>
+    getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+
+  // The theme paints the root's style: a change redraws the chart in it.
+  let painted = $state(0);
+  $effect(() => {
+    const repainted = new MutationObserver(() => {
+      painted += 1;
+    });
+    repainted.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+    return () => repainted.disconnect();
+  });
   const HEIGHT = 150;
   // The steps of a bytes axis.
   const POWERS = Array.from({ length: 50 }, (_each, power) => 2 ** power);
@@ -46,7 +60,7 @@
     const active = all.filter((name) => track.active.has(name));
     return active.length > 0 ? active : all;
   });
-  const shape = $derived(names.join("\n"));
+  const shape = $derived(`${painted}\n${names.join("\n")}`);
 
   let raw: Column[] = [];
   const data = (): uPlot.AlignedData => {
@@ -57,8 +71,8 @@
   const options = (width: number): uPlot.Options => {
     const { unit, stacked, max } = track.chart;
     const axis = {
-      stroke: "var(--ui-global-dark-foreground)",
-      grid: { stroke: "#31324480", width: 1 },
+      stroke: token("ui-global-dark-foreground"),
+      grid: { stroke: `${token("ui-border-normal")}80`, width: 1 },
       ticks: { show: false },
     };
     const font = '10px "Hack Nerd Font", monospace';
@@ -95,7 +109,7 @@
       series: [
         { label: "time", value: "{HH}:{mm}:{ss}" },
         ...names.map((label, index): uPlot.Series => {
-          const color = COLORS[index % COLORS.length] ?? "var(--ui-global-normal-foreground)";
+          const color = token(COLORS[index % COLORS.length] ?? "ui-global-normal-foreground");
           return {
             label,
             stroke: color,
