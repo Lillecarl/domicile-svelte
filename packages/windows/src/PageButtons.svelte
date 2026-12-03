@@ -78,24 +78,30 @@
     type="button"
     title={label}
     aria-label={label}
-    disabled={!can[side]}
+    aria-disabled={!can[side]}
     onmousedown={(event) => event.preventDefault()}
-    onpointerdown={(event) => down(side, event)}
+    onpointerdown={(event) => {
+      if (can[side]) {
+        down(side, event);
+      }
+    }}
     onpointerup={() => clearTimeout(pressing)}
     onpointerleave={() => clearTimeout(pressing)}
     onclick={(event) => {
-      if (!pressed) {
+      if (can[side] && !pressed) {
         step(side, event.ctrlKey);
       }
     }}
     onauxclick={(event) => {
-      if (event.button === 1) {
+      if (can[side] && event.button === 1) {
         step(side, true);
       }
     }}
     oncontextmenu={(event) => {
       event.preventDefault();
-      list(side, event.currentTarget);
+      if (can[side]) {
+        list(side, event.currentTarget);
+      }
     }}
   >
     {glyph}
@@ -126,11 +132,13 @@
       monospace;
   }
 
-  button:not(:disabled):hover {
+  button:not([aria-disabled="true"]):hover {
     background: var(--ui-global-light-background);
   }
 
-  button:disabled {
+  /* Not `disabled`: a disabled button gets no mousedown, so it cannot keep the
+     focus where it is, and a press on it would take the focus from the page. */
+  button[aria-disabled="true"] {
     opacity: 0.4;
   }
 </style>
