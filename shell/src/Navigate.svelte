@@ -1,6 +1,7 @@
 <!--
-  Arrow keys on the bar, laid out as a keyboard's: left and right focus the
-  neighbouring column, up and down show the workspace above or below.
+  Arrow keys on the bar: left and right focus the neighbouring column, up and
+  down show the workspace above or below. Left and right are full height,
+  since moving between columns is the common step.
 -->
 <script lang="ts" module>
   export type Step = "left" | "right" | "up" | "down";
@@ -56,7 +57,7 @@
   .keys {
     display: inline-grid;
     grid-template-areas:
-      ". up ."
+      "left up right"
       "left down right";
     grid-template-columns: repeat(3, 14px);
     grid-template-rows: repeat(2, 11px);
