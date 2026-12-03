@@ -1,0 +1,85 @@
+<!--
+  Arrow keys on the bar, laid out as a keyboard's: left and right focus the
+  neighbouring column, up and down show the workspace above or below.
+-->
+<script lang="ts" module>
+  export type Step = "left" | "right" | "up" | "down";
+</script>
+
+<script lang="ts">
+  const {
+    onstep,
+  }: {
+    onstep: (step: Step) => void;
+  } = $props();
+
+  const KEYS: readonly { step: Step; glyph: string; title: string }[] = [
+    { step: "up", glyph: "\u{f0143}", title: "The workspace above" },
+    { step: "left", glyph: "\u{f0141}", title: "The column to the left" },
+    { step: "down", glyph: "\u{f0140}", title: "The workspace below" },
+    { step: "right", glyph: "\u{f0142}", title: "The column to the right" },
+  ];
+</script>
+
+<span class="keys" role="group" aria-label="Move around the desk">
+  {#each KEYS as key (key.step)}
+    <button
+      type="button"
+      class={key.step}
+      title={key.title}
+      aria-label={key.title}
+      onmousedown={(event) => event.preventDefault()}
+      onclick={() => onstep(key.step)}>{key.glyph}</button
+    >
+  {/each}
+</span>
+
+<style>
+  .keys {
+    display: inline-grid;
+    grid-template-areas:
+      ". up ."
+      "left down right";
+    grid-template-columns: repeat(3, 14px);
+    grid-template-rows: repeat(2, 11px);
+    gap: 1px;
+    align-content: center;
+    height: calc(var(--bar-height, 32px) - 8px);
+    padding: 0 4px;
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: var(--bar-theme-hover, var(--ui-global-light-background));
+    color: var(--bar-theme-dim, var(--ui-global-dark-foreground));
+    font:
+      11px "Hack Nerd Font",
+      monospace;
+    line-height: 1;
+  }
+
+  button:hover {
+    color: var(--bar-text, var(--ui-global-normal-foreground));
+    background: var(--ui-border-normal);
+  }
+
+  .up {
+    grid-area: up;
+  }
+
+  .left {
+    grid-area: left;
+  }
+
+  .down {
+    grid-area: down;
+  }
+
+  .right {
+    grid-area: right;
+  }
+</style>

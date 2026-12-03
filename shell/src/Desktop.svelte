@@ -57,6 +57,7 @@
   import { options } from "./options";
   import { listSetting, parseScreens, roomOf, type Screen, type ScreenRule, screensOf } from "./screens";
   import { gestureRunner, type GestureLine, grabsOf, parseGestures } from "./gestures";
+  import Navigate, { type Step } from "./Navigate.svelte";
   import { themeSource } from "./theme-picker";
 
   const domicile = useDomicile();
@@ -186,7 +187,7 @@
   const main = $derived(screens.find(({ role }) => role === "main"));
   const locked = watch(domicile.session, "lockchange", () => domicile.session.locked);
   // In the order the bar shows them.
-  const LEFT = ["idle", "workspaces", "keymap"];
+  const LEFT = ["idle", "workspaces", "keymap", "navigate"];
   const RIGHT = [
     "agents",
     "capturing",
@@ -433,6 +434,8 @@
   });
   const runWords = (words: readonly string[], agent: string | undefined) => runCommandWords(commands, words, agent);
   const runCommand = ({ words, agent }: ShellCommand) => runWords(words, agent);
+  // The bar's arrows, as the commands their keys run.
+  const step = (to: Step) => runWords([to === "left" || to === "right" ? "focus" : "workspace", to], undefined);
 
   $effect(() => {
     let stop = () => {};
@@ -480,6 +483,7 @@
       onpick={(number) => layout?.focusWorkspace(number, screen)}
     />
   {:else if name === "keymap"}<Keymap onclicked={() => layout?.refocus()} />
+  {:else if name === "navigate"}<Navigate onstep={step} />
   {:else if name === "title"}<WindowTitle />
   {:else if name === "agents"}<Agents onclose={() => layout?.refocus()} />
   {:else if name === "capturing"}<Capturing />
@@ -549,6 +553,7 @@
           <span class="slot" class:gone={!mainBar.has("keymap")}>
             <Keymap bind:this={keymap} onclicked={() => layout?.refocus()} />
           </span>
+          <span class="slot" class:gone={!mainBar.has("navigate")}><Navigate onstep={step} /></span>
         {/snippet}
         {#snippet center()}
           {#if pageBar.controls !== undefined}{@render pageBar.controls()}{:else if mainBar.has("title")}<WindowTitle
