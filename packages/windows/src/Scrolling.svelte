@@ -68,6 +68,7 @@
   import { innerHeight, innerWidth } from "svelte/reactivity/window";
 
   import BrowserWindow from "./BrowserWindow.svelte";
+  import { followAppBounds, overlaps } from "./app-bounds.svelte";
   import { followWindowStates } from "./window-states.svelte";
   import {
     carried,
@@ -608,19 +609,7 @@
     }
   });
 
-  const inView = (key: string) => {
-    const box = boxes.get(key);
-    const room = roomOf(screenOfKey(key));
-    const x = (box?.x ?? 0) - scroll;
-    return (
-      box !== undefined &&
-      !behind.has(key) &&
-      x < room.x + room.width &&
-      x + box.width > room.x &&
-      box.y < room.y + room.height &&
-      box.y + box.height > room.y
-    );
-  };
+  const inView = (key: string) => boxes.has(key) && shownBox(key) !== undefined;
   const floatInView = (key: string) => {
     const id = workspaceOf(workspaces, key);
     return id !== undefined && shownOn.get(screenOf(workspaces, id) ?? "") === id;
@@ -1256,6 +1245,7 @@
     },
     domicile,
   );
+  followAppBounds({ apps: () => apps, shownBox: (appId) => shownBox(appId) }, domicile);
 
   // Longer than the engine takes to hear that no view shows a page.
   const HIDDEN_MS = 1000;
@@ -1742,6 +1732,38 @@
   // one screen, nor while it is dragged, so it can cross to another screen.
   const roomFor = (key: string): Box | undefined =>
     overview || key === covering || dragging.drag?.key === key ? undefined : roomOf(screenOfKey(key));
+  // Where a window is drawn on the page, as its tile and the strip's lens place
+  // it, or undefined where none of it shows: past its screen's room, on a
+  // workspace not shown, behind its stack's front tab, parked outside the
+  // overview, or on another screen in the overview.
+  const shownBox = (key: string): Box | undefined => {
+    if (key === covering) {
+      return coverBox;
+    }
+    const isParked = parked.includes(key);
+    const fixed = isFloatKey(key) && !isParked;
+    const box = isParked ? parkedBoxes.get(key) : fixed ? afloat.box(key) : boxes.get(key);
+    if (box === undefined || behind.has(key) || offView(key) || (fixed && !overview && !floatInView(key))) {
+      return undefined;
+    }
+    const by = dragging.drag?.key === key ? dragging.drag.by : { x: 0, y: 0 };
+    const drawn = {
+      x: box.x - (fixed ? 0 : scroll) + by.x,
+      y: box.y + by.y + pulled(key, fixed),
+      width: box.width,
+      height: box.height,
+    };
+    if (overview) {
+      const { zoom } = camera;
+      return {
+        x: area.x + viewWidth / 2 - zoom * (camera.pan - scroll) + zoom * drawn.x,
+        y: area.y + camera.top + zoom * drawn.y,
+        width: zoom * drawn.width,
+        height: zoom * drawn.height,
+      };
+    }
+    return dragging.drag?.key === key || overlaps(drawn, roomOf(screenOfKey(key))) ? drawn : undefined;
+  };
   const coverBox = $derived(covering === undefined ? undefined : placeOf(screenOfKey(covering)).box);
 
   // A float stays where it is through a workspace swipe.
