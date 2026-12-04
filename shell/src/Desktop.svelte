@@ -733,6 +733,10 @@
     padding: 0 8px;
     box-sizing: border-box;
     container-type: size;
+    /* So a position: fixed overlay is placed in this screen, as areaOf in
+       @domicile-svelte/svelte expects: container-type has no layout
+       containment, and without it fixed is from the desk's corner. */
+    contain: layout;
   }
 
   /* Over the main screen's windows, which reach every screen: only what it
