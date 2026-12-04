@@ -25,7 +25,7 @@
   import Workspaces from "@domicile-svelte/bar-workspaces";
   import { Files } from "@domicile-svelte/files";
   import { Patchbay } from "@domicile-svelte/patchbay";
-  import { Explorer } from "@domicile-svelte/keybinds";
+  import { Explorer, resolve, type Table } from "@domicile-svelte/keybinds";
   import { filesSource, installedSource, Launcher, matching, type Source, typedPath } from "@domicile-svelte/launcher";
   import { Lock } from "@domicile-svelte/lock";
   import PictureInPicture from "@domicile-svelte/pip";
@@ -333,7 +333,12 @@
     volume: () => volume,
     media: () => media,
   });
-  const bindings: Readonly<Record<string, () => void>> = Object.fromEntries(keys.map(({ chord, run }) => [chord, run]));
+  // Every chord any table binds, grabbed once: a table changes what a chord
+  // runs, not whether the shell hears it.
+  const chords: readonly string[] = [...new Set(keys.map(({ chord }) => chord))];
+  // The key tables open now, the last opened last. See resolve in
+  // @domicile-svelte/keybinds.
+  const openTables = (): Table[] => (layout?.isOverview() === true ? [{ name: "overview" }] : []);
 
   // The keybinding explorer. While it is open, a grabbed chord is shown in it
   // rather than run, except its own, which closes it.
@@ -355,12 +360,12 @@
     if (isExplorerOpen && chord !== "Meta+Shift+space") {
       explorer?.heard(chord);
     } else {
-      bindings[chord]?.();
+      resolve(keys, chord, openTables())?.run();
     }
   };
 
   $effect(() => {
-    for (const chord of Object.keys(bindings)) {
+    for (const chord of chords) {
       // A chord the keyboard cannot type throws; the others still bind.
       try {
         domicile.keyboard.grab(chord);
@@ -371,7 +376,7 @@
     const unlisten = domicile.keyboard.on("shortcut", ({ chord }) => pressed(chord));
     return () => {
       unlisten();
-      for (const chord of Object.keys(bindings)) {
+      for (const chord of chords) {
         domicile.keyboard.ungrab(chord);
       }
     };
@@ -642,7 +647,7 @@
       {#if isExplorerOpen}
         <Explorer bind:this={explorer} bindings={keys} onclose={closeExplorer} />
       {/if}
-      <Portals onclose={() => layout?.refocus()} icon={apps.appIcon} chords={Object.keys(bindings)} />
+      <Portals onclose={() => layout?.refocus()} icon={apps.appIcon} {chords} />
       <Lock
         background={lockPicture.url ?? lockscreen}
         onunlock={() => layout?.refocus()}

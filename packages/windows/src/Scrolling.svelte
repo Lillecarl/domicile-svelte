@@ -1516,6 +1516,9 @@
     }
   };
 
+  /** Whether the overview is open. */
+  export const isOverview = (): boolean => overview;
+
   /** Open or close the overview. */
   export const setOverview = (open: boolean) => {
     if (open !== overview) {

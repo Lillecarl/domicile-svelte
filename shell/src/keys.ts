@@ -183,6 +183,15 @@ export const keysOf = (desk: KeyDesk): Binding[] => {
     { chord: "Meta+Home", group: "Focus", label: "Focus the first column", run: () => layout()?.moveToEdge("first") },
     { chord: "Meta+End", group: "Focus", label: "Focus the last column", run: () => layout()?.moveToEdge("last") },
     { chord: "Meta+o", group: "Focus", label: "Overview", run: () => layout()?.toggleOverview() },
+    // In the overview, Meta+Return is Return: a hand still on Meta as it
+    // presses Return to choose a window must not open a terminal.
+    {
+      chord: "Meta+Return",
+      table: "overview",
+      group: "Focus",
+      label: "Choose the window (in the overview)",
+      run: () => layout()?.setOverview(false),
+    },
     {
       chord: "Meta+Ctrl+Home",
       group: "Move",
