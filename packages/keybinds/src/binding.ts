@@ -9,7 +9,32 @@ export type Binding = {
   label: string;
   group: Group;
   run: () => void;
+  /** The key table it is in; the root table when unset. See `resolve`. */
+  table?: string;
 };
+
+/** An open key table, by name. One that swallows keeps every chord it lacks from the tables under it. */
+export type Table = { name: string; swallows?: boolean };
+
+/**
+ * The binding `chord` runs while `open` tables are open, the last opened last.
+ * The table opened last is asked first, then the ones under it, then the
+ * root table, unless a table that swallows stops the search.
+ */
+export const resolve = (bindings: readonly Binding[], chord: string, open: readonly Table[]): Binding | undefined => {
+  const inTable = (name: string | undefined) =>
+    bindings.find((each) => each.chord === chord && (each.table ?? ROOT) === (name ?? ROOT));
+  for (const table of [...open].reverse()) {
+    const found = inTable(table.name);
+    if (found !== undefined || table.swallows === true) {
+      return found;
+    }
+  }
+  return inTable(ROOT);
+};
+
+/** The table a binding without one is in. */
+export const ROOT = "root";
 
 /** The modifiers a chord can hold, in the order a chord spells them. */
 export const MODIFIERS = ["Meta", "Ctrl", "Alt", "Shift"] as const;
