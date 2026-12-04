@@ -1,8 +1,9 @@
 <!--
   Nix, Python and Chromium chase and eat each other on a canvas that fills
   the parent element. They bounce off every element marked `data-solid`: the
-  shell's windows, its bar, the lock screen's clock and field. A shell can do
-  this because windows are elements of its own page.
+  shell's windows, its bar, the lock screen's clock and field, each only where
+  a `data-cuts` ancestor lets it show. A shell can do this because windows are
+  elements of its own page.
 
   It draws at most `fps` frames a second, stops while `running` is false or
   nearly every spot is covered, and draws one still frame for reduced motion.
@@ -92,6 +93,22 @@
     pending = at ?? "middle";
   };
 
+  // A solid is there only where it shows: inside the nearest `data-cuts`
+  // ancestor, such as a tile's screen room. A tile scrolled past its screen's
+  // edge lies over the screen beside, cut away.
+  const shownOf = (element: Element) => {
+    const rect = element.getBoundingClientRect();
+    const cut = element.parentElement?.closest("[data-cuts]")?.getBoundingClientRect();
+    if (cut === undefined) {
+      return rect;
+    }
+    const left = Math.max(rect.left, cut.left);
+    const top = Math.max(rect.top, cut.top);
+    const right = Math.min(rect.right, cut.right);
+    const bottom = Math.min(rect.bottom, cut.bottom);
+    return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+  };
+
   const measure = (target: HTMLCanvasElement, now: number) => {
     const box = target.getBoundingClientRect();
     const scale = devicePixelRatio;
@@ -101,7 +118,7 @@
     }
     const root = scope === "parent" ? (target.parentElement ?? document) : document;
     const solids: Rect[] = [...root.querySelectorAll("[data-solid]")]
-      .map((element) => element.getBoundingClientRect())
+      .map(shownOf)
       .filter(
         (rect) =>
           rect.width > 0 &&

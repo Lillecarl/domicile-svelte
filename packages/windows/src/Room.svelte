@@ -16,6 +16,7 @@
 <div
   class="room"
   class:cuts={room !== undefined}
+  data-cuts={room === undefined ? undefined : ""}
   style:left="{room?.x ?? 0}px"
   style:top="{room?.y ?? 0}px"
   style:width="{room?.width ?? 0}px"
