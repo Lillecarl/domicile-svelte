@@ -1,6 +1,6 @@
 <!--
   One window's tile on the strip: placed by `translate`, sized by `box`,
-  clipped to its screen's room by `clip`. While a resize settles, `still`
+  cut at its screen's room by the Room around it. While a resize settles, `still`
   covers it with a picture of it at its old size.
 -->
 <script lang="ts">
@@ -13,7 +13,6 @@
     stillImage = $bindable(),
     box,
     translate,
-    clip,
     still,
     hidden,
     active,
@@ -29,7 +28,6 @@
     stillImage?: HTMLImageElement | null;
     box: Box | undefined;
     translate: string;
-    clip: string | undefined;
     /** The picture of it at its old size, while a resize settles. */
     still?: string | undefined;
     hidden: boolean;
@@ -60,7 +58,6 @@
   class:dragged
   bind:this={element}
   style:translate
-  style:clip-path={clip}
   style:width="{box?.width ?? 0}px"
   style:height="{box?.height ?? 0}px"
 >
@@ -73,8 +70,9 @@
 <style>
   .tile {
     position: absolute;
-    top: 0;
-    left: 0;
+    /* From the strip's corner, out of its room: see Room.svelte. */
+    top: calc(-1 * var(--room-y, 0px));
+    left: calc(-1 * var(--room-x, 0px));
     border-radius: 8px;
     overflow: hidden;
     pointer-events: auto;

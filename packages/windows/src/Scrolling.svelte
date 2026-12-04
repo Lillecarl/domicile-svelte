@@ -113,6 +113,7 @@
   import { Settling } from "./settle.svelte";
   import PageAsks from "./PageAsks.svelte";
   import Sleeper from "./Sleeper.svelte";
+  import Room from "./Room.svelte";
   import TabStrip from "./TabStrip.svelte";
   import Tile from "./Tile.svelte";
   import { LastSession, WAKE_LIMIT_MS } from "./last-session.svelte";
@@ -1414,10 +1415,7 @@
       if (strip !== undefined && stripBefore !== now) {
         settling.holdAlong(strip, [{ transform: stripBefore }, { transform: now }]);
       }
-      settling.ease(
-        strip === undefined || viewWidth === 0 ? 1 : strip.getBoundingClientRect().width / viewWidth,
-        settleRoomOf,
-      );
+      settling.ease(strip === undefined || viewWidth === 0 ? 1 : strip.getBoundingClientRect().width / viewWidth);
     });
   });
 
@@ -1740,33 +1738,10 @@
     return { title: waiting?.title ?? key, icon: waiting === undefined ? undefined : iconOf(waiting.desktopId) };
   };
 
-  // What of a tile shows: its screen's room, in the tile's own pixels. All of
-  // it in the overview, which shows one screen, and while it is dragged.
-  const clipOf = (key: string, box: Box | undefined, fixed = false): string | undefined => {
-    if (box === undefined || overview || key === covering || dragging.drag?.key === key) {
-      return undefined;
-    }
-    const room = roomOf(screenOfKey(key));
-    const x = box.x - (fixed ? 0 : scroll);
-    const y = box.y + pulled(key, fixed);
-    const top = room.y - y;
-    const left = room.x - x;
-    const bottom = y + box.height - room.y - room.height;
-    const right = x + box.width - room.x - room.width;
-    return top <= 0 && left <= 0 && bottom <= 0 && right <= 0
-      ? undefined
-      : `inset(${top}px ${right}px ${bottom}px ${left}px)`;
-  };
-  // The room a tile settles in, on the page as getBoundingClientRect reads it;
-  // none for a tile `clipOf` leaves whole.
-  const settleRoomOf = (key: string): DOMRect | undefined => {
-    if (overview || key === covering || dragging.drag?.key === key || viewElement === undefined) {
-      return undefined;
-    }
-    const room = roomOf(screenOfKey(key));
-    const origin = viewElement.getBoundingClientRect();
-    return new DOMRect(origin.left + room.x, origin.top + room.y, room.width, room.height);
-  };
+  // The room that cuts a tile: its screen's. None in the overview, which shows
+  // one screen, nor while it is dragged, so it can cross to another screen.
+  const roomFor = (key: string): Box | undefined =>
+    overview || key === covering || dragging.drag?.key === key ? undefined : roomOf(screenOfKey(key));
   const coverBox = $derived(covering === undefined ? undefined : placeOf(screenOfKey(covering)).box);
 
   // A float stays where it is through a workspace swipe.
@@ -1817,36 +1792,37 @@
           ? afloat.box(window.appId)
           : boxes.get(window.appId)}
       {@const popups = popupsOf(list.current, window.appId)}
-      <Tile
-        native
-        {floating}
-        {box}
-        hidden={box === undefined || behind.has(window.appId) || offView(window.appId)}
-        covering={window.appId === covering}
-        menu={popups.some((popup) => popup.window.grab)}
-        active={window.appId === active}
-        dragged={window.appId === dragging.drag?.key}
-        bind:element={settling.tiles[window.appId]}
-        bind:stillImage={settling.stillImages[window.appId]}
-        still={settling.stills.get(window.appId)}
-        translate={translateOf(window.appId, box, floating && !isParked)}
-        clip={clipOf(window.appId, box, floating && !isParked)}
-      >
-        <div class="contents">
-          <app app-id={window.appId} style:cursor={window.cursorImage ?? window.cursor}></app>
-        </div>
-        {#each popups as popup (popup.window.appId)}
-          <app
-            class="popup"
-            app-id={popup.window.appId}
-            style:left="{popup.x}px"
-            style:top="{popup.y}px"
-            style:width="{popup.window.width}px"
-            style:height="{popup.window.height}px"
-            style:cursor={popup.window.cursorImage ?? popup.window.cursor}
-          ></app>
-        {/each}
-      </Tile>
+      <Room room={roomFor(window.appId)}>
+        <Tile
+          native
+          {floating}
+          {box}
+          hidden={box === undefined || behind.has(window.appId) || offView(window.appId)}
+          covering={window.appId === covering}
+          menu={popups.some((popup) => popup.window.grab)}
+          active={window.appId === active}
+          dragged={window.appId === dragging.drag?.key}
+          bind:element={settling.tiles[window.appId]}
+          bind:stillImage={settling.stillImages[window.appId]}
+          still={settling.stills.get(window.appId)}
+          translate={translateOf(window.appId, box, floating && !isParked)}
+        >
+          <div class="contents">
+            <app app-id={window.appId} style:cursor={window.cursorImage ?? window.cursor}></app>
+          </div>
+          {#each popups as popup (popup.window.appId)}
+            <app
+              class="popup"
+              app-id={popup.window.appId}
+              style:left="{popup.x}px"
+              style:top="{popup.y}px"
+              style:width="{popup.window.width}px"
+              style:height="{popup.window.height}px"
+              style:cursor={popup.window.cursorImage ?? popup.window.cursor}
+            ></app>
+          {/each}
+        </Tile>
+      </Room>
     {/each}
     {#each pages.current ?? [] as page (page.id)}
       {@const key = keyOf(page)}
@@ -1854,127 +1830,132 @@
       {@const isParked = parked.includes(key)}
       {@const box = isParked ? parkedBoxes.get(key) : floating ? afloat.box(key) : boxes.get(key)}
       {@const drawn = isDrawn(page, floating)}
-      <Tile
-        {floating}
-        {box}
-        covering={key === covering}
-        hidden={box === undefined || behind.has(key) || offView(key)}
-        active={key === active}
-        dragged={key === dragging.drag?.key}
-        bind:element={settling.tiles[key]}
-        bind:stillImage={settling.stillImages[key]}
-        still={settling.stills.get(key)}
-        translate={translateOf(key, box, floating && !isParked)}
-        clip={clipOf(key, box, floating && !isParked)}
-      >
-        <BrowserWindow
-          bind:this={frames[key]}
-          window={page}
-          {drawn}
+      <Room room={roomFor(key)}>
+        <Tile
+          {floating}
+          {box}
+          covering={key === covering}
+          hidden={box === undefined || behind.has(key) || offView(key)}
           active={key === active}
-          fullscreen={fullscreen.has(key)}
-          onfullscreen={(on) => setFullscreen(key, on)}
-          onfavicon={(url) => favicons.set(key, url)}
-          onnewtab={() => newTab(key)}
-          onreopen={reopenClosed}
-          findTab={(url) => tabShowing(openPages, url, openPageOf(page))}
-          onswitch={(to) => {
-            focus(to);
-            if (blankPage(page.url)) {
-              closeKey(key);
-            }
-          }}
-          onfocus={() => {
-            active = key;
-            windows.focusShell();
-          }}
-          onfocusrequest={() => focus(key)}
-          onmenu={(entries, x, y, onclose) => asks?.openMenu(entries, x, y, onclose) ?? (() => {})}
-          onfiles={(request) => asks?.askFiles(request)}
-          onunload={unloads
-            ? () => {
-                active = key;
-                unload();
+          dragged={key === dragging.drag?.key}
+          bind:element={settling.tiles[key]}
+          bind:stillImage={settling.stillImages[key]}
+          still={settling.stills.get(key)}
+          translate={translateOf(key, box, floating && !isParked)}
+        >
+          <BrowserWindow
+            bind:this={frames[key]}
+            window={page}
+            {drawn}
+            active={key === active}
+            fullscreen={fullscreen.has(key)}
+            onfullscreen={(on) => setFullscreen(key, on)}
+            onfavicon={(url) => favicons.set(key, url)}
+            onnewtab={() => newTab(key)}
+            onreopen={reopenClosed}
+            findTab={(url) => tabShowing(openPages, url, openPageOf(page))}
+            onswitch={(to) => {
+              focus(to);
+              if (blankPage(page.url)) {
+                closeKey(key);
               }
-            : undefined}
-        />
-        {#if page.isDiscarded && !drawn}
-          <div class="asleep" data-domicile-private={page.isPrivate ? "" : undefined}>
-            <Sleeper {page} onwake={() => focus(key)} />
-          </div>
-        {/if}
-      </Tile>
+            }}
+            onfocus={() => {
+              active = key;
+              windows.focusShell();
+            }}
+            onfocusrequest={() => focus(key)}
+            onmenu={(entries, x, y, onclose) => asks?.openMenu(entries, x, y, onclose) ?? (() => {})}
+            onfiles={(request) => asks?.askFiles(request)}
+            onunload={unloads
+              ? () => {
+                  active = key;
+                  unload();
+                }
+              : undefined}
+          />
+          {#if page.isDiscarded && !drawn}
+            <div class="asleep" data-domicile-private={page.isPrivate ? "" : undefined}>
+              <Sleeper {page} onwake={() => focus(key)} />
+            </div>
+          {/if}
+        </Tile>
+      </Room>
     {/each}
     {#each session.asleep as page (page.key)}
       {@const box = boxes.get(page.key) ?? parkedBoxes.get(page.key)}
-      <Tile
-        {box}
-        hidden={box === undefined || behind.has(page.key) || offView(page.key)}
-        active={page.key === active}
-        dragged={page.key === dragging.drag?.key}
-        bind:element={settling.tiles[page.key]}
-        translate={translateOf(page.key, box)}
-        clip={clipOf(page.key, box)}
-      >
-        <Sleeper {page} onwake={() => focus(page.key)} />
-      </Tile>
+      <Room room={roomFor(page.key)}>
+        <Tile
+          {box}
+          hidden={box === undefined || behind.has(page.key) || offView(page.key)}
+          active={page.key === active}
+          dragged={page.key === dragging.drag?.key}
+          bind:element={settling.tiles[page.key]}
+          translate={translateOf(page.key, box)}
+        >
+          <Sleeper {page} onwake={() => focus(page.key)} />
+        </Tile>
+      </Room>
     {/each}
     {#each session.starting as window (window.key)}
       {@const box = boxes.get(window.key) ?? parkedBoxes.get(window.key)}
-      <Tile
-        {box}
-        hidden={box === undefined || behind.has(window.key) || offView(window.key)}
-        active={window.key === active}
-        bind:element={settling.tiles[window.key]}
-        translate={translateOf(window.key, box)}
-        clip={clipOf(window.key, box)}
-      >
-        <Sleeper page={{ url: window.desktopId, title: window.title }} onwake={() => focus(window.key)} />
-      </Tile>
+      <Room room={roomFor(window.key)}>
+        <Tile
+          {box}
+          hidden={box === undefined || behind.has(window.key) || offView(window.key)}
+          active={window.key === active}
+          bind:element={settling.tiles[window.key]}
+          translate={translateOf(window.key, box)}
+        >
+          <Sleeper page={{ url: window.desktopId, title: window.title }} onwake={() => focus(window.key)} />
+        </Tile>
+      </Room>
     {/each}
     {#each own as window (window.key)}
       {@const box = boxes.get(window.key) ?? parkedBoxes.get(window.key)}
-      <Tile
-        own
-        {box}
-        hidden={box === undefined || behind.has(window.key) || offView(window.key)}
-        active={window.key === active}
-        bind:element={settling.tiles[window.key]}
-        translate={translateOf(window.key, box)}
-        clip={clipOf(window.key, box)}
-      >
-        {@render drawOwn?.(window, {
-          active: window.key === active,
-          ontitle: (title) => {
-            if (title !== window.title) {
-              own = own.map((each) => (each.key === window.key ? { ...each, title } : each));
-            }
-          },
-          onclose: () => closeKey(window.key),
-          onfocus: () => {
-            if (active !== window.key) {
-              focus(window.key);
-            }
-          },
-        })}
-      </Tile>
+      <Room room={roomFor(window.key)}>
+        <Tile
+          own
+          {box}
+          hidden={box === undefined || behind.has(window.key) || offView(window.key)}
+          active={window.key === active}
+          bind:element={settling.tiles[window.key]}
+          translate={translateOf(window.key, box)}
+        >
+          {@render drawOwn?.(window, {
+            active: window.key === active,
+            ontitle: (title) => {
+              if (title !== window.title) {
+                own = own.map((each) => (each.key === window.key ? { ...each, title } : each));
+              }
+            },
+            onclose: () => closeKey(window.key),
+            onfocus: () => {
+              if (active !== window.key) {
+                focus(window.key);
+              }
+            },
+          })}
+        </Tile>
+      </Room>
     {/each}
     {#each tabStrips as { stack, box } (stack.tabs[0])}
-      <TabStrip
-        {stack}
-        {box}
-        hidden={offView(stack.front)}
-        {active}
-        least={tabWidth}
-        gap={TAB_GAP}
-        bind:element={settling.tiles[`tabs:${stack.tabs[0]}`]}
-        translate={translateOf(stack.front, box)}
-        clip={clipOf(stack.front, box)}
-        {tabOf}
-        isPrivate={isPrivateKey}
-        onfocus={focus}
-        onclose={closeKey}
-      />
+      <Room room={roomFor(stack.front)}>
+        <TabStrip
+          {stack}
+          {box}
+          hidden={offView(stack.front)}
+          {active}
+          least={tabWidth}
+          gap={TAB_GAP}
+          bind:element={settling.tiles[`tabs:${stack.tabs[0]}`]}
+          translate={translateOf(stack.front, box)}
+          {tabOf}
+          isPrivate={isPrivateKey}
+          onfocus={focus}
+          onclose={closeKey}
+        />
+      </Room>
     {/each}
     {#if overview}
       {#each workspaces.filter((each) => each.screen === here && isEmpty(each)) as { id } (id)}

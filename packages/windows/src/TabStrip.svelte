@@ -10,7 +10,6 @@
     stack,
     box,
     translate,
-    clip,
     hidden,
     active,
     least,
@@ -24,7 +23,6 @@
     stack: Stack;
     box: Box;
     translate: string;
-    clip: string | undefined;
     hidden: boolean;
     /** The window with the keyboard. */
     active: string | undefined;
@@ -56,7 +54,6 @@
   tabindex="-1"
   bind:this={element}
   style:translate
-  style:clip-path={clip}
   style:width="{box.width}px"
   style:height="{box.height}px"
   style:--least="{least}px"
@@ -95,8 +92,9 @@
 <style>
   .tabs {
     position: absolute;
-    top: 0;
-    left: 0;
+    /* From the strip's corner, out of its room: see Room.svelte. */
+    top: calc(-1 * var(--room-y, 0px));
+    left: calc(-1 * var(--room-x, 0px));
     display: flex;
     flex-wrap: wrap;
     gap: var(--tab-gap);
