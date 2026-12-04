@@ -7,6 +7,12 @@ import { getContext, type Snippet, setContext } from "svelte";
  */
 export class PageBar {
   #shown = $state.raw<{ controls: Snippet }>();
+  // The same, outside Svelte's reach. An effect's teardown reads state as it
+  // was before the change that reran the effect: the window that lost the bar
+  // would see its own controls in `#shown` after another window took it, and
+  // clear the bar (measured with a popup window that gave its opener the
+  // focus back, 2026-12-04).
+  #current: { controls: Snippet } | undefined;
 
   /** The controls of the window that has the bar, if one has. */
   get controls(): Snippet | undefined {
@@ -17,9 +23,11 @@ export class PageBar {
   show(controls: Snippet): () => void {
     // A window's own object: the same snippet shown twice is two showings.
     const shown = { controls };
+    this.#current = shown;
     this.#shown = shown;
     return () => {
-      if (this.#shown === shown) {
+      if (this.#current === shown) {
+        this.#current = undefined;
         this.#shown = undefined;
       }
     };
