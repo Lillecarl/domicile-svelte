@@ -151,7 +151,7 @@
   </header>
 
   <p class="picked" aria-live="polite">
-    {#each picked as binding (binding.chord)}
+    {#each picked as binding (binding)}
       <span class="chord">
         <kbd>{shownChord(binding.chord)}</kbd>
         <span style:color={COLORS[binding.group]}>{binding.label}</span>
@@ -197,7 +197,8 @@
   </div>
 
   <ul class="list">
-    {#each listed as binding (binding.chord)}
+    <!-- By the binding, not its chord: two tables may bind one chord. -->
+    {#each listed as binding (binding)}
       <li>
         <button
           class:picked={picked.includes(binding)}
