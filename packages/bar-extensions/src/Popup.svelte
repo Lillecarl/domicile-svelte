@@ -1,7 +1,9 @@
 <!--
   An extension's popup in a panel below the bar, right-aligned to `right`.
   Withheld until its page has sized itself and loaded, as Chrome shows it. It
-  takes the keyboard while open; whoever assigns focus takes it back.
+  takes the keyboard while open, and gives it back to what had it when it
+  closes itself, with Escape or from its trigger. After a press or a focus
+  elsewhere the keyboard stays where the person put it.
 -->
 <script lang="ts">
   import {
@@ -11,6 +13,7 @@
   } from "@domicile-desktop/sdk/webview-element";
   import { useDomicile } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
+  import { type CloseWhy, givesFocusBack } from "./close";
 
   const {
     url,
@@ -56,13 +59,30 @@
         shown ||= !loading;
       }
     };
-    const close = (why: string) => {
+    // What had the keyboard: a native window, or an element of this page such
+    // as a browser window's <webview>.
+    const hadWindow = windows.focused;
+    const hadElement = document.activeElement;
+    // The caller unmounting with no reason given is the trigger toggling it.
+    let closedBy: CloseWhy = { kind: "trigger" };
+    const close = (why: CloseWhy) => {
       log("close:", why);
+      closedBy = why;
       onclose();
+    };
+    const giveFocusBack = () => {
+      if (!givesFocusBack(closedBy)) {
+        return;
+      }
+      if (hadWindow !== undefined) {
+        windows.focus(hadWindow);
+      } else if (hadElement instanceof HTMLElement && hadElement.isConnected && !panel.contains(hadElement)) {
+        hadElement.focus();
+      }
     };
     view.addEventListener(WEBVIEW_CONTENT_SIZE_CHANGE_EVENT, read);
     view.addEventListener(WEBVIEW_LOADING_CHANGE_EVENT, read);
-    view.addEventListener(WEBVIEW_CLOSE_EVENT, () => close("window.close()"));
+    view.addEventListener(WEBVIEW_CLOSE_EVENT, () => close({ kind: "closed itself" }));
     log("open", url);
     panel.append(view);
     read();
@@ -75,7 +95,7 @@
     const pressed = (event: Event) => {
       const target = event.target;
       if (target instanceof Node && !panel.contains(target) && !trigger?.contains(target)) {
-        close(`press on ${target.nodeName}`);
+        close({ kind: "press", on: target.nodeName });
       }
     };
     // A press in another `<webview>` never reaches this page, but its focus
@@ -84,12 +104,12 @@
     const focused = (event: Event) => {
       const target = event.target;
       if (target instanceof Element && target.localName === "webview" && !panel.contains(target)) {
-        close("focus in another webview");
+        close({ kind: "focus elsewhere" });
       }
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        close("Escape");
+        close({ kind: "escape" });
       }
     };
     document.addEventListener("pointerdown", pressed, true);
@@ -102,6 +122,7 @@
       document.removeEventListener("keydown", escape);
       log("closed");
       view.remove();
+      giveFocusBack();
     };
   };
 
