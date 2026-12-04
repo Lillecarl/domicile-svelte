@@ -519,12 +519,31 @@
       ),
       ...apps.flatMap((window) => (window.heldBy === undefined ? [] : [[window.appId, window.heldBy] as const])),
     ]);
-    // An agent's workspace that went away, emptied and tidied, is the empty
-    // one at the end now: never the user's.
+    // The window each opened for: a dialog's xdg parent, a popup page's opener.
+    const parents = new Map<string, string>([
+      ...(pages.current ?? []).flatMap((page) =>
+        page.opener === undefined ? [] : [[keyOf(page), `browser:${page.opener}`] as const],
+      ),
+      ...apps.flatMap((window) =>
+        window.transientFor === undefined ? [] : [[window.appId, window.transientFor] as const],
+      ),
+    ]);
+    // An agent's window opens on the agent's workspace. An agent's workspace
+    // that went away, emptied and tidied, is the empty one at the end now:
+    // never the user's. A float opens on its parent's workspace, so on its
+    // parent's screen, and one with none on the main screen's: centred there,
+    // not on whichever screen has the keyboard.
     const homeOf = (key: string): number | undefined => {
       const agent = agents.get(key);
       const id = agent === undefined ? undefined : agentWorkspaces.get(agent);
-      if (agent === undefined || id === undefined || workspaces.some((each) => each.id === id)) {
+      if (agent === undefined) {
+        if (!isFloatKey(key)) {
+          return undefined;
+        }
+        const parent = parents.get(key);
+        return (parent === undefined ? undefined : workspaceOf(workspaces, parent)) ?? shownOn.get(names[0] ?? "");
+      }
+      if (id === undefined || workspaces.some((each) => each.id === id)) {
         return id;
       }
       const end = workspaces.at(-1)?.id;
