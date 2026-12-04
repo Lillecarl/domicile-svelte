@@ -3,7 +3,8 @@
   Withheld until its page has sized itself and loaded, as Chrome shows it. It
   takes the keyboard while open, and gives it back to what had it when it
   closes itself, with Escape or from its trigger. After a press or a focus
-  elsewhere the keyboard stays where the person put it.
+  elsewhere the keyboard stays where the person put it. A window that takes
+  the keyboard from it closes it.
 -->
 <script lang="ts">
   import {
@@ -13,7 +14,7 @@
   } from "@domicile-desktop/sdk/webview-element";
   import { useDomicile } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
-  import { type CloseWhy, givesFocusBack } from "./close";
+  import { type CloseWhy, givesFocusBack, keyboardLeaves } from "./close";
 
   const {
     url,
@@ -87,8 +88,18 @@
     panel.append(view);
     read();
 
+    // A window that takes the keyboard on its own, such as one that opened,
+    // leaves this popup deaf to Escape: it closes, as a Wayland popup does
+    // when its grab breaks.
+    const leaves = keyboardLeaves();
+    const offFocus = windows.on("focuschange", () => {
+      if (leaves(windows.focused)) {
+        close({ kind: "focus elsewhere" });
+      }
+    });
     windows.focusShell();
     view.focus();
+    leaves(windows.focused);
 
     // A press on an `<app>` is a press in this page too. The trigger's own
     // click toggles the panel.
@@ -120,6 +131,7 @@
       document.removeEventListener("pointerdown", pressed, true);
       document.removeEventListener("focusin", focused);
       document.removeEventListener("keydown", escape);
+      offFocus();
       log("closed");
       view.remove();
       giveFocusBack();

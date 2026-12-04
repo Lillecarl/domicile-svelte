@@ -1,5 +1,24 @@
 import { describe, expect, test } from "bun:test";
-import { givesFocusBack } from "./close";
+import { givesFocusBack, keyboardLeaves } from "./close";
+
+describe("keyboardLeaves", () => {
+  test("a window that still has the keyboard before the shell takes it is no leaving", () => {
+    const left = keyboardLeaves();
+    expect(left("term")).toBe(false);
+  });
+
+  test("a window that takes the keyboard after the shell held it is", () => {
+    const left = keyboardLeaves();
+    expect(left(undefined)).toBe(false);
+    expect(left("term")).toBe(true);
+  });
+
+  test("the shell keeping the keyboard is no leaving", () => {
+    const left = keyboardLeaves();
+    expect(left(undefined)).toBe(false);
+    expect(left(undefined)).toBe(false);
+  });
+});
 
 describe("givesFocusBack", () => {
   test("a popup that closes itself gives the keyboard back", () => {
