@@ -7,6 +7,7 @@
   import { fromListening, listen, now, useDomicile, watch } from "@domicile-svelte/svelte";
   import { onDestroy, type Snippet } from "svelte";
 
+  import { holdApart } from "./inert";
   import { refusalText } from "./refusal";
 
   const {
@@ -35,6 +36,15 @@
 
   // bind:this sets null, not undefined, when the field goes on unlock.
   let input = $state<HTMLInputElement | null>();
+  let cover = $state<HTMLDivElement | null>();
+
+  // Nothing else in the shell can take the focus off the field while locked,
+  // not even its own script.
+  $effect(() => {
+    if (cover !== undefined && cover !== null) {
+      return holdApart(cover);
+    }
+  });
   let passphrase = $state("");
   let pending = $state(false);
   let refusedAt = $state(0);
@@ -120,7 +130,7 @@
 </script>
 
 {#if locked.current !== false}
-  <div class="lock" class:pictured={background !== undefined} role="dialog" aria-label="Locked">
+  <div bind:this={cover} class="lock" class:pictured={background !== undefined} role="dialog" aria-label="Locked">
     {#if background !== undefined}
       <div class="picture" style:background-image={`url("${background}")`}></div>
     {/if}
