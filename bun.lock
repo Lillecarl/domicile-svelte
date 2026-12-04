@@ -77,6 +77,7 @@
       "name": "@domicile-svelte/bar-clock",
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
+        "@domicile-svelte/calendar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
       },
       "peerDependencies": {
@@ -241,6 +242,9 @@
         "svelte": "^5.59.1",
       },
     },
+    "packages/calendar": {
+      "name": "@domicile-svelte/calendar",
+    },
     "packages/chase": {
       "name": "@domicile-svelte/chase",
       "peerDependencies": {
@@ -374,6 +378,7 @@
     "packages/windows": {
       "name": "@domicile-svelte/windows",
       "dependencies": {
+        "@domicile-svelte/calendar": "workspace:*",
         "@domicile-svelte/extensions": "workspace:*",
         "@domicile-svelte/menu": "workspace:*",
         "@domicile-svelte/portals": "workspace:*",
@@ -477,6 +482,8 @@
     "@domicile-svelte/bar-window-title": ["@domicile-svelte/bar-window-title@workspace:packages/bar-window-title"],
 
     "@domicile-svelte/bar-workspaces": ["@domicile-svelte/bar-workspaces@workspace:packages/bar-workspaces"],
+
+    "@domicile-svelte/calendar": ["@domicile-svelte/calendar@workspace:packages/calendar"],
 
     "@domicile-svelte/chase": ["@domicile-svelte/chase@workspace:packages/chase"],
 

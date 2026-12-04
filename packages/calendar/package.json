@@ -1,0 +1,14 @@
+{
+  "name": "@domicile-svelte/calendar",
+  "description": "The days of a calendar: months as whole weeks from Monday, ISO weeks, and month arithmetic.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "default": "./src/calendar.ts"
+    }
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "bun test"
+  }
+}

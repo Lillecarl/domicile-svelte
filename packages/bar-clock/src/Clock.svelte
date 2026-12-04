@@ -1,9 +1,20 @@
 <!--
   The date over the time, in two rows that fill the bar's height but a pixel
-  above and below. Not a BarItem: an item is 8px shorter than the bar.
+  above and below. Not a BarItem: an item is 8px shorter than the bar. A
+  press opens a month calendar.
 -->
 <script lang="ts">
+  import { BarPanel } from "@domicile-svelte/bar";
   import { now } from "@domicile-svelte/svelte";
+
+  import CalendarPanel from "./CalendarPanel.svelte";
+
+  const {
+    onclose,
+  }: {
+    /** The calendar closed with the keyboard in the shell: hand it back. */
+    onclose?: () => void;
+  } = $props();
 
   const clock = now();
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -16,9 +27,31 @@
     return `${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`;
   });
   const title = $derived(clock.current.toLocaleDateString(undefined, { dateStyle: "full" }));
+
+  let open = $state(false);
+  let item = $state<HTMLElement>();
+  const shut = () => {
+    open = false;
+    onclose?.();
+  };
 </script>
 
-<span class="clock" {title}><span class="date">{date}</span><span>{time}</span></span>
+<button
+  type="button"
+  class="clock"
+  {title}
+  aria-expanded={open}
+  bind:this={item}
+  onclick={() => (open ? shut() : (open = true))}
+>
+  <span class="date">{date}</span><span>{time}</span>
+</button>
+
+{#if open}
+  <BarPanel {item} label="Calendar" width="320px" onclose={shut}>
+    <CalendarPanel today={clock.current} />
+  </BarPanel>
+{/if}
 
 <style>
   /* Each row trimmed to the digits' height: a line box keeps room for
@@ -38,6 +71,15 @@
     line-height: 1;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+  }
+
+  .clock:hover {
+    background: var(--bar-theme-hover, var(--ui-global-light-background));
   }
 
   .clock > span {

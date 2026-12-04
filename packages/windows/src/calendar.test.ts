@@ -1,19 +1,6 @@
 import { expect, test } from "bun:test";
 
-import {
-  addMonths,
-  day,
-  format,
-  formatTime,
-  parse,
-  parseHex,
-  timeParts,
-  toHex,
-  toHsv,
-  weekOf,
-  weeksOf,
-  within,
-} from "./calendar";
+import { day, format, formatTime, parse, parseHex, timeParts, toHex, toHsv, within } from "./calendar";
 
 test("values read and write back", () => {
   for (const [kind, value] of [
@@ -37,23 +24,6 @@ test("what names no day is none", () => {
   ] as const) {
     expect(parse(kind, value)).toBeUndefined();
   }
-});
-
-test("a week may belong to the year before", () => {
-  expect(weekOf(day(2027, 1, 1))).toEqual({ year: 2026, week: 53 });
-});
-
-test("a month is whole weeks from Monday", () => {
-  const weeks = weeksOf(day(2026, 11, 6));
-  expect(weeks.length).toBe(6);
-  expect(format("date", weeks[0]?.[0] ?? day(1, 1, 1), "")).toBe("2026-10-26");
-  expect(format("date", weeks[5]?.[6] ?? day(1, 1, 1), "")).toBe("2026-12-06");
-  expect(weeksOf(day(2027, 2, 1)).length).toBe(4);
-});
-
-test("a month later is never past its end", () => {
-  expect(format("date", addMonths(day(2026, 1, 31), 1), "")).toBe("2026-02-28");
-  expect(format("date", addMonths(day(2026, 1, 31), -2), "")).toBe("2025-11-30");
 });
 
 test("bounds hold, and an unreadable one does not", () => {

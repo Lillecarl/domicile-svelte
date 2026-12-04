@@ -14,6 +14,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@domicile-svelte/calendar": "workspace:*",
     "@domicile-svelte/extensions": "workspace:*",
     "@domicile-svelte/menu": "workspace:*",
     "@domicile-svelte/portals": "workspace:*",

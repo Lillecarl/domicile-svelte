@@ -1,6 +1,6 @@
 {
   "name": "@domicile-svelte/bar-clock",
-  "description": "The date and time, every second.",
+  "description": "The date and time, every second; a press opens a month calendar.",
   "type": "module",
   "exports": {
     ".": {
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@domicile-svelte/bar": "workspace:*",
+    "@domicile-svelte/calendar": "workspace:*",
     "@domicile-svelte/svelte": "workspace:*"
   },
   "peerDependencies": {

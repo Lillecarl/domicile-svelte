@@ -607,7 +607,7 @@
               onshow={(id) => void layout?.show(`browser:${id}`)}
             />
           </span>
-          <span class="slot" class:gone={!mainBar.has("clock")}><Clock /></span>
+          <span class="slot" class:gone={!mainBar.has("clock")}><Clock onclose={() => layout?.refocus()} /></span>
         {/snippet}
       </Bar>
       <!-- From the page's corner: every screen's windows are drawn here. -->
