@@ -11,6 +11,7 @@
   import Monitor from "@domicile-svelte/bar-monitor";
   import NightLight from "@domicile-svelte/bar-night-light";
   import Notifications from "@domicile-svelte/bar-notifications";
+  import Settings from "@domicile-svelte/bar-settings";
   import Tray from "@domicile-svelte/bar-tray";
   import Volume from "@domicile-svelte/bar-volume";
   import Battery from "@domicile-svelte/bar-battery";
@@ -187,7 +188,7 @@
   const main = $derived(screens.find(({ role }) => role === "main"));
   const locked = watch(domicile.session, "lockchange", () => domicile.session.locked);
   // In the order the bar shows them.
-  const LEFT = ["idle", "workspaces", "keymap", "navigate"];
+  const LEFT = ["settings", "idle", "workspaces", "keymap", "navigate"];
   const RIGHT = [
     "agents",
     "capturing",
@@ -484,7 +485,8 @@
 
 <!-- An item of an off monitor's bar, without the main bar's handles. -->
 {#snippet offItem(name: string, screen: string)}
-  {#if name === "idle"}<Idle onclicked={() => layout?.refocus()} />
+  {#if name === "settings"}<Settings theme={deskTheme} onclose={() => layout?.refocus()} />
+  {:else if name === "idle"}<Idle onclicked={() => layout?.refocus()} />
   {:else if name === "workspaces"}<Workspaces
       workspaces={layout?.listWorkspaces(screen) ?? []}
       onpick={(number) => layout?.focusWorkspace(number, screen)}
@@ -511,7 +513,7 @@
       onclose={() => layout?.refocus()}
       onshow={(id) => void layout?.show(`browser:${id}`)}
     />
-  {:else if name === "clock"}<Clock />
+  {:else if name === "clock"}<Clock onclose={() => layout?.refocus()} />
   {/if}
 {/snippet}
 
@@ -550,6 +552,9 @@
            through them, such as the volume keys. -->
       <Bar>
         {#snippet left()}
+          <span class="slot" class:gone={!mainBar.has("settings")}>
+            <Settings theme={deskTheme} onclose={() => layout?.refocus()} />
+          </span>
           <span class="slot" class:gone={!mainBar.has("idle")}><Idle onclicked={() => layout?.refocus()} /></span>
           <span class="slot" class:gone={!mainBar.has("workspaces")}>
             <Workspaces

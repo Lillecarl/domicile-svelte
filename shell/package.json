@@ -21,6 +21,7 @@
     "@domicile-svelte/chase": "workspace:*",
     "@domicile-svelte/bar-monitor": "workspace:*",
     "@domicile-svelte/bar-network": "workspace:*",
+    "@domicile-svelte/bar-settings": "workspace:*",
     "@domicile-svelte/bar-night-light": "workspace:*",
     "@domicile-svelte/bar-notifications": "workspace:*",
     "@domicile-svelte/bar-tray": "workspace:*",
