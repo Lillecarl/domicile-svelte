@@ -1414,7 +1414,10 @@
       if (strip !== undefined && stripBefore !== now) {
         settling.holdAlong(strip, [{ transform: stripBefore }, { transform: now }]);
       }
-      settling.ease(strip === undefined || viewWidth === 0 ? 1 : strip.getBoundingClientRect().width / viewWidth);
+      settling.ease(
+        strip === undefined || viewWidth === 0 ? 1 : strip.getBoundingClientRect().width / viewWidth,
+        settleRoomOf,
+      );
     });
   });
 
@@ -1753,6 +1756,16 @@
     return top <= 0 && left <= 0 && bottom <= 0 && right <= 0
       ? undefined
       : `inset(${top}px ${right}px ${bottom}px ${left}px)`;
+  };
+  // The room a tile settles in, on the page as getBoundingClientRect reads it;
+  // none for a tile `clipOf` leaves whole.
+  const settleRoomOf = (key: string): DOMRect | undefined => {
+    if (overview || key === covering || dragging.drag?.key === key || viewElement === undefined) {
+      return undefined;
+    }
+    const room = roomOf(screenOfKey(key));
+    const origin = viewElement.getBoundingClientRect();
+    return new DOMRect(origin.left + room.x, origin.top + room.y, room.width, room.height);
   };
   const coverBox = $derived(covering === undefined ? undefined : placeOf(screenOfKey(covering)).box);
 

@@ -19,6 +19,21 @@ import { MediaQuery, SvelteMap } from "svelte/reactivity";
 
 export const SETTLE_CURVE = "cubic-bezier(0.2, 0, 0, 1)";
 
+/**
+ * The `inset()` that shows only `room` of a tile whose box is `box` and which
+ * is drawn moved by `x`, `y` and scaled by `scaleX`, `scaleY` from its corner.
+ * `room` and `box` are in the same pixels.
+ */
+type Rect = Pick<DOMRectReadOnly, "top" | "left" | "bottom" | "right" | "width" | "height">;
+
+export function roomInset(room: Rect, box: Rect, x: number, y: number, scaleX: number, scaleY: number): string {
+  const top = (room.top - box.top - y) / scaleY;
+  const left = (room.left - box.left - x) / scaleX;
+  const bottom = box.height - (room.bottom - box.top - y) / scaleY;
+  const right = box.width - (room.right - box.left - x) / scaleX;
+  return `inset(${top}px ${right}px ${bottom}px ${left}px)`;
+}
+
 // A still slower than this is not worth holding the change for.
 const STILL_WAIT_MS = 150;
 
@@ -166,7 +181,7 @@ export class Settling {
    * how many screen pixels a strip pixel takes: rects are on the screen, and a
    * tile moves in the strip's own pixels, which the overview draws smaller.
    */
-  ease(drawn: number) {
+  ease(drawn: number, roomOf: (key: string) => DOMRect | undefined = () => undefined) {
     if (this.still) {
       return;
     }
@@ -198,8 +213,19 @@ export class Settling {
       if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5 && Math.abs(scaleX - 1) < 0.001 && Math.abs(scaleY - 1) < 0.001) {
         continue;
       }
+      const from: Keyframe = { transform: `translate(${x}px, ${y}px) scale(${scaleX}, ${scaleY})` };
+      const to: Keyframe = { transform: "none" };
+      // A tile's clip is in its own pixels, so the transform carries it: the
+      // clip of its new box, drawn where it was, lets a tile sliding in from
+      // past its screen's edge show on the screen beside. Each frame's clip
+      // is the room seen from where the tile is drawn then.
+      const room = roomOf(key);
+      if (room !== undefined) {
+        from.clipPath = roomInset(room, after, x, y, scaleX, scaleY);
+        to.clipPath = roomInset(room, after, 0, 0, 1, 1);
+      }
       const animation = tile.animate(
-        [{ transform: `translate(${x}px, ${y}px) scale(${scaleX}, ${scaleY})` }, { transform: "none" }],
+        [from, to],
         holding
           ? { duration: this.#duration(), easing: "linear", fill: "both" }
           : { duration: this.#duration(), easing: SETTLE_CURVE },
