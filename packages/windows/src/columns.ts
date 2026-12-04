@@ -422,6 +422,71 @@ export const moveWindow = (columns: Columns, id: string, direction: "up" | "down
   return setCells(columns, at, moved);
 };
 
+/**
+ * Carry `id` one step `direction`, out of anything it shares on the way. A
+ * window alone in its column swaps with the column beside; one sharing its
+ * column leaves for a column of its own on that side; a tab leaves its stack.
+ * Up and down it swaps with the cell beside, or a tab leaves its stack for a
+ * cell of its own. `"edge"` when nothing lies that way: the caller may carry
+ * it on to another screen or workspace.
+ */
+export const carried = (columns: Columns, id: string, direction: Direction, width: number): Columns | "edge" => {
+  const here = cellOf(columns, id);
+  if (here === undefined) {
+    return "edge";
+  }
+  const { at, row, cells, stack } = here;
+  const tab = stack.tabs.length > 1;
+  if (direction === "left" || direction === "right") {
+    if (tab) {
+      return insertAt(lifted(columns, id), direction === "left" ? at : at + 1, columnOfWidth([id], width));
+    }
+    if (cells.length > 1) {
+      return consumeOrExpel(columns, id, direction, width);
+    }
+    return columns[direction === "left" ? at - 1 : at + 1] === undefined ? "edge" : moveColumn(columns, id, direction);
+  }
+  if (tab) {
+    const rest = lifted(columns, id);
+    const there = cellOf(
+      rest,
+      stack.tabs.find((each) => each !== id),
+    );
+    if (there === undefined) {
+      return columns;
+    }
+    const to = direction === "up" ? there.row : there.row + 1;
+    return setCells(rest, there.at, [...there.cells.slice(0, to), cell(id), ...there.cells.slice(to)]);
+  }
+  return cells[direction === "up" ? row - 1 : row + 1] === undefined ? "edge" : moveWindow(columns, id, direction);
+};
+
+/**
+ * Join `id` to its neighbor `direction`: left or right, the column beside, as
+ * its bottom cell; up or down, the cell beside, as its last tab. A tab goes
+ * alone. Unchanged when nothing lies that way.
+ */
+export const joined = (columns: Columns, id: string, direction: Direction): Columns => {
+  const here = cellOf(columns, id);
+  if (here === undefined) {
+    return columns;
+  }
+  const { at, row, cells } = here;
+  if (direction === "left" || direction === "right") {
+    // Found again by a window in it: lifting `id` can take its own column away.
+    const anchor = columns[direction === "left" ? at - 1 : at + 1]?.windows[0];
+    if (anchor === undefined) {
+      return columns;
+    }
+    const rest = lifted(columns, id);
+    const to = columnOf(rest, anchor);
+    const target = rest[to];
+    return target === undefined ? columns : setCells(rest, to, [...cellsOf(target), cell(id)]);
+  }
+  const beside = cells[direction === "up" ? row - 1 : row + 1];
+  return beside === undefined ? columns : stackedWith(columns, id, beside.tabs.at(-1) ?? beside.front);
+};
+
 /** `id`'s column maximized, or at its width. */
 export const setFull = (columns: Columns, id: string, full: boolean): Columns =>
   columns.map((column) => (column.windows.includes(id) ? { ...column, full } : column));

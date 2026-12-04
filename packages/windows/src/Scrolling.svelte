@@ -70,6 +70,7 @@
   import BrowserWindow from "./BrowserWindow.svelte";
   import { followWindowStates } from "./window-states.svelte";
   import {
+    carried,
     center as centered,
     type Columns,
     columnOf,
@@ -79,6 +80,7 @@
     edge,
     expel as expelled,
     filled,
+    joined,
     moveColumn as columnMoved,
     moveTab as tabMoved,
     moveWindow as windowMoved,
@@ -1029,6 +1031,43 @@
    * from the first, it gets a new first workspace of its own.
    */
   export const moveToWorkspace = (target: WorkspaceTarget) => takeTo(target, "column");
+
+  /**
+   * Go `direction`: focus the window that way. Past the strip's end, the
+   * screen beside; past the column's end, the workspace below or above.
+   */
+  export const go = (direction: Direction) => {
+    if (direction === "left" || direction === "right" || neighbor(columns, active, direction) !== undefined) {
+      move(direction);
+    } else if (active !== undefined) {
+      focusWorkspace(direction);
+    }
+  };
+
+  /**
+   * Carry the active window `direction`, out of what it shares on the way
+   * (see `carried` in columns.ts). Past the strip's end its column goes to the
+   * screen beside; past the column's end it goes to the workspace below or
+   * above.
+   */
+  export const carry = (direction: Direction) => {
+    if (active === undefined) {
+      return;
+    }
+    if (carried(columns, active, direction, width) !== "edge") {
+      rearrange((now, key) => {
+        const next = carried(now, key, direction, width);
+        return next === "edge" ? now : next;
+      });
+    } else if (direction === "left" || direction === "right") {
+      moveToScreen(direction);
+    } else {
+      takeTo(direction, "window");
+    }
+  };
+
+  /** Join the active window to its neighbor `direction` (see `joined` in columns.ts). */
+  export const join = (direction: Direction) => rearrange((now, key) => joined(now, key, direction));
 
   /** Move the active window up or down in its column, or from its end to the next workspace. */
   export const moveWindowOrToWorkspace = (direction: "up" | "down") => {
