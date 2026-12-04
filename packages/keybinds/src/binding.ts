@@ -11,6 +11,8 @@ export type Binding = {
   run: () => void;
   /** The key table it is in; the root table when unset. See `resolve`. */
   table?: string;
+  /** Whether it fires in a window that holds the desktop's shortcuts, as a VM viewer does. */
+  whileInhibited?: boolean;
 };
 
 /** An open key table, by name. One that swallows keeps every chord it lacks from the tables under it. */

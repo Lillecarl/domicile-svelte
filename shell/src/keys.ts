@@ -5,6 +5,7 @@
 
 import type { Result } from "@cprussin/option-result";
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
+import { InhibitorAction } from "@domicile-desktop/sdk/inhibitor-action";
 import { type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
 import type { Binding } from "@domicile-svelte/keybinds";
 import type { Scrolling } from "@domicile-svelte/windows";
@@ -235,6 +236,14 @@ export const keysOf = (desk: KeyDesk): Binding[] => {
     ]),
     { chord: "Meta+space", group: "Desktop", label: "Next keyboard layout", run: () => desk.keymap()?.next() },
     { chord: "Meta+Shift+space", group: "Desktop", label: "These keybindings", run: desk.toggleExplorer },
+    {
+      chord: "Meta+Escape",
+      group: "Desktop",
+      label: "Take the shortcuts back from a VM or remote desktop window, or give them back",
+      whileInhibited: true,
+      run: () =>
+        logged("switching the shortcuts inhibitor", domicile.keyboard.switchShortcutsInhibitor(InhibitorAction.Toggle)),
+    },
     // swaylock's key under niri.
     { chord: "Ctrl+Alt+Delete", group: "Desktop", label: "Lock", run: () => domicile.session.lock() },
     {

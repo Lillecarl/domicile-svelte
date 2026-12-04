@@ -336,6 +336,8 @@
   // Every chord any table binds, grabbed once: a table changes what a chord
   // runs, not whether the shell hears it.
   const chords: readonly string[] = [...new Set(keys.map(({ chord }) => chord))];
+  // A chord fires under a window's shortcuts inhibitor if any table binds it so.
+  const inhibited = new Set(keys.filter(({ whileInhibited }) => whileInhibited === true).map(({ chord }) => chord));
   // The key tables open now, the last opened last. See resolve in
   // @domicile-svelte/keybinds.
   const openTables = (): Table[] => (layout?.isOverview() === true ? [{ name: "overview" }] : []);
@@ -368,7 +370,7 @@
     for (const chord of chords) {
       // A chord the keyboard cannot type throws; the others still bind.
       try {
-        domicile.keyboard.grab(chord);
+        domicile.keyboard.grab(chord, { whileInhibited: inhibited.has(chord) });
       } catch (error) {
         console.error("[shell] grabbing", chord, error);
       }

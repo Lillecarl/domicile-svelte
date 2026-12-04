@@ -22,6 +22,13 @@ test("no chord is bound twice in one key table", () => {
   expect(chords.filter((chord, index) => chords.indexOf(chord) !== index)).toEqual([]);
 });
 
+// A VM viewer holds the desktop's shortcuts; one chord must still reach the
+// shell, to take that hold away.
+test("Meta+Escape works in a window that holds the shortcuts", () => {
+  const escape = keys.find(({ chord }) => chord === "Meta+Escape");
+  expect(escape?.whileInhibited).toBe(true);
+});
+
 test("every binding says what it does", () => {
   expect(keys.filter(({ label }) => label === "")).toEqual([]);
 });
