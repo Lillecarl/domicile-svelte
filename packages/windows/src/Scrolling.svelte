@@ -1635,7 +1635,7 @@
   // it as the overview does. While Meta is held, no window takes the pointer
   // (`grabbing` in the style), so the press reaches the shell over a browser
   // window too, whose page would otherwise get it.
-  const meta = new MetaKey();
+  const meta = new MetaKey(domicile.keyboard);
 
   const dragging = new Dragging(
     {
