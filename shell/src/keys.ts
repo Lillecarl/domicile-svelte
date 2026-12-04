@@ -154,7 +154,8 @@ export const keysOf = (desk: KeyDesk): Binding[] => {
       label: number === 9 ? "Focus the last tab" : `Focus tab ${number}`,
       run: () => layout()?.focusNthTab(number === 9 ? Infinity : number),
     })),
-    // The layout keys as croshome's niri config binds them.
+    // Go, carry and join, on hjkl and the arrows. See
+    // packages/windows/README.md for what each does at an edge, and why.
     ...(
       [
         ["h", "Left", "left"],
@@ -162,36 +163,26 @@ export const keysOf = (desk: KeyDesk): Binding[] => {
         ["k", "Up", "up"],
         ["l", "Right", "right"],
       ] as const
-    ).flatMap(([letter, arrow, way]): Binding[] => [
-      { chord: `Meta+${letter}`, group: "Focus", label: `Focus ${way}`, run: () => layout()?.move(way) },
-      { chord: `Meta+${arrow}`, group: "Focus", label: `Focus ${way}`, run: () => layout()?.move(way) },
-    ]),
+    ).flatMap(([letter, arrow, way]): Binding[] =>
+      [letter, arrow].flatMap((key): Binding[] => [
+        { chord: `Meta+${key}`, group: "Focus", label: `Go ${way}`, run: () => layout()?.go(way) },
+        {
+          chord: `Meta+Shift+${key.length === 1 ? key.toUpperCase() : key}`,
+          group: "Move",
+          label: `Carry the window ${way}`,
+          run: () => layout()?.carry(way),
+        },
+        {
+          chord: `Meta+Ctrl+${key}`,
+          group: "Move",
+          label: `Join the window to the one ${way}`,
+          run: () => layout()?.join(way),
+        },
+      ]),
+    ),
     { chord: "Meta+Home", group: "Focus", label: "Focus the first column", run: () => layout()?.moveToEdge("first") },
     { chord: "Meta+End", group: "Focus", label: "Focus the last column", run: () => layout()?.moveToEdge("last") },
     { chord: "Meta+o", group: "Focus", label: "Overview", run: () => layout()?.toggleOverview() },
-    { chord: "Meta+Ctrl+h", group: "Move", label: "Move the column left", run: () => layout()?.moveColumn("left") },
-    { chord: "Meta+Ctrl+l", group: "Move", label: "Move the column right", run: () => layout()?.moveColumn("right") },
-    {
-      chord: "Meta+Ctrl+j",
-      group: "Move",
-      label: "Move the window down, or to the workspace below",
-      run: () => layout()?.moveWindowOrToWorkspace("down"),
-    },
-    {
-      chord: "Meta+Ctrl+k",
-      group: "Move",
-      label: "Move the window up, or to the workspace above",
-      run: () => layout()?.moveWindowOrToWorkspace("up"),
-    },
-    { chord: "Meta+Ctrl+Left", group: "Move", label: "Move the column left", run: () => layout()?.moveColumn("left") },
-    {
-      chord: "Meta+Ctrl+Right",
-      group: "Move",
-      label: "Move the column right",
-      run: () => layout()?.moveColumn("right"),
-    },
-    { chord: "Meta+Ctrl+Down", group: "Move", label: "Move the window down", run: () => layout()?.moveWindow("down") },
-    { chord: "Meta+Ctrl+Up", group: "Move", label: "Move the window up", run: () => layout()?.moveWindow("up") },
     {
       chord: "Meta+Ctrl+Home",
       group: "Move",
@@ -199,22 +190,6 @@ export const keysOf = (desk: KeyDesk): Binding[] => {
       run: () => layout()?.moveColumn("first"),
     },
     { chord: "Meta+Ctrl+End", group: "Move", label: "Move the column last", run: () => layout()?.moveColumn("last") },
-    { chord: "Meta+Shift+H", group: "Move", label: "Move the column left", run: () => layout()?.moveColumn("left") },
-    { chord: "Meta+Shift+L", group: "Move", label: "Move the column right", run: () => layout()?.moveColumn("right") },
-    { chord: "Meta+Shift+J", group: "Move", label: "Move the window down", run: () => layout()?.moveWindow("down") },
-    { chord: "Meta+Shift+K", group: "Move", label: "Move the window up", run: () => layout()?.moveWindow("up") },
-    {
-      chord: "Meta+Ctrl+Shift+H",
-      group: "Move",
-      label: "Move the column to the screen on the left",
-      run: () => layout()?.moveToScreen("left"),
-    },
-    {
-      chord: "Meta+Ctrl+Shift+L",
-      group: "Move",
-      label: "Move the column to the screen on the right",
-      run: () => layout()?.moveToScreen("right"),
-    },
     { chord: "Meta+u", group: "Workspaces", label: "Workspace below", run: () => layout()?.focusWorkspace("down") },
     { chord: "Meta+i", group: "Workspaces", label: "Workspace above", run: () => layout()?.focusWorkspace("up") },
     {
