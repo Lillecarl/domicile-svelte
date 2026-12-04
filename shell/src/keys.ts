@@ -130,19 +130,19 @@ export const keysOf = (desk: KeyDesk): Binding[] => {
       ] as const
     ).flatMap(([letter, arrow, side]): Binding[] => [
       {
-        chord: `Meta+Alt+${letter}`,
+        chord: `Meta+Ctrl+${letter}`,
         group: "Stacks",
         label: `Focus the ${side} tab`,
         run: () => layout()?.focusTab(side),
       },
       {
-        chord: `Meta+Alt+${arrow}`,
+        chord: `Meta+Ctrl+${arrow}`,
         group: "Stacks",
         label: `Focus the ${side} tab`,
         run: () => layout()?.focusTab(side),
       },
       {
-        chord: `Meta+Alt+Shift+${letter.toUpperCase()}`,
+        chord: `Meta+Ctrl+Shift+${letter.toUpperCase()}`,
         group: "Stacks",
         label: `Move the tab to the ${side} place`,
         run: () => layout()?.moveTab(side),
@@ -173,7 +173,7 @@ export const keysOf = (desk: KeyDesk): Binding[] => {
           run: () => layout()?.carry(way),
         },
         {
-          chord: `Meta+Ctrl+${key}`,
+          chord: `Meta+Alt+${key}`,
           group: "Move",
           label: `Join the window to the one ${way}`,
           run: () => layout()?.join(way),
