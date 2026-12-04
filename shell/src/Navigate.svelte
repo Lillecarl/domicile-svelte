@@ -48,8 +48,10 @@
       title={key.title}
       aria-label={key.title}
       onmousedown={(event) => event.preventDefault()}
-      onclick={() => onstep(key.step)}>{key.glyph}</button
+      onclick={() => onstep(key.step)}
     >
+      {key.glyph}
+    </button>
   {/each}
 </span>
 
