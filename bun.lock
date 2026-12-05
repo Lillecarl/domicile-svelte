@@ -444,7 +444,7 @@
 
     "@domicile-desktop/react": ["@domicile-desktop/react@0.1.2", "", { "dependencies": { "@cprussin/option-result": "^2.0.1", "@domicile-desktop/sdk": "2.2.0" }, "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8" } }, "sha512-JVPm62ssY3xyju9VX7GMqebgW/ftv4eDztdbg1AkSBvm3GowJYrAqpzufvcsQLdpRycq37OMns2YGbIOAD14YQ=="],
 
-    "@domicile-desktop/sdk": ["@domicile-desktop/sdk@.fork-sdk/sdk.tgz", { "dependencies": { "@cprussin/option-result": "^2.0.1", "zod": "^4.6.7" } }, "sha512-9k/5+dQRlBv7zgeLQcALRfG9RuLKL57AR8QQ8qVumAOSYRZ1/UH9BGqIZrtcN1vz60zaikpYYdPeIagYKo1nPg=="],
+    "@domicile-desktop/sdk": ["@domicile-desktop/sdk@.fork-sdk/sdk.tgz", { "dependencies": { "@cprussin/option-result": "^2.0.1", "zod": "^4.6.7" } }, "sha512-xJnyWd/Q6PUHfpHCp7/BKviVc2LfkOi5PVD0yFiMXKtQzhDxqF6nsXB2K49IP9UxglMW8iaXH6haDvrhynS92g=="],
 
     "@domicile-desktop/system-apps": ["@domicile-desktop/system-apps@1.2.0", "", { "dependencies": { "@cprussin/option-result": "^2.0.1", "@domicile-desktop/sdk": "2.2.0", "zod": "^4.5.4" } }, "sha512-usy/vAcuExdDp1XjbBwThWJSlMKtQQjG2M4p43qRrJYTYt6XadVOo1ciXRMvgZGApwbAhzvfWZDi3moJtxdZ/g=="],
 
