@@ -1264,7 +1264,13 @@
     },
     domicile,
   );
-  followAppBounds({ apps: () => apps, shownBox: (appId) => shownBox(appId) }, domicile);
+  // The lock screen covers every window, so none draws until unlock. Not
+  // `!== false`: a page that does not know yet would hide every window.
+  const locked = watch(lock, "lockchange", () => lock.locked);
+  followAppBounds(
+    { apps: () => apps, shownBox: (appId) => (locked.current === true ? undefined : shownBox(appId)) },
+    domicile,
+  );
 
   // Longer than the engine takes to hear that no view shows a page.
   const HIDDEN_MS = 1000;

@@ -537,9 +537,8 @@
   <!-- Not inside the main screen's own element: a new main screen moves it,
        and the windows keep their workspaces. -->
   {#if main !== undefined}
-    <!-- Not hidden under the lock screen, only covered: a hidden <app> reports no
-         area, the compositor hides its window, and the keyboard handed back on
-         unlock reaches a window not yet shown again. -->
+    <!-- Not hidden under the lock screen, only covered: the windows keep their
+         places for unlock. The layout tells the compositor they are hidden. -->
     <div
       class="main"
       data-screen={main.name}
