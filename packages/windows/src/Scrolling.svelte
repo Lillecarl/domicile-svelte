@@ -243,7 +243,10 @@
   const apps = $derived(list.current.filter((window) => window.parent === undefined));
 
   // Whether each client window opened floating, decided at its first frame:
-  // a rule's title is the one it has then.
+  // a rule's title is the one it has then. A parent can come after that frame
+  // (GTK, the test client), and then the window floats as a dialog too, or it
+  // tiles as a column of its own, and its close hands the keyboard to the
+  // column beside it rather than to its parent.
   const openedFloating = new SvelteMap<string, boolean>();
   const afloat = new Floats({
     opens: (key) => {
@@ -277,6 +280,8 @@
     for (const window of apps) {
       if (window.width !== null && !openedFloating.has(window.appId)) {
         openedFloating.set(window.appId, opensFloating(window, floatRules));
+      } else if (window.transientFor !== undefined && openedFloating.get(window.appId) === false) {
+        openedFloating.set(window.appId, true);
       }
     }
   });
