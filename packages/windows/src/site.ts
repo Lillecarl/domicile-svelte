@@ -145,34 +145,30 @@ export const shieldMenu = (shield: Shield, act: ShieldActions): Entry[] => {
       : [
           { kind: "separator", key: "popups" },
           { kind: "item", key: "popups-title", label: "Blocked popups: click to open", enabled: false },
-          ...shield.popups.map(
-            ({ id, url, reason }): Entry => ({
-              kind: "item",
-              key: `popup-${id}`,
-              label: shortened(url),
-              hint: REASONS[reason],
-              enabled: true,
-              run: () => act.openPopup(id),
-            }),
-          ),
+          ...shield.popups.map(({ id, url, reason }): Entry => ({
+            kind: "item",
+            key: `popup-${id}`,
+            label: shortened(url),
+            hint: REASONS[reason],
+            enabled: true,
+            run: () => act.openPopup(id),
+          })),
         ];
   const protections: Entry[] =
     shield.protections.length === 0
       ? []
       : [
           { kind: "separator", key: "protections" },
-          ...shield.protections.map(
-            ({ name, on, setFor }): Entry => ({
-              kind: "item",
-              key: name,
-              label: PROTECTIONS[name],
-              hint: SET_FOR[setFor],
-              // Every protection is off while blocking is.
-              enabled: shield.mode !== "off",
-              toggle: { kind: "check", on },
-              run: () => act.setProtection(name, !on, "site"),
-            }),
-          ),
+          ...shield.protections.map(({ name, on, setFor }): Entry => ({
+            kind: "item",
+            key: name,
+            label: PROTECTIONS[name],
+            hint: SET_FOR[setFor],
+            // Every protection is off while blocking is.
+            enabled: shield.mode !== "off",
+            toggle: { kind: "check", on },
+            run: () => act.setProtection(name, !on, "site"),
+          })),
           {
             kind: "item",
             key: "protections-profile",
@@ -196,17 +192,15 @@ export const shieldMenu = (shield: Shield, act: ShieldActions): Entry[] => {
     },
     ...popups,
     { kind: "separator", key: "modes" },
-    ...WEBVIEW_AD_BLOCKING_MODES.map(
-      (mode): Entry => ({
-        kind: "item",
-        key: mode,
-        label: MODES[mode],
-        // While paused the page's mode is the window's, not the site's.
-        enabled: !paused,
-        toggle: { kind: "radio", on: shield.setFor === "site" && shield.mode === mode },
-        run: () => act.setMode(mode, "site"),
-      }),
-    ),
+    ...WEBVIEW_AD_BLOCKING_MODES.map((mode): Entry => ({
+      kind: "item",
+      key: mode,
+      label: MODES[mode],
+      // While paused the page's mode is the window's, not the site's.
+      enabled: !paused,
+      toggle: { kind: "radio", on: shield.setFor === "site" && shield.mode === mode },
+      run: () => act.setMode(mode, "site"),
+    })),
     {
       kind: "item",
       key: "profile",
