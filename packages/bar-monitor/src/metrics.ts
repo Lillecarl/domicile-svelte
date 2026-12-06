@@ -34,6 +34,11 @@ const FILES = [
   "/sys/class/drm/card[0-9]/gt/gt*/rps_act_freq_mhz /sys/class/drm/card[0-9]/gt/gt*/rc6_residency_ms",
   "/sys/class/drm/card[0-9]/device/gpu_busy_percent /sys/class/drm/card[0-9]/device/mem_info_vram_used",
   "/sys/class/power_supply/*/capacity",
+  // Sensors the kernel does not have, such as a VM's GPU, written by a program:
+  // a directory a chip, holding `name`, hwmon's `<kind><n>_input|_average` and
+  // `_label` in hwmon's units, and for a GPU `gpu_busy_percent`,
+  // `mem_info_vram_used` (bytes) and `freq<n>_input` (Hz). Shown while there.
+  "${XDG_RUNTIME_DIR}/domicile-metrics/*/*",
 ].join(" ");
 
 /**
@@ -280,6 +285,16 @@ export const count = (files: Files): Counts => {
   for (const { found, text } of matching(/\/(card\d)\/device\/mem_info_vram_used$/)) {
     gauge(VRAM, found[1] ?? "", Number(text));
   }
+  const ownChip = (at: string) => lines(`${at}/name`)[0] ?? at.slice(at.lastIndexOf("/") + 1);
+  for (const { found, text } of matching(/^(.*\/domicile-metrics\/[^/]+)\/gpu_busy_percent$/)) {
+    gauge(GPU, ownChip(found[1] ?? ""), Number(text));
+  }
+  for (const { found, text } of matching(/^(.*\/domicile-metrics\/[^/]+)\/mem_info_vram_used$/)) {
+    gauge(VRAM, ownChip(found[1] ?? ""), Number(text));
+  }
+  for (const { found, text } of matching(/^(.*\/domicile-metrics\/[^/]+)\/freq\d+_input$/)) {
+    gauge(GPU_FREQUENCY, ownChip(found[1] ?? ""), Number(text));
+  }
 
   // Each drive is a chip of its own (drivetemp): they share a chart.
   const drives = new Map(
@@ -288,9 +303,9 @@ export const count = (files: Files): Counts => {
         [at, `${device} ${lines(`${at}/device/model`)[0] ?? ""}`.trim()] as const,
     ),
   );
-  for (const { found, text } of matching(/^\/sys\/class\/hwmon\/(hwmon\d+)\/([a-z]+)(\d+)_(input|average)$/)) {
-    const [, directory = "", kind = "", index = "", which] = found;
-    const at = `/sys/class/hwmon/${directory}`;
+  const chips = /^((?:\/sys\/class\/hwmon|.*\/domicile-metrics)\/([^/]+))\/([a-z]+)(\d+)_(input|average)$/;
+  for (const { found, text } of matching(chips)) {
+    const [, at = "", directory = "", kind = "", index = "", which] = found;
     const drive = drives.get(at);
     const chip = drive === undefined ? (lines(`${at}/name`)[0] ?? directory) : "drives";
     const label = drive ?? lines(`${at}/${kind}${index}_label`)[0] ?? `${kind}${index}`;

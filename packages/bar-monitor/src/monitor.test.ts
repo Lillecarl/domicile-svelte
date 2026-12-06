@@ -95,6 +95,31 @@ test("drives share a chart, each by its device and model", () => {
   ]);
 });
 
+test("a program's own chip, such as a VM's GPU, reads as hwmon and drm do", () => {
+  const vm = "/run/user/1000/domicile-metrics/vm-rtx3060";
+  const files = parseFiles(
+    [
+      `${vm}/name:vm-rtx3060`,
+      `${vm}/temp1_input:61000`,
+      `${vm}/temp1_label:GPU`,
+      `${vm}/power1_average:142500000`,
+      `${vm}/power1_label:GPU`,
+      `${vm}/freq1_input:1777000000`,
+      `${vm}/freq1_label:GPU`,
+      `${vm}/gpu_busy_percent:87`,
+      `${vm}/mem_info_vram_used:6442450944`,
+      `${vm}/mem_info_vram_total:12884901888`,
+    ].join("\n"),
+  );
+  const sample = sampleOf(undefined, count(files));
+  expect(value(sample, "gpu", "vm-rtx3060")).toBe(87);
+  expect(value(sample, "vram", "vm-rtx3060")).toBe(6442450944);
+  expect(value(sample, "gpu-frequency", "vm-rtx3060")).toBe(1_777_000_000);
+  expect(sample.get("temp vm-rtx3060")?.chart.title).toBe("vm-rtx3060: temperatures");
+  expect(value(sample, "temp vm-rtx3060", "GPU")).toBe(61);
+  expect(value(sample, "power vm-rtx3060", "GPU average")).toBe(142.5);
+});
+
 test("the CPU's sensor is found by its driver", () => {
   const files = (name: string) =>
     parseFiles(`/sys/class/hwmon/hwmon3/name:${name}\n/sys/class/hwmon/hwmon3/temp1_input:71250`);
