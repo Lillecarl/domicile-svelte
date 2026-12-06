@@ -208,10 +208,8 @@
     "notifications",
     "clock",
   ];
-  const OFF_BAR = ["workspaces", "title", "clock"];
   const barOf = (screen: Screen): ReadonlySet<string> =>
-    new Set(listSetting(screen, "bar", screen.role === "main" ? [...LEFT, "title", ...RIGHT] : OFF_BAR));
-  const mainBar = $derived(main === undefined ? new Set<string>() : barOf(main));
+    new Set(listSetting(screen, "bar", [...LEFT, "title", ...RIGHT]));
   // Where each screen's windows go, the main screen's first: it is home to the
   // windows of a screen that goes.
   const BAR_HEIGHT = 32;
@@ -484,38 +482,89 @@
   });
 </script>
 
-<!-- An item of an off monitor's bar, without the main bar's handles. -->
-{#snippet offItem(name: string, screen: string)}
+<!-- One bar item, on screen `screen`. The main screen's are the ones keys and
+     commands act through, such as the volume keys, so only they bind. -->
+{#snippet item(name: string, screen: string, isMain: boolean)}
   {#if name === "settings"}<Settings theme={deskTheme} onclose={() => layout?.refocus()} />
   {:else if name === "idle"}<Idle onclicked={() => layout?.refocus()} />
   {:else if name === "workspaces"}<Workspaces
       workspaces={layout?.listWorkspaces(screen) ?? []}
       onpick={(number) => layout?.focusWorkspace(number, screen)}
     />
-  {:else if name === "keymap"}<Keymap onclicked={() => layout?.refocus()} />
+  {:else if name === "keymap"}<Keymap
+      bind:this={() => keymap, (bound) => isMain && (keymap = bound)}
+      onclicked={() => layout?.refocus()}
+    />
   {:else if name === "navigate"}<Navigate onstep={step} />
-  {:else if name === "title"}<WindowTitle />
   {:else if name === "agents"}<Agents onclose={() => layout?.refocus()} />
   {:else if name === "capturing"}<Capturing />
-  {:else if name === "monitor"}<Monitor onclose={() => layout?.refocus()} />
-  {:else if name === "media"}<Media onclose={() => layout?.refocus()} />
-  {:else if name === "volume"}<Volume onclose={() => layout?.refocus()} />
+  {:else if name === "monitor"}<Monitor
+      bind:this={() => monitor, (bound) => isMain && (monitor = bound)}
+      onclose={() => layout?.refocus()}
+    />
+  {:else if name === "media"}<Media
+      bind:this={() => media, (bound) => isMain && (media = bound)}
+      onclose={() => layout?.refocus()}
+    />
+  {:else if name === "volume"}<Volume
+      bind:this={() => volume, (bound) => isMain && (volume = bound)}
+      onclose={() => layout?.refocus()}
+    />
   {:else if name === "drives"}<Drives onclose={() => layout?.refocus()} />
   {:else if name === "network"}<Network onclose={() => layout?.refocus()} />
   {:else if name === "bluetooth"}<Bluetooth onclose={() => layout?.refocus()} />
   {:else if name === "battery"}<Battery />
-  {:else if name === "night-light"}<NightLight options={nightLightOptions} onclicked={() => layout?.refocus()} />
-  {:else if name === "downloads"}<Downloads onclose={() => layout?.refocus()} />
+  {:else if name === "night-light"}<NightLight
+      bind:this={() => nightLight, (bound) => isMain && (nightLight = bound)}
+      options={nightLightOptions}
+      onclicked={() => layout?.refocus()}
+    />
+  {:else if name === "downloads"}<Downloads
+      bind:this={() => downloads, (bound) => isMain && (downloads = bound)}
+      onclose={() => layout?.refocus()}
+    />
   {:else if name === "extensions"}<Extensions onclose={() => layout?.refocus()} />
   {:else if name === "tray"}<Tray icon={apps.icon} onclose={() => layout?.refocus()} />
-  {:else if name === "cast"}<Cast onclose={() => layout?.refocus()} />
-  {:else if name === "notifications"}<Notifications
-      quiet
+  {:else if name === "cast"}<Cast
+      bind:this={() => cast, (bound) => isMain && (cast = bound)}
+      oncasting={(casting) => isMain && (isCasting = casting)}
+      onclose={() => layout?.refocus()}
+    />
+  {:else if name === "notifications"}<!-- Toasts once, from the main screen's. --><Notifications
+      bind:this={() => notifications, (bound) => isMain && (notifications = bound)}
+      quiet={!isMain || isCasting}
       onclose={() => layout?.refocus()}
       onshow={(id) => void layout?.show(`browser:${id}`)}
     />
   {:else if name === "clock"}<Clock onclose={() => layout?.refocus()} />
   {/if}
+{/snippet}
+
+<!-- On the main screen every item stays mounted, shown or not, for the keys
+     and commands that act through it. -->
+{#snippet items(names: readonly string[], screen: Screen, shown: ReadonlySet<string>)}
+  {#each names as name (name)}
+    {#if screen.role === "main"}
+      <span class="slot" class:gone={!shown.has(name)}>{@render item(name, screen.name, true)}</span>
+    {:else if shown.has(name)}
+      {@render item(name, screen.name, false)}
+    {/if}
+  {/each}
+{/snippet}
+
+<!-- The same bar on every screen. The focused browser window's controls go
+     to the bar of the screen that has the focus, so Ctrl+L edits the address
+     there. -->
+{#snippet bar(screen: Screen)}
+  {@const shown = barOf(screen)}
+  <Bar>
+    {#snippet left()}{@render items(LEFT, screen, shown)}{/snippet}
+    {#snippet center()}
+      {#if pageBar.controls !== undefined && layout?.focusedScreen() === screen.name}{@render pageBar.controls()}
+      {:else if shown.has("title")}<WindowTitle />{/if}
+    {/snippet}
+    {#snippet right()}{@render items(RIGHT, screen, shown)}{/snippet}
+  </Bar>
 {/snippet}
 
 <!-- The page spans every monitor: under all, each one's wallpaper; then the
@@ -548,73 +597,7 @@
       style:width="{main.width}px"
       style:height="{main.height}px"
     >
-      <!-- Every item stays mounted, shown or not: keys and commands act
-           through them, such as the volume keys. -->
-      <Bar>
-        {#snippet left()}
-          <span class="slot" class:gone={!mainBar.has("settings")}>
-            <Settings theme={deskTheme} onclose={() => layout?.refocus()} />
-          </span>
-          <span class="slot" class:gone={!mainBar.has("idle")}><Idle onclicked={() => layout?.refocus()} /></span>
-          <span class="slot" class:gone={!mainBar.has("workspaces")}>
-            <Workspaces
-              workspaces={layout?.listWorkspaces(main.name) ?? []}
-              onpick={(number) => layout?.focusWorkspace(number, main.name)}
-            />
-          </span>
-          <span class="slot" class:gone={!mainBar.has("keymap")}>
-            <Keymap bind:this={keymap} onclicked={() => layout?.refocus()} />
-          </span>
-          <span class="slot" class:gone={!mainBar.has("navigate")}><Navigate onstep={step} /></span>
-        {/snippet}
-        {#snippet center()}
-          {#if pageBar.controls !== undefined}{@render pageBar.controls()}{:else if mainBar.has("title")}<WindowTitle
-            />{/if}
-        {/snippet}
-        {#snippet right()}
-          <span class="slot" class:gone={!mainBar.has("agents")}><Agents onclose={() => layout?.refocus()} /></span>
-          <span class="slot" class:gone={!mainBar.has("capturing")}><Capturing /></span>
-          <span class="slot" class:gone={!mainBar.has("monitor")}>
-            <Monitor bind:this={monitor} onclose={() => layout?.refocus()} />
-          </span>
-          <span class="slot" class:gone={!mainBar.has("media")}>
-            <Media bind:this={media} onclose={() => layout?.refocus()} />
-          </span>
-          <span class="slot" class:gone={!mainBar.has("volume")}>
-            <Volume bind:this={volume} onclose={() => layout?.refocus()} />
-          </span>
-          <span class="slot" class:gone={!mainBar.has("drives")}><Drives onclose={() => layout?.refocus()} /></span>
-          <span class="slot" class:gone={!mainBar.has("network")}><Network onclose={() => layout?.refocus()} /></span>
-          <span class="slot" class:gone={!mainBar.has("bluetooth")}>
-            <Bluetooth onclose={() => layout?.refocus()} />
-          </span>
-          <span class="slot" class:gone={!mainBar.has("battery")}><Battery /></span>
-          <span class="slot" class:gone={!mainBar.has("night-light")}>
-            <NightLight bind:this={nightLight} options={nightLightOptions} onclicked={() => layout?.refocus()} />
-          </span>
-          <span class="slot" class:gone={!mainBar.has("downloads")}>
-            <Downloads bind:this={downloads} onclose={() => layout?.refocus()} />
-          </span>
-          <span class="slot" class:gone={!mainBar.has("extensions")}>
-            <Extensions onclose={() => layout?.refocus()} />
-          </span>
-          <span class="slot" class:gone={!mainBar.has("tray")}>
-            <Tray icon={apps.icon} onclose={() => layout?.refocus()} />
-          </span>
-          <span class="slot" class:gone={!mainBar.has("cast")}>
-            <Cast bind:this={cast} oncasting={(casting) => (isCasting = casting)} onclose={() => layout?.refocus()} />
-          </span>
-          <span class="slot" class:gone={!mainBar.has("notifications")}>
-            <Notifications
-              bind:this={notifications}
-              quiet={isCasting}
-              onclose={() => layout?.refocus()}
-              onshow={(id) => void layout?.show(`browser:${id}`)}
-            />
-          </span>
-          <span class="slot" class:gone={!mainBar.has("clock")}><Clock onclose={() => layout?.refocus()} /></span>
-        {/snippet}
-      </Bar>
+      {@render bar(main)}
       <!-- From the page's corner: every screen's windows are drawn here. -->
       <div class="windows" style:left="{-main.x}px" style:top="{-main.y}px">
         <Scrolling
@@ -667,7 +650,6 @@
     </div>
   {/if}
   {#each screens.filter(({ role }) => role === "off") as screen (screen.name)}
-    {@const items = barOf(screen)}
     <div
       class="screen"
       data-screen={screen.name}
@@ -678,17 +660,7 @@
     >
       <!-- A fullscreen window there covers it. -->
       {#if layout?.coveredScreen() !== screen.name}
-        <Bar>
-          {#snippet left()}
-            {#each LEFT.filter((name) => items.has(name)) as name (name)}{@render offItem(name, screen.name)}{/each}
-          {/snippet}
-          {#snippet center()}
-            {#if items.has("title")}{@render offItem("title", screen.name)}{/if}
-          {/snippet}
-          {#snippet right()}
-            {#each RIGHT.filter((name) => items.has(name)) as name (name)}{@render offItem(name, screen.name)}{/each}
-          {/snippet}
-        </Bar>
+        {@render bar(screen)}
       {/if}
       {#if locked.current !== false}
         <div class="blank"></div>
