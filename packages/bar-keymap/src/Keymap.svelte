@@ -4,7 +4,6 @@
   following it as it moves.
 -->
 <script lang="ts">
-  import { KeymapChoice } from "@domicile-desktop/sdk/keymap-choice";
   import { BarItem } from "@domicile-svelte/bar";
   import { type Area, areaOf, fromListening, listen, useDomicile } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
@@ -12,6 +11,7 @@
   import { fade } from "svelte/transition";
 
   import { near, type Point } from "./near";
+  import { nextKeymap } from "./switch";
 
   /** How long the name stays at the pointer after a switch. */
   const SHOWN_MS = 1200;
@@ -102,15 +102,8 @@
   });
   $effect(() => stopShowing);
 
-  const failed = (error: unknown) => console.error("could not switch the keymap", error);
-
   /** Switch to the next of the config's keymaps. */
-  export const next = () => {
-    keyboard
-      .selectKeymap(KeymapChoice.Next())
-      .then((result) => result.match({ Err: failed, Ok: () => undefined }))
-      .catch(failed);
-  };
+  export const next = () => nextKeymap(keyboard);
 
   const clicked = () => {
     next();

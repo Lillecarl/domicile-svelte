@@ -6,6 +6,10 @@
     ".": {
       "svelte": "./src/Keymap.svelte",
       "default": "./src/Keymap.svelte"
+    },
+    "./field": {
+      "svelte": "./src/FieldKeymap.svelte",
+      "default": "./src/FieldKeymap.svelte"
     }
   },
   "scripts": {

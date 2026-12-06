@@ -8,6 +8,7 @@
   import Extensions from "@domicile-svelte/bar-extensions";
   import Idle from "@domicile-svelte/bar-idle";
   import Keymap from "@domicile-svelte/bar-keymap";
+  import FieldKeymap from "@domicile-svelte/bar-keymap/field";
   import Monitor from "@domicile-svelte/bar-monitor";
   import NightLight from "@domicile-svelte/bar-night-light";
   import Notifications from "@domicile-svelte/bar-notifications";
@@ -661,6 +662,7 @@
       >
         {#if chase}<Chase scope="parent" bind:this={lockChase} />{/if}
         <LockBattery />
+        <FieldKeymap />
       </Lock>
     </div>
   {/if}

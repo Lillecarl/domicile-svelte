@@ -15,6 +15,7 @@
     leave,
     type Step,
   } from "@domicile-svelte/greetd";
+  import FieldKeymap from "@domicile-svelte/bar-keymap/field";
   import { now, useDomicile } from "@domicile-svelte/svelte";
   import { onDestroy, untrack } from "svelte";
 
@@ -200,6 +201,8 @@
   <p class="message" class:failed={phase?.kind === "failed" || problem !== undefined} aria-live="polite">
     {message}
   </p>
+  <!-- As on the desk; the greeter binds no other keys. -->
+  <FieldKeymap chord="Meta+space" />
 </div>
 
 <style>

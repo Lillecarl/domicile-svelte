@@ -13,6 +13,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@domicile-svelte/bar-keymap": "workspace:*",
     "@domicile-svelte/greetd": "workspace:*",
     "@domicile-svelte/svelte": "workspace:*"
   },

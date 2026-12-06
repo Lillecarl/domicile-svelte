@@ -290,6 +290,7 @@
     "packages/greeter": {
       "name": "@domicile-svelte/greeter",
       "dependencies": {
+        "@domicile-svelte/bar-keymap": "workspace:*",
         "@domicile-svelte/greetd": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
       },
