@@ -663,7 +663,8 @@
         {@render bar(screen)}
       {/if}
       {#if locked.current !== false}
-        <div class="blank"></div>
+        <!-- The lock picture, fitted to this screen; the field is on the main one. -->
+        <div class="blank" style:background-image={`url("${lockPicture.url ?? lockscreen}")`}></div>
       {/if}
     </div>
   {/each}
@@ -738,10 +739,11 @@
   }
 
   /* Opaque, as the lock screen on the main monitor. */
+  /* As the lock screen's picture: whole, in the middle, on black. */
   .blank {
     position: absolute;
     inset: 0;
     z-index: 1000;
-    background: var(--ui-global-dark-background);
+    background: #000 center / contain no-repeat;
   }
 </style>
