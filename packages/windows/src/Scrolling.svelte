@@ -1113,6 +1113,8 @@
       closeKey(active);
     }
   };
+  /** Close the window `key`, as `close` does the active one. */
+  export const closeWindow = (key: string) => closeKey(key);
 
   /** Focus the first or last column, in the active window's row. */
   export const moveToEdge = (end: "first" | "last") => {
