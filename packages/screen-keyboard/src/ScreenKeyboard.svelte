@@ -6,6 +6,7 @@
   import { fromListening, listen, useDomicile } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
 
+  import { tapFeedback } from "./haptics";
   import { firstPage, type Key, layoutOf, type Page } from "./layouts";
   import { afterLetter, cased, type Shift, shiftFor, shiftPressed } from "./typing";
 
@@ -19,7 +20,7 @@
     passwordPage?: Page;
   } = $props();
 
-  const { keyboard } = useDomicile();
+  const { keyboard, dbus } = useDomicile();
   const heard = listen(fromListening(() => keyboard.screen(), "the on-screen keyboard's editor"));
   const field = $derived<KeyboardField | undefined>(heard.current);
 
@@ -108,6 +109,7 @@
     // The editor keeps the keyboard focus.
     event.preventDefault();
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    tapFeedback(dbus);
     press(key);
     if (key.kind === "tap" && key.repeats === true) {
       const again = () => {
