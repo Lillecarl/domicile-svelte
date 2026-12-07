@@ -25,6 +25,7 @@
   import { innerHeight, innerWidth } from "svelte/reactivity/window";
 
   import Drawer from "./Drawer.svelte";
+  import Flashlight from "./Flashlight.svelte";
   import Home from "./Home.svelte";
   import Recents from "./Recents.svelte";
   import { browserHome, launched, mostUsed, readLaunches } from "./home";
@@ -394,6 +395,7 @@
       <Network onclose={() => layout?.refocus()} />
       <Bluetooth onclose={() => layout?.refocus()} />
       <Volume onclose={() => layout?.refocus()} />
+      <Flashlight />
       <Battery />
     {/snippet}
   </Shade>
