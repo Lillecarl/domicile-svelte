@@ -116,7 +116,8 @@ export const t9 = <T extends { readonly label: string }>(
   const byNumber = typed.length >= NUMBER_FROM;
   const contactHits = contacts.map((contact): ContactHit & { rank: number | undefined } => {
     const byName = nameRank(contact.name, typed);
-    const number = (byNumber ? contact.numbers.find((each) => numberHas(each, typed)) : undefined) ?? contact.numbers[0];
+    const number =
+      (byNumber ? contact.numbers.find((each) => numberHas(each, typed)) : undefined) ?? contact.numbers[0];
     return {
       contact,
       number: number ?? "",
@@ -124,8 +125,16 @@ export const t9 = <T extends { readonly label: string }>(
     };
   });
   return {
-    apps: ranked(apps, (app) => nameRank(app.label, typed), (app) => app.label),
-    contacts: ranked(contactHits, (hit) => hit.rank, (hit) => hit.contact.name).map(({ contact, number }) => ({
+    apps: ranked(
+      apps,
+      (app) => nameRank(app.label, typed),
+      (app) => app.label,
+    ),
+    contacts: ranked(
+      contactHits,
+      (hit) => hit.rank,
+      (hit) => hit.contact.name,
+    ).map(({ contact, number }) => ({
       contact,
       number,
     })),

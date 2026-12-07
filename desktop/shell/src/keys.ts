@@ -156,7 +156,7 @@ export const keysOf = (desk: KeyDesk): Binding[] => {
       run: () => layout()?.focusNthTab(number === 9 ? Infinity : number),
     })),
     // Go, carry and join, on hjkl and the arrows. See
-    // packages/windows/README.md for what each does at an edge, and why.
+    // shared/windows/README.md for what each does at an edge, and why.
     ...(
       [
         ["h", "Left", "left"],

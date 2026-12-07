@@ -3,15 +3,16 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "packages/*",
-    "shell",
-    "mobile",
-    "greeter",
-    "mobile-greeter",
-    "apps/*"
+    "shared/*",
+    "desktop/*",
+    "mobile/shell",
+    "mobile/greeter",
+    "mobile/apps/*"
   ],
   "scripts": {
-    "build": "bun run --cwd shell build && bun run --cwd mobile build && bun run --cwd greeter build && bun run --cwd mobile-greeter build && bun run --cwd apps/camera build && bun run --cwd apps/messages build && bun run --cwd apps/phone build",
+    "build": "bun run build:desktop && bun run build:mobile",
+    "build:desktop": "bun run --cwd desktop/shell build && bun run --cwd desktop/greeter build",
+    "build:mobile": "bun run --cwd mobile/shell build && bun run --cwd mobile/greeter build && bun run --cwd mobile/apps/camera build && bun run --cwd mobile/apps/messages build && bun run --cwd mobile/apps/phone build",
     "check": "prettier --check . && bun run --filter '*' check",
     "format": "prettier --write .",
     "parity": "bun parity/check.ts",

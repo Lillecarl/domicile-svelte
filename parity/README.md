@@ -41,9 +41,9 @@ another clone.
 
 Manganese lives in `shells/manganese/` upstream: bar items in
 `bar-modules/`, inboxes in `inboxes/`, the xdg portal dialogs in
-`portal-dialogs/`, and the assembly in `shell/`. Useful places:
+`portal-dialogs/`, and the assembly in `desktop/shell/`. Useful places:
 
-- `shell/src/default-bars.tsx`: which bar items it shows.
+- `desktop/shell/src/default-bars.tsx`: which bar items it shows.
 - `window-management/src/keyboard/commands.ts`: default keybindings.
 - `window-management/src/keyboard/command.ts`: shell commands.
 - `docs/use/`: the user guide, one page per area.

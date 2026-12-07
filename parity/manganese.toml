@@ -27,7 +27,7 @@ checked_on = "2026-11-30"
 package = "bar"
 feature = "Top bar, three columns, items that show and hide"
 status = "done"
-ours = "packages/bar"
+ours = "shared/bar"
 
 [[feature]]
 package = "bar-modules/battery"
@@ -39,7 +39,7 @@ notes = "shitbox has no battery. Port when a laptop runs this shell."
 package = "bar-modules/bluetooth"
 feature = "Bluetooth icon and devices panel"
 status = "done"
-ours = "packages/bar-bluetooth"
+ours = "shared/bar-bluetooth"
 
 [[feature]]
 package = "bar-modules/brightness"
@@ -51,27 +51,27 @@ notes = "No backlight on shitbox's monitors."
 package = "bar-modules/brightness"
 feature = "Night light"
 status = "done"
-ours = "packages/bar-night-light"
+ours = "shared/bar-night-light"
 notes = "Schedule and warmth come from shell_options.nightLight; no Settings page sets them."
 
 [[feature]]
 package = "bar-modules/cast"
 feature = "Cast to TVs: extend or show a window"
 status = "done"
-ours = "packages/bar-cast"
+ours = "shared/bar-cast"
 
 [[feature]]
 package = "bar-modules/clock"
 feature = "Clock"
 status = "done"
-ours = "packages/bar-clock"
+ours = "shared/bar-clock"
 notes = "Ours is two rows, date over time."
 
 [[feature]]
 package = "bar-modules/downloads"
 feature = "Downloads panel"
 status = "done"
-ours = "packages/bar-downloads"
+ours = "shared/bar-downloads"
 notes = "Opens by itself as a download starts, leaving the keyboard where it is."
 
 [[feature]]
@@ -90,13 +90,13 @@ notes = "Not used."
 package = "bar-modules/idle-inhibitor"
 feature = "Keep the screens on, and who keeps them on"
 status = "done"
-ours = "packages/bar-idle"
+ours = "shared/bar-idle"
 
 [[feature]]
 package = "bar-modules/keymap"
 feature = "Keymap name and switcher"
 status = "done"
-ours = "packages/bar-keymap"
+ours = "shared/bar-keymap"
 
 [[feature]]
 package = "bar-modules/launcher-button"
@@ -113,33 +113,33 @@ notes = "This shell has no binding modes."
 package = "bar-modules/network"
 feature = "Network icon, Wi-Fi panel"
 status = "done"
-ours = "packages/bar-network"
+ours = "shared/bar-network"
 
 [[feature]]
 package = "bar-modules/network"
 feature = "Captive-portal sign-in dialog"
 status = "done"
 issue = 31
-ours = "packages/bar-network/src/CaptivePortal.svelte"
+ours = "shared/bar-network/src/CaptivePortal.svelte"
 
 [[feature]]
 package = "bar-modules/notifications"
 feature = "Bell with count, opens the drawer"
 status = "done"
-ours = "packages/bar-notifications"
+ours = "shared/bar-notifications"
 
 [[feature]]
 package = "bar-modules/sharing"
 feature = "Screen-sharing indicator with Stop sharing"
 status = "done"
-ours = "packages/portals/src/Capturing.svelte"
+ours = "shared/portals/src/Capturing.svelte"
 
 [[feature]]
 package = "bar-modules/sharing"
 feature = "Agent pills: what an agent can reach, Take over / Give back"
 status = "done"
 issue = 32
-ours = "packages/portals/src/Agents.svelte"
+ours = "shared/portals/src/Agents.svelte"
 notes = "No banner on a taken window: the panel gives it back."
 
 [[feature]]
@@ -152,33 +152,33 @@ notes = "The theme is Catppuccin Mocha, set in croshome."
 package = "bar-modules/tray"
 feature = "StatusNotifierItem icons with menus"
 status = "done"
-ours = "packages/bar-tray"
+ours = "shared/bar-tray"
 
 [[feature]]
 package = "bar-modules/tray"
 feature = "Extension actions: popup, badge, context menu"
 status = "done"
-ours = "packages/bar-extensions"
+ours = "shared/bar-extensions"
 
 [[feature]]
 package = "bar-modules/tray"
 feature = "Drag to reorder, pin, per-profile extension switches"
 status = "done"
 issue = 30
-ours = "packages/bar-tray/src/TrayPanel.svelte"
+ours = "shared/bar-tray/src/TrayPanel.svelte"
 notes = "App icons and extension actions share one stored order and pin list, but stay two runs on the bar, so a drag reorders within its own run. Editing an extension's list of specific sites is not offered."
 
 [[feature]]
 package = "bar-modules/volume"
 feature = "Volume icon and mixer"
 status = "done"
-ours = "packages/bar-volume"
+ours = "shared/bar-volume"
 
 [[feature]]
 package = "bar-modules/workspace-switcher"
 feature = "Workspace squares, overview button"
 status = "done"
-ours = "packages/bar-workspaces"
+ours = "shared/bar-workspaces"
 
 # --- desktop -------------------------------------------------------------------
 
@@ -187,7 +187,7 @@ package = "address"
 feature = "Typed line: address or search, bang tags"
 status = "done"
 issue = 29
-ours = "packages/windows/src/address.ts"
+ours = "shared/windows/src/address.ts"
 notes = "!p opens a private window; !gh with one name opens it on GitHub. Other tags go to the search engine, as Kagi and DuckDuckGo know them."
 
 [[feature]]
@@ -195,33 +195,33 @@ package = "address"
 feature = "Address-bar suggestions from history"
 status = "done"
 issue = 28
-ours = "packages/windows/src/visits.ts"
+ours = "shared/windows/src/visits.ts"
 notes = "Ours records links followed in a page too; manganese's only addresses the shell sent a window to. Ours also offers Switch to tab (#37)."
 
 [[feature]]
 package = "browser"
 feature = "Address bar, site permissions, find bar, zoom, page menu"
 status = "done"
-ours = "packages/windows"
+ours = "shared/windows"
 
 [[feature]]
 package = "browser"
 feature = "Site shield: privacy protections with per-site off switches"
 status = "done"
-ours = "packages/windows/src/BrowserWindow.svelte"
+ours = "shared/windows/src/BrowserWindow.svelte"
 notes = "Blocked count, and a menu that sets the mode for the site."
 
 [[feature]]
 package = "browser"
 feature = "Electron app menu bar"
 status = "done"
-ours = "packages/windows/src/AppMenuBar.svelte"
+ours = "shared/windows/src/AppMenuBar.svelte"
 
 [[feature]]
 package = "clipboard"
 feature = "Clipboard history"
 status = "done"
-ours = "shell/src/Desktop.svelte"
+ours = "desktop/shell/src/Desktop.svelte"
 notes = "A launcher source (Meta+v). No image thumbnails."
 
 [[feature]]
@@ -239,14 +239,14 @@ notes = "Not used."
 package = "launcher"
 feature = "Apps, web address and search, open windows"
 status = "done"
-ours = "packages/launcher"
+ours = "shared/launcher"
 
 [[feature]]
 package = "launcher"
 feature = "Home files, bookmarks, typed paths, Open with (Shift+Enter)"
 status = "done"
 issue = 29
-ours = "packages/launcher/src/files.svelte.ts"
+ours = "shared/launcher/src/files.svelte.ts"
 notes = "Bookmarks come from the address bar's star (#38). A typed path with no trailing / opens with its default app, even a folder. File rows have no icons."
 
 [[feature]]
@@ -258,38 +258,38 @@ status = "open"
 package = "lock"
 feature = "Lock screen with refusal countdown"
 status = "done"
-ours = "packages/lock"
+ours = "shared/lock"
 
 [[feature]]
 package = "notifications"
 feature = "Toasts, drawer, inline reply, critical toasts"
 status = "done"
-ours = "packages/bar-notifications"
+ours = "shared/bar-notifications"
 
 [[feature]]
 package = "notifications"
 feature = "Pause notifications (1 h / until morning / until resumed)"
 status = "done"
 issue = 27
-ours = "packages/bar-notifications/src/pause.ts"
+ours = "shared/bar-notifications/src/pause.ts"
 
 [[feature]]
 package = "page-requests"
 feature = "Permission, device, dialog, picker, external-app, sign-in prompts"
 status = "done"
-ours = "packages/windows"
+ours = "shared/windows"
 
 [[feature]]
 package = "portal-dialogs"
 feature = "Agent, app chooser, file chooser, print, screen cast, shortcuts"
 status = "done"
-ours = "packages/portals"
+ours = "shared/portals"
 
 [[feature]]
 package = "portal-dialogs"
 feature = "Account, dynamic launcher, input capture, remote desktop, USB, wallpaper preview, screenshot area and colour picker"
 status = "done"
-ours = "packages/portals"
+ours = "shared/portals"
 notes = "Account, input capture, remote desktop, USB and wallpaper are yes/no questions (question.ts); the dynamic launcher, screenshot area and colour picker have their own dialogs (Launcher.svelte, Frozen.svelte)."
 
 [[feature]]
@@ -316,28 +316,28 @@ notes = "This shell scrolls columns, as niri does."
 package = "window-management"
 feature = "Tabbed and stacked groups"
 status = "done"
-ours = "packages/windows/src/columns.ts"
+ours = "shared/windows/src/columns.ts"
 notes = "Stacks: tabs in a cell, a strip that wraps, middle-click and × close."
 
 [[feature]]
 package = "window-management"
 feature = "Overview"
 status = "done"
-ours = "packages/windows/src/overview.ts"
+ours = "shared/windows/src/overview.ts"
 
 [[feature]]
 package = "window-management"
 feature = "Floating windows and rules"
 status = "partial"
 issue = 33
-ours = "packages/windows/src/floating.ts"
+ours = "shared/windows/src/floating.ts"
 notes = "Dialogs and `floating` option rules open floating; Meta+Shift+Tab toggles; Meta+drag moves, Meta+right-drag resizes. Not ported: floating tab groups, edge resize without a modifier, moving a float to another screen, raise animation."
 
 [[feature]]
 package = "window-management"
 feature = "Touchpad gestures (swipe, pinch)"
 status = "done"
-ours = "shell/src/gestures.ts"
+ours = "desktop/shell/src/gestures.ts"
 notes = "The `gestures` option binds sway's grammar to shell commands, with the SDK's gesture-binding (exported by cprussin/domicile#2855). Defaults: niri's 3- and 4-finger swipes, 4-finger pinch for the overview, 3-finger spread for the launcher, and touchscreen edges. A binding runs when its gesture ends, except `workspace up|down` and `overview`, which the view follows as the fingers move and which land by how far and how fast the gesture went."
 
 [[feature]]
@@ -345,7 +345,7 @@ package = "window-management"
 feature = "Media keys: volume, mic, brightness, with a level toast"
 status = "done"
 issue = 26
-ours = "packages/bar-volume/src/Volume.svelte"
+ours = "shared/bar-volume/src/Volume.svelte"
 notes = "Volume and mic keys, 5% a press. Brightness has no key here: shitbox has no backlight, and DDC brightness is #19."
 
 [[feature]]
@@ -358,7 +358,7 @@ notes = "Meta+Shift+space shows the keybindings here."
 package = "window-management"
 feature = "Virtual monitors (virtual-monitor add|remove)"
 status = "done"
-ours = "shell/src/virtual-monitors.ts"
+ours = "desktop/shell/src/virtual-monitors.ts"
 notes = "Each monitor has its own bar and workspaces; the `screens` option names the main one and each one's bar items. focus-screen and move-to-screen; Meta+h/l past a strip's end crosses screens."
 
 [[feature]]
@@ -366,14 +366,14 @@ package = "window-management"
 feature = "An agent's own workspace: `workspace <n>` from an agent opens its windows there"
 status = "done"
 issue = 25
-ours = "packages/windows/src/Scrolling.svelte"
+ours = "shared/windows/src/Scrolling.svelte"
 notes = "Upstream #2806. Every other command from an agent is refused."
 
 [[feature]]
 package = "window-management"
 feature = "A private window's title and tab icon hidden from agents' screenshots"
 status = "done"
-ours = "packages/windows/src/Scrolling.svelte"
+ours = "shared/windows/src/Scrolling.svelte"
 notes = "Upstream #2849. The whole tab is marked, icon included."
 
 # --- shell --------------------------------------------------------------------------
@@ -382,7 +382,7 @@ notes = "Upstream #2849. The whole tab is marked, icon included."
 package = "shell"
 feature = "Keymap toast on switching"
 status = "done"
-ours = "packages/bar-keymap/src/Keymap.svelte"
+ours = "shared/bar-keymap/src/Keymap.svelte"
 notes = "The new keymap's name shows at the pointer for a moment."
 
 [[feature]]

@@ -1,7 +1,7 @@
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vite";
 
-// The shell's build, for greetd's greeter: see ../greeter/vite.config.ts.
+// The shell's build, for greetd's greeter: see ../../desktop/greeter/vite.config.ts.
 export default defineConfig({
   base: "./",
   build: {
