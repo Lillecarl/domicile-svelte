@@ -1,0 +1,22 @@
+{
+  "name": "@domicile-svelte/screen-keyboard",
+  "description": "The on-screen keyboard: the shell as the seat's input method, shown for a focused editor on a touch desk.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "svelte": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@domicile-svelte/svelte": "workspace:*"
+  },
+  "peerDependencies": {
+    "@domicile-desktop/sdk": "^2.2.0",
+    "svelte": "^5.59.1"
+  }
+}

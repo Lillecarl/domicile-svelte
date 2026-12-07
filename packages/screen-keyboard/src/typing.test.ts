@@ -1,0 +1,70 @@
+import { describe, expect, test } from "bun:test";
+import type { KeyboardField } from "@domicile-desktop/sdk/screen-keyboard";
+
+import { firstPage, layoutOf } from "./layouts";
+import { afterLetter, cased, shiftFor, shiftPressed, startsSentence, textBefore } from "./typing";
+
+const field = (
+  text: string,
+  cursor: number,
+  hints: KeyboardField["hints"] = ["auto_capitalization"],
+): KeyboardField => ({
+  enabled: true,
+  purpose: "normal",
+  hints,
+  surrounding: { text, cursor, anchor: cursor },
+});
+
+describe("shift", () => {
+  test("one press shifts one letter, a quick second locks", () => {
+    expect(shiftPressed("off", false)).toBe("once");
+    expect(afterLetter("once")).toBe("off");
+    expect(shiftPressed("once", true)).toBe("locked");
+    expect(afterLetter("locked")).toBe("locked");
+    expect(shiftPressed("once", false)).toBe("off");
+    expect(shiftPressed("locked", true)).toBe("off");
+  });
+
+  test("cases a letter", () => {
+    expect(cased("q", "once")).toBe("Q");
+    expect(cased("q", "off")).toBe("q");
+  });
+});
+
+describe("capitals at a sentence's start", () => {
+  test("the cursor's offset counts UTF-8 bytes", () => {
+    expect(textBefore(field("åb", 2))).toBe("å");
+  });
+
+  test("an empty field and after a full stop", () => {
+    expect(startsSentence(field("", 0))).toBe(true);
+    expect(startsSentence(field("Hi. ", 4))).toBe(true);
+    expect(startsSentence(field("Hi", 2))).toBe(false);
+    expect(startsSentence(field("Hi there", 3))).toBe(false);
+  });
+
+  test("only where the field asks for it", () => {
+    expect(startsSentence(field("", 0, []))).toBe(false);
+    expect(shiftFor(field("", 0, []), "locked")).toBe("locked");
+    expect(shiftFor(field("", 0), "off")).toBe("once");
+  });
+});
+
+describe("layouts", () => {
+  test("a number field opens on digits", () => {
+    expect(firstPage("pin")).toBe("digits");
+    expect(firstPage("email")).toBe("letters");
+  });
+
+  test("an address field has a slash by its space", () => {
+    const bottom = layoutOf("letters", "url").at(-1) ?? [];
+    expect(bottom.some((key) => key.kind === "text" && key.text === "/")).toBe(true);
+  });
+
+  test("a phone field has plus, star and hash", () => {
+    const texts = layoutOf("digits", "phone")
+      .flat()
+      .flatMap((key) => (key.kind === "text" ? [key.text] : []));
+    expect(texts).toEqual(expect.arrayContaining(["+", "*", "#"]));
+  });
+});
