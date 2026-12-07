@@ -11,9 +11,12 @@
 
   let {
     height = $bindable(0),
+    passwordPage = "letters",
   }: {
     /** How much of the screen it covers from the bottom, 0 while hidden. */
     height?: number;
+    /** The page a password field opens on: "digits" for a PIN; its ABC key goes to the letters. */
+    passwordPage?: Page;
   } = $props();
 
   const { keyboard } = useDomicile();
@@ -48,7 +51,7 @@
     }
     if (purpose !== field.purpose) {
       purpose = field.purpose;
-      page = firstPage(field.purpose);
+      page = firstPage(field.purpose, passwordPage);
     }
     const next = field;
     // Only the editor's state runs this: shift pressed by hand stays.

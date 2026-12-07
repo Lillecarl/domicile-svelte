@@ -77,9 +77,13 @@ const DIGITS = (purpose: ContentPurpose): Layout => [
   [...(purpose === "phone" ? texts("*#") : purpose === "number" ? texts("-,") : []), enter],
 ];
 
-/** The page a field opens on: digits for a number, letters for the rest. */
-export const firstPage = (purpose: ContentPurpose): Page =>
-  purpose === "digits" || purpose === "number" || purpose === "phone" || purpose === "pin" ? "digits" : "letters";
+/** The page a field opens on: digits for a number, `passwordPage` for a password, letters for the rest. */
+export const firstPage = (purpose: ContentPurpose, passwordPage: Page = "letters"): Page =>
+  purpose === "digits" || purpose === "number" || purpose === "phone" || purpose === "pin"
+    ? "digits"
+    : purpose === "password"
+      ? passwordPage
+      : "letters";
 
 export const layoutOf = (page: Page, purpose: ContentPurpose): Layout =>
   page === "digits"
