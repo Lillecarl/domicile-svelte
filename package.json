@@ -6,10 +6,11 @@
     "packages/*",
     "shell",
     "mobile",
-    "greeter"
+    "greeter",
+    "mobile-greeter"
   ],
   "scripts": {
-    "build": "bun run --cwd shell build && bun run --cwd mobile build && bun run --cwd greeter build",
+    "build": "bun run --cwd shell build && bun run --cwd mobile build && bun run --cwd greeter build && bun run --cwd mobile-greeter build",
     "check": "prettier --check . && bun run --filter '*' check",
     "format": "prettier --write .",
     "parity": "bun parity/check.ts",

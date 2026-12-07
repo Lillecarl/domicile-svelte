@@ -45,6 +45,15 @@
         "@domicile-svelte/windows": "workspace:*",
       },
     },
+    "mobile-greeter": {
+      "name": "@domicile-svelte/mobile-greeter-shell",
+      "dependencies": {
+        "@domicile-svelte/greeter": "workspace:*",
+        "@domicile-svelte/screen-keyboard": "workspace:*",
+        "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
+      },
+    },
     "packages/bar": {
       "name": "@domicile-svelte/bar",
       "dependencies": {
@@ -546,6 +555,8 @@
     "@domicile-svelte/menu": ["@domicile-svelte/menu@workspace:packages/menu"],
 
     "@domicile-svelte/mobile": ["@domicile-svelte/mobile@workspace:mobile"],
+
+    "@domicile-svelte/mobile-greeter-shell": ["@domicile-svelte/mobile-greeter-shell@workspace:mobile-greeter"],
 
     "@domicile-svelte/patchbay": ["@domicile-svelte/patchbay@workspace:packages/patchbay"],
 

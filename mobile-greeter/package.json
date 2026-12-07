@@ -1,0 +1,16 @@
+{
+  "name": "@domicile-svelte/mobile-greeter-shell",
+  "description": "greetd's greeter on a phone: the login screen above the on-screen keyboard.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "@domicile-svelte/greeter": "workspace:*",
+    "@domicile-svelte/screen-keyboard": "workspace:*",
+    "@domicile-svelte/svelte": "workspace:*",
+    "@domicile-svelte/theme": "workspace:*"
+  }
+}
