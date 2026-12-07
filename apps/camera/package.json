@@ -1,0 +1,10 @@
+{
+  "name": "@domicile-svelte/camera",
+  "description": "The Camera app: a viewfinder, a shutter, and photos in ~/Pictures/Camera.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json"
+  }
+}

@@ -21,6 +21,9 @@
         "vite": "^8.3.8",
       },
     },
+    "apps/camera": {
+      "name": "@domicile-svelte/camera",
+    },
     "greeter": {
       "name": "@domicile-svelte/greeter-shell",
       "dependencies": {
@@ -534,6 +537,8 @@
     "@domicile-svelte/bar-workspaces": ["@domicile-svelte/bar-workspaces@workspace:packages/bar-workspaces"],
 
     "@domicile-svelte/calendar": ["@domicile-svelte/calendar@workspace:packages/calendar"],
+
+    "@domicile-svelte/camera": ["@domicile-svelte/camera@workspace:apps/camera"],
 
     "@domicile-svelte/chase": ["@domicile-svelte/chase@workspace:packages/chase"],
 
