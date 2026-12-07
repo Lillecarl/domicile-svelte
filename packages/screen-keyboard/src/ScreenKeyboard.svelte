@@ -25,6 +25,10 @@
   let lastShift = 0;
   // Hidden by hand until the editor goes.
   let dismissed = $state(false);
+  /** Hide it until the next editor, as the hide key does. */
+  export const hide = () => {
+    dismissed = true;
+  };
   const shown = $derived(field?.enabled === true && !dismissed);
   let drawn = $state(0);
   $effect(() => {
