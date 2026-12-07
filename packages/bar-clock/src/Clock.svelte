@@ -4,7 +4,7 @@
   press opens a month calendar.
 -->
 <script lang="ts">
-  import { BarPanel } from "@domicile-svelte/bar";
+  import { BarPanel, tip } from "@domicile-svelte/bar";
   import { now } from "@domicile-svelte/svelte";
 
   import CalendarPanel from "./CalendarPanel.svelte";
@@ -39,7 +39,7 @@
 <button
   type="button"
   class="clock"
-  {title}
+  {@attach tip(() => title)}
   aria-expanded={open}
   bind:this={item}
   onclick={() => (open ? shut() : (open = true))}

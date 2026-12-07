@@ -9,6 +9,7 @@
 
 <script lang="ts">
   import { APP_FOCUS_RELEASE_REQUESTED_EVENT, type AppFocusReleaseRequest } from "@domicile-desktop/sdk/app-element";
+  import { tip } from "@domicile-svelte/bar";
 
   const {
     onstep,
@@ -45,8 +46,8 @@
     <button
       type="button"
       class={key.step}
-      title={key.title}
       aria-label={key.title}
+      {@attach tip(() => key.title)}
       onmousedown={(event) => event.preventDefault()}
       onclick={() => onstep(key.step)}
     >

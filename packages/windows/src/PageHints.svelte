@@ -71,6 +71,7 @@
 
   div {
     top: 0;
+    background: color-mix(in srgb, var(--ui-global-normal-background) 85%, transparent);
     left: 0;
     width: max-content;
     max-width: min(352px, 90%);
