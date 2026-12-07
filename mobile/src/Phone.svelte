@@ -50,7 +50,7 @@
     }),
   );
 
-  providePageBar();
+  const pageBar = providePageBar();
   const search = provideSearch();
   provideBookmarks(new Bookmarks(domicile.files, domicile.session));
   $effect(() =>
@@ -77,12 +77,21 @@
       ? { name: "screen", x: 0, y: 0, width, height }
       : { name: display.name, x: display.x, y: display.y, width: display.width, height: display.height };
   });
+  // The home screen shows over the apps; they keep running, and Recents
+  // shows them.
+  let showingHome = $state(true);
+  // The running apps as cards, over everything but the bars.
+  let showingRecents = $state(false);
   const NAV_HEIGHT = 44;
+  // The browser's address bar, at the bottom in thumb reach, while a browser
+  // window shows; its height while drawn.
+  const showingBar = $derived(pageBar.controls !== undefined && !showingHome && !showingRecents);
+  let barHeight = $state(0);
   // The app takes the screen between the status bar and the navigation bar,
-  // and the keyboard over it while shown.
+  // less the address bar and the keyboard while shown.
   const places = $derived.by(() => {
     const { name, x, y, width, height } = screen;
-    const bottom = NAV_HEIGHT + keyboardHeight;
+    const bottom = NAV_HEIGHT + keyboardHeight + (showingBar ? barHeight : 0);
     return [
       {
         name,
@@ -128,11 +137,6 @@
         };
   };
 
-  // The home screen shows over the apps; they keep running, and Recents
-  // shows them.
-  let showingHome = $state(true);
-  // The running apps as cards, over everything but the bars.
-  let showingRecents = $state(false);
   // The drawer: how far up, and whether a finger holds it.
   let drawerPull = $state(0);
   let drawerDragging = $state(false);
@@ -373,6 +377,9 @@
   />
 
   <div class="bottom">
+    {#if showingBar && pageBar.controls !== undefined}
+      <div class="page-bar" bind:clientHeight={barHeight}>{@render pageBar.controls()}</div>
+    {/if}
     <ScreenKeyboard bind:this={keyboard} bind:height={keyboardHeight} />
     <!-- Presses take no focus, so a field keeps its keyboard. -->
     <nav class="nav" style:height="{NAV_HEIGHT}px">
@@ -443,6 +450,22 @@
     position: absolute;
     inset: auto 0 0;
     z-index: 10;
+  }
+
+  .page-bar {
+    --bar-height: 48px;
+    display: flex;
+    align-items: center;
+    height: var(--bar-height);
+    padding-inline: 8px;
+    background: var(--ui-global-dark-background);
+    color: var(--ui-global-normal-foreground);
+  }
+
+  /* Made for the desktop's bar, half its width; here it has the row. */
+  .page-bar :global(form.in-bar) {
+    flex: 1;
+    width: auto;
   }
 
   .nav {
