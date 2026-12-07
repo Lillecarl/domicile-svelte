@@ -378,6 +378,12 @@
 </div>
 
 <style>
+  /* The engine's default face is a serif, and a page that names none gets it.
+     The icons are Nerd Font glyphs, which the sans face lacks. */
+  :global(html) {
+    font-family: system-ui, sans-serif, "Hack Nerd Font";
+  }
+
   .phone {
     position: relative;
     width: 100vw;
