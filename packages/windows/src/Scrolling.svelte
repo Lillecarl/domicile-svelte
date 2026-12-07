@@ -145,6 +145,7 @@
     width = 1 / 2,
     presets = [1 / 3, 1 / 2, 2 / 3],
     gap = 8,
+    framed = true,
     settle = 220,
     letGoAfter = 5 * 60_000,
     warps = false,
@@ -175,6 +176,8 @@
     /** The widths `cycleWidth` steps through, narrowest first. */
     presets?: readonly number[];
     gap?: number;
+    /** Rounded tiles with a ring on the active one. Off where every window fills the view, as on a phone. */
+    framed?: boolean;
   } = $props();
 
   const domicile = useDomicile();
@@ -1821,6 +1824,8 @@
   style:--cover-y="{coverBox?.y ?? 0}px"
   style:--cover-width="{coverBox?.width ?? 0}px"
   style:--cover-height="{coverBox?.height ?? 0}px"
+  style:--tile-radius={framed ? undefined : "0"}
+  style:--tile-ring={framed ? undefined : "none"}
   onpointerdowncapture={dragging.metaPress}
   onpointermove={(event) => !overview && dragging.move(event)}
   onpointerup={dragging.metaRelease}

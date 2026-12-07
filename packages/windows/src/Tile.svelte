@@ -73,7 +73,7 @@
     /* From the strip's corner, out of its room: see Room.svelte. */
     top: calc(-1 * var(--room-y, 0px));
     left: calc(-1 * var(--room-x, 0px));
-    border-radius: 8px;
+    border-radius: var(--tile-radius, 8px);
     overflow: hidden;
     pointer-events: auto;
     /* The settle's transform scales and moves from the tile's corner. */
@@ -123,6 +123,7 @@
   /* Over the window: a native window is a layer that would cover an inset
      outline, and the view clips one drawn outside. */
   .active::after {
+    display: var(--tile-ring, block);
     content: "";
     position: absolute;
     inset: 0;
