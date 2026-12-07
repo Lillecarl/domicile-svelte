@@ -6,6 +6,14 @@
     ".": {
       "svelte": "./src/Notifications.svelte",
       "default": "./src/Notifications.svelte"
+    },
+    "./card": {
+      "svelte": "./src/Card.svelte",
+      "default": "./src/Card.svelte"
+    },
+    "./toasting": {
+      "svelte": "./src/toasting.ts",
+      "default": "./src/toasting.ts"
     }
   },
   "scripts": {

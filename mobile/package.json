@@ -1,0 +1,23 @@
+{
+  "name": "@domicile-svelte/mobile",
+  "description": "The phone's shell: one window at a time, edge swipes and the on-screen keyboard.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "@domicile-svelte/bar-battery": "workspace:*",
+    "@domicile-svelte/bar-bluetooth": "workspace:*",
+    "@domicile-svelte/bar-network": "workspace:*",
+    "@domicile-svelte/bar-notifications": "workspace:*",
+    "@domicile-svelte/bar-volume": "workspace:*",
+    "@domicile-svelte/launcher": "workspace:*",
+    "@domicile-svelte/lock": "workspace:*",
+    "@domicile-svelte/screen-keyboard": "workspace:*",
+    "@domicile-svelte/svelte": "workspace:*",
+    "@domicile-svelte/theme": "workspace:*",
+    "@domicile-svelte/windows": "workspace:*"
+  }
+}

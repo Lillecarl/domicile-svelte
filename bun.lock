@@ -29,6 +29,22 @@
         "@domicile-svelte/theme": "workspace:*",
       },
     },
+    "mobile": {
+      "name": "@domicile-svelte/mobile",
+      "dependencies": {
+        "@domicile-svelte/bar-battery": "workspace:*",
+        "@domicile-svelte/bar-bluetooth": "workspace:*",
+        "@domicile-svelte/bar-network": "workspace:*",
+        "@domicile-svelte/bar-notifications": "workspace:*",
+        "@domicile-svelte/bar-volume": "workspace:*",
+        "@domicile-svelte/launcher": "workspace:*",
+        "@domicile-svelte/lock": "workspace:*",
+        "@domicile-svelte/screen-keyboard": "workspace:*",
+        "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
+        "@domicile-svelte/windows": "workspace:*",
+      },
+    },
     "packages/bar": {
       "name": "@domicile-svelte/bar",
       "dependencies": {
@@ -528,6 +544,8 @@
     "@domicile-svelte/lock": ["@domicile-svelte/lock@workspace:packages/lock"],
 
     "@domicile-svelte/menu": ["@domicile-svelte/menu@workspace:packages/menu"],
+
+    "@domicile-svelte/mobile": ["@domicile-svelte/mobile@workspace:mobile"],
 
     "@domicile-svelte/patchbay": ["@domicile-svelte/patchbay@workspace:packages/patchbay"],
 

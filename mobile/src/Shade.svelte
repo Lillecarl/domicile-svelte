@@ -1,0 +1,170 @@
+<!-- The notification center, pulled down from the top edge: the date, quick
+     settings and every notification kept. `pull` is how far it is down, from
+     0 (gone) to 1 (open); a finger moves it, and it settles at either end. -->
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import { DEFAULT_NOTIFICATION_ACTION, type Notification } from "@domicile-desktop/sdk/notification";
+  import Card from "@domicile-svelte/bar-notifications/card";
+  import { keyOf } from "@domicile-svelte/bar-notifications/toasting";
+  import { now, useDomicile, watch } from "@domicile-svelte/svelte";
+
+  const {
+    pull,
+    dragging,
+    quick,
+    onclose,
+    onshow,
+  }: {
+    pull: number;
+    /** A finger moves it, so it follows without easing. */
+    dragging: boolean;
+    /** The quick settings row. */
+    quick: Snippet;
+    onclose: () => void;
+    /** A press on a page's notification: show its browser window. */
+    onshow: (id: string) => void;
+  } = $props();
+
+  const { notifications } = useDomicile();
+  const list = watch(notifications, "change", () => notifications.list);
+  const history = $derived((list.current ?? []).toReversed());
+  const clock = now(1000);
+  const date = $derived(
+    clock.current.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }),
+  );
+  const time = $derived(clock.current.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }));
+
+  const pressed = (notification: Notification, key: string) => {
+    onclose();
+    if (key === DEFAULT_NOTIFICATION_ACTION && notification.browserWindow !== undefined) {
+      onshow(notification.browserWindow);
+    }
+  };
+</script>
+
+{#if pull > 0}
+  <!-- The scrim closes it on a press. -->
+  <div
+    class="scrim"
+    style:opacity={pull * 0.6}
+    role="presentation"
+    onpointerdown={(event) => {
+      event.preventDefault();
+      onclose();
+    }}
+  ></div>
+  <div
+    class="shade"
+    class:dragging
+    role="dialog"
+    aria-label="Notification center"
+    style:translate="0 {(pull - 1) * 100}%"
+  >
+    <header>
+      <span class="time">{time}</span>
+      <span class="date">{date}</span>
+    </header>
+    <div class="quick">{@render quick()}</div>
+    <div class="list">
+      {#if history.length === 0}
+        <p class="empty">No notifications</p>
+      {:else}
+        {#each history as notification (keyOf(notification))}
+          <Card
+            {notification}
+            closeLabel="Clear"
+            onclose={() => notifications.dismiss([notification.id])}
+            onpress={(key) => pressed(notification, key)}
+            ontyped={() => undefined}
+          />
+        {/each}
+        <button class="clear" type="button" onclick={() => notifications.dismiss(history.map(({ id }) => id))}>
+          Clear all
+        </button>
+      {/if}
+    </div>
+    <button class="handle" type="button" aria-label="Close the notification center" onclick={onclose}></button>
+  </div>
+{/if}
+
+<style>
+  .scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    background: #000;
+  }
+
+  .shade {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 21;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 100%;
+    padding: 16px 12px 8px;
+    box-sizing: border-box;
+    background: var(--ui-global-dark-background);
+    color: var(--ui-global-normal-foreground);
+    border-radius: 0 0 16px 16px;
+    transition: translate 180ms ease-out;
+  }
+
+  .dragging {
+    transition: none;
+  }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .time {
+    font-size: 28px;
+  }
+
+  .date {
+    color: var(--ui-global-dark-foreground);
+  }
+
+  .quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    min-height: 0;
+  }
+
+  .empty {
+    color: var(--ui-global-dark-foreground);
+    text-align: center;
+  }
+
+  .clear {
+    align-self: flex-end;
+    border: none;
+    border-radius: 16px;
+    padding: 6px 14px;
+    background: var(--ui-global-light-background);
+    color: var(--ui-global-normal-foreground);
+  }
+
+  .handle {
+    align-self: center;
+    width: 48px;
+    height: 5px;
+    margin-top: 4px;
+    padding: 0;
+    border: none;
+    border-radius: 3px;
+    background: var(--ui-border-normal);
+  }
+</style>
