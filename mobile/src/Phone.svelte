@@ -177,6 +177,25 @@
     }
   });
 
+  // A window opened from outside, such as a link from an app or `domicile
+  // open`, comes to the front. Not the ones a login restores: those arrive in
+  // the first second, and home shows over them.
+  let windowCount = 0;
+  let restored = false;
+  const restoring = setTimeout(() => (restored = true), 1500);
+  $effect(() => () => clearTimeout(restoring));
+  $effect(() => {
+    const count = layout?.listing().length ?? 0;
+    if (restored && count > windowCount) {
+      untrack(() => {
+        drawerPull = 0;
+        showingHome = false;
+        showingRecents = false;
+      });
+    }
+    windowCount = count;
+  });
+
   // The notification center: how far down, and whether a finger holds it.
   let pull = $state(0);
   let pulling = $state(false);
