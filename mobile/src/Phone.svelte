@@ -62,11 +62,15 @@
       search.engine = values.search;
       statusHeight = values.statusHeight;
       cornerInset = values.cornerInset;
+      pinPad = values.pinPad;
+      pinLength = values.pinLength;
     }),
   );
 
   let statusHeight = $state(options.statusHeight.default);
   let cornerInset = $state(options.cornerInset.default);
+  let pinPad = $state(options.pinPad.default);
+  let pinLength = $state(options.pinLength.default);
   let layout = $state<ReturnType<typeof Scrolling>>();
   let keyboardHeight = $state(0);
 
@@ -406,7 +410,7 @@
   <!-- An app's portal dialogs: file choosers, screenshots, access questions. -->
   <Portals onclose={() => layout?.refocus()} icon={apps.appIcon} />
 
-  <Lock onunlock={() => layout?.refocus()}>
+  <Lock onunlock={() => layout?.refocus()} {pinPad} {pinLength}>
     <LockBattery />
   </Lock>
 </div>
