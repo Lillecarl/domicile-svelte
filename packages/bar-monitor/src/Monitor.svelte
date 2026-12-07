@@ -169,7 +169,9 @@
 </script>
 
 <span class="monitor" bind:this={item}>
-  <BarItem title={title || "System monitor"} onclick={toggle}>
+  <!-- A tip, not a title: the text changes with each sample, and a browser
+       closes and reopens its tooltip for each change. -->
+  <BarItem tip={title || "System monitor"} onclick={toggle}>
     <span class="bars" aria-hidden="true">
       {#each bars as { name, share } (name)}
         <span class="bar {name}" class:warm={share >= 75} class:hot={share >= 90}>
