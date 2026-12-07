@@ -324,7 +324,7 @@
   </button>
 
   <div class="windows">
-    <Scrolling bind:this={layout} screens={places} width={1} presets={[1]} gap={0} {iconOf} />
+    <Scrolling bind:this={layout} screens={places} width={1} presets={[1]} gap={0} framed={false} {iconOf} />
   </div>
 
   {#if showingRecents}
