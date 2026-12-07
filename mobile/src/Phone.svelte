@@ -52,9 +52,13 @@
     watchShellOptions(domicile, options, (values) => {
       deskTheme.configured = values.theme;
       search.engine = values.search;
+      statusHeight = values.statusHeight;
+      cornerInset = values.cornerInset;
     }),
   );
 
+  let statusHeight = $state(options.statusHeight.default);
+  let cornerInset = $state(options.cornerInset.default);
   let layout = $state<ReturnType<typeof Scrolling>>();
   let keyboardHeight = $state(0);
 
@@ -68,7 +72,6 @@
       ? { name: "screen", x: 0, y: 0, width, height }
       : { name: display.name, x: display.x, y: display.y, width: display.width, height: display.height };
   });
-  const STATUS_HEIGHT = 28;
   const NAV_HEIGHT = 44;
   // The app takes the screen between the status bar and the navigation bar,
   // and the keyboard over it while shown.
@@ -79,7 +82,7 @@
       {
         name,
         box: { x, y, width, height },
-        room: { x, y: y + STATUS_HEIGHT, width, height: Math.max(0, height - STATUS_HEIGHT - bottom) },
+        room: { x, y: y + statusHeight, width, height: Math.max(0, height - statusHeight - bottom) },
       },
     ];
   });
@@ -205,7 +208,8 @@
     class="status"
     type="button"
     aria-label="Open the notification center"
-    style:height="{STATUS_HEIGHT}px"
+    style:height="{statusHeight}px"
+    style:padding-inline="{cornerInset}px"
     onclick={openShade}
   >
     <span class="clock">{clock.current.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span>
@@ -264,7 +268,6 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 0 12px;
     border: none;
     background: var(--ui-global-dark-background);
     color: var(--ui-global-normal-foreground);

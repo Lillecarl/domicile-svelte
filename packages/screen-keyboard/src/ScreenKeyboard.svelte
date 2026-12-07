@@ -184,7 +184,7 @@
   .key {
     flex: 1 1 0;
     min-width: 0;
-    height: 48px;
+    height: 54px;
     border: none;
     border-radius: 6px;
     background: var(--ui-global-light-background);

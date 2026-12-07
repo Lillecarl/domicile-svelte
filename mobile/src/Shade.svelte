@@ -103,7 +103,8 @@
     flex-direction: column;
     gap: 12px;
     max-height: 100%;
-    padding: 16px 12px 8px;
+    /* Clear of the screen's rounded corners. */
+    padding: 16px 24px 8px;
     box-sizing: border-box;
     background: var(--ui-global-dark-background);
     color: var(--ui-global-normal-foreground);

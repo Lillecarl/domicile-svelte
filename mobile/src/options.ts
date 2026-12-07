@@ -11,4 +11,14 @@ export const options = defineOptions({
     DEFAULT_SCHEME,
   ),
   search: option.text("Search engine, with %s where the words go", DEFAULT_SEARCH),
+  statusHeight: option.number(
+    "The status bar's height, in pixels: at least the camera notch's, which nothing is drawn under",
+    36,
+    { min: 16, max: 120 },
+  ),
+  cornerInset: option.number(
+    "How far the status bar's items keep from the screen's sides, in pixels, clear of its rounded corners",
+    24,
+    { min: 0, max: 80 },
+  ),
 });
