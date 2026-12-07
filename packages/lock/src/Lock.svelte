@@ -14,6 +14,8 @@
     background,
     onunlock,
     onrefused,
+    pinPad = false,
+    pinLength = 0,
     children,
   }: {
     /**
@@ -25,6 +27,10 @@
     onunlock?: () => void;
     /** The compositor refused a passphrase. */
     onrefused?: () => void;
+    /** Digit keys under the field, for a touchscreen with no keyboard: they type into it directly. */
+    pinPad?: boolean;
+    /** Unlock as soon as the passphrase is this long, for a PIN of fixed length; 0 waits for Enter. */
+    pinLength?: number;
     /** Drawn under the field while locked, such as the battery; it must not take the keyboard. Mark what others must keep off with `data-solid`. */
     children?: Snippet;
   } = $props();
@@ -102,13 +108,33 @@
   });
   onDestroy(() => clearTimeout(refocus));
 
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
+  const send = () => {
     if (pending || passphrase === "") {
       return;
     }
     pending = true;
     session.unlock(passphrase);
+  };
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    send();
+  };
+
+  const PAD = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "erase", "0", "enter"] as const;
+  const padKey = (key: (typeof PAD)[number]) => {
+    if (pending) {
+      return;
+    }
+    if (key === "erase") {
+      passphrase = passphrase.slice(0, -1);
+    } else if (key === "enter") {
+      send();
+    } else {
+      passphrase += key;
+      if (pinLength > 0 && passphrase.length === pinLength) {
+        send();
+      }
+    }
   };
 
   // As in swaylock and a terminal's password prompt.
@@ -155,6 +181,21 @@
           aria-label="Passphrase"
         />
       </form>
+      {#if pinPad}
+        <div class="pad" role="group" aria-label="PIN" data-solid>
+          {#each PAD as key (key)}
+            <!-- Presses take no focus: the field keeps it. -->
+            <button
+              type="button"
+              aria-label={key === "erase" ? "Erase" : key === "enter" ? "Unlock" : key}
+              onpointerdown={(event) => event.preventDefault()}
+              onclick={() => padKey(key)}
+            >
+              {key === "erase" ? "\u{f006e}" : key === "enter" ? "\u{f0311}" : key}
+            </button>
+          {/each}
+        </div>
+      {/if}
       <p class="message" aria-live="polite">{message ?? ""}</p>
       {@render children?.()}
     {/if}
@@ -243,5 +284,26 @@
     margin: 0;
     color: var(--palette-red);
     font-size: 14px;
+  }
+
+  .pad {
+    display: grid;
+    grid-template-columns: repeat(3, 72px);
+    gap: 12px;
+  }
+
+  .pad button {
+    height: 72px;
+    border: none;
+    border-radius: 50%;
+    background: var(--ui-global-light-background);
+    color: inherit;
+    font: inherit;
+    font-size: 26px;
+  }
+
+  .pad button:active {
+    background: var(--ui-accent-normal);
+    color: var(--ui-accent-on);
   }
 </style>
