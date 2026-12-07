@@ -21,6 +21,13 @@
 
   import { CONFIG_PATH, type GreeterConfig, parseConfig } from "./config";
 
+  const {
+    bottom = 0,
+  }: {
+    /** Pixels at the screen's bottom left free, such as for an on-screen keyboard. */
+    bottom?: number;
+  } = $props();
+
   const { files, processes, windows } = useDomicile();
   const clock = now();
 
@@ -156,7 +163,7 @@
   );
 </script>
 
-<div class="greeter" role="dialog" aria-label="Log in">
+<div class="greeter" role="dialog" aria-label="Log in" style:bottom="{bottom}px">
   <time>
     {clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
   </time>
@@ -238,7 +245,7 @@
   }
 
   input {
-    width: 320px;
+    width: min(320px, 80vw);
     padding: 10px 14px;
     border: 2px solid var(--ui-global-light-background);
     border-radius: 10px;
