@@ -22,11 +22,13 @@
     Scrolling,
   } from "@domicile-svelte/windows";
   import { untrack } from "svelte";
+  import { Portals } from "@domicile-svelte/portals";
   import { innerHeight, innerWidth } from "svelte/reactivity/window";
 
   import Drawer from "./Drawer.svelte";
   import Flashlight from "./Flashlight.svelte";
   import Home from "./Home.svelte";
+  import Power from "./Power.svelte";
   import Recents from "./Recents.svelte";
   import { browserHome, launched, mostUsed, readLaunches } from "./home";
   import { options } from "./options";
@@ -397,8 +399,12 @@
       <Volume onclose={() => layout?.refocus()} />
       <Flashlight />
       <Battery />
+      <Power onchosen={closeShade} />
     {/snippet}
   </Shade>
+
+  <!-- An app's portal dialogs: file choosers, screenshots, access questions. -->
+  <Portals onclose={() => layout?.refocus()} icon={apps.appIcon} />
 
   <Lock onunlock={() => layout?.refocus()}>
     <LockBattery />
