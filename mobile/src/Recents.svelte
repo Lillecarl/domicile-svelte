@@ -1,0 +1,220 @@
+<!-- The running apps as cards, newest first, side by side: a tap shows one, a
+     swipe up closes it, and Close all closes every one. -->
+<script lang="ts">
+  type Card = { key: string; title: string; app: string; private: boolean };
+
+  const {
+    cards,
+    iconOf,
+    top,
+    bottom,
+    onshow,
+    onclose,
+    oncloseall,
+  }: {
+    cards: readonly Card[];
+    iconOf: (app: string) => string | undefined;
+    /** Pixels at the top it keeps clear: the status bar. */
+    top: number;
+    /** Pixels at the bottom it keeps clear: the navigation bar. */
+    bottom: number;
+    onshow: (key: string) => void;
+    onclose: (key: string) => void;
+    oncloseall: () => void;
+  } = $props();
+
+  // A card a finger holds, and how far up it has moved.
+  let held = $state<{ key: string; pointer: number; from: number; lift: number }>();
+  // How far up a card goes before it closes.
+  const CLOSE_AT = 120;
+
+  const down = (event: PointerEvent, key: string) => {
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    held = { key, pointer: event.pointerId, from: event.clientY, lift: 0 };
+  };
+  const move = (event: PointerEvent) => {
+    if (held?.pointer === event.pointerId) {
+      held.lift = Math.max(0, held.from - event.clientY);
+    }
+  };
+  const up = (event: PointerEvent, key: string) => {
+    if (held?.pointer !== event.pointerId) {
+      return;
+    }
+    // From the release too: a fast flick may send no move between.
+    const lift = Math.max(held.lift, held.from - event.clientY);
+    held = undefined;
+    if (lift > CLOSE_AT) {
+      onclose(key);
+    } else if (lift < 8) {
+      onshow(key);
+    }
+  };
+</script>
+
+<div class="recents" style:padding-top="{top + 16}px" style:padding-bottom="{bottom + 16}px">
+  {#if cards.length === 0}
+    <p class="empty">No apps running</p>
+  {:else}
+    <div class="cards" role="list" aria-label="Running apps">
+      {#each cards as card (card.key)}
+        {@const lift = held?.key === card.key ? held.lift : 0}
+        {@const icon = iconOf(card.app)}
+        <div
+          class="card"
+          class:moving={lift > 0}
+          role="listitem"
+          aria-label={card.private ? "Private window" : card.title}
+          style:translate="0 {-lift}px"
+          style:opacity={1 - Math.min(1, lift / (CLOSE_AT * 2))}
+          onpointerdown={(event) => down(event, card.key)}
+          onpointermove={move}
+          onpointerup={(event) => up(event, card.key)}
+          onpointercancel={() => (held = undefined)}
+        >
+          <div class="head">
+            {#if icon !== undefined}<img class="small" src={icon} alt="" />{/if}
+            <span class="title">{card.private ? "Private window" : card.title}</span>
+            <button
+              class="close"
+              type="button"
+              aria-label="Close {card.private ? 'the private window' : card.title}"
+              onpointerdown={(event) => event.stopPropagation()}
+              onclick={() => onclose(card.key)}
+            >
+              ✕
+            </button>
+          </div>
+          <div class="face">
+            {#if icon !== undefined}
+              <img class="big" src={icon} alt="" />
+            {:else}
+              <span class="letter">{card.title.charAt(0).toLocaleUpperCase()}</span>
+            {/if}
+          </div>
+        </div>
+      {/each}
+    </div>
+    <button class="all" type="button" onclick={oncloseall}>Close all</button>
+  {/if}
+</div>
+
+<style>
+  .recents {
+    position: absolute;
+    inset: 0;
+    /* Over the apps and the home screen, under the drawer and the bars. */
+    z-index: 8;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    box-sizing: border-box;
+    background: color-mix(in srgb, var(--ui-global-dark-background) 92%, transparent);
+    color: var(--ui-global-normal-foreground);
+  }
+
+  .empty {
+    margin: auto;
+    color: var(--ui-global-dark-foreground);
+  }
+
+  .cards {
+    flex: 1;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    padding: 0 15%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+
+  .card {
+    flex: 0 0 70%;
+    height: 78%;
+    display: flex;
+    flex-direction: column;
+    scroll-snap-align: center;
+    border-radius: 20px;
+    overflow: hidden;
+    background: var(--ui-global-normal-background);
+    box-shadow: 0 6px 24px rgb(0 0 0 / 35%);
+    transition:
+      translate 160ms ease-out,
+      opacity 160ms ease-out;
+  }
+
+  .moving {
+    transition: none;
+  }
+
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    background: var(--ui-global-light-background);
+  }
+
+  .small {
+    width: 20px;
+    height: 20px;
+  }
+
+  .title {
+    flex: 1;
+    overflow: hidden;
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .close {
+    width: 32px;
+    height: 32px;
+    margin: -6px -8px -6px 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    font-size: 16px;
+  }
+
+  .close:active {
+    background: var(--ui-global-normal-background);
+  }
+
+  .face {
+    flex: 1;
+    display: grid;
+    place-items: center;
+  }
+
+  .big {
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+  }
+
+  .letter {
+    display: grid;
+    place-items: center;
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    background: var(--ui-accent-normal);
+    color: var(--ui-accent-on);
+    font-size: 44px;
+  }
+
+  .all {
+    align-self: center;
+    padding: 10px 22px;
+    border: none;
+    border-radius: 20px;
+    background: var(--ui-global-light-background);
+    color: inherit;
+    font: inherit;
+  }
+</style>

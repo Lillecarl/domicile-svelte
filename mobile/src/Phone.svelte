@@ -7,12 +7,13 @@
   import Bluetooth from "@domicile-svelte/bar-bluetooth";
   import { unread as unreadOf } from "@domicile-svelte/bar-notifications/toasting";
   import Volume from "@domicile-svelte/bar-volume";
-  import { installedSource, Launcher } from "@domicile-svelte/launcher";
+  import { installedSource, type Item } from "@domicile-svelte/launcher";
   import { Lock } from "@domicile-svelte/lock";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
   import { now, useDomicile, watch } from "@domicile-svelte/svelte";
   import { DeskTheme, paint } from "@domicile-svelte/theme";
   import {
+    addressOf,
     Bookmarks,
     focusNewWindows,
     provideBookmarks,
@@ -23,6 +24,10 @@
   import { untrack } from "svelte";
   import { innerHeight, innerWidth } from "svelte/reactivity/window";
 
+  import Drawer from "./Drawer.svelte";
+  import Home from "./Home.svelte";
+  import Recents from "./Recents.svelte";
+  import { browserHome, launched, mostUsed, readLaunches } from "./home";
   import { options } from "./options";
   import Shade from "./Shade.svelte";
 
@@ -88,17 +93,89 @@
   });
 
   const apps = installedSource(domicile);
-  let isLauncherOpen = $state(false);
-  const openApps = () => {
-    apps.reload().catch((error: unknown) => console.error("[launcher] apps:", error));
-    isLauncherOpen = true;
+  // Domicile's browser is Chromium's: its icon where the theme has no generic one.
+  const browserIcon = () => apps.icon("web-browser") ?? apps.icon("chromium") ?? apps.appIcon("chromium-browser");
+  const reloadApps = () => apps.reload().catch((error: unknown) => console.error("[phone] apps:", error));
+  reloadApps();
+
+  const browser: Item = {
+    key: "browser",
+    label: "Browser",
+    get icon() {
+      return browserIcon();
+    },
+    run: () => domicile.browser.open(browserHome(search.engine)),
   };
-  const closeLauncher = () => {
-    if (isLauncherOpen) {
-      isLauncherOpen = false;
-      layout?.refocus();
+  const allApps = $derived([...apps.search(""), browser].sort((one, other) => one.label.localeCompare(other.label)));
+
+  // How often each app was launched, which fills the dock and the drawer's
+  // most used row.
+  const LAUNCHES = "phone.launches";
+  let launches = $state(readLaunches(localStorage.getItem(LAUNCHES)));
+  const dock = $derived(mostUsed(allApps, launches, 5, ["browser"]));
+  const frequent = $derived(mostUsed(allApps, launches, 4, ["browser"]));
+
+  const web = (query: string): Item | undefined => {
+    const address = addressOf(query, search.engine);
+    return address === undefined
+      ? undefined
+      : {
+          key: "web",
+          label: address.kind === "url" ? `Open ${address.url}` : `Search the web for “${address.words}”`,
+          icon: browserIcon(),
+          run: () =>
+            address.private === true ? domicile.browser.openPrivate(address.url) : domicile.browser.open(address.url),
+        };
+  };
+
+  // The home screen shows over the apps; they keep running, and Recents
+  // shows them.
+  let showingHome = $state(true);
+  // The running apps as cards, over everything but the bars.
+  let showingRecents = $state(false);
+  // The drawer: how far up, and whether a finger holds it.
+  let drawerPull = $state(0);
+  let drawerDragging = $state(false);
+  let drawer = $state<ReturnType<typeof Drawer>>();
+  const DRAWER_PULL = 500;
+  const openDrawer = () => {
+    reloadApps();
+    drawerPull = 1;
+  };
+  const closeDrawer = () => {
+    drawerPull = 0;
+  };
+  const searchApps = () => {
+    openDrawer();
+    void drawer?.search();
+  };
+
+  const run = (item: Item) => {
+    if (item.key !== "web") {
+      launches = launched(launches, item.key);
+      localStorage.setItem(LAUNCHES, JSON.stringify(launches));
     }
+    drawerPull = 0;
+    showingHome = false;
+    showingRecents = false;
+    Promise.resolve(item.run()).catch((error: unknown) => console.error("[phone] run", item.label, error));
   };
+
+  // Home and Recents take the keyboard from the app behind them, so its
+  // keyboard goes too; again when an app closes, which focuses the next.
+  $effect(() => {
+    void layout?.listing().length;
+    if (showingHome || showingRecents) {
+      untrack(() => domicile.windows.focusShell());
+    }
+  });
+
+  // With no app left, home shows, as Android's does.
+  $effect(() => {
+    if (layout !== undefined && layout.listing().length === 0) {
+      showingHome = true;
+    }
+  });
 
   // The notification center: how far down, and whether a finger holds it.
   let pull = $state(0);
@@ -118,13 +195,13 @@
   const back = () => {
     if (pull > 0) {
       closeShade();
-    } else if (isLauncherOpen) {
-      closeLauncher();
-    } else if (layout?.isOverview() === true) {
-      layout.setOverview(false);
+    } else if (drawerPull > 0) {
+      closeDrawer();
+    } else if (showingRecents) {
+      showingRecents = false;
     } else if (keyboardHeight > 0) {
       keyboard?.hide();
-    } else {
+    } else if (!showingHome) {
       domicile.keyboard
         .tapOnScreen("XF86Back")
         .then((result) => result.match({ Ok: () => undefined, Err: (error) => console.error("[phone] back", error) }))
@@ -133,32 +210,59 @@
   };
   const home = () => {
     closeShade();
-    layout?.setOverview(false);
-    openApps();
+    closeDrawer();
+    keyboard?.hide();
+    showingRecents = false;
+    showingHome = true;
   };
   const recents = () => {
     closeShade();
-    closeLauncher();
-    layout?.toggleOverview();
+    closeDrawer();
+    keyboard?.hide();
+    showingRecents = !showingRecents;
+  };
+  const showApp = (key: string) => {
+    showingRecents = false;
+    showingHome = false;
+    void layout?.show(key);
+  };
+  const closeAll = () => {
+    for (const { key } of layout?.listing() ?? []) {
+      layout?.closeWindow(key);
+    }
+    showingRecents = false;
+    showingHome = true;
   };
 
-  // A finger in from an edge: the sides step between apps, the bottom goes
-  // home, and the top pulls the notification center down with it.
+  // A finger in from an edge: the sides step between apps, the top pulls the
+  // notification center down with it, and the bottom pulls the apps up.
   const EDGES: Record<GestureEdge, () => void> = {
     left: () => layout?.move("left"),
     right: () => layout?.move("right"),
-    bottom: home,
+    bottom: () => undefined,
     top: () => undefined,
   };
-  const pullWith = (gesture: Gesture) => {
+  // How far a finger has moved a sheet, from 0 to 1, settling at either end.
+  const follow = (gesture: Gesture, now: number, span: number, dragging: (on: boolean) => void): number => {
     if (gesture.phase === "begin") {
-      pulling = true;
-    } else if (gesture.phase === "update") {
-      pull = Math.min(1, Math.max(0, pull + gesture.dy / SHADE_PULL));
-    } else {
-      pulling = false;
-      pull = !gesture.canceled && pull > 0.3 ? 1 : 0;
+      dragging(true);
+      return now;
     }
+    if (gesture.phase === "update") {
+      return Math.min(1, Math.max(0, now + gesture.dy / span));
+    }
+    dragging(false);
+    return !gesture.canceled && now > 0.3 ? 1 : 0;
+  };
+  const pullWith = (gesture: Gesture) => {
+    pull = follow(gesture, pull, SHADE_PULL, (on) => (pulling = on));
+  };
+  const drawerWith = (gesture: Gesture) => {
+    if (gesture.phase === "begin") {
+      reloadApps();
+    }
+    // Up is negative, so a negative span pulls it up.
+    drawerPull = follow(gesture, drawerPull, -DRAWER_PULL, (on) => (drawerDragging = on));
   };
   $effect(() => {
     const grabbed = (Object.keys(EDGES) as GestureEdge[]).flatMap((edge) => {
@@ -176,6 +280,8 @@
       }
       if (gesture.edge === "top") {
         pullWith(gesture);
+      } else if (gesture.edge === "bottom") {
+        drawerWith(gesture);
       } else if (gesture.phase === "end" && !gesture.canceled) {
         EDGES[gesture.edge]();
       }
@@ -199,7 +305,7 @@
   });
   const unread = $derived(unreadOf(listed.current ?? [], seen));
 
-  const iconOf = (app: string) => (app === "browser" ? apps.icon("web-browser") : apps.appIcon(app));
+  const iconOf = (app: string) => (app === "browser" ? browserIcon() : apps.appIcon(app));
 </script>
 
 <div class="phone">
@@ -221,9 +327,31 @@
     <Scrolling bind:this={layout} screens={places} width={1} presets={[1]} gap={0} {iconOf} />
   </div>
 
-  {#if isLauncherOpen}
-    <Launcher sources={[apps]} placeholder="Run an app" onclose={closeLauncher} />
+  {#if showingRecents}
+    <Recents
+      cards={layout?.listing() ?? []}
+      {iconOf}
+      top={statusHeight}
+      bottom={NAV_HEIGHT}
+      onshow={showApp}
+      onclose={(key) => layout?.closeWindow(key)}
+      oncloseall={closeAll}
+    />
+  {:else if showingHome}
+    <Home {dock} top={statusHeight} bottom={NAV_HEIGHT} onrun={run} onsearch={searchApps} onapps={openDrawer} />
   {/if}
+
+  <Drawer
+    bind:this={drawer}
+    pull={drawerPull}
+    dragging={drawerDragging}
+    apps={allApps}
+    {frequent}
+    {web}
+    bottom={NAV_HEIGHT + keyboardHeight}
+    onrun={run}
+    onclose={closeDrawer}
+  />
 
   <div class="bottom">
     <ScreenKeyboard bind:this={keyboard} bind:height={keyboardHeight} />
@@ -235,7 +363,7 @@
     </nav>
   </div>
 
-  <Shade {pull} dragging={pulling} onclose={closeShade} onshow={(id) => void layout?.show(`browser:${id}`)}>
+  <Shade {pull} dragging={pulling} onclose={closeShade} onshow={(id) => showApp(`browser:${id}`)}>
     {#snippet quick()}
       <Network onclose={() => layout?.refocus()} />
       <Bluetooth onclose={() => layout?.refocus()} />
