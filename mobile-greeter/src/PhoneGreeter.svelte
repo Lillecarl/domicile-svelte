@@ -42,6 +42,12 @@
     font-family: system-ui, sans-serif, "Hack Nerd Font";
   }
 
+  /* A button takes the engine's own face, not the page's, so its icon glyph
+     would have no font. */
+  :global(button) {
+    font-family: inherit;
+  }
+
   .keyboard {
     position: fixed;
     inset: auto 0 0;

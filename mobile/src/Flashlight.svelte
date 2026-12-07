@@ -51,7 +51,7 @@
 
 {#if full.length > 0}
   <button class="flashlight" class:on type="button" aria-pressed={on} aria-label="Flashlight" onclick={toggle}>
-    {on ? "\u{f0241}" : "\u{f0243}"}
+    {on ? "\u{f0244}" : "\u{f0245}"}
   </button>
 {/if}
 

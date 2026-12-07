@@ -418,6 +418,12 @@
     font-family: system-ui, sans-serif, "Hack Nerd Font";
   }
 
+  /* A button takes the engine's own face, not the page's, so its icon glyph
+     would have no font. */
+  :global(button) {
+    font-family: inherit;
+  }
+
   .phone {
     position: relative;
     width: 100vw;
