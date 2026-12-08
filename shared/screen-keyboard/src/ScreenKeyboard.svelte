@@ -40,7 +40,11 @@
   let dismissed = $state(false);
   /** Hide it until the next editor, as the hide key does. */
   export const hide = () => {
-    dismissed = true;
+    // With no editor open there is nothing to hide; dismissed then would hide
+    // the next editor too, as Home did to an extension popup's first field.
+    if (field?.enabled === true) {
+      dismissed = true;
+    }
   };
   const shown = $derived(field?.enabled === true && !dismissed && !suppressed);
   let drawn = $state(0);
