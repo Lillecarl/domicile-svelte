@@ -130,10 +130,20 @@
     color: var(--ui-global-dark-foreground);
   }
 
+  /* The bar's items as finger-sized pills, level with the round flashlight
+     and power buttons; BarItem takes its height from --bar-height. */
   .quick {
+    --bar-height: 52px;
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
+  }
+
+  .quick :global(.item) {
+    padding: 0 14px;
+    border-radius: 22px;
+    background: var(--ui-global-light-background);
   }
 
   .list {
