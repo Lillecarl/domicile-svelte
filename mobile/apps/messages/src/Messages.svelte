@@ -28,14 +28,13 @@
       views = views.slice(0, Math.max(1, depth));
     };
     history.replaceState(1, "");
-    // Opened as `messages.js#sms:<number>`, as the shell's T9 keypad does: a
-    // new text to that number.
+    // Opened as `messages.js#sms:<number>`, as the shell's T9 keypad and a
+    // text's notification do: the conversation with that number, empty if
+    // there is none yet, ready for a reply.
     const opened = decodeURIComponent(location.hash.slice(1));
     if (opened.startsWith("sms:")) {
-      to = opened.slice("sms:".length);
-      untrack(() => open({ kind: "new" }));
-      // The number is known, so the text comes next: the To field's
-      // autofocus would take the keyboard otherwise.
+      const number = opened.slice("sms:".length);
+      untrack(() => open({ kind: "thread", number }));
       void tick().then(() => composer?.focus());
     }
     window.addEventListener("popstate", onPop);
