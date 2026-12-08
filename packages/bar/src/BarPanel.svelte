@@ -18,7 +18,7 @@
     /** The bar item it drops from: a press on it is not outside. */
     item: HTMLElement | undefined;
     label: string;
-    /** A CSS width; it never passes the screen's left edge. */
+    /** A CSS width, at most the screen's less a margin each side. */
     width?: string;
     /** Against the screen's right edge, not under the item: for a panel wider than the room left of it. */
     atEdge?: boolean;
@@ -36,6 +36,7 @@
   const area = areaOf(item);
   // svelte-ignore state_referenced_locally
   const right = atEdge || box === undefined ? 8 : Math.max(8, area.left + area.width - box.right);
+  const top = box === undefined ? 0 : box.bottom - area.top + 8;
 
   $effect(() => {
     const own = panel;
@@ -71,6 +72,7 @@
   aria-label={label}
   tabindex="-1"
   style:--right="{right}px"
+  style:--top="{top}px"
   style:--width={width}
   bind:this={panel}
   onkeydown={(event) => event.key === "Escape" && onclose()}
@@ -81,11 +83,16 @@
 <style>
   .panel {
     position: fixed;
-    top: calc(var(--bar-height, 32px) + 8px);
-    right: var(--right);
+    --fitted: min(var(--width), calc(100cqw - 16px));
+    /* Under the item: in the phone's shade it sits lower than any bar. */
+    top: max(calc(var(--bar-height, 32px) + 8px), var(--top));
+    /* Under the item's right edge, but slid right rather than narrowed where
+       it would pass the screen's left edge: the phone's quick settings sit
+       on the left, and a sliver of panel is all that fits left of them. */
+    right: min(var(--right), calc(100cqw - var(--fitted) - 8px));
     z-index: 20;
-    width: min(var(--width), calc(100cqw - var(--right) - 8px));
-    max-height: calc(100cqh - var(--bar-height, 32px) - 16px);
+    width: var(--fitted);
+    max-height: calc(100cqh - max(calc(var(--bar-height, 32px) + 8px), var(--top)) - 8px);
     padding: 12px;
     border: 1px solid var(--ui-border-normal);
     border-radius: 10px;
