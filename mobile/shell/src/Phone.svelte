@@ -41,6 +41,7 @@
   import { atScale, readScale } from "./display-size";
   import Brightness from "./Brightness.svelte";
   import DisplaySize from "./DisplaySize.svelte";
+  import ExtensionsSheet from "./ExtensionsSheet.svelte";
   import { options } from "./options";
   import { type ChordAction, sideKeys, type SideEffect, type SideKey } from "./side-keys";
   import Shade from "./Shade.svelte";
@@ -462,6 +463,24 @@
     showingT9 = false;
     showingHome = true;
   };
+  // Holding Home opens the browser extensions, as a phone's Home held opens
+  // its assistant.
+  const HOLD_MS = 500;
+  let showingExtensions = $state(false);
+  let homeHold: ReturnType<typeof setTimeout> | undefined;
+  let heldHome = false;
+  const homeDown = () => {
+    heldHome = false;
+    clearTimeout(homeHold);
+    homeHold = setTimeout(() => {
+      heldHome = true;
+      closeShade();
+      closeDrawer();
+      keyboard?.hide();
+      showingExtensions = true;
+    }, HOLD_MS);
+  };
+  const homeUp = () => clearTimeout(homeHold);
   const recents = () => {
     closeShade();
     closeDrawer();
@@ -717,10 +736,34 @@
     <!-- Presses take no focus, so a field keeps its keyboard. -->
     <nav class="nav" style:height="{NAV_HEIGHT}px">
       <button aria-label="Back" onpointerdown={(event) => event.preventDefault()} onclick={back}>◁</button>
-      <button aria-label="Home" onpointerdown={(event) => event.preventDefault()} onclick={home}>○</button>
+      <button
+        aria-label="Home, or hold for extensions"
+        onpointerdown={(event) => {
+          event.preventDefault();
+          homeDown();
+        }}
+        onpointerup={homeUp}
+        onpointercancel={homeUp}
+        onclick={() => {
+          if (!heldHome) home();
+        }}
+      >
+        ○
+      </button>
       <button aria-label="Recents" onpointerdown={(event) => event.preventDefault()} onclick={recents}>▢</button>
     </nav>
   </div>
+
+  {#if showingExtensions}
+    <ExtensionsSheet
+      top={statusHeight}
+      bottom={NAV_HEIGHT}
+      onclose={() => {
+        showingExtensions = false;
+        layout?.refocus();
+      }}
+    />
+  {/if}
 
   <Shade {pull} dragging={pulling} onclose={closeShade} onshow={(id) => showApp(`browser:${id}`)}>
     {#snippet quick()}

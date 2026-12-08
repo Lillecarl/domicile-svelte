@@ -6,6 +6,10 @@
     ".": {
       "svelte": "./src/Extensions.svelte",
       "default": "./src/Extensions.svelte"
+    },
+    "./popup": {
+      "svelte": "./src/Popup.svelte",
+      "default": "./src/Popup.svelte"
     }
   },
   "scripts": {
