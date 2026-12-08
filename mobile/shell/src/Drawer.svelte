@@ -63,7 +63,7 @@
     }
   };
 
-  // The letter each app starts, shown once above its first app.
+  // An app with no icon shows its first letter.
   const letterOf = (item: Item) => item.label.charAt(0).toLocaleUpperCase();
 </script>
 
@@ -107,13 +107,10 @@
             {#each frequent as item (item.key)}{@render tile(item)}{/each}
           </div>
         {/if}
+        <!-- One grid, as a phone's drawer: a heading per letter left most
+             rows with one or two apps. -->
         <div class="grid">
-          {#each found as item, index (item.key)}
-            {#if index === 0 || letterOf(item) !== letterOf(found[index - 1] ?? item)}
-              <span class="letter-head" aria-hidden="true">{letterOf(item)}</span>
-            {/if}
-            {@render tile(item)}
-          {/each}
+          {#each found as item (item.key)}{@render tile(item)}{/each}
         </div>
       {:else}
         <div class="grid">
@@ -181,7 +178,6 @@
     min-height: 0;
     overflow-y: auto;
     padding-bottom: 12px;
-    scrollbar-width: none;
   }
 
   .grid {
@@ -194,13 +190,6 @@
     padding-bottom: 14px;
     margin-bottom: 8px;
     border-bottom: 1px solid var(--ui-border-normal);
-  }
-
-  .letter-head {
-    grid-column: 1 / -1;
-    padding: 2px 6px;
-    color: var(--ui-accent-normal);
-    font-size: 13px;
   }
 
   .tile {
