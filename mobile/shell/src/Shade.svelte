@@ -16,6 +16,7 @@
     quick,
     onclose,
     onshow,
+    onpress,
   }: {
     pull: number;
     /** A finger moves it, so it follows without easing. */
@@ -25,6 +26,8 @@
     onclose: () => void;
     /** A press on a page's notification: show its browser window. */
     onshow: (id: string) => void;
+    /** A press on any other notification's body. */
+    onpress?: (notification: Notification) => void;
   } = $props();
 
   const { notifications, files } = useDomicile();
@@ -62,6 +65,8 @@
     onclose();
     if (key === DEFAULT_NOTIFICATION_ACTION && notification.browserWindow !== undefined) {
       onshow(notification.browserWindow);
+    } else if (key === DEFAULT_NOTIFICATION_ACTION) {
+      onpress?.(notification);
     }
   };
 </script>

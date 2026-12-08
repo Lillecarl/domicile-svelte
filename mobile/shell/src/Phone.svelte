@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Result } from "@cprussin/option-result";
   import type { Gesture, GestureEdge } from "@domicile-desktop/sdk/desktop/gestures";
+  import type { Notification } from "@domicile-desktop/sdk/notification";
   import { watchShellOptions } from "@domicile-desktop/sdk/options";
   import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
   import Battery from "@domicile-svelte/bar-battery";
@@ -13,7 +14,7 @@
   import { Files } from "@domicile-svelte/files";
   import { installedSource, type Item } from "@domicile-svelte/launcher";
   import { Lock } from "@domicile-svelte/lock";
-  import { type Contact, dialable, loadContacts, watchModem } from "@domicile-svelte/modem";
+  import { type Contact, dialable, loadContacts, type Sms, watchModem } from "@domicile-svelte/modem";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
   import { minutes, provideBack, useDomicile, watch } from "@domicile-svelte/svelte";
   import { DeskTheme, paint } from "@domicile-svelte/theme";
@@ -42,7 +43,7 @@
   import Brightness from "./Brightness.svelte";
   import DisplaySize from "./DisplaySize.svelte";
   import ExtensionsSheet from "./ExtensionsSheet.svelte";
-  import { newRing, ringingIn } from "./incoming";
+  import { newRing, newTexts, ringingIn, senderOf } from "./incoming";
   import { options } from "./options";
   import { type ChordAction, sideKeys, type SideEffect, type SideKey } from "./side-keys";
   import Shade from "./Shade.svelte";
@@ -550,10 +551,49 @@
       showingHome = false;
     }
   };
+  // A text that comes in is a notification from Messages; a press on it
+  // opens the conversation. The texts there at start are not new.
+  let textsSeen: Set<string> | undefined;
+  const textedBy = new Map<number, string>();
+  const notifyText = async (text: Sms) => {
+    const known = await loadContacts(domicile.files).catch(() => []);
+    const sent = await domicile.dbus.call({
+      bus: Bus.Session,
+      destination: "org.freedesktop.Notifications",
+      path: "/org/freedesktop/Notifications",
+      interface: "org.freedesktop.Notifications",
+      member: "Notify",
+      signature: "susssasa{sv}i",
+      body: ["Messages", 0, "sm.puri.Chatty", senderOf(text.number, known), text.text, ["default", "Open"], {}, -1],
+    });
+    sent.match({
+      Ok: ({ body: [id] }) => {
+        if (typeof id === "number") {
+          textedBy.set(id, text.number);
+        }
+      },
+      Err: (error) => console.error("[phone] text notification", error),
+    });
+    void feedback("TriggerFeedback", "ssa{sv}i", ["org.domicile.Phone", "message-new-instant", {}, -1]);
+  };
+  const pressedNotification = (notification: Notification) => {
+    const number = textedBy.get(notification.id);
+    if (number !== undefined) {
+      textNumber(number);
+    }
+  };
   $effect(() =>
     watchModem(domicile.dbus, (read) =>
       read.match({
-        Ok: ({ calls }) => {
+        Ok: ({ calls, texts }) => {
+          if (textsSeen === undefined) {
+            textsSeen = new Set(texts.map(({ path }) => path));
+          } else {
+            for (const text of newTexts(textsSeen, texts)) {
+              textsSeen.add(text.path);
+              void notifyText(text);
+            }
+          }
           const now = ringingIn(calls);
           if (newRing(ringing, now)) {
             wake();
@@ -878,7 +918,13 @@
     />
   {/if}
 
-  <Shade {pull} dragging={pulling} onclose={closeShade} onshow={(id) => showApp(`browser:${id}`)}>
+  <Shade
+    {pull}
+    dragging={pulling}
+    onclose={closeShade}
+    onshow={(id) => showApp(`browser:${id}`)}
+    onpress={pressedNotification}
+  >
     {#snippet quick()}
       <Network onclose={() => layout?.refocus()} />
       <Bluetooth onclose={() => layout?.refocus()} />
