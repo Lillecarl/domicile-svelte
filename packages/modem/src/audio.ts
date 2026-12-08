@@ -1,0 +1,36 @@
+/**
+ * Call audio through callaudiod on the session bus: it switches the sound
+ * card's UCM verb to "Voice Call" for a call and back after, and sets the
+ * speaker and the microphone. D-Bus starts it on the first call.
+ */
+import type { Result } from "@cprussin/option-result";
+import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
+import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
+
+const SERVICE = "org.mobian_project.CallAudio";
+const PATH = "/org/mobian_project/CallAudio";
+
+/** callaudiod's CallAudioMode. */
+export enum AudioMode {
+  Default = 0,
+  Call = 1,
+}
+
+type Done = Promise<Result<"done", SystemError>>;
+
+const call = async (dbus: Pick<Dbus, "call">, member: string, signature: string, value: unknown): Done =>
+  (
+    await dbus.call({
+      bus: Bus.Session,
+      destination: SERVICE,
+      path: PATH,
+      interface: SERVICE,
+      member,
+      signature,
+      body: [value],
+    })
+  ).map(() => "done" as const);
+
+export const selectMode = (dbus: Pick<Dbus, "call">, mode: AudioMode): Done => call(dbus, "SelectMode", "u", mode);
+export const enableSpeaker = (dbus: Pick<Dbus, "call">, on: boolean): Done => call(dbus, "EnableSpeaker", "b", on);
+export const muteMic = (dbus: Pick<Dbus, "call">, mute: boolean): Done => call(dbus, "MuteMic", "b", mute);

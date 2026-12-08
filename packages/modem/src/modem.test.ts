@@ -1,0 +1,186 @@
+import { expect, test } from "bun:test";
+
+import { dial, hangup, readModem, sendText, watchModem } from "./client";
+import { contactFor, parseVcards } from "./contacts";
+import { FakeModem } from "./fake";
+import {
+  CallOutcome,
+  conversations,
+  duration,
+  MessageState,
+  parseMessages,
+  readAll,
+  recordOf,
+  settled,
+  withReceived,
+} from "./logs";
+import { CallDirection, CallState, CallStateReason, isReceived, ModemState, SmsPduType, SmsState, smsOf } from "./mm";
+import { dialable, numberKey, sameNumber } from "./numbers";
+
+test("a number is dialled as digits, with 00 as +", () => {
+  expect(dialable("+46 70-123 45 67")).toBe("+46701234567");
+  expect(dialable("0046 70 123")).toBe("+4670123");
+  expect(dialable("(070) 123 45")).toBe("07012345");
+  expect(dialable("*100#")).toBe("*100#");
+});
+
+test("national and international spellings are one number", () => {
+  expect(sameNumber("+46701234567", "070-123 45 67")).toBe(true);
+  expect(sameNumber("+46701234567", "+46701234568")).toBe(false);
+  expect(sameNumber("112", "+46112")).toBe(false);
+  expect(sameNumber("Hallon", "hallon")).toBe(true);
+  expect(numberKey("+46701234567")).toBe(numberKey("0701234567"));
+  expect(numberKey("Hallon")).toBe("hallon");
+});
+
+test("an SMS object reads as a text, as ModemManager wrote one on the phone", () => {
+  // GetAll on a created SMS, 2026-12-08, from the FP4 (number changed).
+  const sms = smsOf("/org/freedesktop/ModemManager1/SMS/0", {
+    State: { signature: "u", value: 0 },
+    PduType: { signature: "u", value: 2 },
+    Number: { signature: "s", value: "+46000000000" },
+    Text: { signature: "s", value: "protocoltest" },
+    Timestamp: { signature: "s", value: "" },
+  });
+  expect(sms).toEqual({
+    path: "/org/freedesktop/ModemManager1/SMS/0",
+    state: SmsState.Unknown,
+    pduType: SmsPduType.Submit,
+    number: "+46000000000",
+    text: "protocoltest",
+    timestamp: "",
+  });
+  expect(isReceived(sms)).toBe(false);
+});
+
+test("vCards give names and numbers, folded lines and groups too", () => {
+  const vcf = [
+    "BEGIN:VCARD",
+    "VERSION:4.0",
+    "FN:Ada Lo",
+    " velace",
+    "item1.TEL;TYPE=cell:+46 70 123 45 67",
+    "TEL;VALUE=uri:tel:+4687654321",
+    "END:VCARD",
+    "BEGIN:VCARD",
+    "N:Doe;Jane;;;",
+    "TEL:0701111111",
+    "END:VCARD",
+  ].join("\r\n");
+  const contacts = parseVcards(vcf);
+  expect(contacts).toEqual([
+    { name: "Ada Lovelace", numbers: ["+46 70 123 45 67", "+4687654321"] },
+    { name: "Jane Doe", numbers: ["0701111111"] },
+  ]);
+  expect(contactFor(contacts, "+46701234567")?.name).toBe("Ada Lovelace");
+  expect(contactFor(contacts, "+46701111111")?.name).toBe("Jane Doe");
+  expect(contactFor(contacts, "+46709999999")).toBeUndefined();
+});
+
+test("texts that came in join the log once, and group by number", () => {
+  const now = new Date("2026-12-08T12:00:00Z");
+  const sms = {
+    path: "/sms/1",
+    state: SmsState.Received,
+    pduType: SmsPduType.Deliver,
+    number: "+46701234567",
+    text: "hi",
+    timestamp: "2026-12-08T11:00:00+00:00",
+  };
+  const sent = {
+    id: "out:1",
+    number: "0701234567",
+    text: "yo",
+    at: "2026-12-08T11:30:00Z",
+    state: MessageState.Sent,
+    read: true,
+  };
+  const once = withReceived([sent], [sms], now);
+  expect(withReceived(once, [sms], now)).toEqual(once);
+  const [conversation, ...rest] = conversations(once);
+  expect(rest).toEqual([]);
+  expect(conversation?.messages.map(({ text }) => text)).toEqual(["hi", "yo"]);
+  expect(conversation?.unread).toBe(1);
+  expect(conversations(readAll(once, conversation?.key ?? ""))[0]?.unread).toBe(0);
+});
+
+test("a text left sending by a run that ended counts as failed", () => {
+  const log = [{ id: "a", number: "1", text: "x", at: "", state: MessageState.Sending, read: true }];
+  expect(settled(log)[0]?.state).toBe(MessageState.Failed);
+});
+
+test("a log file that is no list is refused, so nothing writes over it", () => {
+  expect(parseMessages("{")).toBeUndefined();
+  expect(parseMessages("{}")).toBeUndefined();
+  expect(parseMessages('[{"id":1}]')).toEqual([]);
+});
+
+test("calls are logged by how they ended", () => {
+  const started = new Date("2026-12-08T12:00:00Z");
+  const answered = new Date("2026-12-08T12:00:05Z");
+  const ended = new Date("2026-12-08T12:01:10Z");
+  const incoming = {
+    path: "/c/1",
+    state: CallState.Terminated,
+    reason: CallStateReason.Terminated,
+    direction: CallDirection.Incoming,
+    number: "+46701234567",
+  };
+  expect(recordOf(incoming, started, answered, ended, false)).toMatchObject({
+    outcome: CallOutcome.Answered,
+    seconds: 65,
+    incoming: true,
+  });
+  expect(recordOf(incoming, started, undefined, ended, false).outcome).toBe(CallOutcome.Missed);
+  expect(recordOf(incoming, started, undefined, ended, true).outcome).toBe(CallOutcome.Declined);
+  const outgoing = { ...incoming, direction: CallDirection.Outgoing };
+  expect(recordOf(outgoing, started, undefined, ended, false).outcome).toBe(CallOutcome.Unanswered);
+  expect(duration(65)).toBe("1:05");
+  expect(duration(3723)).toBe("1:02:03");
+});
+
+test("the client reads the modem, sends a text and forgets it", async () => {
+  const fake = new FakeModem({ step: 1 });
+  fake.receive("+46701234567", "hello");
+  const read = (await readModem(fake)).unwrapOr({ modem: undefined, texts: [], calls: [] });
+  expect(read.modem?.state).toBe(ModemState.Registered);
+  expect(read.texts.map(({ text }) => text)).toEqual(["hello"]);
+
+  const modem = read.modem?.path ?? "";
+  expect((await sendText(fake, modem, "+46700000000", "test")).isOk()).toBe(true);
+  const after = (await readModem(fake)).unwrapOr({ modem: undefined, texts: [], calls: [] });
+  expect(after.texts.map(({ text }) => text)).toEqual(["hello"]);
+  expect(fake.log.map(({ member }) => member)).toContain("Send");
+});
+
+test("with no network a text fails and no call starts", async () => {
+  const fake = new FakeModem({ step: 1, registered: false });
+  const modem = "/org/freedesktop/ModemManager1/Modem/0";
+  expect((await sendText(fake, modem, "+46700000000", "test")).isErr()).toBe(true);
+  expect((await dial(fake, modem, "+46700000000")).isErr()).toBe(true);
+  const after = (await readModem(fake)).unwrapOr({ modem: undefined, texts: [], calls: [] });
+  expect(after.texts).toEqual([]);
+  expect(after.calls).toEqual([]);
+});
+
+test("a dialled call rings, goes active and hangs up, and the watch sees each", async () => {
+  const fake = new FakeModem({ step: 5 });
+  const seen: CallState[] = [];
+  const stop = watchModem(fake, (snapshot) =>
+    snapshot.match({
+      Ok: ({ calls }) => {
+        const state = calls[0]?.state;
+        if (state !== undefined && seen.at(-1) !== state) {
+          seen.push(state);
+        }
+      },
+      Err: () => undefined,
+    }),
+  );
+  const path = (await dial(fake, "/org/freedesktop/ModemManager1/Modem/0", "+46700000000")).unwrapOr("");
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  await hangup(fake, path);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  stop();
+  expect(seen).toEqual([CallState.Dialing, CallState.RingingOut, CallState.Active, CallState.Terminated]);
+});

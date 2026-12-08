@@ -1,0 +1,18 @@
+{
+  "name": "@domicile-svelte/modem",
+  "description": "The phone's modem through ModemManager: texts, calls and call audio, plus the message and call logs and the contacts they name.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "bun test"
+  },
+  "peerDependencies": {
+    "@cprussin/option-result": "^2.0.1",
+    "@domicile-desktop/sdk": "^2.2.0"
+  }
+}
