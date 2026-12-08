@@ -83,6 +83,51 @@
   let layout = $state<ReturnType<typeof Scrolling>>();
   let keyboardHeight = $state(0);
   const locked = watch(domicile.session, "lockchange", () => domicile.session.locked);
+  // Locking turns the screen off, as a phone's does. A touch lights it again.
+  const idle = watch(domicile.session, "idlechange", () => domicile.session.idle);
+  // Whether the shell put the screen to sleep; idle blanking is `idle`.
+  let slept = false;
+  const sleep = () => {
+    slept = true;
+    domicile.displays
+      .sleep()
+      .then((done) => done.match({ Ok: () => undefined, Err: (error) => console.error("[phone] sleep", error) }))
+      .catch((error: unknown) => console.error("[phone] sleep", error));
+  };
+  const wake = () => {
+    slept = false;
+    domicile.displays
+      .wake()
+      .then((done) => done.match({ Ok: () => undefined, Err: (error) => console.error("[phone] wake", error) }))
+      .catch((error: unknown) => console.error("[phone] wake", error));
+  };
+  let wasLocked: boolean | undefined;
+  $effect(() => {
+    const now = locked.current === true;
+    if (now && wasLocked === false) {
+      sleep();
+    }
+    wasLocked = now;
+  });
+  // Any touch lights the screen, so it is no longer the shell's sleep.
+  $effect(() => {
+    const woke = () => {
+      slept = false;
+    };
+    window.addEventListener("pointerdown", woke, { capture: true, passive: true });
+    return () => window.removeEventListener("pointerdown", woke, { capture: true });
+  });
+  // The power key, as a phone's: a press on a lit screen locks and darkens
+  // it, and a press on a dark one lights it. Input does not wake the screen
+  // on its own here: the key reaches only this grab.
+  const powerKey = () => {
+    if (slept || idle.current === true) {
+      wake();
+    } else {
+      domicile.session.lock();
+      sleep();
+    }
+  };
 
   // A phone has one screen; the first display is it.
   const displays = watch(domicile.displays, "change", () => domicile.displays.list);
@@ -363,6 +408,7 @@
   const VOLUME_KEYS: Readonly<Record<string, () => void>> = {
     XF86AudioRaiseVolume: () => volumeKeys?.up(),
     XF86AudioLowerVolume: () => volumeKeys?.down(),
+    XF86PowerOff: () => powerKey(),
   };
   $effect(() => {
     for (const chord of Object.keys(VOLUME_KEYS)) {
@@ -373,6 +419,24 @@
       }
     }
     return domicile.keyboard.on("shortcut", ({ chord }) => VOLUME_KEYS[chord]?.());
+  });
+  // While locked no grab fires: the page keeps every key instead
+  // (docs/LOCK.md), so the same keys are heard as the page's own.
+  const LOCKED_KEYS: Readonly<Record<string, () => void>> = {
+    AudioVolumeUp: () => volumeKeys?.up(),
+    AudioVolumeDown: () => volumeKeys?.down(),
+    Power: () => powerKey(),
+  };
+  $effect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const run = LOCKED_KEYS[event.key];
+      if (locked.current === true && run !== undefined && !event.repeat) {
+        event.preventDefault();
+        run();
+      }
+    };
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () => window.removeEventListener("keydown", onKey, { capture: true });
   });
 
   const clock = now(10_000);
