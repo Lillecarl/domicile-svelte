@@ -6,7 +6,7 @@
   import { DEFAULT_NOTIFICATION_ACTION, type Notification } from "@domicile-desktop/sdk/notification";
   import Card from "@domicile-svelte/bar-notifications/card";
   import { keyOf } from "@domicile-svelte/bar-notifications/toasting";
-  import { now, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { minutes, useDomicile, watch } from "@domicile-svelte/svelte";
 
   const {
     pull,
@@ -28,11 +28,11 @@
   const { notifications } = useDomicile();
   const list = watch(notifications, "change", () => notifications.list);
   const history = $derived((list.current ?? []).toReversed());
-  const clock = now(1000);
+  const clock = minutes();
   const date = $derived(
     clock.current.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }),
   );
-  const time = $derived(clock.current.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }));
+  const time = $derived(clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }));
 
   const pressed = (notification: Notification, key: string) => {
     onclose();

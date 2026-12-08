@@ -4,7 +4,7 @@
      shows every app. -->
 <script lang="ts">
   import type { Item } from "@domicile-svelte/launcher";
-  import { now } from "@domicile-svelte/svelte";
+  import { minutes } from "@domicile-svelte/svelte";
 
   const {
     dock,
@@ -25,7 +25,7 @@
     onapps: () => void;
   } = $props();
 
-  const clock = now(1000);
+  const clock = minutes();
   const time = $derived(clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }));
   const date = $derived(clock.current.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }));
 </script>

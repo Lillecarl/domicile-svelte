@@ -11,7 +11,7 @@
   import { installedSource, type Item } from "@domicile-svelte/launcher";
   import { Lock } from "@domicile-svelte/lock";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
-  import { now, provideBack, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { minutes, provideBack, useDomicile, watch } from "@domicile-svelte/svelte";
   import { DeskTheme, paint } from "@domicile-svelte/theme";
   import {
     addressOf,
@@ -442,7 +442,7 @@
     return () => window.removeEventListener("keydown", onKey, { capture: true });
   });
 
-  const clock = now(10_000);
+  const clock = minutes();
   const listed = watch(domicile.notifications, "change", () => domicile.notifications.list);
   // Everything kept is unread until the notification center has shown it.
   let seen = $state(0);
@@ -467,7 +467,9 @@
     style:padding-inline="{cornerInset}px"
     onclick={openShade}
   >
-    <span class="clock">{clock.current.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span>
+    <span class="clock">
+      {clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
+    </span>
     {#if unread > 0}<span class="unread" aria-label="{unread} notifications">{"\u{f009a}"} {unread}</span>{/if}
     <span class="icons"><Battery /></span>
   </button>
