@@ -39,6 +39,7 @@
   import Recents from "./Recents.svelte";
   import { browserHome, keepSlots, launched, mostUsed, readLaunches, readSlots } from "./home";
   import { atScale, readScale } from "./display-size";
+  import Brightness from "./Brightness.svelte";
   import DisplaySize from "./DisplaySize.svelte";
   import { options } from "./options";
   import { type ChordAction, sideKeys, type SideEffect, type SideKey } from "./side-keys";
@@ -729,6 +730,7 @@
       <Flashlight />
       <Battery />
       <Power onchosen={closeShade} />
+      <Brightness />
       <DisplaySize {scale} onchange={rescale} />
     {/snippet}
   </Shade>
