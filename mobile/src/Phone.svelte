@@ -66,6 +66,8 @@
       cornerInset = values.cornerInset;
       pinPad = values.pinPad;
       pinLength = values.pinLength;
+      keyboardLanguage = values.keyboardLanguage;
+      keyboardLongPress = values.keyboardLongPressMs;
     }),
   );
 
@@ -73,6 +75,8 @@
   let cornerInset = $state(options.cornerInset.default);
   let pinPad = $state(options.pinPad.default);
   let pinLength = $state(options.pinLength.default);
+  let keyboardLanguage = $state(options.keyboardLanguage.default);
+  let keyboardLongPress = $state(options.keyboardLongPressMs.default);
   let layout = $state<ReturnType<typeof Scrolling>>();
   let keyboardHeight = $state(0);
 
@@ -114,7 +118,10 @@
   // Domicile's own mark where the system installs it; else a theme's
   // generic browser, then Chromium's, as domicile's browser is Chromium.
   const browserIcon = () =>
-    apps.icon("domicile-browser") ?? apps.icon("web-browser") ?? apps.icon("chromium") ?? apps.appIcon("chromium-browser");
+    apps.icon("domicile-browser") ??
+    apps.icon("web-browser") ??
+    apps.icon("chromium") ??
+    apps.appIcon("chromium-browser");
   const reloadApps = () => apps.reload().catch((error: unknown) => console.error("[phone] apps:", error));
   reloadApps();
 
@@ -135,7 +142,9 @@
     },
     run: () => layout?.openOwn("files", "", "Files"),
   };
-  const allApps = $derived([...apps.search(""), browser, files].sort((one, other) => one.label.localeCompare(other.label)));
+  const allApps = $derived(
+    [...apps.search(""), browser, files].sort((one, other) => one.label.localeCompare(other.label)),
+  );
 
   // How often each app was launched, which fills the dock and the drawer's
   // most used row.
@@ -432,7 +441,12 @@
     {#if showingBar && pageBar.controls !== undefined}
       <div class="page-bar" bind:clientHeight={barHeight}>{@render pageBar.controls()}</div>
     {/if}
-    <ScreenKeyboard bind:this={keyboard} bind:height={keyboardHeight} />
+    <ScreenKeyboard
+      bind:this={keyboard}
+      bind:height={keyboardHeight}
+      language={keyboardLanguage}
+      longPress={keyboardLongPress}
+    />
     <!-- Presses take no focus, so a field keeps its keyboard. -->
     <nav class="nav" style:height="{NAV_HEIGHT}px">
       <button aria-label="Back" onpointerdown={(event) => event.preventDefault()} onclick={back}>◁</button>

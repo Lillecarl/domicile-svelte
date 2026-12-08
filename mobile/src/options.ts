@@ -1,4 +1,5 @@
 import { defineOptions, option } from "@domicile-desktop/sdk/options";
+import { LANGUAGES } from "@domicile-svelte/screen-keyboard/layouts";
 // Not the package index: the build reads this module, and Vite's config loader
 // cannot load the index's Svelte components.
 import { DEFAULT_SCHEME } from "@domicile-svelte/theme/schemes";
@@ -21,6 +22,15 @@ export const options = defineOptions({
     24,
     { min: 0, max: 80 },
   ),
+  keyboardLanguage: option.choice("The on-screen keyboard's letters: swedish adds å, ä and ö", LANGUAGES, "english"),
+  keyboardLongPressMs: option.number(
+    "How long an on-screen key is held before it offers its other characters, such as é on e, in ms",
+    300,
+    { min: 100, max: 2000 },
+  ),
   pinPad: option.toggle("Whether the lock screen draws a number pad, for a PIN", false),
-  pinLength: option.number("Unlock as soon as the PIN is this long; 0 waits for the unlock key", 0, { min: 0, max: 64 }),
+  pinLength: option.number("Unlock as soon as the PIN is this long; 0 waits for the unlock key", 0, {
+    min: 0,
+    max: 64,
+  }),
 });

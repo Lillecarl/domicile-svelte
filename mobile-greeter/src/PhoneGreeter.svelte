@@ -13,16 +13,25 @@
   let keyboardHeight = $state(0);
   let pinPad = $state(options.pinPad.default);
   let pinLength = $state(options.pinLength.default);
+  let keyboardLanguage = $state(options.keyboardLanguage.default);
+  let keyboardLongPress = $state(options.keyboardLongPressMs.default);
   $effect(() =>
     watchShellOptions(domicile, options, (values) => {
       pinPad = values.pinPad;
       pinLength = values.pinLength;
+      keyboardLanguage = values.keyboardLanguage;
+      keyboardLongPress = values.keyboardLongPressMs;
     }),
   );
 
   const typed = (event: Event) => {
     const field = event.target;
-    if (field instanceof HTMLInputElement && field.type === "password" && pinLength > 0 && field.value.length === pinLength) {
+    if (
+      field instanceof HTMLInputElement &&
+      field.type === "password" &&
+      pinLength > 0 &&
+      field.value.length === pinLength
+    ) {
       field.form?.requestSubmit();
     }
   };
@@ -32,7 +41,12 @@
 
 <Greeter bottom={keyboardHeight} />
 <div class="keyboard">
-  <ScreenKeyboard bind:height={keyboardHeight} passwordPage={pinPad ? "digits" : "letters"} />
+  <ScreenKeyboard
+    bind:height={keyboardHeight}
+    passwordPage={pinPad ? "digits" : "letters"}
+    language={keyboardLanguage}
+    longPress={keyboardLongPress}
+  />
 </div>
 
 <style>
