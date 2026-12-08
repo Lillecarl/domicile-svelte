@@ -275,6 +275,8 @@
 
 <style>
   .app {
+    /* Dark scroll bars and form controls, as the colours below are. */
+    color-scheme: dark;
     --bg: #121316;
     --surface: #1d1f24;
     --raised: #2a2d34;
