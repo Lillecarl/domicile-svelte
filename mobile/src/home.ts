@@ -51,6 +51,29 @@ export const mostUsed = <T extends { readonly key: string }>(
     .map(({ item }) => item);
 };
 
+/**
+ * The dock's keys in slot order: `wanted` (which apps, by use) laid into the
+ * slots of `previous`. An app still wanted keeps its slot, and a newcomer
+ * takes the slot of one that left, so a thumb that learned a slot keeps
+ * finding its app there; ordering by rank would move apps between launches.
+ */
+export const keepSlots = (previous: readonly string[], wanted: readonly string[]): string[] => {
+  const kept = new Set(wanted);
+  const newcomers = wanted.filter((key) => !previous.includes(key));
+  const slots = previous.map((key) => (kept.has(key) ? key : newcomers.shift()));
+  return [...slots.filter((key): key is string => key !== undefined), ...newcomers];
+};
+
+/** The dock order kept in localStorage; anything unreadable starts over. */
+export const readSlots = (text: string | null): string[] => {
+  try {
+    const parsed: unknown = JSON.parse(text ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
 /** The page a new browser window opens on: the search engine's front page. */
 export const browserHome = (engine: string): string => {
   try {

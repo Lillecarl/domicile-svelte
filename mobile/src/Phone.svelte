@@ -33,7 +33,7 @@
   import Power from "./Power.svelte";
   import Touches from "./Touches.svelte";
   import Recents from "./Recents.svelte";
-  import { browserHome, launched, mostUsed, readLaunches } from "./home";
+  import { browserHome, keepSlots, launched, mostUsed, readLaunches, readSlots } from "./home";
   import { options } from "./options";
   import Shade from "./Shade.svelte";
 
@@ -202,7 +202,26 @@
   // most used row.
   const LAUNCHES = "phone.launches";
   let launches = $state(readLaunches(localStorage.getItem(LAUNCHES)));
-  const dock = $derived(mostUsed(allApps, launches, 5, ["browser"]));
+  // Which apps fill the dock follows use; where each sits does not (keepSlots).
+  const DOCK = "phone.dock";
+  let slots = $state(readSlots(localStorage.getItem(DOCK)));
+  const dockKeys = $derived(
+    keepSlots(
+      slots,
+      mostUsed(allApps, launches, 5, ["browser"]).map(({ key }) => key),
+    ),
+  );
+  $effect(() => {
+    const kept = JSON.stringify(dockKeys);
+    // Until the installed apps are read, only the browser and Files are
+    // listed: an app missing then is not gone, and must keep its slot.
+    const listed = allApps.length > 2;
+    if (listed && kept !== JSON.stringify(untrack(() => slots))) {
+      slots = dockKeys;
+      localStorage.setItem(DOCK, kept);
+    }
+  });
+  const dock = $derived(dockKeys.flatMap((key) => allApps.filter((item) => item.key === key)));
   const frequent = $derived(mostUsed(allApps, launches, 4, ["browser"]));
 
   const web = (query: string): Item | undefined => {
