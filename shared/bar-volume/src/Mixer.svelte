@@ -1,7 +1,8 @@
 <!--
   The sound mixer, a replacement for pavucontrol and pulsemixer, ported from
   manganese's. Speakers and Microphone: where sound goes or comes from, as
-  people name it, over the volume of the one in use; the microphone is
+  people name it, over the volume of the one in use, then a volume for each
+  role WirePlumber's role sinks keep apart, such as media and ring; the microphone is
   metered, so a person can see it hears them. Apps: each app playing or
   recording, with one volume for all of its sound and where it plays or
   records. Sound card modes, which rarely change, are folded away.
@@ -10,7 +11,7 @@
   import type { Audio, AudioDevice, AudioStream } from "@domicile-desktop/system-audio/audio";
   import type { Levels, Meters, SoundServer } from "@domicile-desktop/system-audio/sound-server";
 
-  import { ask, byApp, onTheMeter, primary, profileName, type Route, routesOf } from "./mixer";
+  import { ask, byApp, onTheMeter, primary, profileName, ROLE_LABELS, type Route, roleSinks, routesOf } from "./mixer";
 
   const { audio, sound }: { audio: Audio; sound: SoundServer } = $props();
 
@@ -22,6 +23,8 @@
   const outputRoutes = $derived(routesOf(audio.outputs));
   const inputRoutes = $derived(routesOf(audio.inputs));
   const apps = $derived(byApp(audio.playback, audio.recording));
+  // Media first, as a person reaches for it most.
+  const roles = $derived(roleSinks(audio.outputs).toReversed());
 
   // Metering a microphone records it: only while the mixer is open.
   let levels = $state.raw<Levels>(new Map());
@@ -170,6 +173,15 @@
   {/if}
   {#if output !== undefined}
     {@render routes("Speakers", outputRoutes, output, "output")}
+  {/if}
+  {#if roles.length > 0}
+    <section>
+      <header><h3>Volumes</h3></header>
+      {#each roles as { role, device } (device.id)}
+        <span class="name">{ROLE_LABELS[role]}</span>
+        {@render level(ROLE_LABELS[role], [device.id], device.volume, device.muted, "output", undefined)}
+      {/each}
+    </section>
   {/if}
   {#if input !== undefined}
     {@render routes("Microphone", inputRoutes, input, "input")}

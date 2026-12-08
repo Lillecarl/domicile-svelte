@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import type { AudioDevice, AudioStream } from "@domicile-desktop/system-audio/audio";
 
-import { byApp, keyStep, onTheMeter, primary, profileName, routesOf } from "./mixer";
+import { byApp, keyRole, keyStep, onTheMeter, primary, profileName, roleSinks, routesOf } from "./mixer";
 
 const device = (id: string, more: Partial<AudioDevice> = {}): AudioDevice => ({
   id,
@@ -85,4 +85,31 @@ test("a volume key steps to a whole percent between 0 and 100%", () => {
 test("a volume key never pulls a level the wheel set past 100% back down to it", () => {
   expect(keyStep(1.3, 0.05)).toBe(1.3);
   expect(keyStep(1.3, -0.05)).toBe(1.25);
+});
+
+const role = (name: string) => device(`output:input.loopback.sink.role.${name}`);
+const playing = (on: AudioDevice): AudioStream => ({
+  id: `playback:${on.id}`,
+  application: "app",
+  title: undefined,
+  volume: 1,
+  muted: false,
+  device: on.id,
+});
+
+test("role sinks are found by name, alarms first, and are no place to pick", () => {
+  const speaker = device("output:speaker", { default: true });
+  const outputs = [role("multimedia"), speaker, role("alert"), role("notification")];
+  expect(roleSinks(outputs).map(({ role }) => role)).toEqual(["alert", "notification", "multimedia"]);
+  expect(routesOf(outputs).map(({ label }) => label)).toEqual(["output:speaker"]);
+});
+
+test("the keys change the highest role playing, else ring and notifications", () => {
+  const sinks = roleSinks([role("multimedia"), role("notification"), role("communication")]);
+  const [communication, notification, multimedia] = sinks.map(({ device }) => device);
+  expect(keyRole(sinks, [])?.role).toBe("notification");
+  expect(keyRole(sinks, [playing(multimedia!)])?.role).toBe("multimedia");
+  expect(keyRole(sinks, [playing(multimedia!), playing(communication!)])?.role).toBe("communication");
+  expect(keyRole(sinks, [playing(notification!), playing(multimedia!)])?.role).toBe("notification");
+  expect(keyRole([], [])).toBeUndefined();
 });

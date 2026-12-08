@@ -38,7 +38,7 @@ export type Route = {
  * an output, which is no choice of input.
  */
 export const routesOf = (devices: readonly AudioDevice[]): Route[] => {
-  const shown = devices.filter((device) => !device.monitor);
+  const shown = devices.filter((device) => !device.monitor && !isRoleSink(device));
   const current = primary(shown);
   const ways = shown.flatMap((device): Pick<Route, "device" | "label" | "port">[] =>
     device.ports.length === 0
@@ -56,6 +56,49 @@ export const routesOf = (devices: readonly AudioDevice[]): Route[] => {
     picked: device === current && (port === undefined || port.name === device.port),
   }));
 };
+
+/**
+ * WirePlumber's role-based policy: one loopback sink per media role, each
+ * with its own volume, in front of the real output. Configured by the host,
+ * as in WirePlumber's `media-role-nodes.conf` example.
+ */
+const ROLE_SINK = "input.loopback.sink.role.";
+
+/** The roles the volume keys step through, loudest claim first. */
+const ROLES = ["alert", "communication", "notification", "multimedia"] as const;
+export type Role = (typeof ROLES)[number];
+
+export const ROLE_LABELS: Record<Role, string> = {
+  alert: "Alarms",
+  communication: "Calls",
+  notification: "Ringer",
+  multimedia: "Media",
+};
+
+/** A role's loopback sink. */
+export type RoleSink = { role: Role; device: AudioDevice };
+
+/** The name a device id carries after its kind, such as `output:`. */
+const nameOf = (id: string) => id.slice(id.indexOf(":") + 1);
+
+/** The role sinks among the outputs, alarms first and media last. */
+export const roleSinks = (outputs: readonly AudioDevice[]): RoleSink[] =>
+  ROLES.flatMap((role) => {
+    const device = outputs.find(({ id }) => nameOf(id) === `${ROLE_SINK}${role}`);
+    return device === undefined ? [] : [{ role, device }];
+  });
+
+/** Whether an output is a role's loopback, which no one picks as a place for sound. */
+export const isRoleSink = (device: AudioDevice): boolean => nameOf(device.id).startsWith(ROLE_SINK);
+
+/**
+ * The role a volume key changes: the highest that plays now, as WirePlumber
+ * ducks and corks by it. With nothing playing, ring and notifications, as
+ * Android's keys do.
+ */
+export const keyRole = (sinks: readonly RoleSink[], playback: readonly AudioStream[]): RoleSink | undefined =>
+  sinks.find(({ device }) => playback.some((stream) => stream.device === device.id)) ??
+  sinks.find(({ role }) => role === "notification");
 
 /** An app and its playback and recording streams. */
 export type App = { name: string; playback: readonly AudioStream[]; recording: readonly AudioStream[] };

@@ -4,7 +4,9 @@
   output. `up`, `down`, `mute` and `micMute` are for the media keys: each
   shows the level it asked for in a toast at the bottom of the screen.
   `bare` drops the bar item and keeps only the keys and their toast;
-  `--volume-level-bottom` places the toast.
+  `--volume-level-bottom` places the toast. Where the host has WirePlumber's
+  role sinks, the keys change the role that plays now (see `keyRole`), and
+  the default output during a `call`.
 -->
 <script lang="ts">
   import { soundServer } from "@domicile-desktop/system-audio/sound-server";
@@ -13,13 +15,14 @@
   import { prefersReducedMotion } from "svelte/motion";
   import { fade } from "svelte/transition";
 
-  import { ask, keyStep } from "./mixer";
+  import { ask, keyRole, keyStep, ROLE_LABELS, roleSinks } from "./mixer";
   import Mixer from "./Mixer.svelte";
 
   const {
     step = 0.01,
     keyStepBy = 0.05,
     bare = false,
+    call = false,
     onclose,
   }: {
     step?: number;
@@ -27,6 +30,8 @@
     keyStepBy?: number;
     /** Only the volume keys and their toast, with no bar item. */
     bare?: boolean;
+    /** A call is on: the keys change the output, which carries it. */
+    call?: boolean;
     /** The mixer closed with the keyboard in the shell: hand it back. */
     onclose?: () => void;
   } = $props();
@@ -35,6 +40,7 @@
   const sound = soundServer(domicile);
   const audio = listen(sound.watch);
   const output = $derived(audio.current?.outputs.find((device) => device.default));
+  const roles = $derived(roleSinks(audio.current?.outputs ?? []));
   const input = $derived(audio.current?.inputs.find((device) => device.default && !device.monitor));
 
   const percent = (volume: number) => `${Math.round(volume * 100)}%`;
@@ -73,7 +79,7 @@
   };
 
   /** What a media key set, as the toast shows it. */
-  type Level = { label: "Volume" | "Microphone"; level: number; muted: boolean };
+  type Level = { label: string; microphone?: boolean; level: number; muted: boolean };
   /** How long the toast stays after the last press. */
   const SHOWN_MS = 1500;
   let level = $state<Level>();
@@ -85,13 +91,30 @@
   };
   $effect(() => () => clearTimeout(hide));
 
+  // The role sink a key steps, and its volume asked for until the server
+  // reports it, as `target` is for the output.
+  let roleTarget = $state<{ id: string; volume: number }>();
   const stepBy = (by: number) => {
-    if (output !== undefined) {
+    const role = call ? undefined : keyRole(roles, audio.current?.playback ?? []);
+    if (role !== undefined) {
+      const { device } = role;
+      const volume = keyStep(roleTarget?.id === device.id ? roleTarget.volume : device.volume, by);
+      roleTarget = { id: device.id, volume };
+      ask(sound.setVolume(device.id, volume));
+      showLevel({ label: ROLE_LABELS[role.role], level: volume, muted: device.muted });
+    } else if (output !== undefined) {
       const volume = keyStep(target ?? output.volume, by);
       setTarget(output.id, volume);
-      showLevel({ label: "Volume", level: volume, muted: output.muted });
+      showLevel({ label: call ? "Call" : "Volume", level: volume, muted: output.muted });
     }
   };
+  $effect(() => {
+    const asked = roleTarget;
+    const device = roles.find((each) => each.device.id === asked?.id)?.device;
+    if (asked !== undefined && device !== undefined && Math.abs(device.volume - asked.volume) < step / 2) {
+      roleTarget = undefined;
+    }
+  });
 
   /** Raise the output by `keyStepBy`. */
   export const up = () => stepBy(keyStepBy);
@@ -108,7 +131,7 @@
   export const micMute = () => {
     if (input !== undefined) {
       ask(sound.setMuted(input.id, !input.muted));
-      showLevel({ label: "Microphone", level: input.volume, muted: !input.muted });
+      showLevel({ label: "Microphone", microphone: true, level: input.volume, muted: !input.muted });
     }
   };
 
@@ -148,7 +171,7 @@
 {#if level !== undefined}
   <div class="level" role="status" transition:fade={{ duration: prefersReducedMotion.current ? 0 : 150 }}>
     <span class="icon">
-      {#if level.label === "Volume"}{level.muted ? "🔇" : "🔊"}{:else}{level.muted ? "\u{f131}" : "\u{f130}"}{/if}
+      {#if !level.microphone}{level.muted ? "🔇" : "🔊"}{:else}{level.muted ? "\u{f131}" : "\u{f130}"}{/if}
     </span>
     <span class="label">{level.muted ? `${level.label} muted` : level.label}</span>
     <span class="percent">{percent(level.level)}</span>
