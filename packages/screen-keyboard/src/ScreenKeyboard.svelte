@@ -15,6 +15,7 @@
     passwordPage = "letters",
     language = "english",
     longPress = 300,
+    suppressed = false,
   }: {
     /** How much of the screen it covers from the bottom, 0 while hidden. */
     height?: number;
@@ -24,6 +25,8 @@
     language?: Language;
     /** How long a key is held before it offers its other characters, in ms. */
     longPress?: number;
+    /** Hidden whatever the editor wants, such as while the desk is locked. */
+    suppressed?: boolean;
   } = $props();
 
   const { keyboard, dbus } = useDomicile();
@@ -39,7 +42,7 @@
   export const hide = () => {
     dismissed = true;
   };
-  const shown = $derived(field?.enabled === true && !dismissed);
+  const shown = $derived(field?.enabled === true && !dismissed && !suppressed);
   let drawn = $state(0);
   $effect(() => {
     height = shown ? drawn : 0;
