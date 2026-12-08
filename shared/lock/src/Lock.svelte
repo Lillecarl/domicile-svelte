@@ -8,6 +8,7 @@
   import { onDestroy, type Snippet } from "svelte";
 
   import { holdApart } from "./inert";
+  import PinPad, { type PadKey } from "./PinPad.svelte";
   import { refusalText } from "./refusal";
 
   const {
@@ -120,8 +121,7 @@
     send();
   };
 
-  const PAD = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "erase", "0", "enter"] as const;
-  const padKey = (key: (typeof PAD)[number]) => {
+  const padKey = (key: PadKey) => {
     if (pending) {
       return;
     }
@@ -182,19 +182,7 @@
         />
       </form>
       {#if pinPad}
-        <div class="pad" role="group" aria-label="PIN" data-solid>
-          {#each PAD as key (key)}
-            <!-- Presses take no focus: the field keeps it. -->
-            <button
-              type="button"
-              aria-label={key === "erase" ? "Erase" : key === "enter" ? "Unlock" : key}
-              onpointerdown={(event) => event.preventDefault()}
-              onclick={() => padKey(key)}
-            >
-              {key === "erase" ? "\u{f006e}" : key === "enter" ? "\u{f0311}" : key}
-            </button>
-          {/each}
-        </div>
+        <PinPad onkey={padKey} />
       {/if}
       <p class="message" aria-live="polite">{message ?? ""}</p>
       {@render children?.()}
@@ -284,26 +272,5 @@
     margin: 0;
     color: var(--palette-red);
     font-size: 14px;
-  }
-
-  .pad {
-    display: grid;
-    grid-template-columns: repeat(3, 72px);
-    gap: 12px;
-  }
-
-  .pad button {
-    height: 72px;
-    border: none;
-    border-radius: 50%;
-    background: var(--ui-global-light-background);
-    color: inherit;
-    font: inherit;
-    font-size: 26px;
-  }
-
-  .pad button:active {
-    background: var(--ui-accent-normal);
-    color: var(--ui-accent-on);
   }
 </style>
