@@ -477,6 +477,8 @@
   const LOCKED_KEYS: Readonly<Record<string, () => void>> = {
     AudioVolumeUp: () => volumeKeys?.up(),
     AudioVolumeDown: () => volumeKeys?.down(),
+    // Chromium names XF86PowerOff "PowerOff"; "Power" is a different key.
+    PowerOff: () => powerKey(),
     Power: () => powerKey(),
   };
   $effect(() => {
