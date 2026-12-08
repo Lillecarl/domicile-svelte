@@ -375,9 +375,21 @@
       .then((read) => (contacts = read))
       .catch((error: unknown) => console.error("[phone] contacts:", error));
   };
+  // Home stays up until the launched app's window arrives, which hides it
+  // (below): hidden at once, it showed the last app until the new one came.
+  // An app that only raises a window it has open opens none, so home goes
+  // after a while regardless.
+  const LAUNCH_WAIT_MS = 2500;
+  let launching: ReturnType<typeof setTimeout> | undefined;
+  const launch = () => {
+    clearTimeout(launching);
+    launching = setTimeout(() => {
+      showingHome = false;
+    }, LAUNCH_WAIT_MS);
+  };
   const runAt = (app: string, fragment: string) => {
     showingT9 = false;
-    showingHome = false;
+    launch();
     if (!apps.runAt(app, fragment)) {
       console.error("[phone] no app", app);
     }
@@ -408,9 +420,9 @@
       localStorage.setItem(LAUNCHES, JSON.stringify(launches));
     }
     drawerPull = 0;
-    showingHome = false;
     showingRecents = false;
     showingT9 = false;
+    launch();
     Promise.resolve(item.run()).catch((error: unknown) => console.error("[phone] run", item.label, error));
   };
 
@@ -441,6 +453,7 @@
     const count = layout?.listing().length ?? 0;
     if (restored && count > windowCount) {
       untrack(() => {
+        clearTimeout(launching);
         drawerPull = 0;
         showingHome = false;
         showingRecents = false;
