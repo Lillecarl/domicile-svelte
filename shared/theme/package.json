@@ -10,7 +10,7 @@
     "./schemes": "./src/schemes.ts"
   },
   "scripts": {
-    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "check": "tsc -p tsconfig.json",
     "schemes": "bun scripts/schemes.ts",
     "test": "bun test"
   },

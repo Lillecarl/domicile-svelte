@@ -27,6 +27,7 @@ const seat = (id: string, holds: string[], focused?: string, taken: string[] = [
   focused,
   holds,
   taken,
+  asking: undefined,
 });
 
 describe("reach", () => {
