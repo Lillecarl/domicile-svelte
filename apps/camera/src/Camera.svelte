@@ -59,9 +59,23 @@
     }
   };
 
+  // The software ISP debayers every frame on the CPU: a stream nobody sees
+  // heats the phone (three open camera windows reached its critical
+  // temperature, 2026-12-08). It runs only while the page shows.
   $effect(() => {
-    void open(undefined);
-    return stop;
+    const shown = () => {
+      if (document.visibilityState === "visible") {
+        void open(camera);
+      } else {
+        stop();
+      }
+    };
+    shown();
+    document.addEventListener("visibilitychange", shown);
+    return () => {
+      document.removeEventListener("visibilitychange", shown);
+      stop();
+    };
   });
 
   // PipeWire's cameras arrive one by one, after the first is open.
