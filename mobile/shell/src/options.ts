@@ -5,6 +5,8 @@ import { LANGUAGES } from "@domicile-svelte/screen-keyboard/layouts";
 import { DEFAULT_SCHEME } from "@domicile-svelte/theme/schemes";
 import { DEFAULT_SEARCH } from "@domicile-svelte/windows/address";
 
+import { CHORD_ACTIONS } from "./side-keys";
+
 /** What `shell_options` in the config sets, such as `{ "theme": "nord" }`. */
 export const options = defineOptions({
   theme: option.text(
@@ -37,6 +39,8 @@ export const options = defineOptions({
     300,
     { min: 100, max: 2000 },
   ),
+  volumeDownPower: option.choice("What Volume Down and Power held together do", CHORD_ACTIONS, "screenshot"),
+  volumeUpPower: option.choice("What Volume Up and Power held together do", CHORD_ACTIONS, "none"),
   showTouches: option.toggle("Draw a circle under each finger on the screen, as Android's developer option", false),
   pinPad: option.toggle("Whether the lock screen draws a number pad, for a PIN", false),
   pinLength: option.number("Unlock as soon as the PIN is this long; 0 waits for the unlock key", 0, {

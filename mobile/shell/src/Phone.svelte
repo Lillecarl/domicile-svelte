@@ -1,6 +1,8 @@
 <script lang="ts">
+  import type { Result } from "@cprussin/option-result";
   import type { Gesture, GestureEdge } from "@domicile-desktop/sdk/desktop/gestures";
   import { watchShellOptions } from "@domicile-desktop/sdk/options";
+  import type { SystemError } from "@domicile-desktop/sdk/system";
   import Battery from "@domicile-svelte/bar-battery";
   import LockBattery from "@domicile-svelte/bar-battery/lock";
   import Network from "@domicile-svelte/bar-network";
@@ -37,6 +39,7 @@
   import Recents from "./Recents.svelte";
   import { browserHome, keepSlots, launched, mostUsed, readLaunches, readSlots } from "./home";
   import { options } from "./options";
+  import { type ChordAction, sideKeys, type SideEffect, type SideKey } from "./side-keys";
   import Shade from "./Shade.svelte";
   import StatusIcons from "./StatusIcons.svelte";
   import T9 from "./T9.svelte";
@@ -78,6 +81,7 @@
       keyboardLanguage = values.keyboardLanguage;
       keyboardLongPress = values.keyboardLongPressMs;
       showTouches = values.showTouches;
+      chords = { up: values.volumeUpPower, down: values.volumeDownPower };
     }),
   );
 
@@ -90,6 +94,10 @@
   let keyboardLanguage = $state(options.keyboardLanguage.default);
   let keyboardLongPress = $state(options.keyboardLongPressMs.default);
   let showTouches = $state(options.showTouches.default);
+  let chords = $state<Record<"up" | "down", ChordAction>>({
+    up: options.volumeUpPower.default,
+    down: options.volumeDownPower.default,
+  });
   let layout = $state<ReturnType<typeof Scrolling>>();
   let keyboardHeight = $state(0);
   const locked = watch(domicile.session, "lockchange", () => domicile.session.locked);
@@ -499,20 +507,50 @@
   // The side keys. The shade's own Volume item mounts only while it shows,
   // so the keys go to one that always does.
   let volumeKeys = $state<ReturnType<typeof Volume>>();
-  const VOLUME_KEYS: Readonly<Record<string, () => void>> = {
-    XF86AudioRaiseVolume: () => volumeKeys?.up(),
-    XF86AudioLowerVolume: () => volumeKeys?.down(),
-    XF86PowerOff: () => powerKey(),
+  const SIDE_KEYS: Readonly<Record<string, SideKey>> = {
+    XF86AudioRaiseVolume: "up",
+    XF86AudioLowerVolume: "down",
+    XF86PowerOff: "power",
+  };
+  const logged = <T extends {}>(what: string, done: Promise<Result<T, SystemError>>) =>
+    done
+      .then((result) => result.match({ Ok: () => undefined, Err: (error) => console.error(`[phone] ${what}`, error) }))
+      .catch((error: unknown) => console.error(`[phone] ${what}`, error));
+  const CHORDS: Readonly<Record<ChordAction, () => void>> = {
+    none: () => undefined,
+    screenshot: () => void logged("screenshot", domicile.capture.screenshot()),
+    record: () => void logged("recording", domicile.capture.screenRecord()),
+    mute: () => volumeKeys?.mute(),
+    keypad: () => {
+      home();
+      openT9();
+    },
+    recents: () => recents(),
+  };
+  const sideEffect = (keys: ReturnType<typeof sideKeys>) => (effect: SideEffect) => {
+    if (effect.kind === "wait") {
+      setTimeout(() => keys.expire().forEach(sideEffect(keys)), effect.ms);
+    } else if (effect.kind === "volume") {
+      volumeKeys?.[effect.key]();
+    } else if (effect.kind === "power") {
+      powerKey();
+    } else {
+      CHORDS[chords[effect.key]]();
+    }
   };
   $effect(() => {
-    for (const chord of Object.keys(VOLUME_KEYS)) {
+    const keys = sideKeys();
+    for (const chord of Object.keys(SIDE_KEYS)) {
       try {
         domicile.keyboard.grab(chord, { whileInhibited: true });
       } catch (error) {
         console.error("[phone] grabbing", chord, error);
       }
     }
-    return domicile.keyboard.on("shortcut", ({ chord }) => VOLUME_KEYS[chord]?.());
+    return domicile.keyboard.on("shortcut", ({ chord }) => {
+      const key = SIDE_KEYS[chord];
+      if (key !== undefined) keys.press(key, performance.now()).forEach(sideEffect(keys));
+    });
   });
   // While locked no grab fires: the page keeps every key instead
   // (docs/LOCK.md), so the same keys are heard as the page's own.
@@ -663,7 +701,7 @@
   </div>
 
   <!-- An app's portal dialogs: file choosers, screenshots, access questions. -->
-  <Portals onclose={() => layout?.refocus()} icon={apps.appIcon} />
+  <Portals onclose={() => layout?.refocus()} icon={apps.appIcon} wholeScreenshots />
 
   <Lock onunlock={() => layout?.refocus()} {pinPad} {pinLength}>
     <LockBattery />
