@@ -24,6 +24,12 @@
     "apps/camera": {
       "name": "@domicile-svelte/camera",
     },
+    "apps/messages": {
+      "name": "@domicile-svelte/messages",
+      "dependencies": {
+        "@domicile-svelte/modem": "workspace:*",
+      },
+    },
     "greeter": {
       "name": "@domicile-svelte/greeter-shell",
       "dependencies": {
@@ -567,6 +573,8 @@
     "@domicile-svelte/lock": ["@domicile-svelte/lock@workspace:packages/lock"],
 
     "@domicile-svelte/menu": ["@domicile-svelte/menu@workspace:packages/menu"],
+
+    "@domicile-svelte/messages": ["@domicile-svelte/messages@workspace:apps/messages"],
 
     "@domicile-svelte/mobile": ["@domicile-svelte/mobile@workspace:mobile"],
 

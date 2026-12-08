@@ -1,0 +1,13 @@
+{
+  "name": "@domicile-svelte/messages",
+  "description": "The Messages app: conversations, texts in and out through the modem.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build && vite build --mode demo",
+    "check": "svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "@domicile-svelte/modem": "workspace:*"
+  }
+}
