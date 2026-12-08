@@ -3,6 +3,8 @@
   left or right, opens the mixer under the item, and a middle click mutes the
   output. `up`, `down`, `mute` and `micMute` are for the media keys: each
   shows the level it asked for in a toast at the bottom of the screen.
+  `bare` drops the bar item and keeps only the keys and their toast;
+  `--volume-level-bottom` places the toast.
 -->
 <script lang="ts">
   import { soundServer } from "@domicile-desktop/system-audio/sound-server";
@@ -17,11 +19,14 @@
   const {
     step = 0.01,
     keyStepBy = 0.05,
+    bare = false,
     onclose,
   }: {
     step?: number;
     /** How far a volume key moves the output. */
     keyStepBy?: number;
+    /** Only the volume keys and their toast, with no bar item. */
+    bare?: boolean;
     /** The mixer closed with the keyboard in the shell: hand it back. */
     onclose?: () => void;
   } = $props();
@@ -129,7 +134,7 @@
   };
 </script>
 
-{#if output !== undefined}
+{#if output !== undefined && !bare}
   <span class="volume" bind:this={item}>
     <BarItem title={output.description} onclick={toggle} oncontextmenu={toggle} onauxclick={middle} onwheel={scrolled}>
       <span>{output.muted ? "🔇" : "🔊"} {percent(shown)}</span>
@@ -164,7 +169,7 @@
   .level {
     position: fixed;
     z-index: 30;
-    bottom: 48px;
+    bottom: var(--volume-level-bottom, 48px);
     left: 50%;
     display: grid;
     grid-template-columns: auto 1fr auto;

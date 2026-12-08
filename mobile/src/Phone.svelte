@@ -326,6 +326,24 @@
     };
   });
 
+  // The side keys. The shade's own Volume item mounts only while it shows,
+  // so the keys go to one that always does.
+  let volumeKeys = $state<ReturnType<typeof Volume>>();
+  const VOLUME_KEYS: Readonly<Record<string, () => void>> = {
+    XF86AudioRaiseVolume: () => volumeKeys?.up(),
+    XF86AudioLowerVolume: () => volumeKeys?.down(),
+  };
+  $effect(() => {
+    for (const chord of Object.keys(VOLUME_KEYS)) {
+      try {
+        domicile.keyboard.grab(chord, { whileInhibited: true });
+      } catch (error) {
+        console.error("[phone] grabbing", chord, error);
+      }
+    }
+    return domicile.keyboard.on("shortcut", ({ chord }) => VOLUME_KEYS[chord]?.());
+  });
+
   const clock = now(10_000);
   const listed = watch(domicile.notifications, "change", () => domicile.notifications.list);
   // Everything kept is unread until the notification center has shown it.
@@ -408,6 +426,10 @@
       <Power onchosen={closeShade} />
     {/snippet}
   </Shade>
+
+  <div class="volume-keys" style:--volume-level-bottom="{NAV_HEIGHT + keyboardHeight + 16}px">
+    <Volume bare bind:this={volumeKeys} />
+  </div>
 
   <!-- An app's portal dialogs: file choosers, screenshots, access questions. -->
   <Portals onclose={() => layout?.refocus()} icon={apps.appIcon} />
