@@ -33,6 +33,11 @@ export const options = defineOptions({
     0,
     { min: 0, max: 200 },
   ),
+  insetsAtScale: option.number(
+    "The screen scale statusHeight, cornerInset and notchWidth are measured at; they keep their size on the screen at any display size. 0 takes them as they are",
+    0,
+    { min: 0, max: 8 },
+  ),
   keyboardLanguage: option.choice("The on-screen keyboard's letters: swedish adds å, ä and ö", LANGUAGES, "english"),
   keyboardLongPressMs: option.number(
     "How long an on-screen key is held before it offers its other characters, such as é on e, in ms",

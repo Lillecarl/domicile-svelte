@@ -29,7 +29,7 @@
   } from "@domicile-svelte/windows";
   import { untrack } from "svelte";
   import { Portals } from "@domicile-svelte/portals";
-  import { innerHeight, innerWidth } from "svelte/reactivity/window";
+  import { devicePixelRatio, innerHeight, innerWidth } from "svelte/reactivity/window";
 
   import Drawer from "./Drawer.svelte";
   import Flashlight from "./Flashlight.svelte";
@@ -38,6 +38,8 @@
   import Touches from "./Touches.svelte";
   import Recents from "./Recents.svelte";
   import { browserHome, keepSlots, launched, mostUsed, readLaunches, readSlots } from "./home";
+  import { atScale, readScale } from "./display-size";
+  import DisplaySize from "./DisplaySize.svelte";
   import { options } from "./options";
   import { type ChordAction, sideKeys, type SideEffect, type SideKey } from "./side-keys";
   import Shade from "./Shade.svelte";
@@ -73,9 +75,10 @@
       deskTheme.configured = values.theme;
       search.engine = values.search;
       grants.lines = values.allow;
-      statusHeight = values.statusHeight;
-      cornerInset = values.cornerInset;
-      notchWidth = values.notchWidth;
+      statusHeightSet = values.statusHeight;
+      cornerInsetSet = values.cornerInset;
+      notchWidthSet = values.notchWidth;
+      insetsAtScale = values.insetsAtScale;
       pinPad = values.pinPad;
       pinLength = values.pinLength;
       keyboardLanguage = values.keyboardLanguage;
@@ -85,9 +88,10 @@
     }),
   );
 
-  let statusHeight = $state(options.statusHeight.default);
-  let cornerInset = $state(options.cornerInset.default);
-  let notchWidth = $state(options.notchWidth.default);
+  let statusHeightSet = $state(options.statusHeight.default);
+  let cornerInsetSet = $state(options.cornerInset.default);
+  let notchWidthSet = $state(options.notchWidth.default);
+  let insetsAtScale = $state(options.insetsAtScale.default);
   const NOTCH_MARGIN = 6;
   let pinPad = $state(options.pinPad.default);
   let pinLength = $state(options.pinLength.default);
@@ -169,6 +173,38 @@
       ? { name: "screen", x: 0, y: 0, width, height }
       : { name: display.name, x: display.x, y: display.y, width: display.width, height: display.height };
   });
+  // The display size, as the screen's scale: kept here and set again at
+  // start, as a rescale lasts only until the desk restarts.
+  const DISPLAY_SCALE = "phone.displayScale";
+  // The page's pixel ratio: list-displays rounds a fractional scale.
+  const scale = $derived(devicePixelRatio.current);
+  const rescale = (to: number) => {
+    localStorage.setItem(DISPLAY_SCALE, String(to));
+    domicile.processes
+      .run(["domicile", "configure-display", screen.name, "scale", String(to)])
+      .then((ran) =>
+        ran.match({
+          Ok: ({ code, stderr }) => (code === 0 ? undefined : console.error("[phone] display size", stderr)),
+          Err: (error) => console.error("[phone] display size", error),
+        }),
+      )
+      .catch((error: unknown) => console.error("[phone] display size", error));
+  };
+  let rescaled = false;
+  $effect(() => {
+    const kept = readScale(localStorage.getItem(DISPLAY_SCALE));
+    if (!rescaled && scale !== undefined) {
+      rescaled = true;
+      if (kept !== undefined && kept !== scale) {
+        untrack(() => rescale(kept));
+      }
+    }
+  });
+  // The status bar's lengths, measured at `insetsAtScale`, at this scale.
+  const statusHeight = $derived(Math.round(atScale(statusHeightSet, insetsAtScale, scale)));
+  const cornerInset = $derived(atScale(cornerInsetSet, insetsAtScale, scale));
+  const notchWidth = $derived(atScale(notchWidthSet, insetsAtScale, scale));
+
   // The home screen shows over the apps; they keep running, and Recents
   // shows them.
   let showingHome = $state(true);
@@ -693,6 +729,7 @@
       <Flashlight />
       <Battery />
       <Power onchosen={closeShade} />
+      <DisplaySize {scale} onchange={rescale} />
     {/snippet}
   </Shade>
 
