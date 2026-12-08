@@ -84,6 +84,7 @@
       "name": "@domicile-svelte/mobile-greeter-shell",
       "dependencies": {
         "@domicile-svelte/greeter": "workspace:*",
+        "@domicile-svelte/lock": "workspace:*",
         "@domicile-svelte/screen-keyboard": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
         "@domicile-svelte/theme": "workspace:*",
