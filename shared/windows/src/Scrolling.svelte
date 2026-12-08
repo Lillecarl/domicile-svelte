@@ -1328,15 +1328,16 @@
     const browsers = (pages.current ?? []).map((page) => ({
       key: keyOf(page),
       title: page.title || page.url,
-      // An app window's id is its desktop entry's, as croshome writes them.
-      app: page.isApp && page.appId !== "" ? page.appId : "browser",
+      // An app window's id is its desktop entry's, as croshome writes them;
+      // an app module's window has none, and is no browser either.
+      app: page.isApp ? page.appId : "browser",
       private: page.isPrivate,
     }));
     // The session keeps no private page, so none sleeps.
     const sleeping = session.asleep.map(({ key, title, url, isApp, appId }) => ({
       key,
       title: title || url,
-      app: isApp && appId !== "" ? appId : "browser",
+      app: isApp ? appId : "browser",
       private: false,
     }));
     const drawn = own.map(({ key, kind, title }) => ({ key, title, app: kind, private: false }));

@@ -542,8 +542,14 @@
   });
   const unread = $derived(unreadOf(listed.current ?? [], seen));
 
-  const iconOf = (app: string) =>
-    app === "browser" ? browserIcon() : app === "files" ? filesIcon() : apps.appIcon(app);
+  const iconOf = (app: string, title?: string) =>
+    app === "browser"
+      ? browserIcon()
+      : app === "files"
+        ? filesIcon()
+        : // An app module's window carries domicile's own app ID, and its
+          // mark; its title names the app.
+          ((title === undefined ? undefined : apps.iconNamed(title)) ?? apps.appIcon(app));
 </script>
 
 <div class="phone">

@@ -16,7 +16,7 @@
     oncloseall,
   }: {
     cards: readonly Card[];
-    iconOf: (app: string) => string | undefined;
+    iconOf: (app: string, title?: string) => string | undefined;
     /** A still of the window's last frame, as an image URL; none for one asleep or drawn by the shell. */
     preview: (key: string) => Promise<string | undefined> | undefined;
     /** Pixels at the top it keeps clear: the status bar. */
@@ -82,7 +82,7 @@
     <div class="cards" role="list" aria-label="Running apps">
       {#each cards as card (card.key)}
         {@const lift = held?.key === card.key ? held.lift : 0}
-        {@const icon = iconOf(card.app)}
+        {@const icon = iconOf(card.app, card.title)}
         {@const still = stills.get(card.key)}
         <div
           class="card"

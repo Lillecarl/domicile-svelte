@@ -19,6 +19,11 @@ export type InstalledSource = Source & {
    * --app <module>#<fragment>` takes it; false when no such app is installed.
    */
   runAt: (id: string, fragment: string) => boolean;
+  /**
+   * The icon of the app named `name`, for a window that names its app only
+   * by title: an app module's window has no desktop file ID.
+   */
+  iconNamed: (name: string) => string | undefined;
 };
 
 /**
@@ -90,6 +95,12 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
 
   const entryOf = (id: string) => entries.find((entry) => entry.id === id || entry.id === `${id}.desktop`);
   const appIcon = (id: string) => icon(entryOf(id)?.icon);
+  // Two apps may share a name, such as Waydroid's Messages beside the
+  // phone's own: an app module's window prefers the entry that opens one.
+  const iconNamed = (name: string) => {
+    const named = entries.filter((entry) => entry.name === name);
+    return icon((named.find((entry) => entry.command.includes("--app")) ?? named[0])?.icon);
+  };
   const runAt = (id: string, fragment: string) => {
     const command = entryOf(id)?.command;
     if (command === undefined || command.length === 0) {
@@ -112,6 +123,7 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
     icon,
     appIcon,
     runAt,
+    iconNamed,
     search: (query) => (query.trim() === "" ? entries : findApps(entries, query, 50)).map(item),
   };
 };
