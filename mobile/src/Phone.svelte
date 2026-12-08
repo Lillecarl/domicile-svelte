@@ -148,6 +148,35 @@
   let showingHome = $state(true);
   // The running apps as cards, over everything but the bars.
   let showingRecents = $state(false);
+  // The last still of each window, for its Recents card: a window off screen
+  // draws no frame to take a new one from.
+  const stills = new Map<string, string>();
+  const stillOf = async (key: string): Promise<string | undefined> => {
+    const fresh = await layout?.previewOf(key);
+    if (fresh !== undefined) {
+      stills.set(key, fresh);
+    }
+    return fresh ?? stills.get(key);
+  };
+  // Home covers the app it leaves, so its still is taken on the way: once,
+  // as Home opens. A capture changes the window list, so an effect that read
+  // the list would capture again and again.
+  $effect(() => {
+    if (!showingHome) {
+      return;
+    }
+    untrack(() => {
+      const listed = layout?.listing().map(({ key }) => key) ?? [];
+      for (const key of stills.keys()) {
+        if (!listed.includes(key)) {
+          stills.delete(key);
+        }
+      }
+      for (const key of listed) {
+        void stillOf(key);
+      }
+    });
+  });
   const NAV_HEIGHT = 44;
   // The browser's address bar, at the bottom in thumb reach, while a browser
   // window shows; an app window has none. Its height while drawn.
@@ -508,6 +537,7 @@
     <Recents
       cards={layout?.listing() ?? []}
       {iconOf}
+      preview={stillOf}
       top={statusHeight}
       bottom={NAV_HEIGHT}
       onshow={showApp}

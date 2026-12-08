@@ -1347,8 +1347,9 @@
   };
 
   const settling = new Settling(() => settle);
-  // Pictures of windows a change resizes, to cover them while they settle.
-  const previewOf = (key: string): Promise<string | undefined> | undefined => {
+  // Pictures of windows a change resizes, to cover them while they settle,
+  // and for a phone's Recents cards.
+  export const previewOf = (key: string): Promise<string | undefined> | undefined => {
     if (session.asleep.some((each) => each.key === key) || session.isStarting(key) || isOwn(key)) {
       return undefined;
     }

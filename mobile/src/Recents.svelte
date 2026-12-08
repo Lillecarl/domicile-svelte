@@ -1,11 +1,14 @@
 <!-- The running apps as cards, newest first, side by side: a tap shows one, a
      swipe up closes it, and Close all closes every one. -->
 <script lang="ts">
+  import { SvelteMap } from "svelte/reactivity";
+
   type Card = { key: string; title: string; app: string; private: boolean };
 
   const {
     cards,
     iconOf,
+    preview,
     top,
     bottom,
     onshow,
@@ -14,6 +17,8 @@
   }: {
     cards: readonly Card[];
     iconOf: (app: string) => string | undefined;
+    /** A still of the window's last frame, as an image URL; none for one asleep or drawn by the shell. */
+    preview: (key: string) => Promise<string | undefined> | undefined;
     /** Pixels at the top it keeps clear: the status bar. */
     top: number;
     /** Pixels at the bottom it keeps clear: the navigation bar. */
@@ -22,6 +27,24 @@
     onclose: (key: string) => void;
     oncloseall: () => void;
   } = $props();
+
+  // Taken once each while Recents shows: a still of a window behind does not change.
+  // A capture changes the window list, so `cards` changes under each one;
+  // asked tracks what was asked for without reading what came back.
+  const stills = new SvelteMap<string, string>();
+  const asked = new Set<string>();
+  $effect(() => {
+    for (const { key } of cards) {
+      if (!asked.has(key)) {
+        asked.add(key);
+        void preview(key)?.then((still) => {
+          if (still !== undefined) {
+            stills.set(key, still);
+          }
+        });
+      }
+    }
+  });
 
   // A card a finger holds, and how far up it has moved.
   let held = $state<{ key: string; pointer: number; from: number; lift: number }>();
@@ -60,6 +83,7 @@
       {#each cards as card (card.key)}
         {@const lift = held?.key === card.key ? held.lift : 0}
         {@const icon = iconOf(card.app)}
+        {@const still = stills.get(card.key)}
         <div
           class="card"
           class:moving={lift > 0}
@@ -85,8 +109,10 @@
               ✕
             </button>
           </div>
-          <div class="face">
-            {#if icon !== undefined}
+          <div class="face" class:shot={still !== undefined}>
+            {#if still !== undefined}
+              <img class="still" src={still} alt="" />
+            {:else if icon !== undefined}
               <img class="big" src={icon} alt="" />
             {:else}
               <span class="letter">{card.title.charAt(0).toLocaleUpperCase()}</span>
@@ -189,6 +215,18 @@
     flex: 1;
     display: grid;
     place-items: center;
+  }
+
+  .shot {
+    display: block;
+    overflow: hidden;
+  }
+
+  .still {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
   }
 
   .big {
