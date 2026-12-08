@@ -38,6 +38,7 @@
   import { browserHome, keepSlots, launched, mostUsed, readLaunches, readSlots } from "./home";
   import { options } from "./options";
   import Shade from "./Shade.svelte";
+  import StatusIcons from "./StatusIcons.svelte";
   import T9 from "./T9.svelte";
 
   const domicile = useDomicile();
@@ -566,7 +567,7 @@
       {clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
     </span>
     {#if unread > 0}<span class="unread" aria-label="{unread} notifications">{"\u{f009a}"} {unread}</span>{/if}
-    <span class="icons"><Microphone /><Battery /></span>
+    <span class="icons"><Microphone /><StatusIcons /><Battery /></span>
   </button>
 
   <div class="windows">
@@ -708,6 +709,8 @@
   }
 
   .status {
+    /* Half the notch's width, and a margin. */
+    --notch-clear: 32px;
     position: absolute;
     inset: 0 0 auto;
     z-index: 10;
@@ -721,10 +724,15 @@
     font-size: 13px;
   }
 
+  /* Each side stays clear of the camera notch at the top's centre. */
   .icons {
     margin-left: auto;
     display: flex;
+    align-items: center;
+    justify-content: flex-end;
     gap: 8px;
+    max-width: calc(50% - var(--notch-clear));
+    overflow: hidden;
   }
 
   .windows {
