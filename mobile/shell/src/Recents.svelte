@@ -157,7 +157,9 @@
   }
 
   .card {
-    flex: 0 0 70%;
+    /* Of the screen, not of the padded row: 70% of that made a card far
+       narrower than a window, and its still lost both sides. */
+    flex: 0 0 70vw;
     height: 78%;
     display: flex;
     flex-direction: column;
