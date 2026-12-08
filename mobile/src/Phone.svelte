@@ -121,11 +121,23 @@
     window.addEventListener("pointerdown", woke, { capture: true, passive: true });
     return () => window.removeEventListener("pointerdown", woke, { capture: true });
   });
+  // When idle blanking last ended. The engine lights an idle screen on any
+  // input, the power key's too, before the key reaches this page: a press
+  // just after that is the press that lit it.
+  let idleEnded = 0;
+  let wasIdle = false;
+  $effect(() => {
+    const now = idle.current === true;
+    if (wasIdle && !now) {
+      idleEnded = performance.now();
+    }
+    wasIdle = now;
+  });
+  const IDLE_WAKE_MS = 1000;
   // The power key, as a phone's: a press on a lit screen locks and darkens
-  // it, and a press on a dark one lights it. Input does not wake the screen
-  // on its own here: the key reaches only this grab.
+  // it, and a press on a dark one lights it.
   const powerKey = () => {
-    if (slept || idle.current === true) {
+    if (slept || idle.current === true || performance.now() - idleEnded < IDLE_WAKE_MS) {
       wake();
     } else {
       domicile.session.lock();
