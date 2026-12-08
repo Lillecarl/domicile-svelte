@@ -109,8 +109,10 @@
   });
 
   const apps = installedSource(domicile);
-  // Domicile's browser is Chromium's: its icon where the theme has no generic one.
-  const browserIcon = () => apps.icon("web-browser") ?? apps.icon("chromium") ?? apps.appIcon("chromium-browser");
+  // Domicile's own mark where the system installs it; else a theme's
+  // generic browser, then Chromium's, as domicile's browser is Chromium.
+  const browserIcon = () =>
+    apps.icon("domicile-browser") ?? apps.icon("web-browser") ?? apps.icon("chromium") ?? apps.appIcon("chromium-browser");
   const reloadApps = () => apps.reload().catch((error: unknown) => console.error("[phone] apps:", error));
   reloadApps();
 
