@@ -479,6 +479,14 @@
   };
 
   let keyboard = $state<ReturnType<typeof ScreenKeyboard>>();
+  // A native window with the keyboard, such as an Android app, tells the
+  // keyboard of no field: the nav bar's keyboard key shows it by hand.
+  const nativeFocus = watch(domicile.windows, "focuschange", () => domicile.windows.focused);
+  let typingKeys = $state(false);
+  $effect(() => {
+    void nativeFocus.current;
+    typingKeys = false;
+  });
   // Back closes what is over the app first, as Android's does.
   const back = () => {
     if (pull > 0) {
@@ -490,6 +498,7 @@
     } else if (showingT9) {
       showingT9 = false;
     } else if (keyboardHeight > 0) {
+      typingKeys = false;
       keyboard?.hide();
     } else if (!showingHome) {
       // A window that keeps no history of its own, such as an Android app,
@@ -508,6 +517,7 @@
   const home = () => {
     closeShade();
     closeDrawer();
+    typingKeys = false;
     keyboard?.hide();
     showingRecents = false;
     showingT9 = false;
@@ -941,6 +951,17 @@
         ○
       </button>
       <button aria-label="Recents" onpointerdown={(event) => event.preventDefault()} onclick={recents}>▢</button>
+      {#if nativeFocus.current !== undefined && !showingHome}
+        <button
+          class="keys"
+          aria-label={typingKeys ? "Hide the keyboard" : "Show the keyboard"}
+          aria-pressed={typingKeys}
+          onpointerdown={(event) => event.preventDefault()}
+          onclick={() => (typingKeys = !typingKeys)}
+        >
+          {"\u{f030c}"}
+        </button>
+      {/if}
     </nav>
   </div>
 
@@ -996,6 +1017,7 @@
       language={keyboardLanguage}
       longPress={keyboardLongPress}
       suppressed={locked.current === true}
+      keysOnly={typingKeys && nativeFocus.current !== undefined && !showingHome}
     />
   </div>
 
@@ -1114,6 +1136,7 @@
   }
 
   .nav {
+    position: relative;
     display: flex;
     justify-content: space-around;
     align-items: center;
@@ -1127,5 +1150,17 @@
     background: none;
     color: var(--ui-global-normal-foreground);
     font-size: 22px;
+  }
+
+  /* Beside the three, not among them: they keep their places. */
+  .nav .keys {
+    position: absolute;
+    right: 0;
+    width: 48px;
+    font-family: "Hack Nerd Font", system-ui, sans-serif;
+  }
+
+  .nav .keys[aria-pressed="true"] {
+    color: var(--ui-accent-normal);
   }
 </style>

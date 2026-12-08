@@ -16,6 +16,7 @@
     language = "english",
     longPress = 300,
     suppressed = false,
+    keysOnly = false,
   }: {
     /** How much of the screen it covers from the bottom, 0 while hidden. */
     height?: number;
@@ -27,6 +28,11 @@
     longPress?: number;
     /** Hidden whatever the editor wants, such as while the desk is locked. */
     suppressed?: boolean;
+    /**
+     * Shown for an editor that tells no input method of its fields, such as an
+     * Android app under Waydroid: each character goes as a key tap.
+     */
+    keysOnly?: boolean;
   } = $props();
 
   const { keyboard, dbus } = useDomicile();
@@ -46,7 +52,8 @@
       dismissed = true;
     }
   };
-  const shown = $derived(field?.enabled === true && !dismissed && !suppressed);
+  const typing = $derived(field?.enabled === true);
+  const shown = $derived((typing || keysOnly) && !dismissed && !suppressed);
   let drawn = $state(0);
   $effect(() => {
     height = shown ? drawn : 0;
@@ -76,19 +83,27 @@
 
   const failed = (what: string) => (error: unknown) => console.error(`[screen-keyboard] ${what}`, error);
 
-  const typeText = (text: string) => {
-    keyboard
-      .typeOnScreen({ commit: page === "letters" ? cased(text, shift) : text })
-      .then((result) => result.match({ Ok: () => undefined, Err: failed("type") }))
-      .catch(failed("type"));
-    shift = afterLetter(shift);
-  };
-
   const tap = (key: string) => {
     keyboard
       .tapOnScreen(key)
       .then((result) => result.match({ Ok: () => undefined, Err: failed(`tap ${key}`) }))
       .catch(failed(`tap ${key}`));
+  };
+
+  const typeText = (text: string) => {
+    const commit = page === "letters" ? cased(text, shift) : text;
+    if (typing) {
+      keyboard
+        .typeOnScreen({ commit })
+        .then((result) => result.match({ Ok: () => undefined, Err: failed("type") }))
+        .catch(failed("type"));
+    } else {
+      // The compositor types a single character with the Shift it needs.
+      for (const character of commit) {
+        tap(character);
+      }
+    }
+    shift = afterLetter(shift);
   };
 
   const press = (key: Key) => {
