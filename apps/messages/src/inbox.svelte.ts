@@ -34,6 +34,8 @@ export type InboxDesktop = {
 
 export class Inbox {
   modem = $state<Modem>();
+  /** Whether ModemManager has answered once: until then there is no telling. */
+  heard = $state(false);
   /** What went wrong last, to show; undefined while all is well. */
   problem = $state<string>();
   log = $state<Message[]>([]);
@@ -72,8 +74,12 @@ export class Inbox {
   start(): () => void {
     return watchModem(this.#desktop.bus, (snapshot) =>
       snapshot.match({
-        Ok: (read) => void this.#take(read),
+        Ok: (read) => {
+          this.heard = true;
+          void this.#take(read);
+        },
         Err: (error) => {
+          this.heard = true;
           this.modem = undefined;
           this.problem = `ModemManager: ${error.message}`;
         },

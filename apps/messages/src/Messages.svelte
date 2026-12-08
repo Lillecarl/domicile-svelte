@@ -41,7 +41,13 @@
 
   const online = $derived(inbox.modem !== undefined && isRegistered(inbox.modem));
   const network = $derived(
-    inbox.modem === undefined ? "No modem" : online ? inbox.modem.operator || "Network" : "No network",
+    !inbox.heard
+      ? "Looking for the modem…"
+      : inbox.modem === undefined
+        ? "No modem"
+        : online
+          ? inbox.modem.operator || "Network"
+          : "No network",
   );
 
   const thread = $derived(
@@ -110,7 +116,7 @@
   {#if view.kind === "list"}
     <header>
       <h1>Messages</h1>
-      <span class="network" class:offline={!online}>{network}</span>
+      <span class="network" class:offline={inbox.heard && !online}>{network}</span>
     </header>
     {#if inbox.problem !== undefined}
       <button class="problem" onclick={() => (inbox.problem = undefined)}>{inbox.problem}</button>

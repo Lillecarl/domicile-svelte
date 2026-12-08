@@ -52,13 +52,15 @@
 
   const online = $derived(dialer.modem !== undefined && isRegistered(dialer.modem));
   const network = $derived(
-    dialer.modem === undefined
-      ? "No modem"
-      : online
-        ? dialer.modem.operator || "Network"
-        : dialer.modem.emergencyOnly
-          ? "Emergency calls only"
-          : "No network",
+    !dialer.heard
+      ? "Looking for the modem…"
+      : dialer.modem === undefined
+        ? "No modem"
+        : online
+          ? dialer.modem.operator || "Network"
+          : dialer.modem.emergencyOnly
+            ? "Emergency calls only"
+            : "No network",
   );
 
   const KEYS: readonly (readonly [string, string])[] = [
@@ -224,7 +226,7 @@
   {:else}
     <header>
       <h1>Phone</h1>
-      <span class="network" class:offline={!online}>{network}</span>
+      <span class="network" class:offline={dialer.heard && !online}>{network}</span>
     </header>
     {#if dialer.problem !== undefined}
       <button class="problem" onclick={() => (dialer.problem = undefined)}>{dialer.problem}</button>

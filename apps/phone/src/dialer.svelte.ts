@@ -46,6 +46,8 @@ const needsAudio = (call: Call) => isLive(call) && call.state !== CallState.Ring
 
 export class Dialer {
   modem = $state<Modem>();
+  /** Whether ModemManager has answered once: until then there is no telling. */
+  heard = $state(false);
   problem = $state<string>();
   calls = $state<Call[]>([]);
   log = $state<CallRecord[]>([]);
@@ -95,8 +97,12 @@ export class Dialer {
   start(): () => void {
     return watchModem(this.#desktop.bus, (snapshot) =>
       snapshot.match({
-        Ok: (read) => void this.#take(read),
+        Ok: (read) => {
+          this.heard = true;
+          void this.#take(read);
+        },
         Err: (error) => {
+          this.heard = true;
           this.modem = undefined;
           this.problem = `ModemManager: ${error.message}`;
         },
