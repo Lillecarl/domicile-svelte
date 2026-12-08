@@ -32,6 +32,7 @@
   const {
     start = "",
     gio = "gio",
+    touch = false,
     active,
     ontitle,
     onclose,
@@ -41,6 +42,8 @@
     start?: string;
     /** The gio program that trashes, renames, copies and moves: a path, or a name on PATH. */
     gio?: string;
+    /** For a finger: a tap opens, and rows are a finger tall. */
+    touch?: boolean;
     /** Whether it has the keyboard. */
     active: boolean;
     ontitle: (title: string) => void;
@@ -420,7 +423,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="files" bind:this={root} onfocusin={onfocus} onpointerdown={onfocus}>
+<div class="files" class:touch bind:this={root} onfocusin={onfocus} onpointerdown={onfocus}>
   <header>
     <button type="button" title="Back (Alt+Left)" disabled={back.length === 0} onclick={goBack}>{"\u{f004d}"}</button>
     <button type="button" title="Forward (Alt+Right)" disabled={forward.length === 0} onclick={goForward}>
@@ -495,7 +498,9 @@
           class:marked={marked.has(entry.name)}
           onclick={(event) => {
             at = index;
-            if (event.ctrlKey) {
+            if (touch && !event.ctrlKey) {
+              open(entry);
+            } else if (event.ctrlKey) {
               if (marked.has(entry.name)) {
                 marked.delete(entry.name);
               } else {
@@ -730,5 +735,10 @@
     .when {
       display: none;
     }
+  }
+
+  .touch li {
+    min-height: 44px;
+    padding: 0 10px;
   }
 </style>
