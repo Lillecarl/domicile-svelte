@@ -2,6 +2,7 @@
   import type { Result } from "@cprussin/option-result";
   import type { Gesture, GestureEdge } from "@domicile-desktop/sdk/desktop/gestures";
   import type { Notification } from "@domicile-desktop/sdk/notification";
+  import { CapturingKind } from "@domicile-desktop/sdk/portal";
   import { watchShellOptions } from "@domicile-desktop/sdk/options";
   import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
   import Battery from "@domicile-svelte/bar-battery";
@@ -796,6 +797,11 @@
 
   const clock = minutes();
   const listed = watch(domicile.notifications, "change", () => domicile.notifications.list);
+  // A recording or a shared screen, which the desktop's bar stops from its
+  // Capturing item: the phone has no bar, so the status bar does.
+  const capturing = watch(domicile.portals, "change", () =>
+    (domicile.portals.capturing ?? []).filter(({ kind }) => kind !== CapturingKind.Agent),
+  );
   // Everything kept is unread until the notification center has shown it.
   let seen = $state(0);
   $effect(() => {
@@ -831,6 +837,22 @@
         {clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
       </span>
       {#if unread > 0}<span class="unread" aria-label="{unread} notifications">{"\u{f009a}"} {unread}</span>{/if}
+      {#each capturing.current ?? [] as session (session.id)}
+        <!-- Inside the status bar's button, so not a button itself; a tap stops the capture. -->
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <span
+          class="capturing"
+          role="button"
+          tabindex="-1"
+          aria-label="Stop {CapturingKind[session.kind]} by {session.appId || 'an application'}"
+          onclick={(event) => {
+            event.stopPropagation();
+            domicile.portals.stopCapturing(session.id);
+          }}
+        >
+          ● REC
+        </span>
+      {/each}
     </span>
     <span class="side icons"><Microphone /><StatusIcons /><Battery /></span>
   </button>
@@ -1022,12 +1044,22 @@
 
   /* Each side stays clear of the camera notch at the top's centre: the
      bar's middle minus half the notch and a margin (--notch-clear). */
+  .capturing {
+    padding: 0 6px;
+    border-radius: 10px;
+    background: var(--palette-red);
+    color: var(--palette-red-on);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
   .side {
     display: flex;
     align-items: center;
     gap: 8px;
     max-width: calc(50% - var(--notch-clear));
     overflow: hidden;
+    white-space: nowrap;
   }
 
   .icons {
