@@ -41,6 +41,24 @@
   const erase = () => {
     typed = typed.slice(0, -1);
   };
+
+  // Holding 0 types "+", as on any phone's keypad.
+  const HOLD_MS = 500;
+  let held: ReturnType<typeof setTimeout> | undefined;
+  let plussed = false;
+  const zeroDown = () => {
+    plussed = false;
+    held = setTimeout(() => {
+      plussed = true;
+      press("+");
+    }, HOLD_MS);
+  };
+  const zeroUp = () => {
+    clearTimeout(held);
+    if (!plussed) {
+      press("0");
+    }
+  };
 </script>
 
 <div class="t9" style:padding-top="{top + 12}px" style:padding-bottom="{bottom + 12}px">
@@ -95,7 +113,13 @@
     <button class="key" type="button" aria-label="Close" onclick={onclose}>
       <span class="digit">✕</span>
     </button>
-    <button class="key" type="button" onclick={() => press("0")}>
+    <button
+      class="key"
+      type="button"
+      onpointerdown={zeroDown}
+      onpointerup={zeroUp}
+      onpointercancel={() => clearTimeout(held)}
+    >
       <span class="digit">0</span>
       <span class="letters">+</span>
     </button>

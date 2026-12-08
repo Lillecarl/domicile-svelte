@@ -41,6 +41,13 @@ describe("numbers", () => {
     expect(numberHas("0731112222", "111")).toBe(true);
     expect(numberHas("0731112222", "999")).toBe(false);
   });
+
+  test("a typed + matches from the start, either spelling", () => {
+    expect(numberHas("+46 70-123 45 67", "+4670")).toBe(true);
+    expect(numberHas("+46 70-123 45 67", "+4612")).toBe(false);
+    expect(numberHas("0731112222", "+4673")).toBe(true);
+    expect(numberHas("0731112222", "+4674")).toBe(false);
+  });
 });
 
 describe("t9", () => {

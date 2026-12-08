@@ -79,9 +79,26 @@ const spellings = (number: string): string[] => {
   return [digits, ...[1, 2, 3].map((code) => `0${digits.slice(code)}`)];
 };
 
-/** Whether `typed` is in `number`, written either way. */
-export const numberHas = (number: string, typed: string): boolean =>
-  spellings(number).some((spelling) => spelling.includes(typed));
+/**
+ * Whether `typed` is in `number`, written either way. A typed "+" starts an
+ * international number, so it matches from the start: "+4673" is +46 73…
+ * and, with a one- to three-digit country code, a national 073….
+ */
+export const numberHas = (number: string, typed: string): boolean => {
+  if (!typed.startsWith("+")) {
+    return spellings(number).some((spelling) => spelling.includes(typed));
+  }
+  const wanted = typed.slice(1);
+  const dialled = dialable(number);
+  const digits = dialled.replace(/\D/g, "");
+  if (dialled.startsWith("+")) {
+    return digits.startsWith(wanted);
+  }
+  return (
+    digits.startsWith("0") &&
+    [1, 2, 3].some((code) => wanted.length > code && digits.slice(1).startsWith(wanted.slice(code)))
+  );
+};
 
 export type ContactHit = { contact: Contact; number: string };
 
