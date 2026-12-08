@@ -40,6 +40,7 @@
         "@domicile-svelte/bar-network": "workspace:*",
         "@domicile-svelte/bar-notifications": "workspace:*",
         "@domicile-svelte/bar-volume": "workspace:*",
+        "@domicile-svelte/files": "workspace:*",
         "@domicile-svelte/launcher": "workspace:*",
         "@domicile-svelte/lock": "workspace:*",
         "@domicile-svelte/portals": "workspace:*",

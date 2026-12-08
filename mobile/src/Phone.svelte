@@ -7,6 +7,7 @@
   import Bluetooth from "@domicile-svelte/bar-bluetooth";
   import { unread as unreadOf } from "@domicile-svelte/bar-notifications/toasting";
   import Volume from "@domicile-svelte/bar-volume";
+  import { Files } from "@domicile-svelte/files";
   import { installedSource, type Item } from "@domicile-svelte/launcher";
   import { Lock } from "@domicile-svelte/lock";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
@@ -124,7 +125,16 @@
     },
     run: () => domicile.browser.open(browserHome(search.engine)),
   };
-  const allApps = $derived([...apps.search(""), browser].sort((one, other) => one.label.localeCompare(other.label)));
+  const filesIcon = () => apps.icon("system-file-manager");
+  const files: Item = {
+    key: "files",
+    label: "Files",
+    get icon() {
+      return filesIcon();
+    },
+    run: () => layout?.openOwn("files", "", "Files"),
+  };
+  const allApps = $derived([...apps.search(""), browser, files].sort((one, other) => one.label.localeCompare(other.label)));
 
   // How often each app was launched, which fills the dock and the drawer's
   // most used row.
@@ -355,7 +365,8 @@
   });
   const unread = $derived(unreadOf(listed.current ?? [], seen));
 
-  const iconOf = (app: string) => (app === "browser" ? browserIcon() : apps.appIcon(app));
+  const iconOf = (app: string) =>
+    app === "browser" ? browserIcon() : app === "files" ? filesIcon() : apps.appIcon(app);
 </script>
 
 <div class="phone">
@@ -374,7 +385,13 @@
   </button>
 
   <div class="windows">
-    <Scrolling bind:this={layout} screens={places} width={1} presets={[1]} gap={0} framed={false} {iconOf} />
+    <Scrolling bind:this={layout} screens={places} width={1} presets={[1]} gap={0} framed={false} {iconOf}>
+      {#snippet drawOwn(window, hooks)}
+        {#if window.kind === "files"}
+          <Files start={window.start} touch {...hooks} />
+        {/if}
+      {/snippet}
+    </Scrolling>
   </div>
 
   {#if showingRecents}
