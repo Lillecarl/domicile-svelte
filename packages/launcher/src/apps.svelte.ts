@@ -14,6 +14,11 @@ export type InstalledSource = Source & {
   icon: (name: string | undefined) => string | undefined;
   /** The icon of the app whose desktop file ID is `id`, such as a window's. */
   appIcon: (id: string) => string | undefined;
+  /**
+   * Runs app `id` with `#fragment` on its last argument, as `domicile open
+   * --app <module>#<fragment>` takes it; false when no such app is installed.
+   */
+  runAt: (id: string, fragment: string) => boolean;
 };
 
 /**
@@ -83,7 +88,16 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
     return icons[name] ?? undefined;
   };
 
-  const appIcon = (id: string) => icon(entries.find((entry) => entry.id === id || entry.id === `${id}.desktop`)?.icon);
+  const entryOf = (id: string) => entries.find((entry) => entry.id === id || entry.id === `${id}.desktop`);
+  const appIcon = (id: string) => icon(entryOf(id)?.icon);
+  const runAt = (id: string, fragment: string) => {
+    const command = entryOf(id)?.command;
+    if (command === undefined || command.length === 0) {
+      return false;
+    }
+    void domicile.processes.launch([...command.slice(0, -1), `${command.at(-1)}#${fragment}`]);
+    return true;
+  };
 
   const item = (entry: DesktopEntry): Item => ({
     key: `app:${entry.id}`,
@@ -97,6 +111,7 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
     reload,
     icon,
     appIcon,
+    runAt,
     search: (query) => (query.trim() === "" ? entries : findApps(entries, query, 50)).map(item),
   };
 };
