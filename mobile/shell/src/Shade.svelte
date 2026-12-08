@@ -8,6 +8,8 @@
   import { keyOf } from "@domicile-svelte/bar-notifications/toasting";
   import { minutes, useDomicile, watch } from "@domicile-svelte/svelte";
 
+  import { aboutLine, newestGeneration, prettyName } from "./about";
+
   const {
     pull,
     dragging,
@@ -25,7 +27,29 @@
     onshow: (id: string) => void;
   } = $props();
 
-  const { notifications } = useDomicile();
+  const { notifications, files } = useDomicile();
+
+  // What the phone runs, read on each open: a switch moves the generation.
+  let about = $state("");
+  $effect(() => {
+    if (pull === 0) {
+      return;
+    }
+    const text = async (path: string) => (await files.readText(path)).unwrapOr("");
+    void Promise.all([
+      text("/etc/os-release"),
+      files.readDir("/nix/var/nix/profiles"),
+      text("/proc/sys/kernel/osrelease"),
+    ]).then(([osRelease, profiles, kernel]) => {
+      about = aboutLine({
+        os: prettyName(osRelease),
+        generation: newestGeneration(
+          profiles.match({ Ok: (entries) => entries.map(({ name }) => name), Err: () => [] }),
+        ),
+        kernel: kernel.trim() || undefined,
+      });
+    });
+  });
   const list = watch(notifications, "change", () => notifications.list);
   const history = $derived((list.current ?? []).toReversed());
   const clock = minutes();
@@ -83,6 +107,7 @@
         </button>
       {/if}
     </div>
+    {#if about !== ""}<p class="about">{about}</p>{/if}
     <button class="handle" type="button" aria-label="Close the notification center" onclick={onclose}></button>
   </div>
 {/if}
@@ -166,6 +191,13 @@
     padding: 6px 14px;
     background: var(--ui-global-light-background);
     color: var(--ui-global-normal-foreground);
+  }
+
+  .about {
+    margin: 0;
+    color: var(--ui-global-dark-foreground);
+    font-size: 12px;
+    text-align: center;
   }
 
   .handle {
