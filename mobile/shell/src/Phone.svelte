@@ -2,7 +2,7 @@
   import type { Result } from "@cprussin/option-result";
   import type { Gesture, GestureEdge } from "@domicile-desktop/sdk/desktop/gestures";
   import { watchShellOptions } from "@domicile-desktop/sdk/options";
-  import type { SystemError } from "@domicile-desktop/sdk/system";
+  import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
   import Battery from "@domicile-svelte/bar-battery";
   import LockBattery from "@domicile-svelte/bar-battery/lock";
   import Network from "@domicile-svelte/bar-network";
@@ -13,7 +13,7 @@
   import { Files } from "@domicile-svelte/files";
   import { installedSource, type Item } from "@domicile-svelte/launcher";
   import { Lock } from "@domicile-svelte/lock";
-  import { type Contact, dialable, loadContacts } from "@domicile-svelte/modem";
+  import { type Contact, dialable, loadContacts, watchModem } from "@domicile-svelte/modem";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
   import { minutes, provideBack, useDomicile, watch } from "@domicile-svelte/svelte";
   import { DeskTheme, paint } from "@domicile-svelte/theme";
@@ -42,6 +42,7 @@
   import Brightness from "./Brightness.svelte";
   import DisplaySize from "./DisplaySize.svelte";
   import ExtensionsSheet from "./ExtensionsSheet.svelte";
+  import { newRing, ringingIn } from "./incoming";
   import { options } from "./options";
   import { type ChordAction, sideKeys, type SideEffect, type SideKey } from "./side-keys";
   import Shade from "./Shade.svelte";
@@ -468,6 +469,71 @@
     showingT9 = false;
     showingHome = true;
   };
+  // A call ringing in while Phone is closed or behind: the screen lights, Phone
+  // comes up and shows it, and the phone rings through feedbackd until the
+  // call stops ringing. While locked, Phone waits behind the lock screen.
+  let ringing = new Set<string>();
+  let ring: number | undefined;
+  const feedback = (member: string, signature: string, body: unknown[]) =>
+    domicile.dbus.call({
+      bus: Bus.Session,
+      destination: "org.sigxcpu.Feedback",
+      path: "/org/sigxcpu/Feedback",
+      interface: "org.sigxcpu.Feedback",
+      member,
+      signature,
+      body,
+    });
+  const startRinging = async () => {
+    // Timeout 0: the event repeats until EndFeedback.
+    const started = await feedback("TriggerFeedback", "ssa{sv}i", ["org.domicile.Phone", "phone-incoming-call", {}, 0]);
+    started.match({
+      Ok: ({ body: [id] }) => {
+        ring = typeof id === "number" ? id : undefined;
+      },
+      Err: (error) => console.error("[phone] ring", error),
+    });
+  };
+  const stopRinging = () => {
+    if (ring !== undefined) {
+      void feedback("EndFeedback", "u", [ring]);
+      ring = undefined;
+    }
+  };
+  const showPhone = () => {
+    const open = layout?.listing().find(({ title }) => title === "Phone");
+    if (open !== undefined) {
+      showApp(open.key);
+    } else {
+      apps.runAt("domicile-phone.desktop", "");
+      showingHome = false;
+    }
+  };
+  $effect(() =>
+    watchModem(domicile.dbus, (read) =>
+      read.match({
+        Ok: ({ calls }) => {
+          const now = ringingIn(calls);
+          if (newRing(ringing, now)) {
+            wake();
+            closeShade();
+            closeDrawer();
+            showingRecents = false;
+            showingT9 = false;
+            showPhone();
+            if (ring === undefined) {
+              void startRinging();
+            }
+          } else if (now.size === 0) {
+            stopRinging();
+          }
+          ringing = now;
+        },
+        Err: () => undefined,
+      }),
+    ),
+  );
+
   // Holding Home opens the browser extensions, as a phone's Home held opens
   // its assistant.
   const HOLD_MS = 500;
