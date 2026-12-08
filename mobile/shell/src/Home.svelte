@@ -14,6 +14,7 @@
     onsearch,
     onkeypad,
     onapps,
+    wallpaper,
   }: {
     /** The most used apps, filled from use. */
     dock: readonly Item[];
@@ -26,6 +27,8 @@
     /** Opens the T9 keypad. */
     onkeypad: () => void;
     onapps: () => void;
+    /** A picture drawn whole in the middle, as a URL; none for the theme's colour alone. */
+    wallpaper?: string;
   } = $props();
 
   const clock = minutes();
@@ -33,7 +36,12 @@
   const date = $derived(clock.current.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }));
 </script>
 
-<div class="home" style:padding-top="{top + 24}px" style:padding-bottom="{bottom + 16}px">
+<div
+  class="home"
+  style:padding-top="{top + 24}px"
+  style:padding-bottom="{bottom + 16}px"
+  style:--wallpaper={wallpaper === undefined ? undefined : `url("${wallpaper}")`}
+>
   <div class="glance">
     <time>{time}</time>
     <span class="date">{date}</span>
@@ -76,7 +84,7 @@
     flex-direction: column;
     padding-inline: 20px;
     box-sizing: border-box;
-    background: var(--ui-global-normal-background);
+    background: var(--wallpaper, none) center / min(80%, 60vh) no-repeat var(--ui-global-normal-background);
     color: var(--ui-global-normal-foreground);
   }
 

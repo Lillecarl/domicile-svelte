@@ -88,6 +88,7 @@
       keyboardLongPress = values.keyboardLongPressMs;
       showTouches = values.showTouches;
       chords = { up: values.volumeUpPower, down: values.volumeDownPower };
+      wallpaperPath = values.wallpaper;
     }),
   );
 
@@ -101,6 +102,33 @@
   let keyboardLanguage = $state(options.keyboardLanguage.default);
   let keyboardLongPress = $state(options.keyboardLongPressMs.default);
   let showTouches = $state(options.showTouches.default);
+  // The wallpaper's file, read into a blob: the shell page reaches files only
+  // through the desk.
+  let wallpaperPath = $state(options.wallpaper.default);
+  let wallpaper = $state<string>();
+  $effect(() => {
+    const path = wallpaperPath;
+    if (path === "") {
+      wallpaper = undefined;
+      return;
+    }
+    let url: string | undefined;
+    let live = true;
+    void domicile.files.read(path).then((read) =>
+      read.match({
+        Ok: (bytes) => {
+          if (!live) return;
+          url = URL.createObjectURL(new Blob([new Uint8Array(bytes)]));
+          wallpaper = url;
+        },
+        Err: (error) => console.error("[phone] wallpaper", path, error),
+      }),
+    );
+    return () => {
+      live = false;
+      if (url !== undefined) URL.revokeObjectURL(url);
+    };
+  });
   let chords = $state<Record<"up" | "down", ChordAction>>({
     up: options.volumeUpPower.default,
     down: options.volumeDownPower.default,
@@ -771,6 +799,7 @@
       onsearch={searchApps}
       onkeypad={openT9}
       onapps={openDrawer}
+      {wallpaper}
     />
     {#if showingT9}
       <T9

@@ -46,6 +46,7 @@ export const options = defineOptions({
   ),
   volumeDownPower: option.choice("What Volume Down and Power held together do", CHORD_ACTIONS, "screenshot"),
   volumeUpPower: option.choice("What Volume Up and Power held together do", CHORD_ACTIONS, "none"),
+  wallpaper: option.text("A picture for the home screen, by its absolute path; empty for none", ""),
   showTouches: option.toggle("Draw a circle under each finger on the screen, as Android's developer option", false),
   pinPad: option.toggle("Whether the lock screen draws a number pad, for a PIN", false),
   pinLength: option.number("Unlock as soon as the PIN is this long; 0 waits for the unlock key", 0, {
