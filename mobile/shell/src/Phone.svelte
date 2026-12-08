@@ -182,8 +182,12 @@
   const scale = $derived(devicePixelRatio.current);
   const rescale = (to: number) => {
     localStorage.setItem(DISPLAY_SCALE, String(to));
+    const name = displays.current?.[0]?.name;
+    if (name === undefined) {
+      return;
+    }
     domicile.processes
-      .run(["domicile", "configure-display", screen.name, "scale", String(to)])
+      .run(["domicile", "configure-display", name, "scale", String(to)])
       .then((ran) =>
         ran.match({
           Ok: ({ code, stderr }) => (code === 0 ? undefined : console.error("[phone] display size", stderr)),
@@ -195,7 +199,8 @@
   let rescaled = false;
   $effect(() => {
     const kept = readScale(localStorage.getItem(DISPLAY_SCALE));
-    if (!rescaled && scale !== undefined) {
+    // Once the compositor names the screen: before, there is none to rescale.
+    if (!rescaled && scale !== undefined && displays.current?.[0] !== undefined) {
       rescaled = true;
       if (kept !== undefined && kept !== scale) {
         untrack(() => rescale(kept));
