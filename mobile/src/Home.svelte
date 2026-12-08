@@ -12,6 +12,7 @@
     bottom,
     onrun,
     onsearch,
+    onkeypad,
     onapps,
   }: {
     /** The most used apps, filled from use. */
@@ -22,6 +23,8 @@
     bottom: number;
     onrun: (item: Item) => void;
     onsearch: () => void;
+    /** Opens the T9 keypad. */
+    onkeypad: () => void;
     onapps: () => void;
   } = $props();
 
@@ -50,7 +53,16 @@
 
   <div class="pill">
     <button class="search" type="button" onclick={onsearch}>Search apps and the web</button>
-    <button class="all" type="button" aria-label="All apps" onclick={onapps}>⌃</button>
+    <button class="round" type="button" aria-label="Keypad" onclick={onkeypad}>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        {#each [5, 12, 19] as y (y)}
+          {#each [5, 12, 19] as x (x)}
+            <circle cx={x} cy={y} r="2.2" fill="currentColor" />
+          {/each}
+        {/each}
+      </svg>
+    </button>
+    <button class="round" type="button" aria-label="All apps" onclick={onapps}>⌃</button>
   </div>
 </div>
 
@@ -143,7 +155,9 @@
     text-align: left;
   }
 
-  .all {
+  .round {
+    display: grid;
+    place-items: center;
     width: 46px;
     border: none;
     border-radius: 50%;

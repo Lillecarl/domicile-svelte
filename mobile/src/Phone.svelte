@@ -11,6 +11,7 @@
   import { Files } from "@domicile-svelte/files";
   import { installedSource, type Item } from "@domicile-svelte/launcher";
   import { Lock } from "@domicile-svelte/lock";
+  import { type Contact, dialable, loadContacts } from "@domicile-svelte/modem";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
   import { minutes, provideBack, useDomicile, watch } from "@domicile-svelte/svelte";
   import { DeskTheme, paint } from "@domicile-svelte/theme";
@@ -37,6 +38,7 @@
   import { browserHome, keepSlots, launched, mostUsed, readLaunches, readSlots } from "./home";
   import { options } from "./options";
   import Shade from "./Shade.svelte";
+  import T9 from "./T9.svelte";
 
   const domicile = useDomicile();
   $effect(() => focusNewWindows(domicile.windows));
@@ -279,6 +281,26 @@
         };
   };
 
+  // The T9 keypad over home, and the contacts it searches, read on each open.
+  let showingT9 = $state(false);
+  let contacts = $state<Contact[]>([]);
+  const openT9 = () => {
+    reloadApps();
+    showingT9 = true;
+    loadContacts(domicile.files)
+      .then((read) => (contacts = read))
+      .catch((error: unknown) => console.error("[phone] contacts:", error));
+  };
+  const runAt = (app: string, fragment: string) => {
+    showingT9 = false;
+    showingHome = false;
+    if (!apps.runAt(app, fragment)) {
+      console.error("[phone] no app", app);
+    }
+  };
+  const callNumber = (number: string) => runAt("domicile-phone.desktop", `tel:${dialable(number)}`);
+  const textNumber = (number: string) => runAt("domicile-messages.desktop", `sms:${dialable(number)}`);
+
   // The drawer: how far up, and whether a finger holds it.
   let drawerPull = $state(0);
   let drawerDragging = $state(false);
@@ -304,6 +326,7 @@
     drawerPull = 0;
     showingHome = false;
     showingRecents = false;
+    showingT9 = false;
     Promise.resolve(item.run()).catch((error: unknown) => console.error("[phone] run", item.label, error));
   };
 
@@ -364,6 +387,8 @@
       closeDrawer();
     } else if (showingRecents) {
       showingRecents = false;
+    } else if (showingT9) {
+      showingT9 = false;
     } else if (keyboardHeight > 0) {
       keyboard?.hide();
     } else if (!showingHome) {
@@ -385,6 +410,7 @@
     closeDrawer();
     keyboard?.hide();
     showingRecents = false;
+    showingT9 = false;
     showingHome = true;
   };
   const recents = () => {
@@ -559,7 +585,27 @@
       oncloseall={closeAll}
     />
   {:else if showingHome}
-    <Home {dock} top={statusHeight} bottom={NAV_HEIGHT} onrun={run} onsearch={searchApps} onapps={openDrawer} />
+    <Home
+      {dock}
+      top={statusHeight}
+      bottom={NAV_HEIGHT}
+      onrun={run}
+      onsearch={searchApps}
+      onkeypad={openT9}
+      onapps={openDrawer}
+    />
+    {#if showingT9}
+      <T9
+        apps={allApps}
+        {contacts}
+        top={statusHeight}
+        bottom={NAV_HEIGHT}
+        onrun={run}
+        oncall={callNumber}
+        ontext={textNumber}
+        onclose={() => (showingT9 = false)}
+      />
+    {/if}
   {/if}
 
   <Drawer
