@@ -2,7 +2,7 @@
      Back, the on-screen button or the phone's, goes up one view. -->
 <script lang="ts">
   import { isRegistered, MessageState, numberKey, segments, when } from "@domicile-svelte/modem";
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
 
   import type { Inbox } from "./inbox.svelte";
 
@@ -34,6 +34,9 @@
     if (opened.startsWith("sms:")) {
       to = opened.slice("sms:".length);
       untrack(() => open({ kind: "new" }));
+      // The number is known, so the text comes next: the To field's
+      // autofocus would take the keyboard otherwise.
+      void tick().then(() => composer?.focus());
     }
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -106,6 +109,7 @@
   const day = (at: string) => new Date(at).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
 
   let scroller = $state<HTMLElement>();
+  let composer = $state<HTMLTextAreaElement>();
   $effect(() => {
     // Follow the newest text.
     void thread?.messages.length;
@@ -235,6 +239,7 @@
       }}
     >
       <textarea
+        bind:this={composer}
         bind:value={draft}
         rows="1"
         placeholder={online ? "Text message" : "Text message (no network)"}
