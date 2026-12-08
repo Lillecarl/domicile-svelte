@@ -12,6 +12,12 @@ export const senderOf = (number: string, contacts: readonly Contact[]): string =
 export const ringingIn = (calls: readonly Call[]): Set<string> =>
   new Set(calls.filter(({ state }) => state === CallState.RingingIn).map(({ path }) => path));
 
+/** Whether a call is dialing, answered or held: the volume keys change its level. */
+export const inCall = (calls: readonly Call[]): boolean =>
+  calls.some(({ state }) =>
+    [CallState.Dialing, CallState.RingingOut, CallState.Active, CallState.Held].includes(state),
+  );
+
 /** Whether `now` holds a ringing call `before` did not: one to answer. */
 export const newRing = (before: ReadonlySet<string>, now: ReadonlySet<string>): boolean =>
   [...now].some((path) => !before.has(path));

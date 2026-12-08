@@ -45,7 +45,7 @@
   import DisplaySize from "./DisplaySize.svelte";
   import ExtensionsSheet from "./ExtensionsSheet.svelte";
   import { EXPLODE, EXPLODE_FRAMES, EXPLODE_MS, explode } from "./explode";
-  import { newRing, newTexts, ringingIn, senderOf } from "./incoming";
+  import { inCall, newRing, newTexts, ringingIn, senderOf } from "./incoming";
   import { options } from "./options";
   import { type ChordAction, sideKeys, type SideEffect, type SideKey } from "./side-keys";
   import Shade from "./Shade.svelte";
@@ -517,6 +517,7 @@
   // comes up and shows it, and the phone rings through feedbackd until the
   // call stops ringing. While locked, Phone waits behind the lock screen.
   let ringing = new Set<string>();
+  let calling = $state(false);
   let ring: number | undefined;
   const feedback = (member: string, signature: string, body: unknown[]) =>
     domicile.dbus.call({
@@ -596,6 +597,7 @@
               void notifyText(text);
             }
           }
+          calling = inCall(calls);
           const now = ringingIn(calls);
           if (newRing(ringing, now)) {
             wake();
@@ -973,7 +975,7 @@
   </Shade>
 
   <div class="volume-keys" style:--volume-level-bottom="{NAV_HEIGHT + keyboardHeight + 16}px">
-    <Volume bare bind:this={volumeKeys} />
+    <Volume bare call={calling} bind:this={volumeKeys} />
   </div>
 
   <!-- An app's portal dialogs: file choosers, screenshots, access questions. -->

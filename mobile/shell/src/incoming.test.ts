@@ -10,7 +10,7 @@ import {
   SmsState,
 } from "@domicile-svelte/modem";
 
-import { newRing, newTexts, ringingIn, senderOf } from "./incoming";
+import { inCall, newRing, newTexts, ringingIn, senderOf } from "./incoming";
 
 const call = (path: string, state: CallState): Call => ({
   path,
@@ -32,6 +32,13 @@ const sms = (path: string, state: SmsState, pduType = SmsPduType.Deliver): Sms =
 describe("incoming calls", () => {
   test("only calls ringing in count", () => {
     expect(ringingIn([call("/a", CallState.RingingIn), call("/b", CallState.Active)])).toEqual(new Set(["/a"]));
+  });
+
+  test("a call is on once dialed or answered, not while it rings in", () => {
+    expect(inCall([call("/a", CallState.RingingIn)])).toBe(false);
+    expect(inCall([call("/a", CallState.Active)])).toBe(true);
+    expect(inCall([call("/a", CallState.Dialing), call("/b", CallState.Terminated)])).toBe(true);
+    expect(inCall([call("/b", CallState.Terminated)])).toBe(false);
   });
 
   test("a call that starts ringing is new; one still ringing is not", () => {
