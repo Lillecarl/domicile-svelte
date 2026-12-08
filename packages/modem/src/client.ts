@@ -29,6 +29,9 @@ import {
 /** The bus calls the client makes: the desktop's `dbus`, or a FakeModem. */
 export type ModemBus = Pick<Dbus, "call" | "match">;
 
+/** How long a refused watch or read waits before it asks again. */
+const RETRY_MS = 3000;
+
 /** What ModemManager holds now. */
 export type ModemSnapshot = {
   /** Undefined while there is no modem, such as while ModemManager starts. */
@@ -107,9 +110,11 @@ export const readModem = async (bus: ModemBus): Promise<Result<ModemSnapshot, Sy
 export const watchModem = (
   bus: ModemBus,
   onModem: (snapshot: Result<ModemSnapshot, SystemError>) => void,
+  retryMs = RETRY_MS,
 ): (() => void) => {
   let stopped = false;
   let stop = () => undefined as void;
+  let retry: ReturnType<typeof setTimeout> | undefined;
   // Signals come in bursts, as a call changes state and properties together:
   // one read at a time, and one more after it for whatever came meanwhile.
   let reading = false;
@@ -125,11 +130,19 @@ export const watchModem = (
       const snapshot = await readModem(bus);
       if (!stopped) {
         onModem(snapshot);
+        // A read refused now, as while the desk is locked, is read again:
+        // nothing may signal for a long while after.
+        if (snapshot.isErr() && retry === undefined) {
+          retry = setTimeout(() => {
+            retry = undefined;
+            void read();
+          }, retryMs);
+        }
       }
     } while (again && !stopped);
     reading = false;
   };
-  void (async () => {
+  const listen = async (): Promise<void> => {
     const matched = await bus.match({ bus: Bus.System, sender: SERVICE });
     await matched.match({
       Err: async (error) => {
@@ -152,9 +165,20 @@ export const watchModem = (
         }
       },
     });
-  })().catch((error: unknown) => console.error("[modem] watching ModemManager", error));
+  };
+  // A refused or ended watch, as one asked for while the desk is locked,
+  // listens again: an app that gave up would show no modem until reopened.
+  void (async () => {
+    while (!stopped) {
+      await listen().catch((error: unknown) => console.error("[modem] watching ModemManager", error));
+      if (!stopped) {
+        await new Promise((resolve) => setTimeout(resolve, retryMs));
+      }
+    }
+  })();
   return () => {
     stopped = true;
+    clearTimeout(retry);
     stop();
   };
 };

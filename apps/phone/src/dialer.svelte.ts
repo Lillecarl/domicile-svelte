@@ -99,6 +99,9 @@ export class Dialer {
       snapshot.match({
         Ok: (read) => {
           this.heard = true;
+          if (this.problem?.startsWith("ModemManager:") === true) {
+            this.problem = undefined;
+          }
           void this.#take(read);
         },
         Err: (error) => {

@@ -1,3 +1,11 @@
+import { Err } from "@cprussin/option-result";
+import {
+  type DbusSignal,
+  type Listened,
+  type Listening,
+  type SystemError,
+  SystemErrorKind,
+} from "@domicile-desktop/sdk/system";
 import { expect, test } from "bun:test";
 
 import { dial, hangup, readModem, sendText, watchModem } from "./client";
@@ -183,4 +191,25 @@ test("a dialled call rings, goes active and hangs up, and the watch sees each", 
   await new Promise((resolve) => setTimeout(resolve, 10));
   stop();
   expect(seen).toEqual([CallState.Dialing, CallState.RingingOut, CallState.Active, CallState.Terminated]);
+});
+
+test("a watch refused at first, as while the desk is locked, listens again", async () => {
+  const fake = new FakeModem({ step: 1 });
+  let refusals = 1;
+  const bus = {
+    call: fake.call.bind(fake),
+    match: async () =>
+      refusals-- > 0
+        ? Err<Listening<Listened<DbusSignal>>, SystemError>({
+            kind: SystemErrorKind.Locked,
+            message: "the desktop is locked",
+          })
+        : fake.match(),
+  };
+  const seen: string[] = [];
+  const stop = watchModem(bus, (snapshot) => seen.push(snapshot.match({ Ok: () => "ok", Err: () => "err" })), 5);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  stop();
+  expect(seen[0]).toBe("err");
+  expect(seen).toContain("ok");
 });
