@@ -5,6 +5,7 @@
   import LockBattery from "@domicile-svelte/bar-battery/lock";
   import Network from "@domicile-svelte/bar-network";
   import Bluetooth from "@domicile-svelte/bar-bluetooth";
+  import Microphone from "@domicile-svelte/bar-privacy";
   import { unread as unreadOf } from "@domicile-svelte/bar-notifications/toasting";
   import Volume from "@domicile-svelte/bar-volume";
   import { Files } from "@domicile-svelte/files";
@@ -490,7 +491,7 @@
       {clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
     </span>
     {#if unread > 0}<span class="unread" aria-label="{unread} notifications">{"\u{f009a}"} {unread}</span>{/if}
-    <span class="icons"><Battery /></span>
+    <span class="icons"><Microphone /><Battery /></span>
   </button>
 
   <div class="windows">
@@ -626,6 +627,7 @@
   .icons {
     margin-left: auto;
     display: flex;
+    gap: 8px;
   }
 
   .windows {

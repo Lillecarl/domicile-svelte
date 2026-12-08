@@ -12,6 +12,7 @@
     "@domicile-svelte/bar-bluetooth": "workspace:*",
     "@domicile-svelte/bar-network": "workspace:*",
     "@domicile-svelte/bar-notifications": "workspace:*",
+    "@domicile-svelte/bar-privacy": "workspace:*",
     "@domicile-svelte/bar-volume": "workspace:*",
     "@domicile-svelte/files": "workspace:*",
     "@domicile-svelte/launcher": "workspace:*",
