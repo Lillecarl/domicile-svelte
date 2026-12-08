@@ -165,7 +165,7 @@ export const when = (at: string, now: Date): string => {
   }
   const sameDay = then.toDateString() === now.toDateString();
   if (sameDay) {
-    return then.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return then.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   }
   const days = (now.getTime() - then.getTime()) / 86_400_000;
   if (days < 6) {

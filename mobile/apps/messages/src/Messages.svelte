@@ -120,6 +120,8 @@
   };
 </script>
 
+<svelte:head><title>Messages</title></svelte:head>
+
 <div class="app">
   {#if view.kind === "list"}
     <header>
@@ -209,7 +211,7 @@
           <div class="bubble" class:out class:failed={message.state === MessageState.Failed}>
             <p>{message.text}</p>
             <span class="time">
-              {new Date(message.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              {new Date(message.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
             </span>
           </div>
           {#if out && (at === thread.messages.length - 1 || message.state !== MessageState.Sent)}

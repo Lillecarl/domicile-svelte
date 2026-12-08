@@ -179,6 +179,8 @@
   const match = $derived(number === "" ? undefined : dialer.nameOf(number));
 </script>
 
+<svelte:head><title>Phone</title></svelte:head>
+
 <div class="app">
   {#if dialer.current !== undefined}
     {@const call = dialer.current}
