@@ -7,17 +7,23 @@
   import { untrack } from "svelte";
 
   import { tapFeedback } from "./haptics";
-  import { firstPage, type Key, layoutOf, type Page } from "./layouts";
+  import { firstPage, type Key, type Language, layoutOf, type Page, pickAt } from "./layouts";
   import { afterLetter, cased, type Shift, shiftFor, shiftPressed } from "./typing";
 
   let {
     height = $bindable(0),
     passwordPage = "letters",
+    language = "english",
+    longPress = 300,
   }: {
     /** How much of the screen it covers from the bottom, 0 while hidden. */
     height?: number;
     /** The page a password field opens on: "digits" for a PIN; its ABC key goes to the letters. */
     passwordPage?: Page;
+    /** The letters it types: "swedish" adds å, ä and ö. */
+    language?: Language;
+    /** How long a key is held before it offers its other characters, in ms. */
+    longPress?: number;
   } = $props();
 
   const { keyboard, dbus } = useDomicile();
@@ -59,7 +65,7 @@
     untrack(() => (shift = shiftFor(next, shift)));
   });
 
-  const layout = $derived(layoutOf(page, field?.purpose ?? "normal"));
+  const layout = $derived(layoutOf(page, field?.purpose ?? "normal", language));
 
   const failed = (what: string) => (error: unknown) => console.error(`[screen-keyboard] ${what}`, error);
 
@@ -101,15 +107,77 @@
 
   // A held repeating key presses again after a pause, then quickly.
   let repeat: ReturnType<typeof setTimeout> | undefined;
-  const release = () => {
+  const stopRepeat = () => {
     clearTimeout(repeat);
     repeat = undefined;
   };
+
+  /**
+   * A text key types when it is let go, not when it is touched: held for
+   * `longPress` ms it offers its other characters instead, and the one the
+   * finger is on when it lets go is typed.
+   */
+  type Held = {
+    key: Extract<Key, { kind: "text" }>;
+    pointer: number;
+    /** Where the key is, in the keyboard. */
+    box: { x: number; y: number; width: number; height: number };
+    timer: ReturnType<typeof setTimeout> | undefined;
+    popup: { choices: readonly string[]; selected: number } | undefined;
+  };
+  // Raw: the timer compares the key it was set for, which a proxy would not equal.
+  let held = $state.raw<Held>();
+  let board = $state<HTMLElement>();
+  let boardWidth = $state(0);
+  let cells = $state<HTMLElement[]>([]);
+
+  const commit = (holding: Held) => {
+    clearTimeout(holding.timer);
+    held = undefined;
+    typeText(
+      holding.popup === undefined
+        ? holding.key.text
+        : (holding.popup.choices[holding.popup.selected] ?? holding.key.text),
+    );
+  };
+  const drop = () => {
+    if (held !== undefined) {
+      clearTimeout(held.timer);
+      held = undefined;
+    }
+  };
+
   const down = (event: PointerEvent, key: Key) => {
     // The editor keeps the keyboard focus.
     event.preventDefault();
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    const target = event.currentTarget as HTMLElement;
+    target.setPointerCapture(event.pointerId);
     tapFeedback(dbus);
+    // A second finger lets the first key go: fast typing overlaps presses.
+    if (held !== undefined) {
+      commit(held);
+    }
+    if (key.kind === "text") {
+      const at = target.getBoundingClientRect();
+      const origin = board?.getBoundingClientRect() ?? { left: 0, top: 0 };
+      const more = key.more;
+      held = {
+        key,
+        pointer: event.pointerId,
+        box: { x: at.left - origin.left, y: at.top - origin.top, width: at.width, height: at.height },
+        timer:
+          more === undefined
+            ? undefined
+            : setTimeout(() => {
+                if (held?.key === key && held.popup === undefined) {
+                  held = { ...held, popup: { choices: more, selected: 0 } };
+                  tapFeedback(dbus);
+                }
+              }, longPress),
+        popup: undefined,
+      };
+      return;
+    }
     press(key);
     if (key.kind === "tap" && key.repeats === true) {
       const again = () => {
@@ -119,7 +187,45 @@
       repeat = setTimeout(again, 400);
     }
   };
-  $effect(() => release);
+  const move = (event: PointerEvent) => {
+    if (held?.popup !== undefined && held.pointer === event.pointerId) {
+      const selected = pickAt(
+        event.clientX,
+        cells.map((cell) => cell.getBoundingClientRect()),
+      );
+      if (selected !== held.popup.selected) {
+        held = { ...held, popup: { ...held.popup, selected } };
+      }
+    }
+  };
+  const up = (event: PointerEvent) => {
+    stopRepeat();
+    if (held !== undefined && held.pointer === event.pointerId) {
+      commit(held);
+    }
+  };
+  const cancel = () => {
+    stopRepeat();
+    drop();
+  };
+  $effect(() => cancel);
+
+  /** A popup cell's width: at least a key's, so a finger can pick one. */
+  const CELL = 40;
+  const popupBox = $derived.by(() => {
+    if (held?.popup === undefined) {
+      return undefined;
+    }
+    const cell = Math.max(held.box.width, CELL);
+    const width = cell * held.popup.choices.length;
+    const left = Math.min(
+      Math.max(4, held.box.x + held.box.width / 2 - width / 2),
+      Math.max(4, boardWidth - width - 4),
+    );
+    return { left, top: held.box.y - held.box.height - 8, cell, height: held.box.height };
+  });
+  /** A character as the key shows it: capital while shifted on the letters. */
+  const glyph = (text: string) => (page === "letters" ? cased(text, shift) : text);
 
   const labelOf = (key: Key): string =>
     key.kind === "text"
@@ -136,7 +242,14 @@
 </script>
 
 {#if shown}
-  <div class="keyboard" role="group" aria-label="On-screen keyboard" bind:clientHeight={drawn}>
+  <div
+    class="keyboard"
+    role="group"
+    aria-label="On-screen keyboard"
+    bind:clientHeight={drawn}
+    bind:clientWidth={boardWidth}
+    bind:this={board}
+  >
     <button
       class="hide"
       aria-label="Hide the keyboard"
@@ -156,8 +269,9 @@
             class:on={key.kind === "shift" && shift !== "off"}
             style:flex-grow={key.width ?? 1}
             onpointerdown={(event) => down(event, key)}
-            onpointerup={release}
-            onpointercancel={release}
+            onpointermove={move}
+            onpointerup={up}
+            onpointercancel={cancel}
             oncontextmenu={(event) => event.preventDefault()}
           >
             {labelOf(key)}
@@ -165,6 +279,30 @@
         {/each}
       </div>
     {/each}
+    {#if held !== undefined && popupBox !== undefined && held.popup !== undefined}
+      <div class="popup" style:left="{popupBox.left}px" style:top="{popupBox.top}px" style:height="{popupBox.height}px">
+        {#each held.popup.choices as choice, at (at)}
+          <span
+            class="choice"
+            class:selected={at === held.popup.selected}
+            style:width="{popupBox.cell}px"
+            bind:this={cells[at]}
+          >
+            {glyph(choice)}
+          </span>
+        {/each}
+      </div>
+    {:else if held !== undefined && held.key.text !== " "}
+      <div
+        class="preview"
+        style:left="{held.box.x}px"
+        style:top="{held.box.y - held.box.height - 8}px"
+        style:width="{held.box.width}px"
+        style:height="{held.box.height}px"
+      >
+        {glyph(held.key.text)}
+      </div>
+    {/if}
   </div>
 {/if}
 
@@ -209,6 +347,35 @@
   }
 
   .on {
+    background: var(--ui-accent-normal);
+    color: var(--ui-accent-on);
+  }
+
+  .preview,
+  .popup {
+    position: absolute;
+    z-index: 1;
+    display: flex;
+    border-radius: 8px;
+    background: var(--ui-global-light-background);
+    color: var(--ui-global-normal-foreground);
+    box-shadow: 0 2px 10px rgb(0 0 0 / 45%);
+    pointer-events: none;
+    font-size: 26px;
+  }
+
+  .preview {
+    align-items: center;
+    justify-content: center;
+  }
+
+  .choice {
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+  }
+
+  .choice.selected {
     background: var(--ui-accent-normal);
     color: var(--ui-accent-on);
   }

@@ -6,7 +6,8 @@
     ".": {
       "svelte": "./src/index.ts",
       "default": "./src/index.ts"
-    }
+    },
+    "./layouts": "./src/layouts.ts"
   },
   "scripts": {
     "check": "svelte-check --tsconfig ./tsconfig.json",
