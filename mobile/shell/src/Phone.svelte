@@ -72,6 +72,7 @@
       grants.lines = values.allow;
       statusHeight = values.statusHeight;
       cornerInset = values.cornerInset;
+      notchWidth = values.notchWidth;
       pinPad = values.pinPad;
       pinLength = values.pinLength;
       keyboardLanguage = values.keyboardLanguage;
@@ -82,6 +83,8 @@
 
   let statusHeight = $state(options.statusHeight.default);
   let cornerInset = $state(options.cornerInset.default);
+  let notchWidth = $state(options.notchWidth.default);
+  const NOTCH_MARGIN = 6;
   let pinPad = $state(options.pinPad.default);
   let pinLength = $state(options.pinLength.default);
   let keyboardLanguage = $state(options.keyboardLanguage.default);
@@ -561,13 +564,16 @@
     aria-label="Open the notification center"
     style:height="{statusHeight}px"
     style:padding-inline="{cornerInset}px"
+    style:--notch-clear="{notchWidth / 2 + NOTCH_MARGIN}px"
     onclick={openShade}
   >
-    <span class="clock">
-      {clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
+    <span class="side">
+      <span class="clock">
+        {clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
+      </span>
+      {#if unread > 0}<span class="unread" aria-label="{unread} notifications">{"\u{f009a}"} {unread}</span>{/if}
     </span>
-    {#if unread > 0}<span class="unread" aria-label="{unread} notifications">{"\u{f009a}"} {unread}</span>{/if}
-    <span class="icons"><Microphone /><StatusIcons /><Battery /></span>
+    <span class="side icons"><Microphone /><StatusIcons /><Battery /></span>
   </button>
 
   <div class="windows">
@@ -709,8 +715,6 @@
   }
 
   .status {
-    /* Half the notch's width, and a margin. */
-    --notch-clear: 32px;
     position: absolute;
     inset: 0 0 auto;
     z-index: 10;
@@ -724,15 +728,19 @@
     font-size: 13px;
   }
 
-  /* Each side stays clear of the camera notch at the top's centre. */
-  .icons {
-    margin-left: auto;
+  /* Each side stays clear of the camera notch at the top's centre: the
+     bar's middle minus half the notch and a margin (--notch-clear). */
+  .side {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
     gap: 8px;
     max-width: calc(50% - var(--notch-clear));
     overflow: hidden;
+  }
+
+  .icons {
+    margin-left: auto;
+    justify-content: flex-end;
   }
 
   .windows {

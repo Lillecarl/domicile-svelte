@@ -26,6 +26,11 @@ export const options = defineOptions({
     24,
     { min: 0, max: 80 },
   ),
+  notchWidth: option.number(
+    "How wide the camera notch at the top's centre is, in pixels: the status bar keeps its items clear of it",
+    0,
+    { min: 0, max: 200 },
+  ),
   keyboardLanguage: option.choice("The on-screen keyboard's letters: swedish adds å, ä and ö", LANGUAGES, "english"),
   keyboardLongPressMs: option.number(
     "How long an on-screen key is held before it offers its other characters, such as é on e, in ms",
