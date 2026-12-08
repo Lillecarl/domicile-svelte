@@ -15,6 +15,7 @@ import {
   CallOutcome,
   conversations,
   duration,
+  isoTime,
   MessageState,
   parseMessages,
   readAll,
@@ -212,4 +213,11 @@ test("a watch refused at first, as while the desk is locked, listens again", asy
   stop();
   expect(seen[0]).toBe("err");
   expect(seen).toContain("ok");
+});
+
+test("ModemManager's hour-only zone reads as a time", () => {
+  expect(Date.parse("2026-12-08T03:13:40+01")).toBeNaN();
+  expect(new Date(isoTime("2026-12-08T03:13:40+01")).toISOString()).toBe("2026-12-08T02:13:40.000Z");
+  expect(isoTime("2026-12-08T01:31:37.799Z")).toBe("2026-12-08T01:31:37.799Z");
+  expect(isoTime("2026-12-08T03:13:40+05:30")).toBe("2026-12-08T03:13:40+05:30");
 });

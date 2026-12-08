@@ -37,6 +37,12 @@ export type Conversation = {
   unread: number;
 };
 
+/**
+ * `at` as JavaScript reads it: ModemManager gives the network's zone in
+ * hours alone, `+01`, which `Date.parse` rejects.
+ */
+export const isoTime = (at: string): string => at.replace(/([+-]\d{2})$/, "$1:00");
+
 const byTime = (a: { at: string }, b: { at: string }) => Date.parse(a.at) - Date.parse(b.at);
 
 /** The log's messages by number, the newest conversation first, each oldest message first. */
@@ -44,7 +50,7 @@ export const conversations = (log: readonly Message[]): Conversation[] => {
   const grouped = new Map<string, Message[]>();
   for (const message of log) {
     const key = numberKey(message.number);
-    grouped.set(key, [...(grouped.get(key) ?? []), message]);
+    grouped.set(key, [...(grouped.get(key) ?? []), { ...message, at: isoTime(message.at) }]);
   }
   return [...grouped.entries()]
     .map(([key, messages]) => {
@@ -72,7 +78,7 @@ export const withReceived = (log: readonly Message[], received: readonly Sms[], 
       id: receivedId(sms),
       number: sms.number,
       text: sms.text,
-      at: sms.timestamp === "" ? now.toISOString() : sms.timestamp,
+      at: sms.timestamp === "" ? now.toISOString() : isoTime(sms.timestamp),
       state: MessageState.Received,
       read: false,
     }));
