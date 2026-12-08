@@ -28,6 +28,7 @@ export const options = defineOptions({
     300,
     { min: 100, max: 2000 },
   ),
+  showTouches: option.toggle("Draw a circle under each finger on the screen, as Android's developer option", false),
   pinPad: option.toggle("Whether the lock screen draws a number pad, for a PIN", false),
   pinLength: option.number("Unlock as soon as the PIN is this long; 0 waits for the unlock key", 0, {
     min: 0,

@@ -30,6 +30,7 @@
   import Flashlight from "./Flashlight.svelte";
   import Home from "./Home.svelte";
   import Power from "./Power.svelte";
+  import Touches from "./Touches.svelte";
   import Recents from "./Recents.svelte";
   import { browserHome, launched, mostUsed, readLaunches } from "./home";
   import { options } from "./options";
@@ -68,6 +69,7 @@
       pinLength = values.pinLength;
       keyboardLanguage = values.keyboardLanguage;
       keyboardLongPress = values.keyboardLongPressMs;
+      showTouches = values.showTouches;
     }),
   );
 
@@ -77,6 +79,7 @@
   let pinLength = $state(options.pinLength.default);
   let keyboardLanguage = $state(options.keyboardLanguage.default);
   let keyboardLongPress = $state(options.keyboardLongPressMs.default);
+  let showTouches = $state(options.showTouches.default);
   let layout = $state<ReturnType<typeof Scrolling>>();
   let keyboardHeight = $state(0);
   const locked = watch(domicile.session, "lockchange", () => domicile.session.locked);
@@ -487,6 +490,11 @@
       suppressed={locked.current === true}
     />
   </div>
+
+  <!-- A debug view, so it alone draws over the keyboard; it takes no input. -->
+  {#if showTouches}
+    <Touches />
+  {/if}
 </div>
 
 <style>
