@@ -49,7 +49,13 @@
     return opening;
   };
 
-  const openNow = async (deviceId: string | undefined, mine: number) => {
+  // Each open gets a PipeWire connection of its own through the camera
+  // portal, and WirePlumber lets it see the cameras a moment after it
+  // connects: an open that comes first finds none, as most did on the FP4
+  // on 2026-12-08.
+  const RETRIES = 8;
+  const RETRY_MS = 250;
+  const openNow = async (deviceId: string | undefined, mine: number, tries = 0): Promise<void> => {
     try {
       const opened = await navigator.mediaDevices.getUserMedia({
         video: {
@@ -76,6 +82,20 @@
       // The list comes after the first permission.
       await list();
     } catch (error) {
+      // The engine hides cameras' ids from an app page, so the id the last
+      // stream gave can name no camera when the page shows again: look by
+      // which way it faces.
+      const missing = error instanceof Error && error.name === "NotFoundError";
+      if (mine === attempt && missing && deviceId !== undefined) {
+        camera = undefined;
+        await openNow(undefined, mine, tries);
+        return;
+      }
+      if (mine === attempt && missing && tries < RETRIES) {
+        await new Promise((done) => setTimeout(done, RETRY_MS));
+        await openNow(undefined, mine, tries + 1);
+        return;
+      }
       if (mine === attempt) {
         problem = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
       }
