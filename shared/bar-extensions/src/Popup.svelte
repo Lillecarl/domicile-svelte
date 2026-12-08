@@ -102,9 +102,13 @@
     leaves(windows.focused);
 
     // A press on an `<app>` is a press in this page too. The trigger's own
-    // click toggles the panel.
+    // click toggles the panel. An on-screen keyboard types into the popup, so
+    // a press on anything marked `data-keeps-popups` keeps it open.
     const pressed = (event: Event) => {
       const target = event.target;
+      if (target instanceof Element && target.closest("[data-keeps-popups]") !== null) {
+        return;
+      }
       if (target instanceof Node && !panel.contains(target) && !trigger?.contains(target)) {
         close({ kind: "press", on: target.nodeName });
       }

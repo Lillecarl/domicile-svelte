@@ -247,6 +247,7 @@
 {#if shown}
   <div
     class="keyboard"
+    data-keeps-popups
     role="group"
     aria-label="On-screen keyboard"
     bind:clientHeight={drawn}
