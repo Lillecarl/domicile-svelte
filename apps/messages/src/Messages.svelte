@@ -2,6 +2,7 @@
      Back, the on-screen button or the phone's, goes up one view. -->
 <script lang="ts">
   import { isRegistered, MessageState, numberKey, segments, when } from "@domicile-svelte/modem";
+  import { untrack } from "svelte";
 
   import type { Inbox } from "./inbox.svelte";
 
@@ -27,6 +28,13 @@
       views = views.slice(0, Math.max(1, depth));
     };
     history.replaceState(1, "");
+    // Opened as `messages.js#sms:<number>`, as the shell's T9 keypad does: a
+    // new text to that number.
+    const opened = decodeURIComponent(location.hash.slice(1));
+    if (opened.startsWith("sms:")) {
+      to = opened.slice("sms:".length);
+      untrack(() => open({ kind: "new" }));
+    }
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   });

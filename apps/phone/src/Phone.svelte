@@ -120,6 +120,13 @@
     tab = "keypad";
   };
 
+  // Opened as `phone.js#tel:<number>`, as the shell's T9 keypad does: the
+  // number waits on the keypad for a press of Call.
+  const opened = decodeURIComponent(location.hash.slice(1));
+  if (opened.startsWith("tel:")) {
+    pick(opened.slice("tel:".length));
+  }
+
   const nameOrNumber = (n: string) => dialer.nameOf(n) ?? n;
 
   const status = $derived.by(() => {
