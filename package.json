@@ -11,7 +11,7 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "bun run --cwd shell build && bun run --cwd mobile build && bun run --cwd greeter build && bun run --cwd mobile-greeter build && bun run --cwd apps/camera build",
+    "build": "bun run --cwd shell build && bun run --cwd mobile build && bun run --cwd greeter build && bun run --cwd mobile-greeter build && bun run --cwd apps/camera build && bun run --cwd apps/messages build && bun run --cwd apps/phone build",
     "check": "prettier --check . && bun run --filter '*' check",
     "format": "prettier --write .",
     "parity": "bun parity/check.ts",

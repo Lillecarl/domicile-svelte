@@ -30,6 +30,12 @@
         "@domicile-svelte/modem": "workspace:*",
       },
     },
+    "apps/phone": {
+      "name": "@domicile-svelte/phone",
+      "dependencies": {
+        "@domicile-svelte/modem": "workspace:*",
+      },
+    },
     "greeter": {
       "name": "@domicile-svelte/greeter-shell",
       "dependencies": {
@@ -583,6 +589,8 @@
     "@domicile-svelte/modem": ["@domicile-svelte/modem@workspace:packages/modem"],
 
     "@domicile-svelte/patchbay": ["@domicile-svelte/patchbay@workspace:packages/patchbay"],
+
+    "@domicile-svelte/phone": ["@domicile-svelte/phone@workspace:apps/phone"],
 
     "@domicile-svelte/pip": ["@domicile-svelte/pip@workspace:packages/pip"],
 

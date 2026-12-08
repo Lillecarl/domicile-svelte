@@ -1,0 +1,13 @@
+{
+  "name": "@domicile-svelte/phone",
+  "description": "The Phone app: a keypad, recent calls, contacts and the call screen, through the modem.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build && vite build --mode demo",
+    "check": "svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "@domicile-svelte/modem": "workspace:*"
+  }
+}
