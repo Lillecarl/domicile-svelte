@@ -101,6 +101,7 @@
     display: flex;
     justify-content: center;
     padding: 16px 0 32px;
+    background: var(--ui-global-dark-background);
     color: var(--ui-global-normal-foreground);
   }
 
