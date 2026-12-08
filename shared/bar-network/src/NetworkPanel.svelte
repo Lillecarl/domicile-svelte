@@ -9,7 +9,7 @@
   import type { SystemError } from "@domicile-desktop/sdk/system";
   import { type Addressing, type NetworkInterface, watchAddresses } from "@domicile-desktop/system-network/interfaces";
   import { type Wifi, watchWifi } from "@domicile-desktop/system-network/wifi";
-  import { listen, useDomicile } from "@domicile-svelte/svelte";
+  import { acrossLocks, listen, useDomicile } from "@domicile-svelte/svelte";
 
   import Details from "./Details.svelte";
   import { addressRowsOf, speedOf } from "./network";
@@ -18,8 +18,12 @@
   const { wired }: { wired: readonly NetworkInterface[] } = $props();
 
   const domicile = useDomicile();
-  const wifi = listen<Result<Option<Wifi>, SystemError>>((on) => watchWifi(domicile, on));
-  const addressing = listen<Result<Map<string, Addressing>, SystemError>>((on) => watchAddresses(domicile, on));
+  const wifi = listen<Result<Option<Wifi>, SystemError>>(
+    acrossLocks(domicile.session, (on) => watchWifi(domicile, on)),
+  );
+  const addressing = listen<Result<Map<string, Addressing>, SystemError>>(
+    acrossLocks(domicile.session, (on) => watchAddresses(domicile, on)),
+  );
   const addresses = $derived(addressing.current?.match({ Ok: (byName) => byName, Err: () => undefined }));
   const noRadio = $derived(wifi.current?.match({ Ok: (found) => found.isNone(), Err: () => false }) ?? false);
   const plugged = $derived(wired.filter(({ up }) => up));

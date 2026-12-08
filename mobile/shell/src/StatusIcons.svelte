@@ -8,12 +8,14 @@
   import { type Bluetooth, watchBluetooth } from "@domicile-desktop/system-bluetooth/bluetooth";
   import { LinkKind, type Network, watchNetwork } from "@domicile-desktop/system-network/network";
   import { isRegistered, type ModemSnapshot, watchModem } from "@domicile-svelte/modem";
-  import { listen, useDomicile } from "@domicile-svelte/svelte";
+  import { acrossLocks, listen, useDomicile } from "@domicile-svelte/svelte";
 
   import { cellIcon, wifiIcon } from "./status";
 
   const domicile = useDomicile();
-  const network = listen<Result<Network, SystemError>>((on) => watchNetwork(domicile, on));
+  const network = listen<Result<Network, SystemError>>(
+    acrossLocks(domicile.session, (on) => watchNetwork(domicile, on)),
+  );
   const bluetooth = listen<Result<Bluetooth, SystemError>>((on) => watchBluetooth(domicile, on));
   const modem = listen<Result<ModemSnapshot, SystemError>>((on) => watchModem(domicile.dbus, on));
 

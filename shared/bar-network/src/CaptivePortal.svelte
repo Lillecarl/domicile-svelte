@@ -6,7 +6,7 @@
 <script lang="ts">
   import { checkPortal } from "@domicile-desktop/system-network/portal";
   import { watchNetwork } from "@domicile-desktop/system-network/network";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { acrossLocks, useDomicile } from "@domicile-svelte/svelte";
 
   import { followPortals } from "./portal";
 
@@ -21,7 +21,7 @@
   let url = $state<string>();
 
   const followed = followPortals({
-    watch: (on) => watchNetwork(domicile, on),
+    watch: acrossLocks(domicile.session, (on) => watchNetwork(domicile, on)),
     check: () => checkPortal(domicile),
     show: (shown) => {
       url = shown;

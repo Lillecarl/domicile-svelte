@@ -3,6 +3,7 @@ export { Back, type GoBack, provideBack, useBack } from "./back";
 export { mountShell, useDomicile } from "./desktop";
 export { watch } from "./watch.svelte";
 export { fromListening, listen, type Watch } from "./listen.svelte";
+export { acrossLocks } from "./across-locks";
 export { holdAwake } from "./hold";
 export { minutes, now } from "./now.svelte";
 export { Requests } from "./requests.svelte";

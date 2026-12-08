@@ -9,7 +9,7 @@
   import { InterfaceKind, type NetworkInterface, watchInterfaces } from "@domicile-desktop/system-network/interfaces";
   import { LinkKind, type Network, watchNetwork } from "@domicile-desktop/system-network/network";
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
-  import { listen, useDomicile } from "@domicile-svelte/svelte";
+  import { acrossLocks, listen, useDomicile } from "@domicile-svelte/svelte";
 
   import { shownOf } from "./network";
   import NetworkPanel from "./NetworkPanel.svelte";
@@ -22,7 +22,9 @@
   } = $props();
 
   const domicile = useDomicile();
-  const reading = listen<Result<Network, SystemError>>((on) => watchNetwork(domicile, on));
+  const reading = listen<Result<Network, SystemError>>(
+    acrossLocks(domicile.session, (on) => watchNetwork(domicile, on)),
+  );
   const interfaces = listen<Result<NetworkInterface[], SystemError>>((on) => watchInterfaces(domicile, on));
   const wired = $derived(
     interfaces.current?.match({
