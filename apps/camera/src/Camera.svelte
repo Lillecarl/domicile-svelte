@@ -19,7 +19,13 @@
 
   // The camera's stream, while one is open.
   let stream: MediaStream | undefined;
+  // Counts opens and stops. An open whose count is no longer current was
+  // superseded: the visibility handler and the switch overlap, and two live
+  // getUserMedia calls each ask for permission, and one stops the other's
+  // stream ("NotReadableError: Could not start video source").
+  let attempt = 0;
   const stop = () => {
+    attempt += 1;
     for (const track of stream?.getTracks() ?? []) {
       track.stop();
     }
@@ -34,10 +40,18 @@
   // Which way the camera looks, for when the engine hides the cameras' ids.
   let facing = $state<"environment" | "user">("environment");
 
-  const open = async (deviceId: string | undefined) => {
+  // One getUserMedia at a time: each live call raises its own prompt.
+  let opening: Promise<void> = Promise.resolve();
+  const open = (deviceId: string | undefined) => {
     stop();
+    const mine = attempt;
+    opening = opening.then(() => (mine === attempt ? openNow(deviceId, mine) : undefined));
+    return opening;
+  };
+
+  const openNow = async (deviceId: string | undefined, mine: number) => {
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
+      const opened = await navigator.mediaDevices.getUserMedia({
         video: {
           ...(deviceId === undefined || deviceId === "" ? { facingMode: facing } : { deviceId: { exact: deviceId } }),
           width: { ideal: 1920 },
@@ -45,17 +59,26 @@
         },
         audio: false,
       });
+      if (mine !== attempt) {
+        for (const track of opened.getTracks()) {
+          track.stop();
+        }
+        return;
+      }
+      stream = opened;
       problem = undefined;
       if (video !== undefined) {
         video.srcObject = stream;
       }
-      const track = stream.getVideoTracks()[0];
+      const track = opened.getVideoTracks()[0];
       camera = track?.getSettings().deviceId ?? deviceId;
       label = track?.label ?? "";
       // The list comes after the first permission.
       await list();
     } catch (error) {
-      problem = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+      if (mine === attempt) {
+        problem = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+      }
     }
   };
 
@@ -133,6 +156,8 @@
     }
   };
 </script>
+
+<svelte:head><title>Camera</title></svelte:head>
 
 <div class="camera">
   <!-- svelte-ignore a11y_media_has_caption -->
