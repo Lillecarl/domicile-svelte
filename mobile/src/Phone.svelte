@@ -79,6 +79,7 @@
   let keyboardLongPress = $state(options.keyboardLongPressMs.default);
   let layout = $state<ReturnType<typeof Scrolling>>();
   let keyboardHeight = $state(0);
+  const locked = watch(domicile.session, "lockchange", () => domicile.session.locked);
 
   // A phone has one screen; the first display is it.
   const displays = watch(domicile.displays, "change", () => domicile.displays.list);
@@ -441,12 +442,8 @@
     {#if showingBar && pageBar.controls !== undefined}
       <div class="page-bar" bind:clientHeight={barHeight}>{@render pageBar.controls()}</div>
     {/if}
-    <ScreenKeyboard
-      bind:this={keyboard}
-      bind:height={keyboardHeight}
-      language={keyboardLanguage}
-      longPress={keyboardLongPress}
-    />
+    <!-- The keyboard's room: it draws in its own layer, below. -->
+    <div style:height="{keyboardHeight}px"></div>
     <!-- Presses take no focus, so a field keeps its keyboard. -->
     <nav class="nav" style:height="{NAV_HEIGHT}px">
       <button aria-label="Back" onpointerdown={(event) => event.preventDefault()} onclick={back}>◁</button>
@@ -476,6 +473,20 @@
   <Lock onunlock={() => layout?.refocus()} {pinPad} {pinLength}>
     <LockBattery />
   </Lock>
+
+  <!-- The on-screen keyboard is drawn over everything: no window, popup,
+       suggestion list, shade, dialog or toast may cover the keys being typed
+       on. Keep it the last layer and the highest. While locked it hides
+       instead: the lock screen has its own PIN pad. -->
+  <div class="input" style:bottom="{NAV_HEIGHT}px">
+    <ScreenKeyboard
+      bind:this={keyboard}
+      bind:height={keyboardHeight}
+      language={keyboardLanguage}
+      longPress={keyboardLongPress}
+      suppressed={locked.current === true}
+    />
+  </div>
 </div>
 
 <style>
@@ -531,6 +542,22 @@
     position: absolute;
     inset: auto 0 0;
     z-index: 10;
+  }
+
+  /* Above the lock (1000) and every other layer. */
+  .input {
+    position: absolute;
+    inset-inline: 0;
+    z-index: 100000;
+  }
+
+  /* The address bar is at the bottom, so its suggestions open upward, the
+     best nearest the bar, rather than down under the keyboard. */
+  .page-bar :global(.suggestions) {
+    top: auto;
+    bottom: 100%;
+    flex-direction: column-reverse;
+    border-radius: 8px 8px 0 0;
   }
 
   .page-bar {
