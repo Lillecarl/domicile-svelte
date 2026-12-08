@@ -153,6 +153,11 @@
     font: inherit;
     font-size: 15px;
     text-align: left;
+    /* One line at any display size: a larger one cuts the words short. */
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   .round {
