@@ -19,6 +19,7 @@
   import Print from "./Print.svelte";
   import { questionOf } from "./question";
   import ScreenCast from "./ScreenCast.svelte";
+  import Snap from "./Snap.svelte";
   import Shortcuts from "./Shortcuts.svelte";
   import YesNo from "./YesNo.svelte";
 
@@ -26,6 +27,7 @@
     onclose,
     icon = () => undefined,
     chords = [],
+    wholeScreenshots = false,
   }: {
     /** A dialog closed and gave up the keyboard: hand it back. */
     onclose?: () => void;
@@ -33,6 +35,11 @@
     icon?: (id: string) => string | undefined;
     /** The chords the shell holds, which an application may not have. */
     chords?: readonly string[];
+    /**
+     * Answer a screenshot with the whole desk and no dialog, as a phone takes
+     * one, and show it shrinking away.
+     */
+    wholeScreenshots?: boolean;
   } = $props();
 
   const domicile = useDomicile();
@@ -65,12 +72,31 @@
         kind !== PortalKind.Inhibit && kind !== PortalKind.Unknown && claims.get(id)?.kind !== CastClaimKind.Answered,
     ),
   );
-  const shown = $derived<PortalRequest | undefined>(asked.find(({ kind }) => CAPTURES.includes(kind)) ?? asked[0]);
+  const waiting = $derived(wholeScreenshots ? asked.filter(({ kind }) => kind !== PortalKind.Screenshot) : asked);
+  const shown = $derived<PortalRequest | undefined>(waiting.find(({ kind }) => CAPTURES.includes(kind)) ?? waiting[0]);
 
   $effect(() => {
     for (const { id, kind } of requests.current) {
       if (kind === PortalKind.Unknown) {
         portals.answer(id, PortalAnswer.Refused());
+      }
+    }
+  });
+
+  // The frames of the screenshots taken with no dialog, while each shows.
+  let snaps = $state.raw<readonly { id: number; frame: string }[]>([]);
+  // The list keeps a request until the compositor takes its answer.
+  const taken = new Set<number>();
+  $effect(() => {
+    if (!wholeScreenshots) {
+      return;
+    }
+    for (const request of requests.current) {
+      if (request.kind === PortalKind.Screenshot && !taken.has(request.id)) {
+        const { id, body } = request;
+        taken.add(id);
+        portals.answer(id, PortalAnswer.Screenshot({ x: 0, y: 0, width: body.width, height: body.height }, false));
+        untrack(() => (snaps = [...snaps, { id, frame: body.frame }]));
       }
     }
   });
@@ -85,6 +111,10 @@
     wasShown = isShown;
   });
 </script>
+
+{#each snaps as snap (snap.id)}
+  <Snap frame={snap.frame} ondone={() => (snaps = snaps.filter(({ id }) => id !== snap.id))} />
+{/each}
 
 {#if shown !== undefined}
   {@const { id, appId } = shown}
