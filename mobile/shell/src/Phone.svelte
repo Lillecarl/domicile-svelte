@@ -43,6 +43,7 @@
   import Brightness from "./Brightness.svelte";
   import DisplaySize from "./DisplaySize.svelte";
   import ExtensionsSheet from "./ExtensionsSheet.svelte";
+  import { EXPLODE, EXPLODE_FRAMES, EXPLODE_MS, explode } from "./explode";
   import { newRing, newTexts, ringingIn, senderOf } from "./incoming";
   import { options } from "./options";
   import { type ChordAction, sideKeys, type SideEffect, type SideKey } from "./side-keys";
@@ -734,7 +735,19 @@
       openT9();
     },
     recents: () => recents(),
+    explode: () => screenBox?.animate(EXPLODE_FRAMES, EXPLODE_MS),
   };
+  // The screen bursts into shards and falls back together, over home or an
+  // app alike. The phone has no motion sensor in Linux yet, so a chord
+  // stands in for a shake.
+  let screenBox = $state<HTMLElement>();
+  $effect(() => {
+    void domicile.effects
+      .register(EXPLODE, explode)
+      .then((registered) =>
+        registered.match({ Ok: () => undefined, Err: (why) => console.error("[phone] explode effect:", why) }),
+      );
+  });
   const sideEffect = (keys: ReturnType<typeof sideKeys>) => (effect: SideEffect) => {
     if (effect.kind === "wait") {
       setTimeout(() => keys.expire().forEach(sideEffect(keys)), effect.ms);
@@ -802,7 +815,7 @@
           ((title === undefined ? undefined : apps.iconNamed(title)) ?? apps.appIcon(app));
 </script>
 
-<div class="phone">
+<div class="phone" bind:this={screenBox}>
   <!-- A press anywhere on it pulls the notification center down. -->
   <button
     class="status"

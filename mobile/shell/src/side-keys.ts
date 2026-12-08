@@ -57,5 +57,5 @@ export const sideKeys = () => {
 };
 
 /** What a side-key chord does; `shell_options` picks one per chord. */
-export const CHORD_ACTIONS = ["none", "screenshot", "record", "mute", "keypad", "recents"] as const;
+export const CHORD_ACTIONS = ["none", "screenshot", "record", "mute", "keypad", "recents", "explode"] as const;
 export type ChordAction = (typeof CHORD_ACTIONS)[number];
