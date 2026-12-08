@@ -11,7 +11,7 @@
   import { installedSource, type Item } from "@domicile-svelte/launcher";
   import { Lock } from "@domicile-svelte/lock";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
-  import { now, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { now, provideBack, useDomicile, watch } from "@domicile-svelte/svelte";
   import { DeskTheme, paint } from "@domicile-svelte/theme";
   import {
     addressOf,
@@ -55,6 +55,7 @@
   );
 
   const pageBar = providePageBar();
+  const backButton = provideBack();
   const search = provideSearch();
   provideBookmarks(new Bookmarks(domicile.files, domicile.session));
   $effect(() =>
@@ -244,10 +245,17 @@
     } else if (keyboardHeight > 0) {
       keyboard?.hide();
     } else if (!showingHome) {
-      domicile.keyboard
-        .tapOnScreen("XF86Back")
-        .then((result) => result.match({ Ok: () => undefined, Err: (error) => console.error("[phone] back", error) }))
-        .catch((error: unknown) => console.error("[phone] back", error));
+      // A window that keeps no history of its own, such as an Android app,
+      // gets the Back key; one at the start of its history leaves for Home.
+      const went = backButton.go();
+      if (went === undefined) {
+        domicile.keyboard
+          .tapOnScreen("XF86Back")
+          .then((result) => result.match({ Ok: () => undefined, Err: (error) => console.error("[phone] back", error) }))
+          .catch((error: unknown) => console.error("[phone] back", error));
+      } else if (!went) {
+        home();
+      }
     }
   };
   const home = () => {

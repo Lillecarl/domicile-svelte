@@ -27,7 +27,7 @@
   } from "@domicile-desktop/sdk/webview-element";
   import { commandFor, extensionItemsOf, runsCommands } from "@domicile-svelte/extensions";
   import type { Entry } from "@domicile-svelte/menu";
-  import { useDomicile, watch } from "@domicile-svelte/svelte";
+  import { useBack, useDomicile, watch } from "@domicile-svelte/svelte";
   import { tick, untrack } from "svelte";
 
   import AppMenuBar from "./AppMenuBar.svelte";
@@ -448,6 +448,20 @@
       });
     }
   };
+
+  // A phone's Back button steps the focused page back through its history.
+  const backButton = useBack();
+  $effect(() => {
+    if (backButton !== undefined && active) {
+      return backButton.take(() => {
+        if (page?.canGoBack !== true) {
+          return false;
+        }
+        page.goBack();
+        return true;
+      });
+    }
+  });
 
   // The focused window's controls are in the shell's bar, while it has one.
   // An app window has none, so its title is there instead: the bar's own

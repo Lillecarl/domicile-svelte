@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { FileType } from "@domicile-desktop/sdk/system";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { useBack, useDomicile } from "@domicile-svelte/svelte";
   import { tick, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
 
@@ -236,6 +236,23 @@
       go(to, false);
     }
   };
+
+  // A phone's Back button goes to the folder before, then up to the home.
+  const backButton = useBack();
+  $effect(() => {
+    if (backButton !== undefined && active) {
+      return backButton.take(() => {
+        if (back.length > 0) {
+          goBack();
+        } else if (folder !== home && folder !== "/") {
+          goUp();
+        } else {
+          return false;
+        }
+        return true;
+      });
+    }
+  });
 
   const goUp = () => {
     const was = nameOf(folder);
