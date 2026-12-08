@@ -275,6 +275,10 @@
             oncontextmenu={(event) => event.preventDefault()}
           >
             {labelOf(key)}
+            {#if key.kind === "text" && key.corners !== undefined}
+              <span class="corner left" aria-hidden="true">{key.corners[0]}</span>
+              <span class="corner right" aria-hidden="true">{key.corners[1]}</span>
+            {/if}
           </button>
         {/each}
       </div>
@@ -325,6 +329,7 @@
   }
 
   .key {
+    position: relative;
     flex: 1 1 0;
     min-width: 0;
     height: 54px;
@@ -339,6 +344,27 @@
   .key:active {
     background: var(--ui-accent-normal);
     color: var(--ui-accent-on);
+  }
+
+  .corner {
+    position: absolute;
+    top: 3px;
+    font-size: 11px;
+    line-height: 1;
+    color: var(--ui-global-dark-foreground);
+    pointer-events: none;
+  }
+
+  .corner.left {
+    left: 4px;
+  }
+
+  .corner.right {
+    right: 4px;
+  }
+
+  .key:active .corner {
+    color: inherit;
   }
 
   .wide {

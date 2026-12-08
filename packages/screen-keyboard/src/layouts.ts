@@ -8,6 +8,8 @@ export type Key =
       readonly width?: number;
       /** What a long press offers instead, first the one it picks. */
       readonly more?: readonly string[];
+      /** The small characters in its top-left and top-right corners: the first a long press offers. Empty for none. */
+      readonly corners?: readonly [string, string];
     }
   | {
       readonly kind: "tap";
@@ -28,20 +30,50 @@ export type Language = (typeof LANGUAGES)[number];
 export type Layout = readonly (readonly Key[])[];
 
 /**
- * What a long press on a key offers. The top letter row offers its digit
- * first, as Gboard does; letters offer their accented forms.
+ * A letter key's corners, top-left then top-right, " " for none: symbols on
+ * the left, and the top row's digits on the right as Gboard has them. A
+ * long press offers them first, so brackets and the like need no page change.
  */
+const CORNERS: Readonly<Record<string, string>> = {
+  q: "%1",
+  w: "\\2",
+  e: "|3",
+  r: "=4",
+  t: "[5",
+  y: "]6",
+  u: "<7",
+  i: ">8",
+  o: "{9",
+  p: "}0",
+  a: "@#",
+  s: "€$",
+  d: "&_",
+  f: "-+",
+  g: "()",
+  h: ";:",
+  j: "'\"",
+  k: "~`",
+  l: "^*",
+  ö: "°§",
+  ä: "£¥",
+  z: "!?",
+  x: "×÷",
+  c: "©®",
+  v: "¡¿",
+  b: "…–",
+  n: " ±",
+  m: " µ",
+};
+
+/** What a long press on a key offers after its corners: accented letters, and kin of symbols. */
 const MORE: Readonly<Record<string, string>> = {
-  q: "1",
-  w: "2",
-  e: "3éèêëē€",
-  r: "4ř",
-  t: "5þť",
-  y: "6ýÿ",
-  u: "7üúùûū",
-  i: "8íìîïī",
-  o: "9óòôõøœō",
-  p: "0",
+  e: "éèêëē€",
+  r: "ř",
+  t: "þť",
+  y: "ýÿ",
+  u: "üúùûū",
+  i: "íìîïī",
+  o: "óòôõøœō",
   a: "áàâãåäæā",
   s: "ßśš§",
   d: "ðď",
@@ -90,6 +122,20 @@ const texts = (keys: string, width?: number): Key[] =>
     };
   });
 
+/** Letter keys: their corners, then their accents, on a long press. */
+const letters = (keys: string): Key[] =>
+  [...keys].map((text) => {
+    const [left = " ", right = " "] = [...(CORNERS[text] ?? "  ")];
+    const corners = [left, right].map((each) => each.trim()) as [string, string];
+    const more = [...corners.filter((each) => each !== ""), ...(MORE[text] ?? "")];
+    return {
+      kind: "text",
+      text,
+      ...(corners.some((each) => each !== "") ? { corners } : {}),
+      ...(more.length === 0 ? {} : { more }),
+    };
+  });
+
 /** Keys with nothing on a long press, as on the number pad. */
 const plain = (keys: string): Key[] => [...keys].map((text) => ({ kind: "text", text }));
 
@@ -110,9 +156,9 @@ const ROWS: Readonly<Record<Language, readonly [string, string, string]>> = {
 const LETTERS = (purpose: ContentPurpose, language: Language): Layout => {
   const [top, middle, bottom] = ROWS[language];
   return [
-    texts(top),
-    texts(middle),
-    [{ kind: "shift", width: 1.5 }, ...texts(bottom), backspace],
+    letters(top),
+    letters(middle),
+    [{ kind: "shift", width: 1.5 }, ...letters(bottom), backspace],
     [
       { kind: "page", to: "symbols", label: "?123", width: 1.5 },
       ...extrasOf(purpose).slice(0, 1),

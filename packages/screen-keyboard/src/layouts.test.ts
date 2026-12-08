@@ -31,11 +31,30 @@ test("the Swedish letters add å after p, and ö and ä after l", () => {
   expect(lettersOf(layoutOf("letters", "normal")[0] ?? [])).toBe("qwertyuiop");
 });
 
-test("a long press on a top-row letter offers its digit first, then accents", () => {
-  const e = layoutOf("letters", "normal")
+test("a letter shows its corners, and a long press offers them first, then accents", () => {
+  const find = (text: string) =>
+    layoutOf("letters", "normal", "swedish")
+      .flat()
+      .find((key) => key.kind === "text" && key.text === text);
+  const e = find("e");
+  expect(e?.kind === "text" ? [e.corners, e.more?.slice(0, 3)] : undefined).toEqual([
+    ["|", "3"],
+    ["|", "3", "é"],
+  ]);
+  const n = find("n");
+  expect(n?.kind === "text" ? [n.corners, n.more?.[0]] : undefined).toEqual([["", "±"], "±"]);
+  const corners = layoutOf("letters", "normal")
     .flat()
-    .find((key) => key.kind === "text" && key.text === "e");
-  expect(e?.kind === "text" ? e.more?.slice(0, 2) : undefined).toEqual(["3", "é"]);
+    .flatMap((key) => (key.kind === "text" ? (key.corners ?? []) : []));
+  expect(corners).toEqual(expect.arrayContaining(["[", "]", "{", "}", "(", ")", "!", "?"]));
+});
+
+test("the symbols pages show no corners", () => {
+  expect(
+    layoutOf("symbols", "normal")
+      .flat()
+      .some((key) => key.kind === "text" && key.corners !== undefined),
+  ).toBe(false);
 });
 
 test("the number pad offers nothing on a long press", () => {
