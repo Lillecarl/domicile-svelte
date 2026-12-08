@@ -91,8 +91,8 @@
   let showingRecents = $state(false);
   const NAV_HEIGHT = 44;
   // The browser's address bar, at the bottom in thumb reach, while a browser
-  // window shows; its height while drawn.
-  const showingBar = $derived(pageBar.controls !== undefined && !showingHome && !showingRecents);
+  // window shows; an app window has none. Its height while drawn.
+  const showingBar = $derived(pageBar.controls !== undefined && !pageBar.title && !showingHome && !showingRecents);
   let barHeight = $state(0);
   // The app takes the screen between the status bar and the navigation bar,
   // less the address bar and the keyboard while shown.

@@ -454,7 +454,7 @@
   // title knows only native windows.
   $effect(() => {
     if (pageBar !== undefined && active && drawn) {
-      return pageBar.show(chrome ? controls : appTitle);
+      return pageBar.show(chrome ? controls : appTitle, !chrome);
     }
   });
 
