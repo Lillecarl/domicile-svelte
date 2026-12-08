@@ -114,6 +114,17 @@
     void thread?.messages.length;
     scroller?.scrollTo({ top: scroller.scrollHeight });
   });
+  // The keyboard coming up shrinks the texts after that scroll: the newest
+  // stays in view.
+  $effect(() => {
+    if (scroller === undefined) {
+      return;
+    }
+    const texts = scroller;
+    const observer = new ResizeObserver(() => texts.scrollTo({ top: texts.scrollHeight }));
+    observer.observe(texts);
+    return () => observer.disconnect();
+  });
 
   const stateText = {
     [MessageState.Sending]: "Sending…",
