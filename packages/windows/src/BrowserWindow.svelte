@@ -43,6 +43,7 @@
   import PagePicker from "./PagePicker.svelte";
   import PageProblem from "./PageProblem.svelte";
   import { usePageBar } from "./page-bar.svelte";
+  import { useGrants } from "./grants.svelte";
   import { useSearch } from "./search.svelte";
   import { isBookmarked } from "./bookmarks";
   import { useBookmarks } from "./bookmarks.svelte";
@@ -265,7 +266,8 @@
       void tick().then(focus);
     }
   };
-  const asking = new Asking({ hasKeyboard, regain, focus: () => focus() }, processes);
+  const grants = useGrants();
+  const asking = new Asking({ hasKeyboard, regain, focus: () => focus() }, processes, grants.allows);
 
   const mountView = (frame: HTMLElement, id: string) => {
     // The engine reads `window` once, when the view connects, and a window

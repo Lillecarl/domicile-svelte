@@ -55,10 +55,17 @@ export class Asking {
   picking = $state.raw<DomicilePickerEvent>();
   readonly #host: AskingHost;
   readonly #processes: Domicile["processes"];
+  readonly #allows: (origin: string, permissions: readonly string[]) => boolean;
 
-  constructor(host: AskingHost, processes: Domicile["processes"]) {
+  constructor(
+    host: AskingHost,
+    processes: Domicile["processes"],
+    /** Permissions the shell grants an origin ahead, which it then allows with no prompt. */
+    allows: (origin: string, permissions: readonly string[]) => boolean = () => false,
+  ) {
     this.#host = host;
     this.#processes = processes;
+    this.#allows = allows;
   }
 
   /** Asks `ask`, in the place of any other of its kind and page. */
@@ -193,6 +200,10 @@ export class Asking {
         return;
       }
       event.preventDefault();
+      if (this.#allows(event.origin, event.permissions)) {
+        event.allow();
+        return;
+      }
       const answering = (answer: () => void) => () => {
         this.request = undefined;
         answer();

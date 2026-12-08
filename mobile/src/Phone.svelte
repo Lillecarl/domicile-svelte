@@ -19,6 +19,7 @@
     focusNewWindows,
     provideBookmarks,
     providePageBar,
+    provideGrants,
     provideSearch,
     Scrolling,
   } from "@domicile-svelte/windows";
@@ -58,11 +59,13 @@
   const pageBar = providePageBar();
   const backButton = provideBack();
   const search = provideSearch();
+  const grants = provideGrants();
   provideBookmarks(new Bookmarks(domicile.files, domicile.session));
   $effect(() =>
     watchShellOptions(domicile, options, (values) => {
       deskTheme.configured = values.theme;
       search.engine = values.search;
+      grants.lines = values.allow;
       statusHeight = values.statusHeight;
       cornerInset = values.cornerInset;
       pinPad = values.pinPad;

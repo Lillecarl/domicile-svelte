@@ -12,6 +12,10 @@ export const options = defineOptions({
     DEFAULT_SCHEME,
   ),
   search: option.text("Search engine, with %s where the words go", DEFAULT_SEARCH),
+  allow: option.list(
+    "Permissions a site or app has with no prompt, a line each: its origin, then the permissions, such as `domicile://app-<id> camera microphone`",
+    [],
+  ),
   statusHeight: option.number(
     "The status bar's height, in pixels: at least the camera notch's, which nothing is drawn under",
     36,
