@@ -10,6 +10,8 @@
   let video = $state<HTMLVideoElement>();
   let cameras = $state<readonly string[]>([]);
   let camera = $state<string>();
+  // The open camera's name, as the system gives it, such as "Built-in Front Camera".
+  let label = $state("");
   let problem = $state<string>();
   let flash = $state(false);
   let last = $state<string>();
@@ -24,12 +26,20 @@
     stream = undefined;
   };
 
+  const list = async () => {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    cameras = devices.filter(({ kind }) => kind === "videoinput").map(({ deviceId: id }) => id);
+  };
+
+  // Which way the camera looks, for when the engine hides the cameras' ids.
+  let facing = $state<"environment" | "user">("environment");
+
   const open = async (deviceId: string | undefined) => {
     stop();
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         video: {
-          ...(deviceId === undefined ? {} : { deviceId: { exact: deviceId } }),
+          ...(deviceId === undefined || deviceId === "" ? { facingMode: facing } : { deviceId: { exact: deviceId } }),
           width: { ideal: 1920 },
           height: { ideal: 1440 },
         },
@@ -39,10 +49,11 @@
       if (video !== undefined) {
         video.srcObject = stream;
       }
-      camera = stream.getVideoTracks()[0]?.getSettings().deviceId ?? deviceId;
-      // Labels and the list come after the first permission.
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      cameras = devices.filter(({ kind }) => kind === "videoinput").map(({ deviceId: id }) => id);
+      const track = stream.getVideoTracks()[0];
+      camera = track?.getSettings().deviceId ?? deviceId;
+      label = track?.label ?? "";
+      // The list comes after the first permission.
+      await list();
     } catch (error) {
       problem = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
     }
@@ -53,7 +64,23 @@
     return stop;
   });
 
-  const switchCamera = () => void open(nextCamera(cameras, camera));
+  // PipeWire's cameras arrive one by one, after the first is open.
+  $effect(() => {
+    const changed = () => void list().catch(() => undefined);
+    navigator.mediaDevices.addEventListener("devicechange", changed);
+    return () => navigator.mediaDevices.removeEventListener("devicechange", changed);
+  });
+
+  const switchCamera = async () => {
+    await list().catch(() => undefined);
+    // An engine that hides the ids lists each camera with an empty one.
+    if (cameras.every((id) => id === "")) {
+      facing = facing === "environment" ? "user" : "environment";
+      await open(undefined);
+    } else {
+      await open(nextCamera(cameras, camera));
+    }
+  };
 
   const shoot = async () => {
     if (video === undefined || video.videoWidth === 0 || saving) {
@@ -98,13 +125,14 @@
   <video bind:this={video} autoplay playsinline muted></video>
   {#if flash}<div class="flash"></div>{/if}
   {#if problem !== undefined}<p class="problem">{problem}</p>{/if}
+  {#if label !== ""}<p class="label">{label}{cameras.length > 1 ? ` · ${cameras.length} cameras` : ""}</p>{/if}
   <div class="controls">
     <div class="last">
       {#if last !== undefined}<img src={last} alt="Last taken" />{/if}
     </div>
     <button class="shutter" type="button" aria-label="Take a photo" disabled={saving} onclick={() => void shoot()}
     ></button>
-    <button class="switch" type="button" aria-label="Switch camera" disabled={cameras.length < 2} onclick={switchCamera}>
+    <button class="switch" type="button" aria-label="Switch camera" onclick={() => void switchCamera()}>
       {"\u{f0108}"}
     </button>
   </div>
@@ -148,6 +176,16 @@
     border-radius: 12px;
     background: rgb(0 0 0 / 60%);
     font-size: 14px;
+  }
+
+  .label {
+    position: absolute;
+    inset: auto 0 132px;
+    margin: 0;
+    color: rgb(255 255 255 / 80%);
+    font-size: 13px;
+    text-align: center;
+    text-shadow: 0 1px 3px #000;
   }
 
   .controls {
