@@ -64,51 +64,20 @@
   import { PreviewedWindow } from "@domicile-desktop/sdk/previewed-window";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
   import { type Snippet, tick, untrack } from "svelte";
-  import { SvelteMap, SvelteSet } from "svelte/reactivity";
+  import { SvelteMap } from "svelte/reactivity";
   import { innerHeight, innerWidth } from "svelte/reactivity/window";
 
   import BrowserWindow from "./BrowserWindow.svelte";
   import { followAppBounds, overlaps } from "./app-bounds.svelte";
   import { followWindowStates } from "./window-states.svelte";
-  import {
-    carried,
-    center as centered,
-    type Columns,
-    columnOf,
-    consume as consumed,
-    consumeOrExpel as consumedOrExpelled,
-    type Direction,
-    edge,
-    expel as expelled,
-    filled,
-    joined,
-    moveColumn as columnMoved,
-    moveTab as tabMoved,
-    moveWindow as windowMoved,
-    neighbor,
-    nextPreset,
-    nthTab,
-    pullIntoStack as pulledIn,
-    scrollTo,
-    setFull,
-    spans,
-    type Stack,
-    stackOrUnstack as stackedOrUnstacked,
-    stacksIn,
-    stripHeight,
-    successor,
-    tabBeside,
-    toFront,
-    toggleFull,
-    unstack as unstacked,
-  } from "./columns";
+  import { columnOf, type Direction, neighbor, type Stack, stacksIn, stripHeight } from "./columns";
   import { boundsOf, dropAt, markOf, parkedRow, ROW_GAP, type Size } from "./overview";
   import { Camera } from "./camera.svelte";
   import { followConfinement } from "./confinement.svelte";
   import { followed, type Follower, landing } from "./follow";
   import { Dragging, type Target } from "./dragging.svelte";
   import { MetaKey } from "./meta-key.svelte";
-  import { type FloatRule, opensFloating } from "./floating";
+  import { type FloatRule, openedFloating } from "./floating";
   import { Floats } from "./floats.svelte";
   import { popupsOf } from "./popups";
   import { Settling } from "./settle.svelte";
@@ -119,27 +88,10 @@
   import Tile from "./Tile.svelte";
   import { LastSession, WAKE_LIMIT_MS } from "./last-session.svelte";
   import { LettingGo } from "./let-go.svelte";
-  import { type OpenPage, recordable, samePage, tabShowing } from "./visits";
+  import * as S from "./strip";
+  import { type OpenPage, recordable, sightings, tabShowing } from "./visits";
   import { BrowsingHistory, provideHistory } from "./visits.svelte";
-  import { renamed } from "./session";
-  import {
-    droppedIn,
-    emptyWorkspace,
-    isEmpty,
-    mapColumns,
-    movedTo,
-    movedToNewFirst,
-    placeAll,
-    rowAt,
-    rowsOf,
-    screenOf,
-    synced,
-    tidied,
-    widest,
-    windowsOf,
-    workspaceOf,
-    type Workspaces,
-  } from "./workspaces";
+  import { isEmpty, placeAll, rowAt, rowsOf, screenOf, widest, windowsOf, workspaceOf } from "./workspaces";
 
   const {
     width = 1 / 2,
@@ -194,44 +146,27 @@
   };
 
   // Every address a browser window reaches, links followed in its page too,
-  // for the address bar to suggest. Not a private window's, nor an app's.
+  // for the address bar to suggest.
   const browsing = provideHistory(new BrowsingHistory(files, lock));
-  // What each window showed last: a new address counts as a visit, a new title
-  // for it does not. Windows open before this shell were counted already.
-  const lastSeen = new Map<string, { url: string; title: string }>();
-  let firstList = true;
+  let sighted: { id: string; url: string; title: string; isPrivate: boolean; isApp: boolean }[] | undefined;
   $effect(() => {
-    const now = listed.current;
+    const now = listed.current?.map(({ id, url, title, isPrivate, isApp }) => ({ id, url, title, isPrivate, isApp }));
     if (now === undefined) {
       return;
     }
     untrack(() => {
-      for (const page of now) {
-        const was = lastSeen.get(page.id);
-        if (
-          page.isPrivate ||
-          page.isApp ||
-          !recordable(page.url) ||
-          (was?.url === page.url && was.title === page.title)
-        ) {
-          continue;
-        }
-        browsing.record(page.url, page.title, was === undefined ? !firstList : was.url !== page.url);
-        lastSeen.set(page.id, { url: page.url, title: page.title });
+      for (const { url, title, counted } of sightings(sighted, now)) {
+        browsing.record(url, title, counted);
       }
-      for (const id of lastSeen.keys()) {
-        if (!now.some((page) => page.id === id)) {
-          lastSeen.delete(id);
-        }
-      }
-      firstList = false;
+      sighted = now;
     });
   });
 
   // A browser window's key; a native window's is its appId.
   const keyOf = (page: Page) => `browser:${page.id}`;
+  const pageOf = (key: string) => (pages.current ?? []).find((page) => keyOf(page) === key);
   /** Whether `key` is a private page's: what shows its title is marked for agents never to see. */
-  const isPrivateKey = (key: string) => (pages.current ?? []).some((page) => keyOf(page) === key && page.isPrivate);
+  const isPrivateKey = (key: string) => pageOf(key)?.isPrivate === true;
   const openPageOf = (page: Page): OpenPage => ({
     key: keyOf(page),
     url: page.url,
@@ -245,23 +180,24 @@
   // Menus and tooltips have a parent, and are drawn over it.
   const apps = $derived(list.current.filter((window) => window.parent === undefined));
 
-  // Whether each client window opened floating, decided at its first frame:
-  // a rule's title is the one it has then. A parent can come after that frame
-  // (GTK, the test client), and then the window floats as a dialog too, or it
-  // tiles as a column of its own, and its close hands the keyboard to the
-  // column beside it rather than to its parent.
-  const openedFloating = new SvelteMap<string, boolean>();
+  // Whether each client window opened floating, decided at its first frame.
+  let decided = $state.raw<ReadonlyMap<string, boolean>>(new Map());
+  $effect.pre(() => {
+    const now = apps;
+    const rules = floatRules;
+    decided = openedFloating(
+      untrack(() => decided),
+      now,
+      rules,
+    );
+  });
   const afloat = new Floats({
     opens: (key) => {
-      const page = (pages.current ?? []).find((each) => keyOf(each) === key);
-      if (page !== undefined) {
-        return floats(page);
-      }
-      const window = apps.find((each) => each.appId === key);
-      return openedFloating.get(key) ?? (window !== undefined && opensFloating(window, floatRules));
+      const page = pageOf(key);
+      return page === undefined ? decided.get(key) === true : floats(page);
     },
     wanted: (key) => {
-      const page = (pages.current ?? []).find((each) => keyOf(each) === key);
+      const page = pageOf(key);
       const window = apps.find((each) => each.appId === key);
       return page !== undefined
         ? page
@@ -279,16 +215,10 @@
     },
   });
   const isFloatKey = (key: string): boolean => afloat.isFloating(key);
+  // Closed windows' float state goes with them.
   $effect(() => {
-    for (const window of apps) {
-      if (window.width !== null && !openedFloating.has(window.appId)) {
-        openedFloating.set(window.appId, opensFloating(window, floatRules));
-      } else if (window.transientFor !== undefined && openedFloating.get(window.appId) === false) {
-        openedFloating.set(window.appId, true);
-      }
-    }
+    afloat.keepOnly(new Set([...(pages.current ?? []).map(keyOf), ...apps.map((window) => window.appId)]));
   });
-  const tiledPages = $derived((pages.current ?? []).filter((page) => !isFloatKey(keyOf(page))));
 
   // With no screens given, one the window's size.
   const whole = (): ScreenPlace => {
@@ -300,137 +230,6 @@
   const placeOf = (screen: string | undefined): ScreenPlace =>
     screens.find(({ name }) => name === screen) ?? screens[0] ?? whole();
   const roomOf = (screen: string | undefined): Box => placeOf(screen).room;
-
-  // svelte-ignore state_referenced_locally
-  let workspaces = $state.raw<Workspaces>([emptyWorkspace(1, names[0] ?? "page")]);
-  // The workspaces as the last sync found them, with the windows it dropped:
-  // where a closed window was, for the one that takes its place.
-  let placedBefore: Workspaces = [];
-  // The workspace each screen shows, the screen with the keyboard, and the
-  // workspace shown before, by id.
-  const shownOn = new SvelteMap<string, number>();
-  let screenHere = $state<string>();
-  const here = $derived(screenHere !== undefined && names.includes(screenHere) ? screenHere : (names[0] ?? "page"));
-  const firstOn = (screen: string) => workspaces.find((each) => each.screen === screen)?.id;
-  const shown = $derived(shownOn.get(here) ?? firstOn(here) ?? 1);
-  let shownBefore: number | undefined;
-  const screenOfKey = (key: string | undefined) => screenOf(workspaces, workspaceOf(workspaces, key));
-  // Each agent seat's own workspace, by id: the windows it opens open there,
-  // off the user's.
-  const agentWorkspaces = new Map<string, number>();
-  const columns = $derived(workspaces.find(({ id }) => id === shown)?.columns ?? []);
-  // The room of the screen with the keyboard.
-  const area = $derived(roomOf(here));
-  const viewWidth = $derived(area.width);
-  const viewHeight = $derived(area.height);
-  // The page's, which the view spans.
-  let pageWidth = $state(0);
-  let pageHeight = $state(0);
-  const scrolls = new SvelteMap<number, number>();
-  const scroll = $derived(scrolls.get(shown) ?? 0);
-  // A row of a stack's tab strip, and the space between tabs.
-  const TAB_ROW = 28;
-  const TAB_GAP = 2;
-  const sizesOf = (screen: string) => {
-    const { width, height } = roomOf(screen);
-    return { view: width, gap, height, tabs: { row: TAB_ROW, least: tabWidth, gap: TAB_GAP } };
-  };
-  const sizes = $derived(sizesOf(here));
-  const across = $derived(spans(columns, sizes));
-
-  // The window that holds the keyboard, or held it last while shell UI (a
-  // popup, a launcher) has it. Native focus reports itself; a browser window
-  // is the shell's own page, so the shell tracks it here.
-  let active = $state<string>();
-  // bind:this sets a closed page's entry to null.
-  const frames: Record<string, BrowserWindow | null> = {};
-  // Oldest first. A closed window's key stays until it is shown or parked
-  // again; `listing` leaves it out.
-  let parked = $state<string[]>([]);
-  // What each was sized when it was parked: shown again at that, its client
-  // need not draw anew.
-  const parkedSizes: Record<string, Size> = {};
-  let overview = $state(false);
-  // How far a workspace swipe has moved the tiles of a screen, down, in page pixels.
-  let pull = $state<{ screen: string; y: number }>();
-  // The part of the view's height that an empty workspace takes in the overview.
-  const EMPTY = 0.2;
-  // Each screen's, down from its room's top; the overview spreads the one it shows.
-  const rows = $derived(
-    new Map(
-      names.flatMap((name) => {
-        const { height } = roomOf(name);
-        const wide = overview && name === here;
-        return [
-          ...rowsOf(
-            workspaces.filter((each) => each.screen === name),
-            shownOn.get(name) ?? -1,
-            { height, gap: wide ? ROW_GAP : gap, empty: wide ? height * EMPTY : height },
-          ),
-        ];
-      }),
-    ),
-  );
-  const rowsHere = $derived(new Map([...rows].filter(([id]) => screenOf(workspaces, id) === here)));
-  // In page pixels and the shown strip's `scroll`: each screen's strip as its
-  // own scroll leaves it, in its room. The overview draws every strip of its
-  // screen from the same edge.
-  const boxes = $derived(
-    placeAll(workspaces, sizesOf, rows, (each) => {
-      const { x, y } = roomOf(each.screen);
-      return { x: x + (overview ? 0 : scroll - (scrolls.get(each.id) ?? 0)), y };
-    }),
-  );
-  const stacks = $derived(workspaces.flatMap(({ columns }) => stacksIn(columns)));
-  // The tabs of a stack that do not show. Each keeps its size, so showing it
-  // asks its client for nothing.
-  const behind = $derived(new Set(stacks.flatMap(({ tabs, front }) => tabs.filter((tab) => tab !== front))));
-  const tabStrips = $derived(
-    stacks.flatMap((stack): { stack: Stack; box: Box }[] => {
-      const box = boxes.get(stack.front);
-      const height = stripHeight(stack.tabs.length, box?.width ?? 0, sizes.tabs);
-      return box === undefined ? [] : [{ stack, box: { ...box, y: box.y - height, height } }];
-    }),
-  );
-  // `show` is shown on its screen, which takes the keyboard.
-  const setWorkspaces = (next: Workspaces, show = shown) => {
-    if (show !== shown) {
-      shownBefore = shown;
-    }
-    const on = screenOf(next, show) ?? here;
-    shownOn.set(on, show);
-    screenHere = on;
-    const kept = new Set(names.flatMap((name) => shownOn.get(name) ?? []));
-    workspaces = tidied(next, kept, names);
-    for (const name of names) {
-      const id = shownOn.get(name);
-      if (id === undefined || screenOf(workspaces, id) !== name) {
-        const first = firstOn(name);
-        if (first !== undefined) {
-          shownOn.set(name, first);
-        }
-      }
-    }
-    if (!workspaces.some(({ id }) => id === shownBefore)) {
-      shownBefore = undefined;
-    }
-  };
-  // A screen that comes or goes: each has its own workspaces.
-  $effect(() => {
-    void names;
-    untrack(() => setWorkspaces(workspaces));
-  });
-  // Fullscreen windows. One fills the screen while it is the active window,
-  // and keeps its place on the strip.
-  const fullscreen = new SvelteSet<string>();
-  const covering = $derived(!overview && active !== undefined && fullscreen.has(active) ? active : undefined);
-  // Woken by the shell, so they take no keyboard they did not have.
-  const quiet = new Set<string>();
-  // The windows that held the keyboard, most recent first. A closed one goes;
-  // a parked one stays, for when it is shown again.
-  let history: string[] = [];
-  let present: string[] = [];
-  let seen: Set<string> | undefined;
 
   const session = new LastSession(
     {
@@ -444,24 +243,11 @@
       active: () => active,
       overview: () => overview,
       firstScreen: () => names[0] ?? "page",
-      isNew: (key) => !seen?.has(key),
-      restore: (all, show, lastParked) => {
-        parked = [...lastParked, ...parked.filter((key) => !lastParked.includes(key))];
-        setWorkspaces(all, show);
-        shownBefore = undefined;
-      },
-      rename: (from, to) => {
-        const rename = (key: string) => (key === from ? to : key);
-        workspaces = workspaces.map((each) => ({ ...each, columns: renamed(each.columns, from, to) }));
-        parked = parked.map(rename);
-        present = present.map(rename);
-        history = history.map(rename);
-        if (active === from) {
-          active = to;
-        }
-      },
+      isNew: (key) => S.isNew(strip, key),
+      restore: (all, show, lastParked) => act(S.restored, all, show, lastParked),
+      rename: (from, to) => quietly(S.renamed, from, to),
       focus: (key) => focus(key),
-      quiet: (key) => quiet.add(key),
+      quiet: (key) => quietly(S.quieted, key),
     },
     domicile,
   );
@@ -470,176 +256,230 @@
   let ownOpened = 0;
   const isOwn = (key: string) => own.some((each) => each.key === key);
 
-  /** Open a window the shell draws, of `kind`, at `start`; it takes the keyboard. */
+  const env = $derived.by((): S.Env => {
+    const open = {
+      tiled: [
+        ...apps.map((window) => window.appId).filter((key) => !isFloatKey(key)),
+        ...(pages.current ?? []).map(keyOf).filter((key) => !isFloatKey(key)),
+        ...session.asleep.map(({ key }) => key),
+        ...session.starting.map(({ key }) => key),
+        ...own.map(({ key }) => key),
+      ],
+      floating: [...(pages.current ?? []).map(keyOf), ...apps.map((window) => window.appId)].filter(isFloatKey),
+    };
+    const origins = new Map<string, S.Origin>([
+      ...(pages.current ?? []).map((page): [string, S.Origin] => [
+        keyOf(page),
+        {
+          ...(page.opener === undefined ? {} : { opener: `browser:${page.opener}` }),
+          ...(page.agent === undefined ? {} : { agent: page.agent }),
+        },
+      ]),
+      ...apps.map((window): [string, S.Origin] => [
+        window.appId,
+        {
+          ...(window.transientFor === undefined ? {} : { parent: window.transientFor }),
+          ...(window.heldBy === undefined ? {} : { agent: window.heldBy }),
+        },
+      ]),
+    ]);
+    const natives = new Set(apps.map((window) => window.appId));
+    return {
+      screens: screens.map(({ name, room }) => ({ name, room })),
+      open,
+      width,
+      presets,
+      gap,
+      tabWidth,
+      pages: pages.current?.map((page) => ({
+        key: keyOf(page),
+        url: page.url,
+        profile: page.profile,
+        kept: !page.isPrivate && !page.isApp && recordable(page.url),
+      })),
+      origins,
+      echoes: (key) => natives.has(key),
+    };
+  });
+
+  // svelte-ignore state_referenced_locally
+  let strip = $state.raw(S.initial(env));
+  // Before the DOM update, so a window that opens is drawn in its place at once.
+  $effect.pre(() => {
+    const now = env;
+    const key = focused.current;
+    strip = S.stepped(
+      untrack(() => strip),
+      now,
+      key,
+    );
+  });
+
+  type Action<A extends unknown[]> = (strip: S.Strip, env: S.Env, ...args: A) => S.Strip;
+  const act = <A extends unknown[]>(action: Action<A>, ...args: A) => {
+    strip = S.acted(strip, env, action, ...args);
+  };
+  // A window focused from the keyboard: the pointer follows it, where `warps`.
+  const warping = <A extends unknown[]>(action: Action<A>, ...args: A) => {
+    strip = S.warped(strip, S.acted(strip, env, action, ...args));
+  };
+  // A change that moves no keyboard, as a renamed window.
+  const quietly = <A extends unknown[]>(action: Action<A>, ...args: A) => {
+    strip = S.normalized(action(strip, env, ...args), env);
+  };
+  const focus = (key: string) => act(S.focus, key);
+
+  const { workspaces, active, parked, overview } = $derived(strip);
+  const here = $derived(S.hereOf(strip, env));
+  const shown = $derived(S.shownOf(strip, env));
+  const columns = $derived(S.columnsOf(strip, shown));
+  const scroll = $derived(strip.scrolls.get(shown) ?? 0);
+  const screenOfKey = (key: string | undefined) => screenOf(workspaces, workspaceOf(workspaces, key));
+  // The room of the screen with the keyboard.
+  const area = $derived(roomOf(here));
+  const viewWidth = $derived(area.width);
+  const viewHeight = $derived(area.height);
+  // The page's, which the view spans.
+  let pageWidth = $state(0);
+  let pageHeight = $state(0);
+  const sizesOf = (screen: string) => S.sizesOf(env, screen);
+  const sizes = $derived(sizesOf(here));
+
+  // How far a workspace swipe has moved the tiles of a screen, down, in page pixels.
+  let pull = $state<{ screen: string; y: number }>();
+  // The part of the view's height that an empty workspace takes in the overview.
+  const EMPTY = 0.2;
+  // Each screen's, down from its room's top; the overview spreads the one it shows.
+  const rows = $derived(
+    new Map(
+      names.flatMap((name) => {
+        const { height } = roomOf(name);
+        const wide = overview && name === here;
+        return [
+          ...rowsOf(
+            workspaces.filter((each) => each.screen === name),
+            strip.shownOn.get(name) ?? -1,
+            { height, gap: wide ? ROW_GAP : gap, empty: wide ? height * EMPTY : height },
+          ),
+        ];
+      }),
+    ),
+  );
+  const rowsHere = $derived(new Map([...rows].filter(([id]) => screenOf(workspaces, id) === here)));
+  // In page pixels and the shown strip's `scroll`: each screen's strip as its
+  // own scroll leaves it, in its room. The overview draws every strip of its
+  // screen from the same edge.
+  const boxes = $derived(
+    placeAll(workspaces, sizesOf, rows, (each) => {
+      const { x, y } = roomOf(each.screen);
+      return { x: x + (overview ? 0 : scroll - (strip.scrolls.get(each.id) ?? 0)), y };
+    }),
+  );
+  const stacks = $derived(workspaces.flatMap(({ columns }) => stacksIn(columns)));
+  // The tabs of a stack that do not show. Each keeps its size, so showing it
+  // asks its client for nothing.
+  const behind = $derived(new Set(stacks.flatMap(({ tabs, front }) => tabs.filter((tab) => tab !== front))));
+  const tabStrips = $derived(
+    stacks.flatMap((stack): { stack: Stack; box: Box }[] => {
+      const box = boxes.get(stack.front);
+      const height = stripHeight(stack.tabs.length, box?.width ?? 0, sizes.tabs);
+      return box === undefined ? [] : [{ stack, box: { ...box, y: box.y - height, height } }];
+    }),
+  );
+  // Fullscreen windows. One fills the screen while it is the active window,
+  // and keeps its place on the strip.
+  const covering = $derived(
+    !overview && active !== undefined && strip.fullscreen.includes(active) ? active : undefined,
+  );
+
+  /** Open a window the shell draws, of `kind`, at `start`; it takes the keyboard once placed. */
   export const openOwn = (kind: string, start = "", title = kind) => {
     ownOpened += 1;
     const key = `own:${kind}:${ownOpened}`;
     own = [...own, { key, kind, start, title }];
-    // Placed first, beside the window that has the keyboard, as a new page is;
-    // focused before that, it would place beside itself: nowhere, so at the end.
-    void tick().then(() => focus(key));
+    act(S.want, key);
   };
 
-  // The effects below read the state they write untracked: tracked, each
-  // write would rerun the effect that made it.
-  $effect(() => {
-    const now = focused.current;
-    if (now !== undefined) {
-      active = now;
-      // A parked app that takes the keyboard (one asked to open again) comes
-      // back.
-      untrack(() => {
-        // A window that takes the keyboard by itself, as one that opens.
-        releasePage();
-        overview = false;
-        if (parked.includes(now)) {
-          parked = parked.filter((key) => key !== now);
-        }
-      });
+  // While a page has the keyboard, keys never reach the shell's document, so
+  // a native window cannot get them: the page must let go first.
+  const releasePage = () => {
+    const page = document.activeElement;
+    if (page instanceof HTMLElement && page.closest(".browser") !== null) {
+      page.blur();
     }
-  });
+  };
 
-  $effect(() => {
-    const out = (key: string) => !parked.includes(key);
-    const open = {
-      tiled: [
-        ...apps.map((window) => window.appId).filter((key) => !isFloatKey(key)),
-        ...tiledPages.map(keyOf),
-        ...session.asleep.map(({ key }) => key),
-        ...session.starting.map(({ key }) => key),
-        ...own.map(({ key }) => key),
-      ].filter(out),
-      floating: [...(pages.current ?? []).map(keyOf), ...apps.map((window) => window.appId)]
-        .filter(isFloatKey)
-        .filter(out),
-    };
-    const at = active;
-    const openers = new Map<string, string>(
-      tiledPages.flatMap((page) =>
-        page.opener === undefined ? [] : [[keyOf(page), `browser:${page.opener}`] as const],
-      ),
-    );
-    // The agent seat that opened each window: a page says so, and an app an
-    // agent started is held by its seat when it first shows.
-    const agents = new Map<string, string>([
-      ...(pages.current ?? []).flatMap((page) =>
-        page.agent === undefined ? [] : [[keyOf(page), page.agent] as const],
-      ),
-      ...apps.flatMap((window) => (window.heldBy === undefined ? [] : [[window.appId, window.heldBy] as const])),
-    ]);
-    // The window each opened for: a dialog's xdg parent, a popup page's opener.
-    const parents = new Map<string, string>([
-      ...(pages.current ?? []).flatMap((page) =>
-        page.opener === undefined ? [] : [[keyOf(page), `browser:${page.opener}`] as const],
-      ),
-      ...apps.flatMap((window) =>
-        window.transientFor === undefined ? [] : [[window.appId, window.transientFor] as const],
-      ),
-    ]);
-    // An agent's window opens on the agent's workspace. An agent's workspace
-    // that went away, emptied and tidied, is the empty one at the end now:
-    // never the user's. A float opens on its parent's workspace, so on its
-    // parent's screen, and one with none on the main screen's: centred there,
-    // not on whichever screen has the keyboard.
-    const homeOf = (key: string): number | undefined => {
-      const agent = agents.get(key);
-      const id = agent === undefined ? undefined : agentWorkspaces.get(agent);
-      if (agent === undefined) {
-        if (!isFloatKey(key)) {
-          return undefined;
-        }
-        const parent = parents.get(key);
-        return (parent === undefined ? undefined : workspaceOf(workspaces, parent)) ?? shownOn.get(names[0] ?? "");
-      }
-      if (id === undefined || workspaces.some((each) => each.id === id)) {
-        return id;
-      }
-      const end = workspaces.at(-1)?.id;
-      if (end !== undefined) {
-        agentWorkspaces.set(agent, end);
-      }
-      return end;
-    };
-    untrack(() => {
-      // A page the shell opened as a tab joins the window it was asked for. It
-      // is blank until it loads, a new tab's for good.
-      const placed = new Set(workspaces.flatMap(windowsOf));
-      for (const page of tiledPages) {
-        const key = keyOf(page);
-        const [asked, ...rest] = tabsAsked;
-        if (
-          asked !== undefined &&
-          !placed.has(key) &&
-          !openers.has(key) &&
-          (blankPage(page.url) || samePage(page.url, asked.url))
-        ) {
-          openers.set(key, asked.key);
-          tabsAsked = rest;
-        }
-      }
-      placedBefore = workspaces;
-      setWorkspaces(synced(workspaces, open, shown, at, width, (key) => openers.get(key), homeOf));
-    });
-  });
+  // bind:this sets a closed page's entry to null.
+  const frames: Record<string, BrowserWindow | null> = {};
+  const isShellDrawn = (key: string) =>
+    session.asleep.some((each) => each.key === key) || session.isStarting(key) || isOwn(key);
 
-  // The window that takes the keyboard shows in its stack.
-  $effect(() => {
-    const key = active;
-    untrack(() => {
-      const id = workspaceOf(workspaces, key);
-      const columns = workspaces.find((each) => each.id === id)?.columns;
-      if (key === undefined || id === undefined || columns === undefined || toFront(columns, key) === columns) {
-        return;
+  const perform = (owed: S.Owed) => {
+    if (owed.kind === "open") {
+      browser.open(owed.url, owed.profile === undefined ? {} : { profile: owed.profile });
+      const ask = owed.ask;
+      if (ask !== undefined) {
+        setTimeout(() => act(S.askLapsed, ask), WAKE_LIMIT_MS);
       }
-      setWorkspaces(mapColumns(workspaces, id, (now) => toFront(now, key)));
-    });
-  });
-
-  // The active window's workspace is the one shown.
-  $effect.pre(() => {
-    const key = active;
-    untrack(() => {
-      const id = workspaceOf(workspaces, key);
-      if (id !== undefined && id !== shown) {
-        setWorkspaces(workspaces, id);
-      }
-    });
-  });
-
-  // The active column in view, and the view filled where the strip allows, so
-  // a closed or narrowed column leaves no empty space behind. A pre effect, so
-  // the scroll reaches the DOM in the same update as the boxes: a later update
-  // would settle from a start that already holds the new boxes, and the strip
-  // would jump. Not in the overview, which pans instead.
-  // Each screen's shown strip, the active column on the one that has it.
-  $effect.pre(() => {
-    const strips = names.map((name) => {
-      const id = shownOn.get(name);
-      const strip = spans(workspaces.find((each) => each.id === id)?.columns ?? [], sizesOf(name));
-      return { id, strip, view: roomOf(name).width };
-    });
-    const span = across[columnOf(columns, active)];
-    if (!overview) {
-      untrack(() => {
-        for (const { id, strip, view } of strips) {
-          if (id === undefined || view <= 0) {
-            continue;
-          }
-          const now = scrolls.get(id) ?? 0;
-          const wanted = id === shown && span !== undefined ? scrollTo(now, span, view) : now;
-          const next = filled(wanted, strip, view);
-          if (next !== now) {
-            scrolls.set(id, next);
-          }
-        }
-      });
+      return;
     }
+    // The overview has the keyboard, and hands it to the window it closes on.
+    if (overview) {
+      windows.focusShell();
+      layer?.focus();
+      return;
+    }
+    if (owed.kind === "release") {
+      releasePage();
+      return;
+    }
+    if (owed.kind === "shell" || isShellDrawn(owed.key)) {
+      releasePage();
+      windows.focusShell();
+      return;
+    }
+    const page = pageOf(owed.key);
+    if (page === undefined) {
+      releasePage();
+      windows.focus(owed.key);
+      return;
+    }
+    windows.focusShell();
+    // A page that closed before its frame mounted, as a popup can, has none.
+    const frame = frames[owed.key];
+    if (frame === undefined || frame === null) {
+      return;
+    }
+    if (isDrawn(page, isFloatKey(owed.key))) {
+      frame.focus();
+    } else {
+      // Its page is drawn on the next render.
+      void tick().then(() => frame.focus());
+    }
+  };
+
+  // What the strip owes the desktop, once the DOM shows the state that owes it.
+  $effect(() => {
+    const owed = strip.owed;
+    if (owed.length === 0) {
+      return;
+    }
+    untrack(() => {
+      strip = S.told(strip, owed);
+      for (const each of owed) {
+        perform(each);
+      }
+      const warp = owed.findLast((each) => each.kind === "focus" && each.warp);
+      if (warps && warp?.kind === "focus") {
+        warpTo(warp.key);
+      }
+    });
   });
 
   const inView = (key: string) => boxes.has(key) && shownBox(key) !== undefined;
   const floatInView = (key: string) => {
     const id = workspaceOf(workspaces, key);
-    return id !== undefined && shownOn.get(screenOf(workspaces, id) ?? "") === id;
+    return id !== undefined && strip.shownOn.get(screenOf(workspaces, id) ?? "") === id;
   };
   const lettingGo = new LettingGo(
     {
@@ -658,269 +498,44 @@
 
   // The bar shows, and keys run, the extensions of the profile of the page last
   // focused. An Electron app's page is in none.
-  const profile = $derived((pages.current ?? []).find((page) => keyOf(page) === active)?.profile);
+  const profile = $derived(active === undefined ? undefined : pageOf(active)?.profile);
   $effect(() => {
     if (profile !== undefined) {
       extensions.setProfile(profile);
     }
   });
 
-  $effect(() => {
-    const now = active;
-    if (now !== undefined) {
-      history = [now, ...history.filter((key) => key !== now)];
-    }
-  });
-
-  /** The window of workspace `id` that held the keyboard last. */
-  const lastIn = (id: number): string | undefined => {
-    const here = workspaces.find((each) => each.id === id);
-    const keys = here === undefined ? [] : windowsOf(here).filter((key) => exists(key) && !parked.includes(key));
-    return history.find((key) => keys.includes(key)) ?? keys[0];
-  };
-
-  // The browser windows closed, last at the end, for Ctrl+Shift+T to open
-  // again: a tab back in the stack it was in. Not a private page, nor an app.
-  const MOST_CLOSED = 25;
-  let closedPages: { url: string; profile: string | undefined; joins: string | undefined }[] = [];
-  let knownPages = new Map<string, Page>();
-  const remember = (key: string) => {
-    const page = knownPages.get(key);
-    if (page === undefined || page.isPrivate || page.isApp || !recordable(page.url)) {
-      return;
-    }
-    const columns = placedBefore.find((each) => workspaceOf([each], key) !== undefined)?.columns ?? [];
-    const joins = tabBeside(columns, key, "previous");
-    closedPages = [...closedPages, { url: page.url, profile: page.profile, joins }].slice(-MOST_CLOSED);
-  };
-
   /** Open the browser window closed last again, in the stack it was in. */
-  export const reopenClosed = () => {
-    const last = closedPages.at(-1);
-    if (last === undefined) {
-      return;
-    }
-    closedPages = closedPages.slice(0, -1);
-    if (last.joins !== undefined && present.includes(last.joins)) {
-      const asked = { key: last.joins, url: last.url };
-      tabsAsked = [...tabsAsked, asked];
-      setTimeout(() => {
-        tabsAsked = tabsAsked.filter((each) => each !== asked);
-      }, WAKE_LIMIT_MS);
-    }
-    browser.open(last.url, last.profile === undefined ? {} : { profile: last.profile });
-  };
+  export const reopenClosed = () => act(S.reopen);
 
-  // The active window closed: the keyboard goes to the window that takes its
-  // place (successor), so it stays where it was and the view need not move;
-  // else, as for a floating window, to the window of its workspace that held
-  // it before.
-  $effect(() => {
-    const now = [
-      ...apps.map((window) => window.appId),
-      ...(pages.current ?? []).map(keyOf),
-      ...session.asleep.map(({ key }) => key),
-      ...session.starting.map(({ key }) => key),
-      ...own.map(({ key }) => key),
-    ];
-    const shownPages = new Map((pages.current ?? []).map((page) => [keyOf(page), page] as const));
-    untrack(() => {
-      const closed = present.filter((key) => !now.includes(key));
-      present = now;
-      for (const key of closed) {
-        fullscreen.delete(key);
-        remember(key);
-      }
-      knownPages = shownPages;
-      if (closed.length === 0) {
-        return;
-      }
-      history = history.filter((key) => now.includes(key));
-      if (active === undefined || !closed.includes(active)) {
-        return;
-      }
-      const closedAt = placedBefore.find(({ id }) => id === shown)?.columns ?? [];
-      const taking = successor(closedAt, active);
-      const next = taking !== undefined && now.includes(taking) ? taking : lastIn(shown);
-      if (next === undefined) {
-        active = undefined;
-        windows.focusShell();
-      } else {
-        // A page's frame is gone with it only after the next render.
-        void tick().then(() => focus(next));
-      }
-    });
-  });
-
-  // Rearranges the strip around the active window; it keeps the keyboard.
-  // A window the change resizes is drawn as a still of itself first (see
-  // settle.svelte.ts), so the change waits for its stills; changes queue behind
+  // A rearrangement that resizes a window draws a still of it first (see
+  // settle.svelte.ts), so it waits for the stills; rearrangements queue behind
   // each other in order.
   let rearranging = Promise.resolve();
-  const rearrangeAll = (change: (workspaces: Workspaces) => Workspaces, also?: () => void) => {
+  const rearrange = <A extends unknown[]>(action: Action<A>, ...args: A): Promise<void> => {
     rearranging = rearranging
       .then(async () => {
-        const still = () => ({ x: 0, y: 0 });
-        const before = placeAll(workspaces, sizesOf, rows, still);
-        const after = placeAll(change(workspaces), sizesOf, rows, still);
-        const resized = [...after].filter(([each, box]) => {
-          const was = before.get(each);
-          return was !== undefined && (was.width !== box.width || was.height !== box.height);
-        });
-        await settling.coverResized(
-          resized.map(([each]) => each),
-          previewOf,
-        );
-        setWorkspaces(change(workspaces));
-        // In the same update, so the tiles settle from where both left them.
-        also?.();
+        await settling.coverResized(S.resized(strip, S.acted(strip, env, action, ...args), env), previewOf);
+        act(action, ...args);
       })
       .catch((error: unknown) => console.error("[windows] rearranging", error));
-  };
-  /** `change` on `key`'s strip. */
-  const rearrange = (change: (columns: Columns, key: string) => Columns, key = active) => {
-    if (key !== undefined) {
-      rearrangeAll((now) => {
-        const id = workspaceOf(now, key);
-        return id === undefined ? now : mapColumns(now, id, (strip) => change(strip, key));
-      });
-    }
-  };
-
-  // While a page has the keyboard, keys never reach the shell's document, so
-  // a native window cannot get them: the page must let go first.
-  const releasePage = () => {
-    const page = document.activeElement;
-    if (page instanceof HTMLElement && page.closest(".browser") !== null) {
-      page.blur();
-    }
+    return rearranging;
   };
 
   const exists = (key: string) =>
-    apps.some((window) => window.appId === key) ||
-    (pages.current ?? []).some((page) => keyOf(page) === key) ||
-    session.asleep.some((each) => each.key === key) ||
-    session.isStarting(key) ||
-    isOwn(key);
-
-  const focus = (key: string) => {
-    // The overview has the keyboard, and hands it to the window it closes on.
-    if (overview) {
-      active = key;
-      return;
-    }
-    // Drawn by the shell: it takes the keyboard when it sees it is active.
-    if (session.asleep.some((each) => each.key === key) || session.isStarting(key) || isOwn(key)) {
-      active = key;
-      releasePage();
-      windows.focusShell();
-      return;
-    }
-    const page = (pages.current ?? []).find((each) => keyOf(each) === key);
-    if (page === undefined) {
-      releasePage();
-      windows.focus(key);
-      return;
-    }
-    // A page that closed before its frame mounted, as a popup can, has none.
-    const frame = frames[key];
-    if (frame !== undefined && frame !== null) {
-      const drawn = isDrawn(page, isFloatKey(key));
-      active = key;
-      windows.focusShell();
-      if (!drawn) {
-        // Its page is drawn on the next render.
-        void tick().then(() => frame.focus());
-      } else {
-        frame.focus();
-      }
-    }
-  };
-
-  // A page that opens takes the keyboard, as a native window does
-  // (focusNewWindows). Pages open when the list first arrives were there
-  // before this shell, as after `domicile load-shell`, and are left alone. So
-  // is one an agent opened: focusing it hands the user's keyboard to it, which
-  // takes it from the agent, and shows its workspace.
-  $effect(() => {
-    const current = pages.current;
-    if (current === undefined) {
-      return;
-    }
-    const keys = current.map(keyOf);
-    const agents = new Set(current.filter((page) => page.agent !== undefined).map(keyOf));
-    untrack(() => {
-      const fresh = seen === undefined ? [] : keys.filter((key) => !seen?.has(key) && !quiet.delete(key));
-      seen = new Set(keys);
-      const last = fresh.filter((key) => !agents.has(key)).at(-1);
-      if (last !== undefined) {
-        // Its frame mounts on the next render.
-        void tick().then(() => focus(last));
-      }
-    });
-  });
+    apps.some((window) => window.appId === key) || pageOf(key) !== undefined || isShellDrawn(key);
 
   /** Give the keyboard back to the window that last held it, or to the overview. */
-  export const refocus = () => {
-    if (overview) {
-      windows.focusShell();
-      layer?.focus();
-    } else if (active !== undefined && exists(active)) {
-      focus(active);
-    }
-  };
+  export const refocus = () => act(S.refocus);
 
   /** Focus the neighbor of the active window in `direction`; past the strip's end, the screen beside. */
-  export const move = (direction: Direction) => {
-    const next = neighbor(columns, active, direction);
-    if (next !== undefined) {
-      focus(next);
-      void warp();
-    } else if (
-      (direction === "left" || direction === "right") &&
-      edge(columns, active, direction === "left" ? "first" : "last") === active
-    ) {
-      focusScreen(direction);
-    }
-  };
-
-  /** The screen left or right of the one with the keyboard, by where their rooms are. */
-  const screenBeside = (side: "left" | "right"): string | undefined => {
-    const order = [...screens].sort((one, other) => one.room.x - other.room.x).map(({ name }) => name);
-    const at = order.indexOf(here);
-    return order[side === "left" ? at - 1 : at + 1];
-  };
-  const screenFor = (target: string): string | undefined =>
-    target === "left" || target === "right" ? screenBeside(target) : names.includes(target) ? target : undefined;
+  export const move = (direction: Direction) => warping(S.move, direction);
 
   /** Give the keyboard to the screen left or right, or by name: its shown workspace's window that held it last. */
-  export const focusScreen = (target: string) => {
-    const screen = screenFor(target);
-    const id = screen === undefined ? undefined : (shownOn.get(screen) ?? firstOn(screen));
-    if (id !== undefined) {
-      showWorkspace(id);
-    }
-  };
+  export const focusScreen = (target: string) => warping(S.focusScreen, target);
 
   /** Move the active window's column to the screen left or right, or by name, onto the workspace it shows. */
-  export const moveToScreen = (target: string) => {
-    const key = active;
-    const screen = screenFor(target);
-    const id = screen === undefined ? undefined : (shownOn.get(screen) ?? firstOn(screen));
-    if (key === undefined || id === undefined || id === workspaceOf(workspaces, key)) {
-      return;
-    }
-    const after = lastIn(id);
-    rearrangeAll(
-      (now) => movedTo(now, key, id, "column", after),
-      () => {
-        if (active === key) {
-          setWorkspaces(workspaces, id);
-          focus(key);
-        }
-      },
-    );
-  };
+  export const moveToScreen = (target: string) => void rearrange(S.moveToScreen, target);
 
   /** The screen the window with the keyboard is on, by name. */
   export const focusedScreen = (): string => here;
@@ -930,51 +545,10 @@
 
   /** Every workspace of `screen` from the top, and whether it is the one it shows. */
   export const listWorkspaces = (screen = here): { id: number; shown: boolean; empty: boolean }[] =>
-    workspaces
-      .filter((each) => each.screen === screen)
-      .map((each) => ({ id: each.id, shown: each.id === shownOn.get(screen), empty: isEmpty(each) }));
-
-  // On `screen`. A number past the last is the last.
-  const idOf = (target: WorkspaceTarget, screen = here): number | undefined => {
-    const own = workspaces.filter((each) => each.screen === screen);
-    const at = own.findIndex(({ id }) => id === shownOn.get(screen));
-    const last = own.length - 1;
-    switch (target) {
-      case "up":
-        return own[Math.max(0, at - 1)]?.id;
-      case "down":
-        return own[Math.min(last, at + 1)]?.id;
-      case "previous":
-        return shownBefore;
-      default:
-        return own[Math.max(0, Math.min(last, target - 1))]?.id;
-    }
-  };
-
-  const showWorkspace = (id: number) => {
-    if (id === shown) {
-      return;
-    }
-    const key = lastIn(id);
-    setWorkspaces(workspaces, id);
-    active = key;
-    if (key === undefined) {
-      releasePage();
-      windows.focusShell();
-      refocus();
-    } else {
-      focus(key);
-      void warp();
-    }
-  };
+    S.listWorkspaces(strip, env, screen);
 
   /** Show a workspace of `screen`, and focus its window that held the keyboard last. */
-  export const focusWorkspace = (target: WorkspaceTarget, screen = here) => {
-    const id = idOf(target, screen);
-    if (id !== undefined) {
-      showWorkspace(id);
-    }
-  };
+  export const focusWorkspace = (target: WorkspaceTarget, screen = here) => warping(S.focusWorkspace, target, screen);
 
   /**
    * Show the workspace above or below as a gesture goes: the strips move
@@ -987,7 +561,10 @@
     }
     const screen = here;
     const from = shown;
-    const allowed = { ahead: idOf("down", screen) !== from, back: idOf("up", screen) !== from };
+    const allowed = {
+      ahead: S.idOf(strip, env, "down", screen) !== from,
+      back: S.idOf(strip, env, "up", screen) !== from,
+    };
     const stride = (rows.get(from)?.height ?? roomOf(screen).height) + gap;
     const sign = toward === "down" ? 1 : -1;
     let moved = 0;
@@ -1012,54 +589,19 @@
    * Make workspace `target` agent seat `agent`'s own: the windows it opens
    * from now on open there. Shows nothing; the user stays where they are.
    */
-  export const chooseAgentWorkspace = (agent: string, target: number) => {
-    const id = idOf(target, names[0]);
-    if (id !== undefined) {
-      agentWorkspaces.set(agent, id);
-    }
-  };
-
-  const takeTo = (target: WorkspaceTarget, what: "column" | "window") => {
-    const key = active;
-    if (key === undefined || workspaceOf(workspaces, key) !== shown) {
-      return;
-    }
-    // Up from the first workspace makes a new first one, as for a main app
-    // that wants a workspace of its own.
-    const onTop = target === "up" && firstOn(here) === shown;
-    const id = onTop ? undefined : idOf(target);
-    if (!onTop && (id === undefined || id === shown)) {
-      return;
-    }
-    const after = id === undefined ? undefined : lastIn(id);
-    rearrangeAll(
-      (now) => (id === undefined ? movedToNewFirst(now, key, what) : movedTo(now, key, id, what, after)),
-      () => {
-        const to = workspaceOf(workspaces, key);
-        if (active === key && to !== undefined && to !== shown) {
-          setWorkspaces(workspaces, to);
-        }
-      },
-    );
-  };
+  export const chooseAgentWorkspace = (agent: string, target: number) => act(S.chooseAgentWorkspace, agent, target);
 
   /**
    * Move the active window's column to a workspace, and show it there. Up
    * from the first, it gets a new first workspace of its own.
    */
-  export const moveToWorkspace = (target: WorkspaceTarget) => takeTo(target, "column");
+  export const moveToWorkspace = (target: WorkspaceTarget) => void rearrange(S.moveToWorkspace, target);
 
   /**
    * Go `direction`: focus the window that way. Past the strip's end, the
    * screen beside; past the column's end, the workspace below or above.
    */
-  export const go = (direction: Direction) => {
-    if (direction === "left" || direction === "right" || neighbor(columns, active, direction) !== undefined) {
-      move(direction);
-    } else if (active !== undefined) {
-      focusWorkspace(direction);
-    }
-  };
+  export const go = (direction: Direction) => warping(S.go, direction);
 
   /**
    * Carry the active window `direction`, out of what it shares on the way
@@ -1067,36 +609,17 @@
    * screen beside; past the column's end it goes to the workspace below or
    * above.
    */
-  export const carry = (direction: Direction) => {
-    if (active === undefined) {
-      return;
-    }
-    if (carried(columns, active, direction, width) !== "edge") {
-      rearrange((now, key) => {
-        const next = carried(now, key, direction, width);
-        return next === "edge" ? now : next;
-      });
-    } else if (direction === "left" || direction === "right") {
-      moveToScreen(direction);
-    } else {
-      takeTo(direction, "window");
-    }
-  };
+  export const carry = (direction: Direction) => void rearrange(S.carry, direction);
 
   /** Join the active window to its neighbor `direction` (see `joined` in columns.ts). */
-  export const join = (direction: Direction) => rearrange((now, key) => joined(now, key, direction));
+  export const join = (direction: Direction) => void rearrange(S.join, direction);
 
   /** Move the active window up or down in its column, or from its end to the next workspace. */
-  export const moveWindowOrToWorkspace = (direction: "up" | "down") => {
-    if (neighbor(columns, active, direction) === undefined || columnOf(columns, active) === -1) {
-      takeTo(direction, "window");
-    } else {
-      moveWindow(direction);
-    }
-  };
+  export const moveWindowOrToWorkspace = (direction: "up" | "down") =>
+    void rearrange(S.moveWindowOrToWorkspace, direction);
 
   const closeKey = (key: string) => {
-    const page = (pages.current ?? []).find((each) => keyOf(each) === key);
+    const page = pageOf(key);
     if (page !== undefined) {
       browser.close(page.id);
     } else if (session.asleep.some((each) => each.key === key)) {
@@ -1120,141 +643,61 @@
   export const closeWindow = (key: string) => closeKey(key);
 
   /** Focus the first or last column, in the active window's row. */
-  export const moveToEdge = (end: "first" | "last") => {
-    const next = edge(columns, active, end);
-    if (next !== undefined) {
-      focus(next);
-      void warp();
-    }
-  };
+  export const moveToEdge = (end: "first" | "last") => warping(S.moveToEdge, end);
 
   /** niri's consume-or-expel-window-left and -right on the active window. */
-  export const consumeOrExpel = (side: "left" | "right") =>
-    rearrange((now, key) => consumedOrExpelled(now, key, side, width));
+  export const consumeOrExpel = (side: "left" | "right") => void rearrange(S.consumeOrExpel, side);
 
   /** The next column's top window joins the active window's column. */
-  export const consume = () => rearrange(consumed);
+  export const consume = () => void rearrange(S.consume);
 
   /** The active window leaves its column for a column of its own on the right. */
-  export const expel = () => rearrange((now, key) => expelled(now, key, width));
+  export const expel = () => void rearrange(S.expel);
 
   /** Move the active window's column one place, or to an end of the strip. */
-  export const moveColumn = (to: "left" | "right" | "first" | "last") =>
-    rearrange((now, key) => columnMoved(now, key, to));
+  export const moveColumn = (to: "left" | "right" | "first" | "last") => void rearrange(S.moveColumn, to);
 
   /** Move the active window up or down in its column. */
-  export const moveWindow = (direction: "up" | "down") => rearrange((now, key) => windowMoved(now, key, direction));
+  export const moveWindow = (direction: "up" | "down") => void rearrange(S.moveWindow, direction);
 
   /**
    * The mirror of `consumeOrExpel` for stacks: the active window joins the
    * stack beside it, or leaves its own for a column on that side.
    */
-  export const stackOrUnstack = (side: "left" | "right") =>
-    rearrange((now, key) => stackedOrUnstacked(now, key, side, width));
+  export const stackOrUnstack = (side: "left" | "right") => void rearrange(S.stackOrUnstack, side);
 
   /** The next column's top window joins the active window's stack. */
-  export const pullIntoStack = () => rearrange(pulledIn);
+  export const pullIntoStack = () => void rearrange(S.pullIntoStack);
 
   /** The active window leaves its stack for a cell of its own under it. */
-  export const unstack = () => rearrange(unstacked);
-
-  const focusIn = (next: string | undefined) => {
-    if (next !== undefined) {
-      focus(next);
-      void warp();
-    }
-  };
+  export const unstack = () => void rearrange(S.unstack);
 
   /** Focus the tab before or after the active window in its stack. */
-  export const focusTab = (side: "previous" | "next") =>
-    focusIn(active === undefined ? undefined : tabBeside(columns, active, side));
+  export const focusTab = (side: "previous" | "next") => warping(S.focusTab, side);
 
   /** Focus the `n`th tab, from 1, of the active window's stack; past the last, the last. */
-  export const focusNthTab = (n: number) => focusIn(active === undefined ? undefined : nthTab(columns, active, n));
-
-  // Windows a new tab was asked for, oldest first, until its blank page opens.
-  let tabsAsked: { key: string; url: string }[] = [];
-  const blankPage = (url: string) => url === "" || url === "about:blank";
+  export const focusNthTab = (n: number) => warping(S.focusNthTab, n);
 
   /** Open a blank page as a tab of `key`'s stack, right after it, in its profile. */
-  export const newTab = (key = active) => {
-    if (key === undefined) {
-      return;
-    }
-    const profile = (pages.current ?? []).find((page) => keyOf(page) === key)?.profile;
-    const asked = { key, url: "about:blank" };
-    tabsAsked = [...tabsAsked, asked];
-    browser.open(asked.url, profile === undefined ? {} : { profile });
-    // One that never opens must not take a blank page opened later.
-    setTimeout(() => {
-      tabsAsked = tabsAsked.filter((each) => each !== asked);
-    }, WAKE_LIMIT_MS);
-  };
+  export const newTab = (key = active) => act(S.askTab, key);
 
   /** Move the active window one place in its stack. */
-  export const moveTab = (side: "previous" | "next") => rearrange((now, key) => tabMoved(now, key, side));
+  export const moveTab = (side: "previous" | "next") => void rearrange(S.moveTab, side);
 
   /** Maximize the active window's column, or give it back its width. */
-  export const maximize = () => rearrange(toggleFull);
-
-  const setFullscreen = (key: string, on: boolean) => {
-    if (on) {
-      fullscreen.add(key);
-    } else {
-      fullscreen.delete(key);
-    }
-  };
+  export const maximize = () => void rearrange(S.maximize);
 
   /** Fill the screen with the active window, or put it back on the strip. */
-  export const toggleFullscreen = () => {
-    if (active !== undefined && exists(active)) {
-      setFullscreen(active, !fullscreen.has(active));
-    }
-  };
+  export const toggleFullscreen = () => act(S.toggleFullscreen);
 
   /** Step the active window's column through `presets`. */
-  export const cycleWidth = () => rearrange((now, key) => nextPreset(now, key, presets));
+  export const cycleWidth = () => void rearrange(S.cycleWidth);
 
   /** Scroll the active window's column to the middle of the view. */
-  export const center = () => {
-    const span = across[columnOf(columns, active)];
-    if (span !== undefined) {
-      scrolls.set(shown, centered(span, viewWidth));
-    }
-  };
+  export const center = () => act(S.center);
 
   /** Take the active window off the strip, and focus its neighbor. */
-  export const park = () => {
-    const key = active;
-    if (key === undefined || !exists(key)) {
-      return;
-    }
-    const next =
-      tabBeside(columns, key, "next") ??
-      (["left", "right", "up", "down"] as const)
-        .map((direction) => neighbor(columns, key, direction))
-        .find((found) => found !== undefined && found !== key);
-    const box = boxes.get(key);
-    if (box !== undefined) {
-      parkedSizes[key] = { width: box.width, height: box.height };
-    }
-    parked = [...parked.filter((each) => each !== key), key];
-    if (next === undefined) {
-      active = undefined;
-      releasePage();
-      windows.focusShell();
-    } else {
-      focus(next);
-    }
-  };
-
-  const minimize = (key: string) => {
-    if (key === active) {
-      park();
-    } else if (!parked.includes(key)) {
-      parked = [...parked, key];
-    }
-  };
+  export const park = () => act(S.park);
 
   const isMaximized = (key: string) =>
     workspaces.some((each) => each.columns[columnOf(each.columns, key)]?.full === true);
@@ -1264,13 +707,13 @@
       apps: () => apps,
       pages: () => pages.current,
       keyOf,
-      isFullscreen: (key) => fullscreen.has(key),
+      isFullscreen: (key) => strip.fullscreen.includes(key),
       isMaximized,
       isParked: (key) => parked.includes(key),
-      setFullscreen,
-      setMaximized: (key, on) => rearrange((now) => setFull(now, key, on), key),
-      minimize,
-      show: (key) => void show(key),
+      setFullscreen: (key, on) => act(S.setFullscreen, key, on),
+      setMaximized: (key, on) => void rearrange(S.setMaximized, key, on),
+      minimize: (key) => act(S.park, key),
+      show: (key) => show(key),
     },
     domicile,
   );
@@ -1286,36 +729,22 @@
   const HIDDEN_MS = 1000;
 
   /** Park the active window, and free its page's memory until it is shown. */
-  export const unload = () => {
-    const page = (pages.current ?? []).find((each) => keyOf(each) === active);
-    if (page === undefined || !unloads) {
+  export const unload = (key = active) => {
+    const page = key === undefined ? undefined : pageOf(key);
+    if (key === undefined || page === undefined || !unloads) {
       return;
     }
-    const key = keyOf(page);
-    park();
+    act(S.park, key);
     lettingGo.letGo(key);
     setTimeout(() => {
-      if (parked.includes(key)) {
+      if (strip.parked.includes(key)) {
         browser.discard(page.id);
       }
     }, HIDDEN_MS);
   };
 
-  const bring = async (key: string) => {
-    overview = false;
-    if (parked.includes(key)) {
-      parked = parked.filter((each) => each !== key);
-      // Placed beside the active window once the columns follow.
-      await tick();
-    }
-    focus(key);
-  };
-
   /** Bring `key` back, parked or not, and give it the keyboard. */
-  export const show = async (key: string) => {
-    await bring(key);
-    await warp();
-  };
+  export const show = (key: string) => act(S.show, key);
 
   /** Every open window, the strip's first and then the parked. */
   export const listing = (): Listed[] => {
@@ -1351,10 +780,10 @@
   // Pictures of windows a change resizes, to cover them while they settle,
   // and for a phone's Recents cards.
   export const previewOf = (key: string): Promise<string | undefined> | undefined => {
-    if (session.asleep.some((each) => each.key === key) || session.isStarting(key) || isOwn(key)) {
+    if (isShellDrawn(key)) {
       return undefined;
     }
-    const page = (pages.current ?? []).find((each) => keyOf(each) === key);
+    const page = pageOf(key);
     return capture
       .preview(page === undefined ? PreviewedWindow.App(key) : PreviewedWindow.Browser(page.id))
       .then((taken) =>
@@ -1378,21 +807,10 @@
     }
     const box = boxes.get(key);
     afloat.choose(key, !isFloatKey(key), box === undefined ? undefined : { width: box.width, height: box.height });
-    void tick().then(() => focus(key));
+    focus(key);
   };
 
-  // Closed windows' float state goes with them.
-  $effect(() => {
-    const open = new Set([...(pages.current ?? []).map(keyOf), ...apps.map((window) => window.appId)]);
-    afloat.keepOnly(open);
-    for (const key of [...openedFloating.keys()]) {
-      if (!open.has(key)) {
-        openedFloating.delete(key);
-      }
-    }
-  });
-
-  let strip = $state<HTMLElement>();
+  let stripElement = $state<HTMLElement>();
   // Where the last workspace of the screen with the keyboard ends, down from its room's top.
   const bottom = $derived(Math.max(viewHeight, ...[...rowsHere.values()].map((row) => row.y + row.height)));
   const parkedBoxes = $derived.by(() => {
@@ -1405,7 +823,9 @@
         return [];
       }
       const fallback = isFloatKey(key) ? afloat.box(key) : undefined;
-      return [[key, parkedSizes[key] ?? fallback ?? { width: (viewWidth - gap) * width, height: viewHeight }]];
+      return [
+        [key, strip.parkedSizes.get(key) ?? fallback ?? { width: (viewWidth - gap) * width, height: viewHeight }],
+      ];
     });
     const own = workspaces.filter((each) => each.screen === here);
     const row = parkedRow(new Map(parkedAt), { strip: widest(own, sizes), height: bottom, gap });
@@ -1424,7 +844,7 @@
     void covering;
     void pull;
     untrack(() => {
-      stripBefore = strip === undefined ? "none" : getComputedStyle(strip).transform;
+      stripBefore = stripElement === undefined ? "none" : getComputedStyle(stripElement).transform;
       settling.measure();
     });
   });
@@ -1438,11 +858,13 @@
       // Held first, so the tiles are measured in the strip as it was drawn, as
       // its transition leaves them when a settle runs on its own: the strip
       // zooms, and the tiles only move within it.
-      const now = strip?.style.transform || "none";
-      if (strip !== undefined && stripBefore !== now) {
-        settling.holdAlong(strip, [{ transform: stripBefore }, { transform: now }]);
+      const now = stripElement?.style.transform || "none";
+      if (stripElement !== undefined && stripBefore !== now) {
+        settling.holdAlong(stripElement, [{ transform: stripBefore }, { transform: now }]);
       }
-      settling.ease(strip === undefined || viewWidth === 0 ? 1 : strip.getBoundingClientRect().width / viewWidth);
+      settling.ease(
+        stripElement === undefined || viewWidth === 0 ? 1 : stripElement.getBoundingClientRect().width / viewWidth,
+      );
     });
   });
 
@@ -1467,13 +889,8 @@
 
   // To the middle of the window, when the pointer is over another window and
   // would take focus back. A pointer over the bar stays where it is.
-  const warp = async () => {
-    if (!warps) {
-      return;
-    }
-    await tick();
-    const to = active;
-    const box = to === undefined || overview ? undefined : boxOf(to);
+  const warpTo = (to: string) => {
+    const box = overview ? undefined : boxOf(to);
     if (box === undefined) {
       return;
     }
@@ -1518,12 +935,21 @@
   // In the overview, a window of another screen is not drawn.
   const offView = (key: string) => overview && !parked.includes(key) && screenOfKey(key) !== here;
 
-  // The active window in the overview's view.
+  // The overview opens looking at the strip as it was, then keeps the active window in view.
+  let looking = false;
   $effect.pre(() => {
+    const open = overview;
+    const middle = { x: area.x + scroll + viewWidth / 2, y: area.y + viewHeight / 2 };
     const box = active === undefined ? undefined : (boxes.get(active) ?? parkedBoxes.get(active));
-    if (overview && box !== undefined) {
-      untrack(() => camera.lookAt(box));
-    }
+    untrack(() => {
+      if (open && !looking) {
+        camera.center(middle.x, middle.y);
+      }
+      looking = open;
+      if (open && box !== undefined) {
+        camera.lookAt(box);
+      }
+    });
   });
 
   $effect(() => {
@@ -1533,26 +959,13 @@
   });
 
   /** Open the overview, or close it on the active window. */
-  export const toggleOverview = () => {
-    if (overview) {
-      overview = false;
-      refocus();
-    } else {
-      camera.center(area.x + scroll + viewWidth / 2, area.y + viewHeight / 2);
-      releasePage();
-      overview = true;
-    }
-  };
+  export const toggleOverview = () => act(S.toggleOverview);
 
   /** Whether the overview is open. */
   export const isOverview = (): boolean => overview;
 
   /** Open or close the overview. */
-  export const setOverview = (open: boolean) => {
-    if (open !== overview) {
-      toggleOverview();
-    }
-  };
+  export const setOverview = (open: boolean) => act(S.setOverview, open);
 
   /**
    * Open the overview, or close it, `open` saying which or neither for
@@ -1626,36 +1039,11 @@
     screens.find(({ room }) => x >= room.x && x < room.x + room.width && y >= room.y && y < room.y + room.height)
       ?.name ?? here;
 
-  const unpark = async (key: string) => {
-    parked = parked.filter((each) => each !== key);
-    // Beside the active window once the columns follow.
-    await tick();
-  };
-
-  const drop = async (key: string, where: Target | undefined, letGo: () => void) => {
-    if (where === undefined || (where === "park" && parked.includes(key))) {
-      letGo();
-    } else if (where === "park") {
-      active = key;
-      park();
+  const drop = (key: string, where: Target | undefined, letGo: () => void) => {
+    if (where === undefined) {
       letGo();
     } else {
-      if (parked.includes(key)) {
-        await unpark(key);
-      }
-      active = key;
-      // A floating window goes back to its own place.
-      if (!workspaces.some((each) => columnOf(each.columns, key) !== -1)) {
-        letGo();
-      } else {
-        rearrangeAll(
-          (now) => droppedIn(now, key, where, width),
-          () => {
-            setWorkspaces(workspaces, workspaceOf(workspaces, key));
-            letGo();
-          },
-        );
-      }
+      void rearrange(S.dropped, key, where).then(letGo);
     }
   };
 
@@ -1674,15 +1062,15 @@
       isFloating,
       isPlaced: (key) => boxes.has(key) || parkedBoxes.has(key),
       targetAt,
-      drop: (key, where, done) => void drop(key, where, done),
-      activate: (key) => (active = key),
+      drop,
+      activate: (key) => quietly(S.activate, key),
       focus,
-      bring: (key) => void bring(key),
+      bring: (key) => act(S.bring, key),
       leave: (event) => {
         const y = pointIn(event).y - area.y;
         const id = rowAt(rowsHere, y);
         if (id !== undefined && y < bottom) {
-          showWorkspace(id);
+          warping(S.showWorkspace, id);
         }
         toggleOverview();
       },
@@ -1839,7 +1227,7 @@
   <div
     class="strip"
     class:grabbing={meta.held && !overview}
-    bind:this={strip}
+    bind:this={stripElement}
     style:transform={lens}
     style:transition={settling.transition("transform")}
     style:--zoom={overview ? camera.zoom : 1}
@@ -1909,31 +1297,26 @@
             window={page}
             {drawn}
             active={key === active}
-            fullscreen={fullscreen.has(key)}
-            onfullscreen={(on) => setFullscreen(key, on)}
+            fullscreen={strip.fullscreen.includes(key)}
+            onfullscreen={(on) => act(S.setFullscreen, key, on)}
             onfavicon={(url) => favicons.set(key, url)}
             onnewtab={() => newTab(key)}
             onreopen={reopenClosed}
             findTab={(url) => tabShowing(openPages, url, openPageOf(page))}
             onswitch={(to) => {
               focus(to);
-              if (blankPage(page.url)) {
+              if (page.url === "" || page.url === "about:blank") {
                 closeKey(key);
               }
             }}
             onfocus={() => {
-              active = key;
+              quietly(S.activate, key);
               windows.focusShell();
             }}
             onfocusrequest={() => focus(key)}
             onmenu={(entries, x, y, onclose) => asks?.openMenu(entries, x, y, onclose) ?? (() => {})}
             onfiles={(request) => asks?.askFiles(request)}
-            onunload={unloads
-              ? () => {
-                  active = key;
-                  unload();
-                }
-              : undefined}
+            onunload={unloads ? () => unload(key) : undefined}
           />
           {#if page.isDiscarded && !drawn}
             <div class="asleep" data-domicile-private={page.isPrivate ? "" : undefined}>
@@ -2008,7 +1391,7 @@
           hidden={offView(stack.front)}
           {active}
           least={tabWidth}
-          gap={TAB_GAP}
+          gap={sizes.tabs?.gap ?? 0}
           bind:element={settling.tiles[`tabs:${stack.tabs[0]}`]}
           translate={translateOf(stack.front, box)}
           {tabOf}

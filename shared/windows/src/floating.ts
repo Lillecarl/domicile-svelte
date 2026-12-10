@@ -50,6 +50,33 @@ export const opensFloating = (window: Opening, rules: readonly FloatRule[]): boo
   window.dialog ||
   rules.some(({ app, title }) => (app?.test(window.desktopId) ?? true) && (title?.test(window.title) ?? true));
 
+/** A client window as its first frame shows it: `width` is undefined before that frame. */
+export type Framed = Opening & {
+  readonly appId: string;
+  readonly width?: number | undefined;
+  readonly transientFor?: string | undefined;
+};
+
+/**
+ * Whether each open client window opened floating, decided at its first
+ * frame, where a rule sees the title it has then. A parent can come after that
+ * frame (GTK does this), and the window then floats as a dialog too.
+ */
+export const openedFloating = (
+  before: ReadonlyMap<string, boolean>,
+  windows: readonly Framed[],
+  rules: readonly FloatRule[],
+): ReadonlyMap<string, boolean> =>
+  new Map(
+    windows.flatMap((window): [string, boolean][] => {
+      const was = before.get(window.appId);
+      if (was !== undefined) {
+        return [[window.appId, was || window.transientFor !== undefined]];
+      }
+      return window.width === undefined ? [] : [[window.appId, opensFloating(window, rules)]];
+    }),
+  );
+
 /** A float of `wanted` size, or the fallback, no smaller than {@link LEAST} and no larger than `room`. */
 export const floatSize = (wanted: Partial<Size> | undefined, room: Size): Size => {
   const fit = (size: number | undefined, fallback: number, least: number, most: number) =>

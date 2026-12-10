@@ -11,6 +11,7 @@ import {
   samePage,
   recorded,
   serialized,
+  sightings,
   suggested,
   tabShowing,
   type OpenPage,
@@ -35,6 +36,32 @@ describe("recordable", () => {
     expect(recordable("http://example.com/")).toBe(true);
     expect(recordable("about:blank")).toBe(false);
     expect(recordable("chrome-extension://abc/popup.html")).toBe(false);
+  });
+});
+
+describe("sightings", () => {
+  const page = (id: string, url: string, title = "", isPrivate = false) => ({
+    id,
+    url,
+    title,
+    isPrivate,
+    isApp: false,
+  });
+  test("a new address is a visit, a new title is not, and the first listing counts nothing", () => {
+    const first = [page("1", "https://a.example/")];
+    expect(sightings(undefined, first)).toEqual([{ url: "https://a.example/", title: "", counted: false }]);
+    const titled = [page("1", "https://a.example/", "A")];
+    expect(sightings(first, titled)).toEqual([{ url: "https://a.example/", title: "A", counted: false }]);
+    expect(sightings(titled, titled)).toEqual([]);
+    const moved = [
+      page("1", "https://b.example/", "A"),
+      page("2", "https://c.example/"),
+      page("3", "https://p/", "", true),
+    ];
+    expect(sightings(titled, moved).map(({ url, counted }) => [url, counted])).toEqual([
+      ["https://b.example/", true],
+      ["https://c.example/", true],
+    ]);
   });
 });
 

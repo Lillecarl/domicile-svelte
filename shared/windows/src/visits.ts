@@ -22,6 +22,39 @@ const DAY = 24 * 60 * 60 * 1000;
 /** Whether an address goes in the history: a web page, not an extension's or a blank one. */
 export const recordable = (url: string): boolean => /^https?:\/\//i.test(url);
 
+/** A page as the desktop lists it. */
+export type Listed = {
+  readonly id: string;
+  readonly url: string;
+  readonly title: string;
+  readonly isPrivate: boolean;
+  readonly isApp: boolean;
+};
+
+/**
+ * What a new listing of the pages adds to the history: a new address is a
+ * visit, a new title for it is not. Pages in the first listing were there
+ * before this shell and were counted then. Not a private page's, nor an app's.
+ */
+export const sightings = (
+  before: readonly Listed[] | undefined,
+  now: readonly Listed[],
+): { url: string; title: string; counted: boolean }[] =>
+  now.flatMap((page) => {
+    const was = before?.find((each) => each.id === page.id);
+    if (
+      page.isPrivate ||
+      page.isApp ||
+      !recordable(page.url) ||
+      (was !== undefined && was.url === page.url && was.title === page.title)
+    ) {
+      return [];
+    }
+    return [
+      { url: page.url, title: page.title, counted: was === undefined ? before !== undefined : was.url !== page.url },
+    ];
+  });
+
 /** A visit's worth: its count, weighted by how long ago the last one was. */
 export const worth = ({ count, last }: Visit, now: number): number => {
   const days = (now - last) / DAY;

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { floatSize, opensFloating, parseRules, resized } from "./floating";
+import { floatSize, openedFloating, opensFloating, parseRules, resized } from "./floating";
 
 const window = (desktopId: string, title = "", dialog = false) => ({ desktopId, title, dialog });
 
@@ -52,4 +52,25 @@ test("a resize drag grows from the bottom right, within limits", () => {
   const room = { width: 1000, height: 800 };
   expect(resized({ width: 500, height: 400 }, { x: 100, y: -50 }, room)).toEqual({ width: 600, height: 350 });
   expect(resized({ width: 500, height: 400 }, { x: -900, y: 900 }, room)).toEqual({ width: 240, height: 800 });
+});
+
+test("a window floats by how its first frame looked, or as a dialog once a parent comes", () => {
+  const rules = [{ title: /^Picture/ }];
+  const window = (appId: string, width: number | undefined, title: string, transientFor?: string) => ({
+    appId,
+    width,
+    title,
+    dialog: false,
+    desktopId: "x",
+    transientFor,
+  });
+  let decided = openedFloating(new Map(), [window("a", undefined, "Picture"), window("b", 100, "Main")], rules);
+  expect([...decided]).toEqual([["b", false]]);
+  decided = openedFloating(decided, [window("a", 100, "Picture"), window("b", 100, "Picture")], rules);
+  expect([...decided]).toEqual([
+    ["a", true],
+    ["b", false],
+  ]);
+  decided = openedFloating(decided, [window("b", 100, "Main", "a")], rules);
+  expect([...decided]).toEqual([["b", true]]);
 });
