@@ -47,6 +47,7 @@
   import { EXPLODE, EXPLODE_FRAMES, EXPLODE_MS, explode } from "./explode";
   import { inCall, newRing, newTexts, ringingIn, senderOf } from "./incoming";
   import * as L from "./layers";
+  import * as P from "./power";
   import { options } from "./options";
   import { type ChordAction, sideKeys, type SideEffect, type SideKey } from "./side-keys";
   import Shade from "./Shade.svelte";
@@ -140,62 +141,41 @@
   let layout = $state<ReturnType<typeof Scrolling>>();
   let keyboardHeight = $state(0);
   const locked = watch(domicile.session, "lockchange", () => domicile.session.locked);
-  // Locking turns the screen off, as a phone's does. A touch lights it again.
   const idle = watch(domicile.session, "idlechange", () => domicile.session.idle);
-  // Whether the shell put the screen to sleep; idle blanking is `idle`.
-  let slept = false;
-  const sleep = () => {
-    slept = true;
-    domicile.displays
-      .sleep()
-      .then((done) => done.match({ Ok: () => undefined, Err: (error) => console.error("[phone] sleep", error) }))
-      .catch((error: unknown) => console.error("[phone] sleep", error));
+  let power = $state.raw(P.initialPower);
+  $effect(() => {
+    const report = { locked: locked.current === true, idle: idle.current === true };
+    power = P.reported(
+      untrack(() => power),
+      report,
+      performance.now(),
+    );
+  });
+  const OWED: Readonly<Record<P.Owed, () => void>> = {
+    lock: () => domicile.session.lock(),
+    sleep: () => void logged("sleep", domicile.displays.sleep()),
+    wake: () => void logged("wake", domicile.displays.wake()),
   };
+  $effect(() => {
+    const { owed } = power;
+    if (owed.length === 0) return;
+    untrack(() => {
+      power = P.told(power, owed);
+      for (const each of owed) OWED[each]();
+    });
+  });
   const wake = () => {
-    slept = false;
-    domicile.displays
-      .wake()
-      .then((done) => done.match({ Ok: () => undefined, Err: (error) => console.error("[phone] wake", error) }))
-      .catch((error: unknown) => console.error("[phone] wake", error));
+    power = P.woken(power);
   };
-  let wasLocked: boolean | undefined;
   $effect(() => {
-    const now = locked.current === true;
-    if (now && wasLocked === false) {
-      sleep();
-    }
-    wasLocked = now;
-  });
-  // Any touch lights the screen, so it is no longer the shell's sleep.
-  $effect(() => {
-    const woke = () => {
-      slept = false;
+    const touched = () => {
+      power = P.touched(power);
     };
-    window.addEventListener("pointerdown", woke, { capture: true, passive: true });
-    return () => window.removeEventListener("pointerdown", woke, { capture: true });
+    window.addEventListener("pointerdown", touched, { capture: true, passive: true });
+    return () => window.removeEventListener("pointerdown", touched, { capture: true });
   });
-  // When idle blanking last ended. The engine lights an idle screen on any
-  // input, the power key's too, before the key reaches this page: a press
-  // just after that is the press that lit it.
-  let idleEnded = 0;
-  let wasIdle = false;
-  $effect(() => {
-    const now = idle.current === true;
-    if (wasIdle && !now) {
-      idleEnded = performance.now();
-    }
-    wasIdle = now;
-  });
-  const IDLE_WAKE_MS = 1000;
-  // The power key, as a phone's: a press on a lit screen locks and darkens
-  // it, and a press on a dark one lights it.
   const powerKey = () => {
-    if (slept || idle.current === true || performance.now() - idleEnded < IDLE_WAKE_MS) {
-      wake();
-    } else {
-      domicile.session.lock();
-      sleep();
-    }
+    power = P.pressed(power, performance.now());
   };
 
   // A phone has one screen; the first display is it.
