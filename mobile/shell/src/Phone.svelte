@@ -46,6 +46,7 @@
   import ExtensionsSheet from "./ExtensionsSheet.svelte";
   import { EXPLODE, EXPLODE_FRAMES, EXPLODE_MS, explode } from "./explode";
   import { inCall, newRing, newTexts, ringingIn, senderOf } from "./incoming";
+  import * as L from "./layers";
   import { options } from "./options";
   import { type ChordAction, sideKeys, type SideEffect, type SideKey } from "./side-keys";
   import Shade from "./Shade.svelte";
@@ -244,11 +245,16 @@
   const cornerInset = $derived(atScale(cornerInsetSet, insetsAtScale, scale));
   const notchWidth = $derived(atScale(notchWidthSet, insetsAtScale, scale));
 
-  // The home screen shows over the apps; they keep running, and Recents
-  // shows them.
-  let showingHome = $state(true);
-  // The running apps as cards, over everything but the bars.
-  let showingRecents = $state(false);
+  let layers = $state.raw(L.initialLayers);
+  const {
+    home: showingHome,
+    recents: showingRecents,
+    t9: showingT9,
+    extensions: showingExtensions,
+    shade,
+    drawer: drawerSheet,
+    keys: typingKeys,
+  } = $derived(layers);
   // The last still of each window, for its Recents card: a window off screen
   // draws no frame to take a new one from.
   const stills = new Map<string, string>();
@@ -368,31 +374,30 @@
         };
   };
 
-  // The T9 keypad over home, and the contacts it searches, read on each open.
-  let showingT9 = $state(false);
+  // The contacts the T9 keypad searches, read on each open.
   let contacts = $state<Contact[]>([]);
   const openT9 = () => {
     reloadApps();
-    showingT9 = true;
+    layers = L.keypadShown(layers);
     loadContacts(domicile.files)
       .then((read) => (contacts = read))
       .catch((error: unknown) => console.error("[phone] contacts:", error));
   };
-  // Home stays up until the launched app's window arrives, which hides it
-  // (below): hidden at once, it showed the last app until the new one came.
-  // An app that only raises a window it has open opens none, so home goes
-  // after a while regardless.
+  // Hidden at once, home showed the last app until the new one came.
   const LAUNCH_WAIT_MS = 2500;
-  let launching: ReturnType<typeof setTimeout> | undefined;
-  const launch = () => {
-    clearTimeout(launching);
-    launching = setTimeout(() => {
-      showingHome = false;
+  const launching = new Set<ReturnType<typeof setTimeout>>();
+  $effect(() => () => launching.forEach(clearTimeout));
+  const waitForLaunch = () => {
+    const { launch } = layers;
+    const timer = setTimeout(() => {
+      launching.delete(timer);
+      layers = L.waitedOut(layers, launch);
     }, LAUNCH_WAIT_MS);
+    launching.add(timer);
   };
   const runAt = (app: string, fragment: string) => {
-    showingT9 = false;
-    launch();
+    layers = L.ranAt(layers);
+    waitForLaunch();
     if (!apps.runAt(app, fragment)) {
       console.error("[phone] no app", app);
     }
@@ -400,17 +405,14 @@
   const callNumber = (number: string) => runAt("domicile-phone.desktop", `tel:${dialable(number)}`);
   const textNumber = (number: string) => runAt("domicile-messages.desktop", `sms:${dialable(number)}`);
 
-  // The drawer: how far up, and whether a finger holds it.
-  let drawerPull = $state(0);
-  let drawerDragging = $state(false);
   let drawer = $state<ReturnType<typeof Drawer>>();
   const DRAWER_PULL = 500;
   const openDrawer = () => {
     reloadApps();
-    drawerPull = 1;
+    layers = L.drawerShown(layers);
   };
   const closeDrawer = () => {
-    drawerPull = 0;
+    layers = L.drawerShut(layers);
   };
   const searchApps = () => {
     openDrawer();
@@ -422,10 +424,8 @@
       launches = launched(launches, item.key);
       localStorage.setItem(LAUNCHES, JSON.stringify(launches));
     }
-    drawerPull = 0;
-    showingRecents = false;
-    showingT9 = false;
-    launch();
+    layers = L.ran(layers);
+    waitForLaunch();
     Promise.resolve(item.run()).catch((error: unknown) => console.error("[phone] run", item.label, error));
   };
 
@@ -438,69 +438,41 @@
     }
   });
 
-  // With no app left, home shows, as Android's does.
-  $effect(() => {
-    if (layout !== undefined && layout.listing().length === 0) {
-      showingHome = true;
-    }
-  });
+  // A native window with the keyboard, such as an Android app, tells the
+  // keyboard of no field: the nav bar's keyboard key shows it by hand.
+  const nativeFocus = watch(domicile.windows, "focuschange", () => domicile.windows.focused);
 
-  // A window opened from outside, such as a link from an app or `domicile
-  // open`, comes to the front. Not the ones a login restores: those arrive in
-  // the first second, and home shows over them.
-  let windowCount = 0;
-  let restored = false;
-  const restoring = setTimeout(() => (restored = true), 1500);
+  $effect(() => {
+    const report = { windows: layout?.listing().length, focus: nativeFocus.current };
+    layers = L.reported(
+      untrack(() => layers),
+      report,
+    );
+  });
+  // The windows a login restores arrive in the first second, and home shows
+  // over them.
+  const restoring = setTimeout(() => (layers = L.restored(layers)), 1500);
   $effect(() => () => clearTimeout(restoring));
-  $effect(() => {
-    const count = layout?.listing().length ?? 0;
-    if (restored && count > windowCount) {
-      untrack(() => {
-        clearTimeout(launching);
-        drawerPull = 0;
-        showingHome = false;
-        showingRecents = false;
-      });
-    }
-    windowCount = count;
-  });
 
-  // The notification center: how far down, and whether a finger holds it.
-  let pull = $state(0);
-  let pulling = $state(false);
-  // Its height, for a finger's pixels.
+  // The notification center's height, for a finger's pixels.
   const SHADE_PULL = 400;
   const openShade = () => {
-    pull = 1;
+    layers = L.shadeShown(layers);
   };
   const closeShade = () => {
-    pull = 0;
+    layers = L.shadeShut(layers);
     layout?.refocus();
   };
 
   let keyboard = $state<ReturnType<typeof ScreenKeyboard>>();
-  // A native window with the keyboard, such as an Android app, tells the
-  // keyboard of no field: the nav bar's keyboard key shows it by hand.
-  const nativeFocus = watch(domicile.windows, "focuschange", () => domicile.windows.focused);
-  let typingKeys = $state(false);
-  $effect(() => {
-    void nativeFocus.current;
-    typingKeys = false;
-  });
-  // Back closes what is over the app first, as Android's does.
   const back = () => {
-    if (pull > 0) {
-      closeShade();
-    } else if (drawerPull > 0) {
-      closeDrawer();
-    } else if (showingRecents) {
-      showingRecents = false;
-    } else if (showingT9) {
-      showingT9 = false;
-    } else if (keyboardHeight > 0) {
-      typingKeys = false;
+    const [closed, after] = L.backed(layers, keyboardHeight > 0);
+    layers = after;
+    if (closed === "shade") {
+      layout?.refocus();
+    } else if (closed === "keyboard") {
       keyboard?.hide();
-    } else if (!showingHome) {
+    } else if (closed === "app") {
       // A window that keeps no history of its own, such as an Android app,
       // gets the Back key; one at the start of its history leaves for Home.
       const went = backButton.go();
@@ -515,13 +487,9 @@
     }
   };
   const home = () => {
-    closeShade();
-    closeDrawer();
-    typingKeys = false;
+    layers = L.homed(layers);
+    layout?.refocus();
     keyboard?.hide();
-    showingRecents = false;
-    showingT9 = false;
-    showingHome = true;
   };
   // A call ringing in while Phone is closed or behind: the screen lights, Phone
   // comes up and shows it, and the phone rings through feedbackd until the
@@ -561,7 +529,6 @@
       showApp(open.key);
     } else {
       apps.runAt("domicile-phone.desktop", "");
-      showingHome = false;
     }
   };
   // A text that comes in is a notification from Messages; a press on it
@@ -611,10 +578,8 @@
           const now = ringingIn(calls);
           if (newRing(ringing, now)) {
             wake();
-            closeShade();
-            closeDrawer();
-            showingRecents = false;
-            showingT9 = false;
+            layers = L.rang(layers);
+            layout?.refocus();
             showPhone();
             if (ring === undefined) {
               void startRinging();
@@ -632,38 +597,34 @@
   // Holding Home opens the browser extensions, as a phone's Home held opens
   // its assistant.
   const HOLD_MS = 500;
-  let showingExtensions = $state(false);
   let homeHold: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => () => clearTimeout(homeHold));
   let heldHome = false;
   const homeDown = () => {
     heldHome = false;
     clearTimeout(homeHold);
     homeHold = setTimeout(() => {
       heldHome = true;
-      closeShade();
-      closeDrawer();
+      layers = L.extensionsShown(layers);
+      layout?.refocus();
       keyboard?.hide();
-      showingExtensions = true;
     }, HOLD_MS);
   };
   const homeUp = () => clearTimeout(homeHold);
   const recents = () => {
-    closeShade();
-    closeDrawer();
+    layers = L.recentsToggled(layers);
+    layout?.refocus();
     keyboard?.hide();
-    showingRecents = !showingRecents;
   };
   const showApp = (key: string) => {
-    showingRecents = false;
-    showingHome = false;
+    layers = L.appShown(layers);
     void layout?.show(key);
   };
   const closeAll = () => {
     for (const { key } of layout?.listing() ?? []) {
       layout?.closeWindow(key);
     }
-    showingRecents = false;
-    showingHome = true;
+    layers = L.allClosed(layers);
   };
 
   // A finger in from an edge: the sides step between apps, the top pulls the
@@ -674,27 +635,14 @@
     bottom: () => undefined,
     top: () => undefined,
   };
-  // How far a finger has moved a sheet, from 0 to 1, settling at either end.
-  const follow = (gesture: Gesture, now: number, span: number, dragging: (on: boolean) => void): number => {
-    if (gesture.phase === "begin") {
-      dragging(true);
-      return now;
-    }
-    if (gesture.phase === "update") {
-      return Math.min(1, Math.max(0, now + gesture.dy / span));
-    }
-    dragging(false);
-    return !gesture.canceled && now > 0.3 ? 1 : 0;
-  };
   const pullWith = (gesture: Gesture) => {
-    pull = follow(gesture, pull, SHADE_PULL, (on) => (pulling = on));
+    layers = L.shadeFollowed(layers, gesture, SHADE_PULL);
   };
   const drawerWith = (gesture: Gesture) => {
     if (gesture.phase === "begin") {
       reloadApps();
     }
-    // Up is negative, so a negative span pulls it up.
-    drawerPull = follow(gesture, drawerPull, -DRAWER_PULL, (on) => (drawerDragging = on));
+    layers = L.drawerFollowed(layers, gesture, -DRAWER_PULL);
   };
   $effect(() => {
     const grabbed = (Object.keys(EDGES) as GestureEdge[]).flatMap((edge) => {
@@ -817,7 +765,7 @@
   // Everything kept is unread until the notification center has shown it.
   let seen = $state(0);
   $effect(() => {
-    if (pull === 1) {
+    if (shade.pull === 1) {
       seen = Math.max(0, ...(listed.current ?? []).map(({ time }) => time));
     }
   });
@@ -910,15 +858,15 @@
         onrun={run}
         oncall={callNumber}
         ontext={textNumber}
-        onclose={() => (showingT9 = false)}
+        onclose={() => (layers = L.keypadShut(layers))}
       />
     {/if}
   {/if}
 
   <Drawer
     bind:this={drawer}
-    pull={drawerPull}
-    dragging={drawerDragging}
+    pull={drawerSheet.pull}
+    dragging={drawerSheet.dragging}
     apps={allApps}
     {frequent}
     {web}
@@ -957,7 +905,7 @@
           aria-label={typingKeys ? "Hide the keyboard" : "Show the keyboard"}
           aria-pressed={typingKeys}
           onpointerdown={(event) => event.preventDefault()}
-          onclick={() => (typingKeys = !typingKeys)}
+          onclick={() => (layers = L.keysToggled(layers))}
         >
           {"\u{f030c}"}
         </button>
@@ -970,15 +918,15 @@
       top={statusHeight}
       bottom={NAV_HEIGHT}
       onclose={() => {
-        showingExtensions = false;
+        layers = L.extensionsShut(layers);
         layout?.refocus();
       }}
     />
   {/if}
 
   <Shade
-    {pull}
-    dragging={pulling}
+    pull={shade.pull}
+    dragging={shade.dragging}
     onclose={closeShade}
     onshow={(id) => showApp(`browser:${id}`)}
     onpress={pressedNotification}
