@@ -4,10 +4,10 @@ The pattern for any component or helper whose state one change touches in
 several places. Landed in `shared/windows` (`strip.ts`, `Scrolling.svelte`),
 `shared/bar-notifications` (`bell.ts`), `shared/screen-keyboard` (`board.ts`),
 `shared/launcher` (`launch.ts`), `shared/bar-tray` (`pinning.ts`,
-`pins.svelte.ts`).
+`pins.svelte.ts`), `mobile/shell` (`layers.ts`, `power.ts`).
 
 Candidates still on separate `$state` fields with effects writing each other:
-`mobile/shell/src/Phone.svelte` (23 effects), `desktop/shell/src/Desktop.svelte`,
+`desktop/shell/src/Desktop.svelte`,
 `shared/files/src/Files.svelte`, `shared/lock/src/Lock.svelte`,
 `mobile/apps/phone/src/dialer.svelte.ts`. Convert one when you change it for
 another reason and the change touches two or more of its fields.
