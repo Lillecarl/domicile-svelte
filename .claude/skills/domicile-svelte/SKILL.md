@@ -48,10 +48,34 @@ From the repository root, through `pynix shell --file '<nixpkgs>' bun --command 
 | `bun run check`                     | prettier on everything + svelte-check in every package, 0 errors 0 warnings |
 | `bun test`                          | every `*.test.ts`                                                           |
 | `bun run --cwd desktop/shell build` | the desktop shell bundles (`dist/shell.js`)                                 |
+| `bun run --cwd mobile/shell build`  | the phone shell bundles (`dist/shell.js`)                                   |
 
 A change to behaviour on the desk is proven only on the desk:
 `domicile load-shell <checkout>/desktop/shell/dist/shell.js`, exercise it,
 then load the previous shell back (`domicile which-shell` names it first).
+
+A change to `mobile/` is proven on the phone (FP4 over ADB), never by a system
+deploy. `P=~/Code/croshome/hosts/fp4/touch/phone.py`:
+
+1. `bun run --cwd mobile/shell build` in this workspace, never into another
+   checkout's `dist`.
+2. `adb shell 'mkdir -p /tmp/agent-shell'`, `adb push mobile/shell/dist/shell.js /tmp/agent-shell/shell.js`,
+   `adb shell 'chmod 644 /tmp/agent-shell/shell.js'`.
+3. `agent-python $P domicile load-shell /tmp/agent-shell/shell.js`.
+   `agent-python $P domicile status` shows shell, lock and screen.
+4. Drive with `agent-python $P tap X Y NAME | swipe X1 Y1 X2 Y2 NAME | press X Y SECONDS NAME | key power|up|down`;
+   coordinates are CSS px (panel px / 2.5; the nav bar is at y≈913, Back x≈60,
+   Home 216, Recents 360). NAME writes `NAME.png` in the working directory.
+   Unlock: `agent-python ~/Code/croshome/hosts/fp4/touch/unlock.py`.
+   - Screenshots fail while the screen is off: press `key power` first.
+   - A shot right after a load or an open can be a stale frame; take it again,
+     or check `domicile list-windows --json`.
+5. load-shell does not persist; a login or reboot restores the installed shell.
+   `ps` on the phone shows its store path for an explicit restore.
+
+Never on the phone: `nix copy`/switch, `nix store gc`, calls or texts except to
+User's own number, User's Bitwarden or Spotify. Never overwrite
+`croshome/hosts/fp4/domicile-shell.js`.
 
 ## References
 
