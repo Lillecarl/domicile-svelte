@@ -2,3 +2,4 @@ dist/
 node_modules/
 .fork-sdk/
 bun.lock
+.claude/skills/svelte-core-bestpractices/
