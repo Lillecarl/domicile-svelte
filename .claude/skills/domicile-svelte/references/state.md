@@ -12,6 +12,10 @@ Candidates still on separate `$state` fields with effects writing each other:
 `mobile/apps/phone/src/dialer.svelte.ts`. Convert one when you change it for
 another reason and the change touches two or more of its fields.
 
+The measure is fields written from several places, and previous values kept in
+plain `let`s; not the effect count. Phone.svelte kept 23 effects after its
+conversion, each owning one thing.
+
 ### ST-01 The pure module
 
 tags: module, naming, test
@@ -77,7 +81,8 @@ tags: component, $state.raw, $derived, effect, untrack
 ```
 
 - One `$state.raw`. Fields come out as `const { a, b } = $derived(bell)`; each
-  name is its own derived (RX-03).
+  name is its own derived (RX-03). Renames work and keep a template unchanged:
+  `const { home: showingHome } = $derived(layers)`.
 - Handlers assign `bell = action(bell, …)` directly. A Svelte write is visible
   to the next line and the next event in the same task, so no updater form is
   needed (RX-01). This is the difference from Solid 2.
@@ -146,3 +151,23 @@ A reactive helper class with persistent state follows the same rule:
 `#pins = $state.raw<Pins>(…)`, methods as arrow fields that do
 `this.#pins = moved(this.#pins, …)` and store the result. See
 `shared/bar-tray/src/pins.svelte.ts`.
+
+### ST-08 Timers finish an action by number
+
+tags: timer, setTimeout, action
+
+A timer that ends something an action started (wait for a launched app, then
+hide home) does not hold the decision. The starting action bumps a number in
+the state; the timer applies a second action with the number it captured, and
+that action returns the same value when the number is stale or the wait was
+answered (`layers.ts`: `launched`, `waitedOut`). Nothing needs `clearTimeout`
+to stay correct; the component clears pending timers only on teardown (RX-06).
+
+```ts
+const { launch } = layers;
+const timer = setTimeout(() => {
+  launching.delete(timer);
+  layers = L.waitedOut(layers, launch);
+}, LAUNCH_WAIT_MS);
+launching.add(timer);
+```
