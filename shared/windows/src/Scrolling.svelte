@@ -333,7 +333,9 @@
   const here = $derived(S.hereOf(strip, env));
   const shown = $derived(S.shownOf(strip, env));
   const columns = $derived(S.columnsOf(strip, shown));
-  const scroll = $derived(strip.scrolls.get(shown) ?? 0);
+  // The overview draws every strip unscrolled, so the shown one's scroll there
+  // would only move the whole picture when another workspace is shown.
+  const scroll = $derived(overview ? 0 : (strip.scrolls.get(shown) ?? 0));
   const screenOfKey = (key: string | undefined) => screenOf(workspaces, workspaceOf(workspaces, key));
   // The room of the screen with the keyboard.
   const area = $derived(roomOf(here));
@@ -349,18 +351,20 @@
   let pull = $state<{ screen: string; y: number }>();
   // The part of the view's height that an empty workspace takes in the overview.
   const EMPTY = 0.2;
-  // Each screen's, down from its room's top; the overview spreads the one it shows.
+  // Each screen's, down from its room's top; the overview spreads the one it
+  // shows, down from its first workspace, so showing another moves no row.
   const rows = $derived(
     new Map(
       names.flatMap((name) => {
         const { height } = roomOf(name);
         const wide = overview && name === here;
+        const own = workspaces.filter((each) => each.screen === name);
         return [
-          ...rowsOf(
-            workspaces.filter((each) => each.screen === name),
-            strip.shownOn.get(name) ?? -1,
-            { height, gap: wide ? ROW_GAP : gap, empty: wide ? height * EMPTY : height },
-          ),
+          ...rowsOf(own, (wide ? own[0]?.id : strip.shownOn.get(name)) ?? -1, {
+            height,
+            gap: wide ? ROW_GAP : gap,
+            empty: wide ? height * EMPTY : height,
+          }),
         ];
       }),
     ),
@@ -939,8 +943,18 @@
   let looking = false;
   $effect.pre(() => {
     const open = overview;
-    const middle = { x: area.x + scroll + viewWidth / 2, y: area.y + viewHeight / 2 };
-    const box = active === undefined ? undefined : (boxes.get(active) ?? parkedBoxes.get(active));
+    const middle = {
+      x: area.x + (strip.scrolls.get(shown) ?? 0) + viewWidth / 2,
+      y: area.y + (rows.get(shown)?.y ?? 0) + viewHeight / 2,
+    };
+    const row = rows.get(shown);
+    // With no active window, as on the empty last workspace, the shown row.
+    const box =
+      active === undefined
+        ? row === undefined
+          ? undefined
+          : { x: area.x, y: area.y + row.y, width: viewWidth, height: row.height }
+        : (boxes.get(active) ?? parkedBoxes.get(active));
     untrack(() => {
       if (open && !looking) {
         camera.center(middle.x, middle.y);
