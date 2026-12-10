@@ -80,7 +80,8 @@ tags: $effect, cleanup, timer
   reads the values from before the change; capture what it needs in the
   closure anyway.
 - Every timer or listener an effect starts is cleared in its teardown.
-  `let-go.svelte.ts` starts timers without one: do not copy it.
+  Timers kept across reruns go in one more effect whose only job is the
+  teardown: `$effect(() => () => clearAll())` (`let-go.svelte.ts`).
 - Prefer an effect teardown over `onMount`/`onDestroy` in new code.
 
 ### RX-07 Where effects may be created

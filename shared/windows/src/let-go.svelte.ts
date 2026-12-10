@@ -61,6 +61,13 @@ export class LettingGo {
         }
       }
     });
+    // The timers outlive each run of the effect above, so they go once, with the component.
+    $effect(() => () => {
+      for (const timer of this.#leaving.values()) {
+        clearTimeout(timer);
+      }
+      this.#leaving.clear();
+    });
   }
 
   /** Lets go of `key` now. */
