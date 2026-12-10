@@ -196,6 +196,15 @@ describe("workspaces", () => {
     });
   });
 
+  test("go down onto the empty last workspace, then up again", () => {
+    let { strip, env } = opened(["a", "b"]);
+    strip = act(strip, env, S.moveToWorkspace, "down");
+    strip = act(strip, env, S.go, "down");
+    expect({ shown: S.shownOf(strip, env), active: strip.active }).toEqual({ shown: 3, active: undefined });
+    strip = act(strip, env, S.go, "up");
+    expect({ shown: S.shownOf(strip, env), active: strip.active }).toEqual({ shown: 2, active: "b" });
+  });
+
   test("an emptied workspace that is not shown goes away", () => {
     let { strip, env } = opened(["a", "b"]);
     strip = act(strip, env, S.moveToWorkspace, "down");

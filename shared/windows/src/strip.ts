@@ -713,15 +713,17 @@ export const move = (strip: Strip, env: Env, direction: Direction): Strip => {
   return atEnd ? focusScreen(strip, env, direction) : strip;
 };
 
-/** Focus the window `direction`; past the column's end, the workspace below or above. */
+/**
+ * Focus the window `direction`; past the column's end, the workspace below or
+ * above. With no active window, as on the empty last workspace, up and down
+ * still go to the workspace beside.
+ */
 export const go = (strip: Strip, env: Env, direction: Direction): Strip =>
   direction === "left" ||
   direction === "right" ||
   neighbor(columnsOf(strip, shownOf(strip, env)), strip.active, direction) !== undefined
     ? move(strip, env, direction)
-    : strip.active === undefined
-      ? strip
-      : focusWorkspace(strip, env, direction);
+    : focusWorkspace(strip, env, direction);
 
 /** Focus the first or last column, in the active window's row. */
 export const moveToEdge = (strip: Strip, env: Env, end: "first" | "last"): Strip =>
