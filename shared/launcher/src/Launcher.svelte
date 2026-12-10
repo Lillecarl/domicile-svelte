@@ -8,7 +8,8 @@
   import { useDomicile } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
 
-  import { type Item, matching, type Source } from "./item";
+  import type { Item, Source } from "./item";
+  import { back, chosenOf, found, listed, opened, pointed, rowsOf, stepped, typed } from "./launch";
 
   const {
     sources,
@@ -23,19 +24,13 @@
 
   const { windows } = useDomicile();
 
-  let query = $state("");
-  let selected = $state(0);
+  let launch = $state.raw(opened);
+  const { nested, query } = $derived(launch);
   // bind:this sets null, not undefined, when the field goes.
   let input = $state<HTMLInputElement | null>();
   let list = $state<HTMLElement>();
-  // The alternatives Shift+Enter listed, and the query to go back to.
-  let nested = $state.raw<{ title: string; items: Item[] | undefined; error?: string; back: string }>();
-  const items = $derived(
-    nested === undefined
-      ? sources.flatMap((source) => source.search(query))
-      : matching(nested.items ?? [], query, (item) => [item.label, item.detail ?? ""]),
-  );
-  const chosen = $derived(Math.min(selected, items.length - 1));
+  const items = $derived(rowsOf(launch, sources));
+  const chosen = $derived(chosenOf(launch.selected, items.length));
 
   // A page has the keyboard until the shell takes it.
   $effect(() => {
@@ -76,32 +71,20 @@
     if (alternatives === undefined) {
       return;
     }
-    const listing = { title: alternatives.title, items: undefined, back: query };
-    nested = listing;
-    query = "";
-    selected = 0;
+    const id = launch.nextId;
+    launch = listed(launch, alternatives.title);
     alternatives
       .items()
-      .then((found) => {
-        if (nested === listing) {
-          nested = { ...listing, items: found };
-        }
+      .then((items) => {
+        launch = found(launch, id, items);
       })
       .catch((error: unknown) => {
-        if (nested === listing) {
-          nested = { ...listing, items: [], error: error instanceof Error ? error.message : String(error) };
-        }
+        launch = found(launch, id, [], error instanceof Error ? error.message : String(error));
       });
   };
 
-  const back = () => {
-    query = nested?.back ?? "";
-    nested = undefined;
-    selected = 0;
-  };
-
   const step = (by: number) => {
-    selected = Math.max(0, Math.min(items.length - 1, chosen + by));
+    launch = stepped(launch, by, items.length);
   };
 
   const keydown = (event: KeyboardEvent) => {
@@ -111,7 +94,7 @@
         if (nested === undefined) {
           onclose();
         } else {
-          back();
+          launch = back(launch);
         }
         break;
       case event.key === "Enter" && event.shiftKey:
@@ -143,8 +126,8 @@
 <div class="launcher" role="dialog" aria-label={nested?.title ?? placeholder} onfocusout={focusout}>
   <input
     bind:this={input}
-    bind:value={query}
-    oninput={() => (selected = 0)}
+    value={query}
+    oninput={(event) => (launch = typed(launch, event.currentTarget.value))}
     onkeydown={keydown}
     placeholder={nested?.title ?? placeholder}
     spellcheck="false"
@@ -160,7 +143,7 @@
         <button
           class:chosen={index === chosen}
           tabindex="-1"
-          onpointermove={() => (selected = index)}
+          onpointermove={() => (launch = pointed(launch, index))}
           onclick={() => run(item)}
         >
           <span class="icon">
