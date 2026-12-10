@@ -6,9 +6,19 @@
   import { fromListening, listen, useDomicile } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
 
+  import {
+    dismissed,
+    glyphOf,
+    heard as fieldHeard,
+    hiddenFor,
+    initialBoard,
+    labelOf,
+    paged,
+    shiftTapped,
+    typed,
+  } from "./board";
   import { tapFeedback } from "./haptics";
-  import { firstPage, type Key, type Language, layoutOf, type Page, pickAt } from "./layouts";
-  import { afterLetter, cased, type Shift, shiftFor, shiftPressed } from "./typing";
+  import { type Key, type Language, layoutOf, type Page, pickAt } from "./layouts";
 
   let {
     height = $bindable(0),
@@ -39,44 +49,25 @@
   const heard = listen(fromListening(() => keyboard.screen(), "the on-screen keyboard's editor"));
   const field = $derived<KeyboardField | undefined>(heard.current);
 
-  let page = $state<Page>("letters");
-  let shift = $state<Shift>("off");
-  let lastShift = 0;
-  // Hidden by hand until the editor goes.
-  let dismissed = $state(false);
+  let board = $state.raw(initialBoard);
+  const { page, shift } = $derived(board);
   /** Hide it until the next editor, as the hide key does. */
   export const hide = () => {
-    // With no editor open there is nothing to hide; dismissed then would hide
-    // the next editor too, as Home did to an extension popup's first field.
-    if (field?.enabled === true) {
-      dismissed = true;
-    }
+    board = hiddenFor(board, field);
   };
   const typing = $derived(field?.enabled === true);
-  const shown = $derived((typing || keysOnly) && !dismissed && !suppressed);
+  const shown = $derived((typing || keysOnly) && !board.dismissed && !suppressed);
   let drawn = $state(0);
   $effect(() => {
     height = shown ? drawn : 0;
   });
 
-  // A new editor opens on its own page; each state of it may ask for a capital.
-  let purpose = $state<KeyboardField["purpose"]>();
   $effect(() => {
-    if (field === undefined) {
-      return;
-    }
-    if (!field.enabled) {
-      dismissed = false;
-      purpose = undefined;
-      return;
-    }
-    if (purpose !== field.purpose) {
-      purpose = field.purpose;
-      page = firstPage(field.purpose, passwordPage);
-    }
-    const next = field;
-    // Only the editor's state runs this: shift pressed by hand stays.
-    untrack(() => (shift = shiftFor(next, shift)));
+    board = fieldHeard(
+      untrack(() => board),
+      field,
+      passwordPage,
+    );
   });
 
   const layout = $derived(layoutOf(page, field?.purpose ?? "normal", language));
@@ -91,7 +82,8 @@
   };
 
   const typeText = (text: string) => {
-    const commit = page === "letters" ? cased(text, shift) : text;
+    const [commit, after] = typed(board, text);
+    board = after;
     if (typing) {
       keyboard
         .typeOnScreen({ commit })
@@ -103,7 +95,6 @@
         tap(character);
       }
     }
-    shift = afterLetter(shift);
   };
 
   const press = (key: Key) => {
@@ -114,15 +105,11 @@
       case "tap":
         tap(key.key);
         return;
-      case "shift": {
-        const at = performance.now();
-        shift = shiftPressed(shift, at - lastShift < 400);
-        lastShift = at;
+      case "shift":
+        board = shiftTapped(board, performance.now());
         return;
-      }
       case "page":
-        page = key.to;
-        shift = "off";
+        board = paged(board, key.to);
         return;
     }
   };
@@ -149,7 +136,7 @@
   };
   // Raw: the timer compares the key it was set for, which a proxy would not equal.
   let held = $state.raw<Held>();
-  let board = $state<HTMLElement>();
+  let surface = $state<HTMLElement>();
   let boardWidth = $state(0);
   let cells = $state<HTMLElement[]>([]);
 
@@ -181,7 +168,7 @@
     }
     if (key.kind === "text") {
       const at = target.getBoundingClientRect();
-      const origin = board?.getBoundingClientRect() ?? { left: 0, top: 0 };
+      const origin = surface?.getBoundingClientRect() ?? { left: 0, top: 0 };
       const more = key.more;
       held = {
         key,
@@ -246,21 +233,6 @@
     );
     return { left, top: held.box.y - held.box.height - 8, cell, height: held.box.height };
   });
-  /** A character as the key shows it: capital while shifted on the letters. */
-  const glyph = (text: string) => (page === "letters" ? cased(text, shift) : text);
-
-  const labelOf = (key: Key): string =>
-    key.kind === "text"
-      ? key.text === " "
-        ? "space"
-        : page === "letters"
-          ? cased(key.text, shift)
-          : key.text
-      : key.kind === "shift"
-        ? shift === "locked"
-          ? "⇪"
-          : "⇧"
-        : key.label;
 </script>
 
 {#if shown}
@@ -271,14 +243,14 @@
     aria-label="On-screen keyboard"
     bind:clientHeight={drawn}
     bind:clientWidth={boardWidth}
-    bind:this={board}
+    bind:this={surface}
   >
     <button
       class="hide"
       aria-label="Hide the keyboard"
       onpointerdown={(event) => {
         event.preventDefault();
-        dismissed = true;
+        board = dismissed(board);
       }}
     >
       ⌄
@@ -297,7 +269,7 @@
             onpointercancel={cancel}
             oncontextmenu={(event) => event.preventDefault()}
           >
-            {labelOf(key)}
+            {labelOf(board, key)}
             {#if key.kind === "text" && key.corners !== undefined}
               <span class="corner left" aria-hidden="true">{key.corners[0]}</span>
               <span class="corner right" aria-hidden="true">{key.corners[1]}</span>
@@ -315,7 +287,7 @@
             style:width="{popupBox.cell}px"
             bind:this={cells[at]}
           >
-            {glyph(choice)}
+            {glyphOf(board, choice)}
           </span>
         {/each}
       </div>
@@ -327,7 +299,7 @@
         style:width="{held.box.width}px"
         style:height="{held.box.height}px"
       >
-        {glyph(held.key.text)}
+        {glyphOf(board, held.key.text)}
       </div>
     {/if}
   </div>
