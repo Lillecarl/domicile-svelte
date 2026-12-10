@@ -2,7 +2,8 @@
  * The tray's order and the icons kept out of it, stored on this machine. One
  * for the page: the app icons and the extension actions both read it.
  */
-import { moveTo, parseKeys } from "./order";
+import { parseKeys } from "./order";
+import { moved, pinned, pinnedAs, type Pins, shownOf } from "./pinning";
 
 const ORDER = "tray-order:v1";
 const UNPINNED = "tray-unpinned:v1";
@@ -24,23 +25,22 @@ const write = (key: string, keys: readonly string[]) => {
 };
 
 class TrayPins {
-  order = $state(read(ORDER));
-  // Unpinned rather than pinned, so a new icon arrives in the tray.
-  unpinned = $state(read(UNPINNED));
+  #pins = $state.raw<Pins>({ order: read(ORDER), unpinned: read(UNPINNED) });
 
-  /** Put `dragged` where `target` is, among the `shown` keys. */
-  move = (shown: readonly string[], dragged: string, target: string) => {
-    this.order = moveTo(this.order, shown, dragged, target);
-    write(ORDER, this.order);
+  /** The pinned `items`, in the user's order. */
+  shown = <T>(items: readonly T[], keyOf: (item: T) => string): T[] => shownOf(this.#pins, items, keyOf);
+
+  /** Put `dragged` where `target` is, among the shown ones of `keys`. */
+  move = (keys: readonly string[], dragged: string, target: string) => {
+    this.#pins = moved(this.#pins, keys, dragged, target);
+    write(ORDER, this.#pins.order);
   };
 
-  pinned = (key: string): boolean => !this.unpinned.includes(key);
+  pinned = (key: string): boolean => pinned(this.#pins, key);
 
-  setPinned = (key: string, pinned: boolean) => {
-    this.unpinned = pinned
-      ? this.unpinned.filter((each) => each !== key)
-      : [...this.unpinned.filter((each) => each !== key), key];
-    write(UNPINNED, this.unpinned);
+  setPinned = (key: string, on: boolean) => {
+    this.#pins = pinnedAs(this.#pins, key, on);
+    write(UNPINNED, this.#pins.unpinned);
   };
 }
 

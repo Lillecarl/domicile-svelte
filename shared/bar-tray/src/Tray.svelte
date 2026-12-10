@@ -15,7 +15,7 @@
   import { onDestroy } from "svelte";
 
   import { entriesOf } from "./entries";
-  import { arrange, statusNotifierKey } from "./order";
+  import { statusNotifierKey } from "./order";
   import { dragToReorder, trayPins } from "./pins.svelte";
   import TrayPanel from "./TrayPanel.svelte";
 
@@ -31,13 +31,7 @@
 
   const { tray } = useDomicile();
   const items = watch(tray, "change", () => tray.items ?? []);
-  const shown = $derived(
-    arrange(
-      items.current.filter((item) => trayPins.pinned(statusNotifierKey(item.id))),
-      (item) => statusNotifierKey(item.id),
-      trayPins.order,
-    ),
-  );
+  const shown = $derived(trayPins.shown(items.current, (item) => statusNotifierKey(item.id)));
 
   let managing = $state(false);
   let caret = $state<HTMLElement>();
@@ -122,7 +116,7 @@
     onpointerdown={(event) =>
       dragToReorder(event, key, (target) =>
         trayPins.move(
-          shown.map(({ id }) => statusNotifierKey(id)),
+          items.current.map(({ id }) => statusNotifierKey(id)),
           key,
           target,
         ),

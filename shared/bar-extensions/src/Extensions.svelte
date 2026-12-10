@@ -10,7 +10,7 @@
   import { commandsOf, entriesOf, runsCommands } from "@domicile-svelte/extensions";
   import { type Entry, Menu } from "@domicile-svelte/menu";
   import { areaOf, useDomicile, watch } from "@domicile-svelte/svelte";
-  import { arrange, extensionKey } from "@domicile-svelte/bar-tray/order";
+  import { extensionKey } from "@domicile-svelte/bar-tray/order";
   import { dragToReorder, trayPins } from "@domicile-svelte/bar-tray/pins";
 
   import Popup from "./Popup.svelte";
@@ -24,13 +24,7 @@
 
   const { browser, extensions } = useDomicile();
   const list = watch(extensions, "change", () => (extensions.list ?? []).filter(({ enabled }) => enabled));
-  const shown = $derived(
-    arrange(
-      list.current.filter(({ id }) => trayPins.pinned(extensionKey(id))),
-      ({ id }) => extensionKey(id),
-      trayPins.order,
-    ),
-  );
+  const shown = $derived(trayPins.shown(list.current, ({ id }) => extensionKey(id)));
 
   let open = $state<{ id: string; url: string; profile: string; right: number }>();
   const anchors: Record<string, HTMLElement> = {};
@@ -128,7 +122,7 @@
     onpointerdown={(event) =>
       dragToReorder(event, key, (target) =>
         trayPins.move(
-          shown.map(({ id }) => extensionKey(id)),
+          list.current.map(({ id }) => extensionKey(id)),
           key,
           target,
         ),
