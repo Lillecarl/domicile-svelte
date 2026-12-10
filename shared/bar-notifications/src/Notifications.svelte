@@ -9,10 +9,11 @@
   import { useDomicile, watch } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
 
+  import { choosingToggled, grouped, hidden, initialBell, pausedAs, reported, shut, toggled } from "./bell";
   import Card from "./Card.svelte";
   import { byApp, type Grouping } from "./grouping";
   import { type Pause, pausedFor, pauseEnd, type PauseLength, readPause, writePause } from "./pause";
-  import { arrivals, keyOf, toastMs, toasts, unread } from "./toasting";
+  import { keyOf, toastMs, unread } from "./toasting";
 
   const {
     quiet = false,
@@ -39,58 +40,37 @@
   const SEEN = "notifications.seen";
   const GROUPING = "notifications.grouping";
 
-  // A reloaded shell keeps these.
-  let pause = $state<Pause | undefined>(readPause(localStorage.getItem(PAUSED)));
+  // A reloaded shell keeps the pause, the grouping and what was read.
+  let bell = $state.raw(
+    initialBell({
+      pause: readPause(localStorage.getItem(PAUSED)),
+      grouping: localStorage.getItem(GROUPING) === "app" ? "app" : "newest",
+      seen: Number(localStorage.getItem(SEEN) ?? 0),
+    }),
+  );
+  const { choosing, fromPrivate, grouping, open, pause, seen, up } = $derived(bell);
   const paused = $derived(pause !== undefined);
-  // Whether the Pause button's lengths are showing.
-  let choosing = $state(false);
-  let grouping = $state<Grouping>(localStorage.getItem(GROUPING) === "app" ? "app" : "newest");
-  let seen = $state(Number(localStorage.getItem(SEEN) ?? 0));
-  let open = $state(false);
-  let up = $state<readonly string[]>([]);
 
-  // The ids of what a private window's page sent, marked so agents never see
-  // them. Told on arrival: once the window closes, nothing says it was private.
-  let fromPrivate = $state.raw<ReadonlySet<number>>(new Set());
-
-  let before: readonly Notification[] | undefined;
   $effect(() => {
-    const listed = list.current;
-    if (listed === undefined) {
-      return;
-    }
-    const fresh = arrivals(before, listed);
-    before = listed;
-    const privateIds = fresh
-      .filter(({ browserWindow }) =>
-        (browser.windows ?? []).some((window) => window.id === browserWindow && window.isPrivate),
-      )
-      .map(({ id }) => id);
-    untrack(() => {
-      if (privateIds.length > 0) {
-        fromPrivate = new Set([...fromPrivate, ...privateIds]);
-      }
-      if (!locked.current && !open && !quiet) {
-        up = [...up, ...fresh.filter((each) => toasts(each, paused)).map(keyOf)];
-      }
-    });
+    const report = {
+      list: list.current,
+      locked: locked.current,
+      quiet,
+      isPrivate: (id: string) => (browser.windows ?? []).some((window) => window.id === id && window.isPrivate),
+    };
+    bell = reported(
+      untrack(() => bell),
+      report,
+    );
   });
 
+  $effect(() => localStorage.setItem(SEEN, String(seen)));
+  $effect(() => localStorage.setItem(GROUPING, grouping));
   $effect(() => {
-    if (locked.current) {
-      up = [];
-      open = false;
-    }
-  });
-
-  // Read while the history is open, later ones too.
-  $effect(() => {
-    if (open) {
-      const latest = Math.max(0, ...(list.current ?? []).map(({ time }) => time));
-      if (latest > untrack(() => seen)) {
-        seen = latest;
-        localStorage.setItem(SEEN, String(latest));
-      }
+    if (pause === undefined) {
+      localStorage.removeItem(PAUSED);
+    } else {
+      localStorage.setItem(PAUSED, writePause(pause));
     }
   });
 
@@ -103,10 +83,10 @@
   );
 
   const hide = (key: string) => {
-    up = up.filter((each) => each !== key);
+    bell = hidden(bell, key);
   };
-  const shut = () => {
-    open = false;
+  const close = () => {
+    bell = shut(bell);
     onclose?.();
   };
   // After the keyboard went back, so the sender keeps it.
@@ -118,24 +98,16 @@
   /** Open the history, or close it. */
   export const toggle = () => {
     if (open) {
-      shut();
+      close();
     } else {
-      open = true;
-      up = [];
+      bell = toggled(bell);
     }
   };
   const group = (by: Grouping) => {
-    grouping = by;
-    localStorage.setItem(GROUPING, by);
+    bell = grouped(bell, by);
   };
   const setPause = (to: Pause | undefined) => {
-    pause = to;
-    choosing = false;
-    if (to === undefined) {
-      localStorage.removeItem(PAUSED);
-    } else {
-      localStorage.setItem(PAUSED, writePause(to));
-    }
+    bell = pausedAs(bell, to);
   };
   const pauseFor = (length: PauseLength) => setPause({ until: pauseEnd(length, Date.now()) });
   const LENGTHS: readonly { length: PauseLength; label: string }[] = [
@@ -155,7 +127,7 @@
     return () => clearTimeout(timer);
   });
 
-  let bell = $state<HTMLElement>();
+  let item = $state<HTMLElement>();
   let panel = $state<HTMLElement | null>();
   $effect(() => {
     if (panel === undefined || panel === null) {
@@ -166,14 +138,14 @@
     box.focus();
     const outside = (event: Event) => {
       const target = event.target;
-      if (target instanceof Node && !box.contains(target) && bell?.contains(target) !== true) {
-        shut();
+      if (target instanceof Node && !box.contains(target) && item?.contains(target) !== true) {
+        close();
       }
     };
     // A press in a webview reaches this page only as its focus.
     const focused = (event: Event) => {
       if (event.target instanceof Element && event.target.localName === "webview") {
-        shut();
+        close();
       }
     };
     document.addEventListener("pointerdown", outside, true);
@@ -185,7 +157,7 @@
   });
 </script>
 
-<span class="bell" bind:this={bell}>
+<span class="bell" bind:this={item}>
   <BarItem title={label} onclick={toggle}>
     <span aria-label={label}>{paused ? "\u{f009b}" : "\u{f009a}"}</span>
     {#if count > 0}<span class="count">{count}</span>{/if}
@@ -199,7 +171,7 @@
     aria-label="Notifications"
     tabindex="-1"
     bind:this={panel}
-    onkeydown={(event) => event.key === "Escape" && shut()}
+    onkeydown={(event) => event.key === "Escape" && close()}
   >
     <header>
       <span class="title">Notifications</span>
@@ -208,7 +180,7 @@
         <button type="button" aria-pressed={grouping === "app"} onclick={() => group("app")}>By app</button>
       </span>
       {#if pause === undefined}
-        <button type="button" aria-expanded={choosing} onclick={() => (choosing = !choosing)}>Pause</button>
+        <button type="button" aria-expanded={choosing} onclick={() => (bell = choosingToggled(bell))}>Pause</button>
       {:else}
         <button type="button" onclick={() => setPause(undefined)}>Resume</button>
       {/if}
@@ -236,7 +208,7 @@
         closeLabel="Clear"
         onclose={() => notifications.dismiss([notification.id])}
         onpress={(key) => {
-          shut();
+          close();
           pressed(notification, key);
         }}
         ontyped={() => panel?.focus()}
