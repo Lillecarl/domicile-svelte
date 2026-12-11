@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import type { Battery } from "@domicile-desktop/system-battery/battery";
 
-import { durationOf, iconOf, isLow, labelOf, percentOf } from "./battery";
+import { durationOf, iconOf, isCritical, isLow, labelOf, percentOf, warningOf } from "./battery";
 
 const battery = (charge: number, more: Partial<Battery> = {}): Battery => ({ charge, charging: false, ...more });
 
@@ -35,4 +35,24 @@ test("the tooltip says the charge and whether it charges or how long it lasts", 
   expect(labelOf(battery(0.5, { charging: true }))).toBe("Battery 50%, charging");
   expect(labelOf(battery(0.5, { secondsLeft: 3600 }))).toBe("Battery 50%, 1 h 00 min left");
   expect(labelOf(battery(0.5))).toBe("Battery 50%");
+});
+
+test("warningOf warns once as the charge falls to low, and once at critical", () => {
+  expect(warningOf(undefined, battery(0.1))).toBeUndefined();
+  expect(warningOf(battery(0.16), battery(0.15))).toBe("low");
+  expect(warningOf(battery(0.15), battery(0.14))).toBeUndefined();
+  expect(warningOf(battery(0.06), battery(0.05))).toBe("critical");
+  expect(warningOf(battery(0.2), battery(0.04))).toBe("critical");
+  expect(warningOf(battery(0.04), battery(0.03))).toBeUndefined();
+});
+
+test("warningOf warns when the charger goes at low charge, not while charging", () => {
+  expect(warningOf(battery(0.1, { charging: true }), battery(0.1))).toBe("low");
+  expect(warningOf(battery(0.16), battery(0.15, { charging: true }))).toBeUndefined();
+});
+
+test("isCritical: draining at 5% or less", () => {
+  expect(isCritical(battery(0.05))).toBe(true);
+  expect(isCritical(battery(0.06))).toBe(false);
+  expect(isCritical(battery(0.01, { charging: true }))).toBe(false);
 });

@@ -531,7 +531,7 @@
   {:else if name === "drives"}<Drives onclose={() => layout?.refocus()} />
   {:else if name === "network"}<Network toasts={isMain} onclose={() => layout?.refocus()} />
   {:else if name === "bluetooth"}<Bluetooth toasts={isMain} onclose={() => layout?.refocus()} />
-  {:else if name === "battery"}<Battery />
+  {:else if name === "battery"}<Battery warn={isMain} />
   {:else if name === "night-light"}<NightLight
       bind:this={() => nightLight, (bound) => isMain && (nightLight = bound)}
       options={nightLightOptions}

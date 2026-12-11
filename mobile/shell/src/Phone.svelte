@@ -832,7 +832,7 @@
         </span>
       {/each}
     </span>
-    <span class="side icons"><Microphone /><StatusIcons /><Battery /></span>
+    <span class="side icons"><Microphone /><StatusIcons /><Battery warn /></span>
   </button>
 
   <div class="windows">

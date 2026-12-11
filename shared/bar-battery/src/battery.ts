@@ -35,7 +35,28 @@ const CHARGING = [
 /** The charge in whole percent. */
 export const percentOf = ({ charge }: Battery): number => Math.round(charge * 100);
 
+/** At or under this charge, a draining battery shows as critical. */
+export const CRITICAL = 0.05;
+
 export const isLow = (battery: Battery): boolean => !battery.charging && battery.charge <= LOW;
+
+export const isCritical = (battery: Battery): boolean => !battery.charging && battery.charge <= CRITICAL;
+
+/**
+ * The warning to send when the battery goes from `before` to `now`: once as
+ * a draining battery falls to LOW, and once more at CRITICAL. None for the
+ * first reading, so a start at low charge stays quiet.
+ */
+export const warningOf = (before: Battery | undefined, now: Battery): "low" | "critical" | undefined => {
+  if (before === undefined || now.charging) {
+    return undefined;
+  }
+  const crossed = (level: number) => now.charge <= level && (before.charging || before.charge > level);
+  if (crossed(CRITICAL)) {
+    return "critical";
+  }
+  return crossed(LOW) ? "low" : undefined;
+};
 
 export const iconOf = (battery: Battery): string => {
   const tenth = Math.round(Math.min(Math.max(battery.charge, 0), 1) * 10);
