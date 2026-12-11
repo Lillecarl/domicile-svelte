@@ -70,6 +70,8 @@
 
 <div
   class="home"
+  role="region"
+  aria-label="Home"
   style:padding-top="{top + 24}px"
   style:padding-bottom="{bottom + 16}px"
   style:--wallpaper={wallpaper === undefined ? undefined : `url("${wallpaper}")`}
