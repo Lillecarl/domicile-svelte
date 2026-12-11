@@ -976,6 +976,7 @@
      The icons are Nerd Font glyphs, which the sans face lacks. */
   :global(html) {
     --desk-font: system-ui, sans-serif, "Hack Nerd Font";
+    --panel-font: var(--desk-font);
     font-family: var(--desk-font);
   }
 
