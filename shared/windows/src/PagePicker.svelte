@@ -79,7 +79,7 @@
   let cursor = $state.raw(initial ?? today);
   const timed = kind === "time" || kind === "datetime-local";
   const withSeconds = timed && (asked.step === "any" || (asked.step !== "" && Number(asked.step) % 60 !== 0));
-  let parts = $state(
+  const parts = $state(
     untrack(() => {
       const [hour = 0, minute = 0, second = 0] = timeParts(asked.value);
       return withSeconds ? [hour, minute, second] : [hour, minute];
@@ -245,7 +245,6 @@
     {:else}
       <form novalidate onsubmit={done}>
         {#if kind === "color"}
-          <!-- svelte-ignore a11y_interactive_supports_focus -->
           <div
             class="shade first"
             role="slider"

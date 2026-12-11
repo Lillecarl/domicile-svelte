@@ -111,7 +111,6 @@
 </script>
 
 <div class="cover">
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div bind:this={dialog} class="cast" role="dialog" aria-label="Share your screen" tabindex="-1" onkeydown={keydown}>
     <header>
       {#if to === undefined}

@@ -498,7 +498,6 @@
     </button>
   </header>
   <div class="body">
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <ul
       bind:this={list}
       role="listbox"

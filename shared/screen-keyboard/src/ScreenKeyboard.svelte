@@ -138,7 +138,7 @@
   let held = $state.raw<Held>();
   let surface = $state<HTMLElement>();
   let boardWidth = $state(0);
-  let cells = $state<HTMLElement[]>([]);
+  const cells = $state<HTMLElement[]>([]);
 
   const commit = (holding: Held) => {
     clearTimeout(holding.timer);

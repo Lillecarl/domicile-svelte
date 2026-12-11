@@ -700,7 +700,7 @@
     XF86AudioLowerVolume: "down",
     XF86PowerOff: "power",
   };
-  const logged = <T extends {}>(what: string, done: Promise<Result<T, SystemError>>) =>
+  const logged = <T extends NonNullable<unknown>>(what: string, done: Promise<Result<T, SystemError>>) =>
     done
       .then((result) => result.match({ Ok: () => undefined, Err: (error) => console.error(`[phone] ${what}`, error) }))
       .catch((error: unknown) => console.error(`[phone] ${what}`, error));

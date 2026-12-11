@@ -10,7 +10,7 @@
 
   import type { Box } from "./columns";
 
-  let { room, children }: { room: Box | undefined; children: Snippet } = $props();
+  const { room, children }: { room: Box | undefined; children: Snippet } = $props();
 </script>
 
 <div

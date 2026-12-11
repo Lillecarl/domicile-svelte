@@ -32,7 +32,10 @@ export const listen = <Value>(watch: Watch<Value>): { readonly current: Value | 
  * value stays at the last one heard.
  */
 export const fromListening =
-  <Value, Failure extends {}>(start: () => Promise<Result<Listening<Value>, Failure>>, what: string): Watch<Value> =>
+  <Value, Failure extends NonNullable<unknown>>(
+    start: () => Promise<Result<Listening<Value>, Failure>>,
+    what: string,
+  ): Watch<Value> =>
   (onValue) => {
     const failed = (error: unknown) => {
       console.error(`could not watch ${what}`, error);

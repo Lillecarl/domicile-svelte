@@ -40,7 +40,7 @@
   };
 
   // What the application prefers is offered only when nothing else holds it.
-  let texts = $state(
+  const texts = $state(
     asked.shortcuts.map(({ trigger }) => (trigger === undefined ? "" : check(trigger).problem ? "" : trigger)),
   );
   const checks = $derived(texts.map(check));

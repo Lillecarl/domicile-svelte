@@ -26,7 +26,7 @@ export type KeyDesk = {
 };
 
 /** Logs what `asked` fails with, unless it was canceled. */
-export const logged = <T extends {}>(what: string, asked: Promise<Result<T, SystemError>>) => {
+export const logged = <T extends NonNullable<unknown>>(what: string, asked: Promise<Result<T, SystemError>>) => {
   asked
     .then((answered) =>
       answered.match({

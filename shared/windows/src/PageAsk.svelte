@@ -23,7 +23,7 @@
   let form = $state<HTMLFormElement>();
 
   // Keyed by question: one that changes while it is up keeps what is typed.
-  let texts = $state(untrack(() => (ask.fields ?? []).map(({ value }) => value)));
+  const texts = $state(untrack(() => (ask.fields ?? []).map(({ value }) => value)));
   let wanted = $state(untrack(() => ask.picked));
   let ticked = $state(untrack(() => ask.ticked === true));
   const choice = $derived(ask.choices?.some(({ value }) => value === wanted) === true ? wanted : undefined);

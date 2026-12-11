@@ -95,7 +95,6 @@
     {#if media.kind === "image"}
       <img src={media.url} alt={entry.name} />
     {:else if media.kind === "video"}
-      <!-- svelte-ignore a11y_media_has_caption -->
       <!-- Only enough to show a still a tenth in, as the first frame is often black; more when played. -->
       <video
         src={media.url}

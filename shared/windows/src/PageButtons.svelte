@@ -65,10 +65,14 @@
 
   const step = (side: Side, inNewWindow: boolean) => {
     clearTimeout(pressing);
-    if (side === "back") {
-      inNewWindow ? view.goBackInNewWindow() : view.goBack();
+    if (side === "back" && inNewWindow) {
+      view.goBackInNewWindow();
+    } else if (side === "back") {
+      view.goBack();
+    } else if (inNewWindow) {
+      view.goForwardInNewWindow();
     } else {
-      inNewWindow ? view.goForwardInNewWindow() : view.goForward();
+      view.goForward();
     }
   };
 </script>

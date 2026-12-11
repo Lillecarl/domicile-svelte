@@ -180,7 +180,6 @@
 <svelte:head><title>Camera</title></svelte:head>
 
 <div class="camera">
-  <!-- svelte-ignore a11y_media_has_caption -->
   <video bind:this={video} autoplay playsinline muted></video>
   {#if flash}<div class="flash"></div>{/if}
   {#if problem !== undefined}<p class="problem">{problem}</p>{/if}
