@@ -16,10 +16,11 @@
     type Step,
   } from "@domicile-svelte/greetd";
   import FieldKeymap from "@domicile-svelte/bar-keymap/field";
-  import { now, useDomicile } from "@domicile-svelte/svelte";
+  import { now, useDomicile, watch } from "@domicile-svelte/svelte";
   import { onDestroy, untrack } from "svelte";
 
   import { CONFIG_PATH, type GreeterConfig, parseConfig } from "./config";
+  import { formBoxOf } from "./screen";
 
   const {
     bottom = 0,
@@ -28,7 +29,10 @@
     bottom?: number;
   } = $props();
 
-  const { files, processes, windows } = useDomicile();
+  const domicile = useDomicile();
+  const { files, processes, windows } = domicile;
+  const displays = watch(domicile.displays, "change", () => domicile.displays.list);
+  const box = $derived(formBoxOf(displays.current));
   const clock = now();
 
   let config = $state<GreeterConfig>();
@@ -163,7 +167,16 @@
   );
 </script>
 
-<div class="greeter" role="dialog" aria-label="Log in" style:bottom="{bottom}px">
+<div class="backdrop"></div>
+<div
+  class="greeter"
+  role="dialog"
+  aria-label="Log in"
+  style:left="{box?.x ?? 0}px"
+  style:top="{box?.y ?? 0}px"
+  style:width={box === undefined ? "100%" : `${box.width}px`}
+  style:height={box === undefined ? `calc(100% - ${bottom}px)` : `${box.height - bottom}px`}
+>
   <time>
     {clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
   </time>
@@ -213,15 +226,19 @@
 </div>
 
 <style>
-  .greeter {
+  .backdrop {
     position: fixed;
     inset: 0;
+    background: var(--ui-global-dark-background);
+  }
+
+  .greeter {
+    position: fixed;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 12px;
-    background: var(--ui-global-dark-background);
     color: var(--ui-global-normal-foreground);
     font-family: "Hack Nerd Font", monospace;
   }
