@@ -6,6 +6,8 @@
   import { type Item, matching } from "@domicile-svelte/launcher";
   import { tick } from "svelte";
 
+  import { isAndroid } from "./home";
+
   const {
     pull,
     dragging,
@@ -69,11 +71,16 @@
 
 {#snippet tile(item: Item)}
   <button class="tile" type="button" onclick={() => run(item)}>
-    {#if item.icon !== undefined}
-      <img class="icon" src={item.icon} alt="" />
-    {:else}
-      <span class="icon letter" aria-hidden="true">{letterOf(item)}</span>
-    {/if}
+    <span class="art">
+      {#if item.icon !== undefined}
+        <img class="icon" src={item.icon} alt="" />
+      {:else}
+        <span class="icon letter" aria-hidden="true">{letterOf(item)}</span>
+      {/if}
+      {#if isAndroid(item.key)}
+        <span class="android" title="Android app">󰀲</span>
+      {/if}
+    </span>
     <span class="label">{item.label}</span>
   </button>
 {/snippet}
@@ -214,6 +221,27 @@
     width: 52px;
     height: 52px;
     object-fit: contain;
+  }
+
+  .art {
+    position: relative;
+    display: grid;
+  }
+
+  /* Waydroid's apps share names with the phone's own, such as Messages. */
+  .android {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #3ddc84;
+    color: #000;
+    font-size: 14px;
+    line-height: 1;
   }
 
   .letter {

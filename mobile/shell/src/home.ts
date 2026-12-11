@@ -99,3 +99,6 @@ export const openWindowOf = (
   const id = itemKey.slice("app:".length).replace(/\.desktop$/, "");
   return windows.findLast(({ app }) => app !== undefined && app.replace(/\.desktop$/, "") === id)?.key;
 };
+
+/** Whether a launcher item runs an Android app: Waydroid names its desktop entries `waydroid.<package>`. */
+export const isAndroid = (itemKey: string): boolean => itemKey.startsWith("app:waydroid.");

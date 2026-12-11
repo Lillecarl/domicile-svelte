@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import { browserHome, keepSlots, launched, mostUsed, openWindowOf, readLaunches, readSlots } from "./home";
+import { browserHome, isAndroid, keepSlots, launched, mostUsed, openWindowOf, readLaunches, readSlots } from "./home";
+
+test("a Waydroid entry is an Android app; the phone's own apps are not", () => {
+  expect(isAndroid("app:waydroid.com.google.android.apps.messaging.desktop")).toBe(true);
+  expect(isAndroid("app:domicile-messages.desktop")).toBe(false);
+  expect(isAndroid("browser")).toBe(false);
+});
 
 const apps = ["app:a", "app:b", "app:c", "browser"].map((key) => ({ key }));
 
