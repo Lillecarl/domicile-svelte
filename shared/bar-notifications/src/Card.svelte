@@ -141,7 +141,7 @@
     border-radius: 8px;
     background: var(--ui-global-normal-background);
     color: var(--ui-global-normal-foreground);
-    font: 13px var(--desk-font, "Hack Nerd Font", monospace);
+    font: 13px var(--ui-font);
   }
 
   article.critical {

@@ -75,7 +75,7 @@
       grid: { stroke: `${token("ui-border-normal")}80`, width: 1 },
       ticks: { show: false },
     };
-    const font = '10px "Hack Nerd Font", monospace';
+    const font = `10px ${token("ui-font")}`;
     return {
       width,
       height: HEIGHT,

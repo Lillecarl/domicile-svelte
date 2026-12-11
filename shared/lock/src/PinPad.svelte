@@ -28,7 +28,7 @@
     display: grid;
     grid-template-columns: repeat(3, 72px);
     gap: 12px;
-    font-family: "Hack Nerd Font", monospace;
+    font-family: var(--ui-font);
   }
 
   button {

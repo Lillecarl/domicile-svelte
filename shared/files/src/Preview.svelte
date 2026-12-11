@@ -150,9 +150,7 @@
 
   .preview pre {
     margin: 0;
-    font:
-      12px "Hack Nerd Font",
-      monospace;
+    font: 12px var(--ui-font);
     white-space: pre-wrap;
     word-break: break-all;
   }

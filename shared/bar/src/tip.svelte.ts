@@ -18,7 +18,7 @@ const STYLE: Partial<CSSStyleDeclaration> = {
   borderRadius: "6px",
   background: "color-mix(in srgb, var(--ui-global-normal-background) 85%, transparent)",
   color: "var(--ui-global-normal-foreground)",
-  font: '12px "Hack Nerd Font", monospace',
+  font: "12px var(--ui-font)",
   whiteSpace: "pre-line",
   boxShadow: "0 4px 16px #0008",
   pointerEvents: "none",

@@ -51,9 +51,7 @@
     border: 1px solid var(--ui-border-normal);
     background: var(--ui-global-normal-background);
     color: var(--ui-global-normal-foreground);
-    font:
-      12px "Hack Nerd Font",
-      monospace;
+    font: 12px var(--ui-font);
     pointer-events: none;
   }
 

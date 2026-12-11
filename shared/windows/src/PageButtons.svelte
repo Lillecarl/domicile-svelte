@@ -127,9 +127,7 @@
     border-radius: 6px;
     background: none;
     color: var(--ui-global-dark-foreground);
-    font:
-      15px "Hack Nerd Font",
-      monospace;
+    font: 15px var(--ui-font);
   }
 
   button:not([aria-disabled="true"]):hover {

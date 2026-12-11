@@ -30,9 +30,7 @@
     box-sizing: border-box;
     background: var(--bar-base);
     color: var(--bar-text);
-    font:
-      14px "Hack Nerd Font",
-      monospace;
+    font: 14px var(--ui-font);
     user-select: none;
   }
 

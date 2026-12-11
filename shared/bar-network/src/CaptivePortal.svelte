@@ -92,9 +92,7 @@
     background: var(--ui-global-normal-background);
     box-shadow: 0 12px 48px #000c;
     color: var(--ui-global-normal-foreground);
-    font:
-      14px "Hack Nerd Font",
-      monospace;
+    font: 14px var(--ui-font);
   }
 
   header {

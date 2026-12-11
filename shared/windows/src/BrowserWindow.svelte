@@ -853,9 +853,7 @@
     border-radius: 6px;
     background: none;
     color: var(--ui-global-dark-foreground);
-    font:
-      13px "Hack Nerd Font",
-      monospace;
+    font: 13px var(--ui-font);
   }
 
   form.in-bar {
@@ -889,9 +887,7 @@
     border-radius: 6px;
     background: #a78bfa33;
     color: var(--palette-magenta);
-    font:
-      13px "Hack Nerd Font",
-      monospace;
+    font: 13px var(--ui-font);
     white-space: nowrap;
   }
 
@@ -935,9 +931,7 @@
     border-radius: 6px;
     background: var(--ui-global-light-background);
     color: var(--ui-global-normal-foreground);
-    font:
-      13px "Hack Nerd Font",
-      monospace;
+    font: 13px var(--ui-font);
   }
 
   img {

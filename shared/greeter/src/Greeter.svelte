@@ -240,7 +240,7 @@
     justify-content: center;
     gap: 12px;
     color: var(--ui-global-normal-foreground);
-    font-family: "Hack Nerd Font", monospace;
+    font-family: var(--ui-font);
   }
 
   time {

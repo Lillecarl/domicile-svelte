@@ -78,9 +78,7 @@
     border-radius: 3px;
     background: var(--bar-theme-hover, var(--ui-global-light-background));
     color: var(--bar-theme-dim, var(--ui-global-dark-foreground));
-    font:
-      11px "Hack Nerd Font",
-      monospace;
+    font: 11px var(--ui-font);
     line-height: 1;
   }
 

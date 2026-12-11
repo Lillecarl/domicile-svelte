@@ -1000,9 +1000,8 @@
   /* The engine's default face is a serif, and a page that names none gets it.
      The icons are Nerd Font glyphs, which the sans face lacks. */
   :global(html) {
-    --desk-font: system-ui, sans-serif, "Hack Nerd Font";
-    --panel-font: var(--desk-font);
-    font-family: var(--desk-font);
+    --ui-font: system-ui, sans-serif, "Hack Nerd Font";
+    font-family: var(--ui-font);
   }
 
   .tile {

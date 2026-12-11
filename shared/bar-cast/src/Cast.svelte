@@ -208,9 +208,7 @@
     border-radius: 10px;
     background: var(--ui-global-dark-background);
     color: var(--ui-global-normal-foreground);
-    font:
-      13px "Hack Nerd Font",
-      monospace;
+    font: 13px var(--ui-font);
     white-space: normal;
     box-sizing: border-box;
     overflow-y: auto;

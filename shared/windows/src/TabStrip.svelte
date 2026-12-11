@@ -120,9 +120,7 @@
     border-radius: 6px 6px 0 0;
     background: var(--ui-global-dark-background);
     color: var(--ui-global-dark-foreground);
-    font:
-      12px "Hack Nerd Font",
-      monospace;
+    font: 12px var(--ui-font);
   }
 
   .tab button {

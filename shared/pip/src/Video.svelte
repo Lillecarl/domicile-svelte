@@ -182,9 +182,7 @@
     box-shadow: 0 8px 32px #000a;
     opacity: 0;
     color: #fff;
-    font:
-      13px "Hack Nerd Font",
-      monospace;
+    font: 13px var(--ui-font);
     text-shadow: 0 0 4px #000;
     user-select: none;
   }

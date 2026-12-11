@@ -180,9 +180,7 @@
     background: var(--ui-global-normal-background);
     box-shadow: 0 12px 48px #000c;
     color: var(--ui-global-normal-foreground);
-    font:
-      13px "Hack Nerd Font",
-      monospace;
+    font: 13px var(--ui-font);
     outline: none;
     overflow-y: auto;
   }

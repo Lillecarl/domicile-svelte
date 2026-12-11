@@ -23,8 +23,15 @@ export const propertiesOf = (theme: Theme): Record<`--${string}`, string> => {
   return properties;
 };
 
-/** Paint `root` and everything under it with `theme`. */
-export const paint = (root: HTMLElement, theme: Theme): void => {
+/** The desk's own font, after any family the user names: its glyphs draw the bar's icons. */
+export const DESK_FONT = '"Hack Nerd Font", monospace';
+
+/** `--ui-font` for `family`, a CSS font-family list; empty for the desk's own font. */
+export const fontOf = (family: string): string => (family.trim() === "" ? DESK_FONT : `${family}, ${DESK_FONT}`);
+
+/** Paint `root` and everything under it with `theme`, and set `--ui-font` to `font`. */
+export const paint = (root: HTMLElement, theme: Theme, font = DESK_FONT): void => {
   for (const [name, value] of Object.entries(propertiesOf(theme))) root.style.setProperty(name, value);
+  root.style.setProperty("--ui-font", font);
   root.style.colorScheme = theme.variant;
 };

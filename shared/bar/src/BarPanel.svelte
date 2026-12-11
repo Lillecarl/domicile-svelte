@@ -98,8 +98,7 @@
     border-radius: 10px;
     background: var(--ui-global-dark-background);
     color: var(--ui-global-normal-foreground);
-    /* A phone sets --panel-font to its own face; the bar's is monospace. */
-    font: 13px var(--panel-font, "Hack Nerd Font", monospace);
+    font: 13px var(--ui-font);
     white-space: normal;
     box-sizing: border-box;
     overflow-y: auto;

@@ -12,6 +12,10 @@ export const options = defineOptions({
     "The colour scheme, by tinted-theming's name for it, such as catppuccin-mocha, nord or gruvbox-light-medium; `domicile send-shell theme list` prints every one. Its light or dark goes to pages and apps too",
     DEFAULT_SCHEME,
   ),
+  font: option.text(
+    'The font family of the bar, the dialogs and the shell\'s own windows, as CSS names it, such as "Inter" or "Iosevka", sans-serif. Hack Nerd Font follows it for the icons; empty for Hack Nerd Font alone',
+    "",
+  ),
   search: option.text("Search engine, with %s where the words go", DEFAULT_SEARCH),
   suggest: option.text(
     "Search suggestions as words are typed, with %s where they go, such as https://kagi.com/api/autosuggest?q=%s; empty for none",

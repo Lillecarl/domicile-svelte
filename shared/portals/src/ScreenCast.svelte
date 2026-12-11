@@ -167,9 +167,7 @@
     box-shadow: 0 12px 48px #000c;
     overflow: hidden;
     outline: none;
-    font:
-      14px "Hack Nerd Font",
-      monospace;
+    font: 14px var(--ui-font);
     color: var(--ui-global-normal-foreground);
   }
 

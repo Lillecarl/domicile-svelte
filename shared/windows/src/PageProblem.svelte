@@ -56,9 +56,7 @@
     padding: 24px;
     background: var(--ui-global-dark-background);
     color: var(--ui-global-normal-foreground);
-    font:
-      14px "Hack Nerd Font",
-      monospace;
+    font: 14px var(--ui-font);
     text-align: center;
     outline: none;
     overflow: auto;

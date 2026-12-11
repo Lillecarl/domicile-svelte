@@ -73,9 +73,7 @@
     border-radius: 6px;
     background: none;
     color: var(--ui-global-normal-foreground);
-    font:
-      13px "Hack Nerd Font",
-      monospace;
+    font: 13px var(--ui-font);
     white-space: pre;
   }
 

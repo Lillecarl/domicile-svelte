@@ -203,7 +203,7 @@
     gap: 12px;
     background: var(--ui-global-dark-background);
     color: var(--ui-global-normal-foreground);
-    font-family: "Hack Nerd Font", monospace;
+    font-family: var(--ui-font);
   }
 
   /* The picture takes the height the clock and the field leave. */

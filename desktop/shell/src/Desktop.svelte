@@ -33,7 +33,7 @@
   import PictureInPicture from "@domicile-svelte/pip";
   import { Agents, Capturing, picture, Portals } from "@domicile-svelte/portals";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
-  import { DeskTheme, paint, propertiesOf, schemeNamed } from "@domicile-svelte/theme";
+  import { DeskTheme, fontOf, paint, propertiesOf, schemeNamed } from "@domicile-svelte/theme";
   import {
     addressOf,
     Bookmarks,
@@ -68,7 +68,8 @@
   // The scheme paints the shell, and its light or dark turns the desk, which
   // tells pages (prefers-color-scheme) and apps (the settings portal).
   const deskTheme = new DeskTheme();
-  $effect(() => paint(document.documentElement, deskTheme.theme));
+  let font = $state(options.font.default);
+  $effect(() => paint(document.documentElement, deskTheme.theme, fontOf(font)));
   // ~/.local/state/domicile-svelte/theme.json, for programs that paint in the
   // desk's colours, such as a browser extension's native messaging host.
   const saveTheme = stateWriter(domicile.files, domicile.session, "theme.json", (error) =>
@@ -157,6 +158,7 @@
       if (schemeNamed(values.theme) === undefined) {
         console.error("[theme] no scheme named", values.theme, "in tinted-theming's; wearing", deskTheme.worn);
       }
+      font = values.font;
       search.engine = values.search;
       search.suggestions = values.suggest;
       tabWidth = values.tabWidth;
