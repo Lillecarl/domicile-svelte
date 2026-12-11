@@ -1,0 +1,48 @@
+# domicile-svelte
+
+Svelte 5 shells for Domicile: `desktop/` (shell, greeter), `mobile/` (shell, greeter, apps), `shared/<pkg>/` (bar items, panels, libraries).
+
+## Checks
+
+Run in `pynix shell --file '<nixpkgs>' bun --command sh -c '…'`.
+
+- `bun test`: unit tests. Logic lives in plain `.ts` next to a `.test.ts`; components stay thin.
+- `bun run check`: prettier, ESLint, svelte-check in every package. Must exit 0 before a commit.
+- `bun x prettier --write .` formats.
+- A new `workspace:*` dependency needs `bun install` (updates `bun.lock`).
+
+## Svelte 5
+
+- Runes only: `$state`, `$state.raw` (values replaced whole), `$derived`, `$props`, `$effect`. No `export let`, `$:`, `on:event`, `<slot>`, `createEventDispatcher`.
+- Events as attributes (`onclick`); callbacks as props; content as snippets (`{#snippet}`, `{@render}`).
+- Computed values: `$derived`, never an `$effect` that writes `$state`.
+- `$effect` only for side effects (D-Bus, timers, DOM); return its cleanup. Read untracked state with `untrack`.
+- Never mutate a prop. Two-way only through `$bindable`, and only when the parent owns the value.
+- Every `{#each}` is keyed by a stable id, never the index.
+- `SvelteMap`/`SvelteSet`/`SvelteDate` only where a template or `$derived` reads the collection itself. Bookkeeping inside an effect (what was told, asked, timed) stays a plain `Map`/`Set`: a reactive one makes the effect depend on its own writes. ESLint's `prefer-svelte-reactivity` is off for this reason.
+- System watches: `listen(...)`; D-Bus watches that must survive the lock go through `acrossLocks` (`@domicile-svelte/svelte`). A locked desk refuses all but the lock screen readouts.
+- No `{@html}`.
+
+## HTML
+
+- Semantic elements: `<button>` acts, `<a href>` navigates, `<ul>/<li>` lists, `<meter>`/`<progress>` levels, `<dialog>` modals, `<h2>` panel sections, `<label>` for every input.
+- Every control has an accessible name: visible text, or `aria-label` on the control itself. A `title` drawn by a tooltip action is not a name.
+- `aria-label` only on an element with a role that takes a name. A bare `<span>`/`<div>` with `aria-label` is announced as nothing. An icon that carries meaning is `<span role="img" aria-label="…">`; a decorative one is `aria-hidden="true"`.
+- A button that opens a panel has `aria-expanded`; a toggle has `aria-pressed` or is a checkbox.
+- No `display: contents` on `li`, `tr`, `button` or anything with a role: it drops them from the accessibility tree. Use `grid-template-columns: subgrid`.
+- Everything clickable is reachable and operable by keyboard. Fix a `svelte-ignore a11y_*` instead of adding one; an ignore needs a reason on the same line.
+
+## CSS
+
+- Component-scoped `<style>`. Colors and fonts from theme variables only (`--ui-*`, `--palette-*`); no hex in components. Check a variable exists before using it: an unknown `var()` silently falls back.
+- No `outline: none` without a `:focus-visible` style in its place. No `!important`.
+- Motion respects `prefers-reduced-motion`.
+- Sizes in `rem`/`em` or theme variables; layout with grid/flex, logical properties (`inline`, `block`).
+
+## Glyphs
+
+Nerd Font glyphs by name: `import { mdBattery } from "@domicile-svelte/theme/glyphs"`. Never a `"\u{f…}"` literal. Names: https://www.nerdfonts.com/cheat-sheet. `shared/theme/scripts/glyphs.ts` regenerates `glyphs.ts` from that release's `glyphnames.json`.
+
+## Commits
+
+jj via `pyjj`. One concern per commit; subject plus body; trailer `Assisted-By: <model>`.
