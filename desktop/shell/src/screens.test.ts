@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { listSetting, parseScreens, roomOf, screensOf, settingsOf } from "./screens";
+import { listSetting, parseScreens, roomOf, screensOf, settingsOf, sideOrder } from "./screens";
 
 const page = { width: 1000, height: 500 };
 const left = { name: "left", x: -1280, y: 0, width: 1280, height: 720 };
@@ -86,5 +86,18 @@ describe("listSetting", () => {
     const [screen] = screensOf([left], parseScreens(["left bar=clock,,title"]).rules, page);
     expect(screen && listSetting(screen, "bar", [])).toEqual(["clock", "title"]);
     expect(screen && listSetting(screen, "other", ["x"])).toEqual(["x"]);
+  });
+});
+
+describe("sideOrder", () => {
+  const side = ["a", "b", "c", "d"];
+  test("listed names first, in list order", () => {
+    expect(sideOrder(side, ["c", "a"])).toEqual(["c", "a", "b", "d"]);
+  });
+  test("names of the other side and repeats are dropped", () => {
+    expect(sideOrder(side, ["x", "d", "d", "title"])).toEqual(["d", "a", "b", "c"]);
+  });
+  test("an empty list keeps the default order", () => {
+    expect(sideOrder(side, [])).toEqual(side);
   });
 });

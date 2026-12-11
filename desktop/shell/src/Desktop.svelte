@@ -57,7 +57,7 @@
   import { keysOf } from "./keys";
   import { lineEdit } from "./line-keys";
   import { options } from "./options";
-  import { listSetting, parseScreens, roomOf, type Screen, type ScreenRule, screensOf } from "./screens";
+  import { listSetting, parseScreens, roomOf, type Screen, type ScreenRule, screensOf, sideOrder } from "./screens";
   import { gestureRunner, type GestureLine, grabsOf, parseGestures } from "./gestures";
   import Navigate, { type Step } from "./Navigate.svelte";
   import { themeSource } from "./theme-picker";
@@ -210,8 +210,7 @@
     "notifications",
     "clock",
   ];
-  const barOf = (screen: Screen): ReadonlySet<string> =>
-    new Set(listSetting(screen, "bar", [...LEFT, "title", ...RIGHT]));
+  const barOf = (screen: Screen): readonly string[] => listSetting(screen, "bar", [...LEFT, "title", ...RIGHT]);
   // Where each screen's windows go, the main screen's first: it is home to the
   // windows of a screen that goes.
   const BAR_HEIGHT = 32;
@@ -558,14 +557,15 @@
      to the bar of the screen that has the focus, so Ctrl+L edits the address
      there. -->
 {#snippet bar(screen: Screen)}
-  {@const shown = barOf(screen)}
+  {@const listed = barOf(screen)}
+  {@const shown = new Set(listed)}
   <Bar>
-    {#snippet left()}{@render items(LEFT, screen, shown)}{/snippet}
+    {#snippet left()}{@render items(sideOrder(LEFT, listed), screen, shown)}{/snippet}
     {#snippet center()}
       {#if pageBar.controls !== undefined && layout?.focusedScreen() === screen.name}{@render pageBar.controls()}
       {:else if shown.has("title")}<WindowTitle />{/if}
     {/snippet}
-    {#snippet right()}{@render items(RIGHT, screen, shown)}{/snippet}
+    {#snippet right()}{@render items(sideOrder(RIGHT, listed), screen, shown)}{/snippet}
   </Bar>
 {/snippet}
 

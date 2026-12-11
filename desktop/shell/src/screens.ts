@@ -53,6 +53,16 @@ export const listSetting = (screen: Screen, key: string, fallback: readonly stri
   return value === undefined ? fallback : value.split(",").filter((item) => item !== "");
 };
 
+/**
+ * One side's items in the order `listed` names them, then the rest of
+ * `side` in their default order. Names `side` lacks stay out, so a list
+ * cannot move an item to the other side.
+ */
+export const sideOrder = (side: readonly string[], listed: readonly string[]): readonly string[] => {
+  const first = [...new Set(listed)].filter((name) => side.includes(name));
+  return [...first, ...side.filter((name) => !first.includes(name))];
+};
+
 type Box = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
 
 /** Where a screen's windows go: under its bar, `gutter` in from each edge. */
