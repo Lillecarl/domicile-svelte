@@ -31,7 +31,15 @@
   import { Files } from "@domicile-svelte/files";
   import { Patchbay } from "@domicile-svelte/patchbay";
   import { Explorer, resolve, type Table } from "@domicile-svelte/keybinds";
-  import { filesSource, installedSource, Launcher, matching, type Source, typedPath } from "@domicile-svelte/launcher";
+  import {
+    calcSource,
+    filesSource,
+    installedSource,
+    Launcher,
+    matching,
+    type Source,
+    typedPath,
+  } from "@domicile-svelte/launcher";
   import { Lock } from "@domicile-svelte/lock";
   import PictureInPicture from "@domicile-svelte/pip";
   import { Agents, Capturing, picture, Portals } from "@domicile-svelte/portals";
@@ -281,6 +289,8 @@
       })),
   };
 
+  const calculator = calcSource(() => apps.icon("accessories-calculator"));
+
   const powerActions: Source = {
     search: (query) =>
       actionsFor(query).map((action) => ({
@@ -326,7 +336,10 @@
   };
   const openApps = () => {
     apps.reload().catch((error: unknown) => console.error("[launcher] apps:", error));
-    openLauncher([apps, powerActions, bookmarked, homeFiles, web], "Run an app, or open a file or an address");
+    openLauncher(
+      [calculator, apps, powerActions, bookmarked, homeFiles, web],
+      "Run an app, or open a file or an address",
+    );
   };
   const closeLauncher = () => {
     if (isLauncherOpen) {
