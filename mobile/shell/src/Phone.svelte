@@ -44,6 +44,7 @@
     browserHome,
     type HomeKeys,
     homeTakesKeys,
+    isAndroid,
     keepSlots,
     launched,
     mostUsed,
@@ -374,11 +375,14 @@
       .then((read) => (contacts = read))
       .catch((error: unknown) => console.error("[phone] contacts:", error));
   };
-  // Hidden at once, home showed the last app until the new one came.
+  // Hidden at once, home showed the last app until the new one came. Android
+  // starts an app's window in seconds, and the app uncovered meanwhile took
+  // the keyboard the Android window then never got (seen on the FP4).
   const LAUNCH_WAIT_MS = 2500;
+  const ANDROID_LAUNCH_WAIT_MS = 15000;
   const launching = new Set<ReturnType<typeof setTimeout>>();
   $effect(() => () => launching.forEach(clearTimeout));
-  const waitForLaunch = () => {
+  const waitForLaunch = (waitMs = LAUNCH_WAIT_MS) => {
     const { launch } = layers;
     const timer = setTimeout(() => {
       launching.delete(timer);
@@ -388,7 +392,7 @@
       if (layers !== before) {
         layout?.refocus();
       }
-    }, LAUNCH_WAIT_MS);
+    }, waitMs);
     launching.add(timer);
   };
   const runAt = (app: string, fragment: string) => {
@@ -423,7 +427,7 @@
     const open = openWindowOf(layout?.listing() ?? [], item.key);
     if (open === undefined) {
       layers = L.ran(layers);
-      waitForLaunch();
+      waitForLaunch(isAndroid(item.key) ? ANDROID_LAUNCH_WAIT_MS : LAUNCH_WAIT_MS);
     } else {
       layers = L.appShown(L.ran(layers));
       layout?.show(open);
