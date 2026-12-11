@@ -39,7 +39,7 @@
   import Power from "./Power.svelte";
   import Touches from "./Touches.svelte";
   import Recents from "./Recents.svelte";
-  import { browserHome, keepSlots, launched, mostUsed, readLaunches, readSlots } from "./home";
+  import { browserHome, keepSlots, launched, mostUsed, openWindowOf, readLaunches, readSlots } from "./home";
   import { atScale, readScale } from "./display-size";
   import Brightness from "./Brightness.svelte";
   import DisplaySize from "./DisplaySize.svelte";
@@ -371,7 +371,12 @@
     const { launch } = layers;
     const timer = setTimeout(() => {
       launching.delete(timer);
+      const before = layers;
       layers = L.waitedOut(layers, launch);
+      // Home took the keyboard; the app it uncovers gets it back.
+      if (layers !== before) {
+        layout?.refocus();
+      }
     }, LAUNCH_WAIT_MS);
     launching.add(timer);
   };
@@ -404,8 +409,14 @@
       launches = launched(launches, item.key);
       localStorage.setItem(LAUNCHES, JSON.stringify(launches));
     }
-    layers = L.ran(layers);
-    waitForLaunch();
+    const open = openWindowOf(layout?.listing() ?? [], item.key);
+    if (open === undefined) {
+      layers = L.ran(layers);
+      waitForLaunch();
+    } else {
+      layers = L.appShown(L.ran(layers));
+      layout?.show(open);
+    }
     Promise.resolve(item.run()).catch((error: unknown) => console.error("[phone] run", item.label, error));
   };
 

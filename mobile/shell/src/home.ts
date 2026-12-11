@@ -82,3 +82,20 @@ export const browserHome = (engine: string): string => {
     return "about:blank";
   }
 };
+
+/**
+ * The window an app item already has open, the last listed. A launcher item's
+ * key is `app:` and its desktop entry's id; a window names the entry with or
+ * without `.desktop`. Waydroid opens no new window for an app that runs: it
+ * raises the task inside Android, which the desk never hears of.
+ */
+export const openWindowOf = (
+  windows: readonly { readonly key: string; readonly app: string | undefined }[],
+  itemKey: string,
+): string | undefined => {
+  if (!itemKey.startsWith("app:")) {
+    return undefined;
+  }
+  const id = itemKey.slice("app:".length).replace(/\.desktop$/, "");
+  return windows.findLast(({ app }) => app !== undefined && app.replace(/\.desktop$/, "") === id)?.key;
+};

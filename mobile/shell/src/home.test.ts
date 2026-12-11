@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { browserHome, keepSlots, launched, mostUsed, readLaunches, readSlots } from "./home";
+import { browserHome, keepSlots, launched, mostUsed, openWindowOf, readLaunches, readSlots } from "./home";
 
 const apps = ["app:a", "app:b", "app:c", "browser"].map((key) => ({ key }));
 
@@ -56,5 +56,25 @@ describe("the browser's first page", () => {
   test("is the search engine's front page", () => {
     expect(browserHome("https://duckduckgo.com/?q=%s")).toBe("https://duckduckgo.com");
     expect(browserHome("not a url %s")).toBe("about:blank");
+  });
+});
+
+describe("an app that runs already", () => {
+  const windows = [
+    { key: "w1", app: "waydroid.com.android.vending" },
+    { key: "w2", app: "browser" },
+    { key: "w3", app: "org.gnome.Calculator.desktop" },
+    { key: "w4", app: undefined },
+  ];
+
+  test("is found by its desktop entry, with or without .desktop", () => {
+    expect(openWindowOf(windows, "app:waydroid.com.android.vending.desktop")).toBe("w1");
+    expect(openWindowOf(windows, "app:org.gnome.Calculator.desktop")).toBe("w3");
+  });
+
+  test("the browser, Files and an app with no window open nothing", () => {
+    expect(openWindowOf(windows, "browser")).toBeUndefined();
+    expect(openWindowOf(windows, "files")).toBeUndefined();
+    expect(openWindowOf(windows, "app:waydroid.com.bankid.bus.desktop")).toBeUndefined();
   });
 });
