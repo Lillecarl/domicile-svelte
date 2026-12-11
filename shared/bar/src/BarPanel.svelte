@@ -105,4 +105,9 @@
     outline: none;
     filter: drop-shadow(0 4px 12px #0008);
   }
+
+  .panel:focus-visible {
+    outline: 2px solid var(--ui-accent-normal);
+    outline-offset: -2px;
+  }
 </style>

@@ -124,6 +124,7 @@
     <button
       type="button"
       title="Previous"
+      aria-label="Previous"
       disabled={!player.canGoPrevious}
       onclick={() => void ask(domicile, player.name, "Previous")}
     >
@@ -133,6 +134,7 @@
       type="button"
       class="play"
       title={player.status === "Playing" ? "Pause" : "Play"}
+      aria-label={player.status === "Playing" ? "Pause" : "Play"}
       disabled={player.status === "Playing" ? !player.canPause : !player.canPlay}
       onclick={() => void ask(domicile, player.name, "PlayPause")}
     >
@@ -141,6 +143,7 @@
     <button
       type="button"
       title="Next"
+      aria-label="Next"
       disabled={!player.canGoNext}
       onclick={() => void ask(domicile, player.name, "Next")}
     >
@@ -158,7 +161,10 @@
           aria-pressed={each.name === player.name}
           onclick={() => onchoose(each.name)}
         >
-          {each.status === "Playing" ? `${mdPlay} ` : ""}{each.title === "" ? each.identity : each.title}
+          {#if each.status === "Playing"}<span role="img" aria-label="Playing">{`${mdPlay} `}</span>{/if}{each.title ===
+          ""
+            ? each.identity
+            : each.title}
         </button>
       {/each}
     </div>

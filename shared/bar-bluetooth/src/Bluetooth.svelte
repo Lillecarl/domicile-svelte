@@ -45,9 +45,14 @@
   <span class="bluetooth" bind:this={item}>
     <BarItem
       title={failure === undefined ? labelOf(on, connected) : `Bluetooth unavailable: ${failure}`}
+      expanded={open}
       onclick={() => (open ? shut() : (open = true))}
     >
-      <span class:off={!on}>
+      <span
+        class:off={!on}
+        role="img"
+        aria-label={!on ? "Bluetooth off" : connected.length > 0 ? "Bluetooth connected" : "Bluetooth on"}
+      >
         {#if !on}{mdBluetoothOff}{:else if connected.length > 0}{mdBluetoothConnect}{:else}{mdBluetooth}{/if}
       </span>
     </BarItem>

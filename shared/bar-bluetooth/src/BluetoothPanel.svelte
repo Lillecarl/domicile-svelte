@@ -86,7 +86,7 @@
 
 <div class="bluetooth">
   <header>
-    <h3>Bluetooth</h3>
+    <h2>Bluetooth</h2>
     <label class="switch">
       <input type="checkbox" checked={on} disabled={requests.pending("power")} onchange={() => setOn(!on)} />
       <span class="slider" aria-hidden="true"></span>
@@ -105,46 +105,50 @@
     {#each groups as [label, devices] (label)}
       {#if devices.length > 0 || (label === "Nearby" && searching)}
         <section>
-          <h4>
+          <h3>
             {label}
             {#if label === "Nearby" && searching}<span class="searching">looking for devices…</span>{/if}
-          </h4>
-          {#each devices as device (device.path)}
-            {@const verb = primaryVerb(device)}
-            {@const failed = failedOf(device)}
-            {@const pending = VERBS.some((each) => requests.pending(keyOf(each, device)))}
-            <div class="device">
-              <span class="icon" aria-hidden="true">{mdBluetooth}</span>
-              <span class="text">
-                <span class="name" title={device.name}>{device.name}</span>
-                <span class="detail">{detailOf(device)}</span>
-              </span>
-              <button
-                type="button"
-                class="action"
-                class:primary={device.connected}
-                disabled={pending}
-                onclick={() => ask(verb, device)}
-              >
-                {pending ? "…" : VERB_LABELS[verb]}
-              </button>
-              {#if device.paired}
-                <button
-                  type="button"
-                  class="forget"
-                  title="Forget {device.name}"
-                  aria-label="Forget {device.name}"
-                  disabled={pending}
-                  onclick={() => ask("forget", device)}
-                >
-                  ✕
-                </button>
-              {/if}
-            </div>
-            {#if failed !== undefined}
-              <p class="failure" title={failed.error.message}>{FAILED[failed.verb]}</p>
-            {/if}
-          {/each}
+          </h3>
+          <ul>
+            {#each devices as device (device.path)}
+              {@const verb = primaryVerb(device)}
+              {@const failed = failedOf(device)}
+              {@const pending = VERBS.some((each) => requests.pending(keyOf(each, device)))}
+              <li>
+                <div class="device">
+                  <span class="icon" aria-hidden="true">{mdBluetooth}</span>
+                  <span class="text">
+                    <span class="name" title={device.name}>{device.name}</span>
+                    <span class="detail">{detailOf(device)}</span>
+                  </span>
+                  <button
+                    type="button"
+                    class="action"
+                    class:primary={device.connected}
+                    disabled={pending}
+                    onclick={() => ask(verb, device)}
+                  >
+                    {pending ? "…" : VERB_LABELS[verb]}
+                  </button>
+                  {#if device.paired}
+                    <button
+                      type="button"
+                      class="forget"
+                      title="Forget {device.name}"
+                      aria-label="Forget {device.name}"
+                      disabled={pending}
+                      onclick={() => ask("forget", device)}
+                    >
+                      ✕
+                    </button>
+                  {/if}
+                </div>
+                {#if failed !== undefined}
+                  <p class="failure" title={failed.error.message}>{FAILED[failed.verb]}</p>
+                {/if}
+              </li>
+            {/each}
+          </ul>
         </section>
       {/if}
     {/each}
@@ -167,8 +171,8 @@
     justify-content: space-between;
   }
 
-  h3,
-  h4 {
+  h2,
+  h3 {
     margin: 0;
     color: var(--ui-accent-normal);
     font-size: 12px;
@@ -176,14 +180,22 @@
     text-transform: uppercase;
   }
 
-  h4 {
+  h3 {
     margin-bottom: 4px;
   }
 
-  section {
+  section,
+  ul,
+  li {
     display: flex;
     flex-direction: column;
     gap: 4px;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   .searching {
@@ -315,6 +327,13 @@
 
   input:focus-visible + .slider {
     outline: 2px solid var(--ui-accent-normal);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .slider,
+    .slider::after {
+      transition: none;
+    }
   }
 
   .hidden {

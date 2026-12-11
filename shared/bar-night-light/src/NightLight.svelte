@@ -79,12 +79,13 @@
 
 <BarItem
   title={on ? "Night light, on" : "Night light, off"}
+  pressed={on}
   onclick={() => {
     toggle();
     onclicked?.();
   }}
 >
-  <span class:on aria-label="Night light" aria-pressed={on}>{mdWeatherNight}</span>
+  <span class:on role="img" aria-label="Night light">{mdWeatherNight}</span>
 </BarItem>
 
 <style>

@@ -82,13 +82,14 @@
   <span class="battery" bind:this={item}>
     <BarItem
       title={battery === undefined ? "Device batteries" : labelOf(battery, secondsToFull)}
+      expanded={open}
       onclick={() => (open = !open)}
     >
       {#if battery === undefined}
         <span role="img" aria-label="Device batteries">{mdDevices}</span>
       {:else}
         <span class:low={isLow(battery)} class:critical={isCritical(battery)}>
-          {iconOf(battery)}
+          <span role="img" aria-label="Battery">{iconOf(battery)}</span>
           {percentOf(battery)}%
         </span>
       {/if}

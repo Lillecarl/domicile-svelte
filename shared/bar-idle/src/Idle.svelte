@@ -25,12 +25,13 @@
 
 <BarItem
   title={label}
+  pressed={on}
   onclick={() => {
     on = !on;
     onclicked?.();
   }}
 >
-  <span class:on class:held={others.length > 0} aria-label={label}>{on ? faEye : faEyeSlash}</span>
+  <span class:on class:held={others.length > 0} role="img" aria-label={label}>{on ? faEye : faEyeSlash}</span>
 </BarItem>
 
 <style>

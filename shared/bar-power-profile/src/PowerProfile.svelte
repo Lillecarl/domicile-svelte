@@ -41,7 +41,8 @@
     <span
       class:saver={profiles.active === "power-saver"}
       class:performance={profiles.active === "performance"}
-      aria-label={labelOf(profiles.active)}
+      role="img"
+      aria-label="Power profile: {labelOf(profiles.active)}"
     >
       {iconOf(profiles.active)}
     </span>

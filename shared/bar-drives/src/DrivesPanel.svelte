@@ -67,7 +67,7 @@
 </script>
 
 <div class="drives">
-  <h3>Drives</h3>
+  <h2>Drives</h2>
   {#each drives as drive (drive.path)}
     <section>
       <header>
@@ -89,58 +89,62 @@
         <p class="failure" title={requests.failed(drive.path)?.message}>Couldn't remove it safely</p>
       {/if}
 
-      {#each drive.volumes as volume (volume.block)}
-        {@const pending = requests.pending(volume.block)}
-        {@const failed = requests.failed(volume.block)}
-        <div class="volume">
-          <span class="icon" aria-hidden="true">{locked(volume) ? mdLock : mdHarddisk}</span>
-          <span class="text">
-            <span class="name" title={volumeName(volume)}>{volumeName(volume)}</span>
-            <span class="detail" title={volume.mountPoints[0] ?? volume.device}>
-              {#if mounted(volume)}{volume.mountPoints[0]}{:else}{volume.device} · {locked(volume)
-                  ? "locked"
-                  : `${sizeOf(volume.size)} ${volume.type}`}{/if}
-            </span>
-          </span>
-          <span class="buttons">
-            {#if mounted(volume)}
-              <button type="button" class="action" onclick={() => onopen(volume.mountPoints[0] ?? "")}>Open</button>
-              <button type="button" class="action quiet" disabled={pending} onclick={() => ask(volume, "unmount")}>
-                {pending ? "…" : "Unmount"}
-              </button>
-            {:else if locked(volume)}
-              <button type="button" class="action" disabled={pending} onclick={() => ask(volume, "unlock")}>
-                {pending ? "…" : "Unlock"}
-              </button>
-            {:else}
-              <button type="button" class="action" disabled={pending} onclick={() => ask(volume, "mount")}>
-                {pending ? "…" : "Mount"}
-              </button>
-              {#if volume.encrypted}
-                <button type="button" class="action quiet" disabled={pending} onclick={() => ask(volume, "lock")}>
-                  Lock
-                </button>
-              {/if}
+      <ul>
+        {#each drive.volumes as volume (volume.block)}
+          {@const pending = requests.pending(volume.block)}
+          {@const failed = requests.failed(volume.block)}
+          <li>
+            <div class="volume">
+              <span class="icon" aria-hidden="true">{locked(volume) ? mdLock : mdHarddisk}</span>
+              <span class="text">
+                <span class="name" title={volumeName(volume)}>{volumeName(volume)}</span>
+                <span class="detail" title={volume.mountPoints[0] ?? volume.device}>
+                  {#if mounted(volume)}{volume.mountPoints[0]}{:else}{volume.device} · {locked(volume)
+                      ? "locked"
+                      : `${sizeOf(volume.size)} ${volume.type}`}{/if}
+                </span>
+              </span>
+              <span class="buttons">
+                {#if mounted(volume)}
+                  <button type="button" class="action" onclick={() => onopen(volume.mountPoints[0] ?? "")}>Open</button>
+                  <button type="button" class="action quiet" disabled={pending} onclick={() => ask(volume, "unmount")}>
+                    {pending ? "…" : "Unmount"}
+                  </button>
+                {:else if locked(volume)}
+                  <button type="button" class="action" disabled={pending} onclick={() => ask(volume, "unlock")}>
+                    {pending ? "…" : "Unlock"}
+                  </button>
+                {:else}
+                  <button type="button" class="action" disabled={pending} onclick={() => ask(volume, "mount")}>
+                    {pending ? "…" : "Mount"}
+                  </button>
+                  {#if volume.encrypted}
+                    <button type="button" class="action quiet" disabled={pending} onclick={() => ask(volume, "lock")}>
+                      Lock
+                    </button>
+                  {/if}
+                {/if}
+              </span>
+            </div>
+            {#if asking === volume.block}
+              <form
+                class="passphrase"
+                onsubmit={(event) => {
+                  event.preventDefault();
+                  submit(volume);
+                }}
+              >
+                <!-- svelte-ignore a11y_autofocus (the field opens on a press of Unlock, which asks for it) -->
+                <input type="password" aria-label="Passphrase for {volume.device}" bind:value={passphrase} autofocus />
+                <button type="submit" class="action">Unlock</button>
+              </form>
             {/if}
-          </span>
-        </div>
-        {#if asking === volume.block}
-          <form
-            class="passphrase"
-            onsubmit={(event) => {
-              event.preventDefault();
-              submit(volume);
-            }}
-          >
-            <!-- svelte-ignore a11y_autofocus -->
-            <input type="password" aria-label="Passphrase for {volume.device}" bind:value={passphrase} autofocus />
-            <button type="submit" class="action">Unlock</button>
-          </form>
-        {/if}
-        {#if failed !== undefined}
-          <p class="failure" title={failed.message}>{FAILED[lastAsked.get(volume.block) ?? "mount"]}</p>
-        {/if}
-      {/each}
+            {#if failed !== undefined}
+              <p class="failure" title={failed.message}>{FAILED[lastAsked.get(volume.block) ?? "mount"]}</p>
+            {/if}
+          </li>
+        {/each}
+      </ul>
     </section>
   {/each}
 </div>
@@ -152,7 +156,7 @@
     gap: 12px;
   }
 
-  h3 {
+  h2 {
     margin: 0;
     color: var(--ui-accent-normal);
     font-size: 12px;
@@ -160,10 +164,18 @@
     text-transform: uppercase;
   }
 
-  section {
+  section,
+  ul,
+  li {
     display: flex;
     flex-direction: column;
     gap: 4px;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   header {

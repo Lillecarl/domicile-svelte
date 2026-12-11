@@ -64,11 +64,14 @@
   <span class="media" bind:this={item}>
     <BarItem
       title={`${player.identity}: ${trackText(player)}`}
+      expanded={shown}
       onclick={() => (shown ? shut() : (shown = true))}
       onauxclick={(event) => event.button === 1 && playPause()}
       onwheel={(event) => (event.deltaY > 0 ? next() : previous())}
     >
-      <span class="icon">{player.status === "Playing" ? mdPause : mdPlay}</span>
+      <span class="icon" role="img" aria-label={player.status === "Playing" ? "Playing" : "Paused"}>
+        {player.status === "Playing" ? mdPause : mdPlay}
+      </span>
       <span class="track">{trackText(player)}</span>
     </BarItem>
   </span>

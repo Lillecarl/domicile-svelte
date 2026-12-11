@@ -109,8 +109,7 @@
 
 {#each shown as item (item.id)}
   {@const key = statusNotifierKey(item.id)}
-  <!-- Dragging reorders; the button inside is what the keyboard reaches. -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <!-- svelte-ignore a11y_no_static_element_interactions (dragging reorders; the button inside is what the keyboard reaches) -->
   <span
     bind:this={anchors[item.id]}
     data-tray-key={key}
@@ -125,6 +124,7 @@
   >
     <BarItem
       title={item.title}
+      expanded={item.itemIsMenu ? open?.id === item.id : undefined}
       onclick={() => click(item)}
       onauxclick={(event) => event.button === 1 && tray.activate(item.id, "secondary")}
       oncontextmenu={(event) => {
@@ -133,7 +133,7 @@
       }}
     >
       {#if item.icon === undefined}
-        {item.title.slice(0, 1)}
+        <span role="img" aria-label={item.title}>{item.title.slice(0, 1)}</span>
       {:else}
         <img src={item.icon} alt={item.title} />
       {/if}
@@ -142,7 +142,9 @@
 {/each}
 
 <span bind:this={caret}>
-  <BarItem title="Tray icons" onclick={() => (managing ? shut() : (managing = true))}>{mdChevronDown}</BarItem>
+  <BarItem title="Tray icons" expanded={managing} onclick={() => (managing ? shut() : (managing = true))}>
+    <span role="img" aria-label="Tray icons">{mdChevronDown}</span>
+  </BarItem>
 </span>
 
 {#if managing}

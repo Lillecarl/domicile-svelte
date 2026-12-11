@@ -80,7 +80,9 @@
 </script>
 
 <span class="power" bind:this={item}>
-  <BarItem title="Power" onclick={() => (open ? shut() : (open = true))}>{mdPower}</BarItem>
+  <BarItem title="Power" expanded={open} onclick={() => (open ? shut() : (open = true))}>
+    <span role="img" aria-label="Power">{mdPower}</span>
+  </BarItem>
 </span>
 
 {#if open}

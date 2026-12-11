@@ -169,8 +169,8 @@
 </script>
 
 <span class="monitor" bind:this={item}>
-  <BarItem title={title || "System monitor"} onclick={toggle}>
-    <span class="bars" aria-hidden="true">
+  <BarItem title={title || "System monitor"} expanded={open} onclick={toggle}>
+    <span class="bars" role="img" aria-label="System monitor">
       {#each bars as { name, share } (name)}
         <span class="bar {name}" class:warm={share >= 75} class:hot={share >= 90}>
           <span class="fill" style:height="{Math.max(0, Math.min(100, share))}%"></span>

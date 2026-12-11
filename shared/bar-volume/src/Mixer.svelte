@@ -88,6 +88,7 @@
       type="button"
       class="mute"
       aria-pressed={muted}
+      aria-label="Mute {name}"
       title={muted ? `Unmute ${name}` : `Mute ${name}`}
       onclick={() => setMuted(ids, !muted)}
     >
@@ -116,7 +117,7 @@
 {#snippet routes(title: string, all: readonly Route[], device: AudioDevice, kind: "output" | "input")}
   <section>
     <header>
-      <h3>{title}</h3>
+      <h2>{title}</h2>
       {#if all.length > 1}
         <select
           aria-label={kind === "output" ? "Play sound on" : "Record from"}
@@ -177,7 +178,7 @@
   {/if}
   {#if roles.length > 0}
     <section>
-      <header><h3>Volumes</h3></header>
+      <header><h2>Volumes</h2></header>
       {#each roles as { role, device } (device.id)}
         <span class="name">{ROLE_LABELS[role]}</span>
         {@render level(ROLE_LABELS[role], [device.id], device.volume, device.muted, "output", undefined)}
@@ -189,7 +190,7 @@
   {/if}
   {#if apps.length > 0}
     <section>
-      <header><h3>Apps</h3></header>
+      <header><h2>Apps</h2></header>
       {#each apps as app (app.name)}
         <div class="app">
           <span class="name" title={app.name}>{app.name}</span>
@@ -253,7 +254,7 @@
     min-width: 0;
   }
 
-  h3 {
+  h2 {
     margin: 0;
     color: var(--ui-accent-normal);
     font-size: 12px;
@@ -347,6 +348,12 @@
     border-radius: 2px;
     background: var(--palette-green);
     transition: width 80ms linear;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .meter {
+      transition: none;
+    }
   }
 
   input[type="range"] {

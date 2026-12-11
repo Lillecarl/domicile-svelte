@@ -129,8 +129,8 @@
 </script>
 
 <span class="cast" bind:this={item}>
-  <BarItem title={label} onclick={toggle}>
-    <span class:live={isCasting} aria-label={label}>{isCasting ? mdCastConnected : mdCast}</span>
+  <BarItem title={label} expanded={open} onclick={toggle}>
+    <span class:live={isCasting} role="img" aria-label={label}>{isCasting ? mdCastConnected : mdCast}</span>
   </BarItem>
 </span>
 
@@ -143,45 +143,51 @@
     bind:this={panel}
     onkeydown={(event) => event.key === "Escape" && shut()}
   >
-    <span class="title">Cast to a TV</span>
-    {#each running as cast (cast)}
-      <div class="row">
-        <span class="name">
-          {cast.target.name}
-          <span class="detail">{cast.mode === CastMode.Extend ? "Another screen" : "Showing a window or screen"}</span>
-        </span>
-        <button type="button" onclick={cast.stop}>Stop</button>
-      </div>
-    {/each}
-    {#each idle as target (target.id)}
-      <div class="row">
-        <span class="name">
-          {target.name}
-          {#if target.unreachable !== undefined}<span class="detail">{target.unreachable}</span>{/if}
-          {#if failed?.id === target.id}<span class="why">{failed.why}</span>{/if}
-        </span>
-        {#if target.unreachable === undefined}
-          <button
-            type="button"
-            title="Use the TV as another screen"
-            disabled={starting !== undefined}
-            onclick={() => void start(target, CastMode.Extend)}
-          >
-            {starting === target.id ? "Starting…" : "Extend"}
-          </button>
-          <button
-            type="button"
-            title="Pick a window or screen to show on the TV"
-            disabled={starting !== undefined}
-            onclick={() => void start(target, CastMode.Pick)}
-          >
-            Show…
-          </button>
-        {/if}
-      </div>
+    <h2 class="title">Cast to a TV</h2>
+    {#if running.length + idle.length > 0}
+      <ul>
+        {#each running as cast (cast)}
+          <li class="row">
+            <span class="name">
+              {cast.target.name}
+              <span class="detail">
+                {cast.mode === CastMode.Extend ? "Another screen" : "Showing a window or screen"}
+              </span>
+            </span>
+            <button type="button" onclick={cast.stop}>Stop</button>
+          </li>
+        {/each}
+        {#each idle as target (target.id)}
+          <li class="row">
+            <span class="name">
+              {target.name}
+              {#if target.unreachable !== undefined}<span class="detail">{target.unreachable}</span>{/if}
+              {#if failed?.id === target.id}<span class="why">{failed.why}</span>{/if}
+            </span>
+            {#if target.unreachable === undefined}
+              <button
+                type="button"
+                title="Use the TV as another screen"
+                disabled={starting !== undefined}
+                onclick={() => void start(target, CastMode.Extend)}
+              >
+                {starting === target.id ? "Starting…" : "Extend"}
+              </button>
+              <button
+                type="button"
+                title="Pick a window or screen to show on the TV"
+                disabled={starting !== undefined}
+                onclick={() => void start(target, CastMode.Pick)}
+              >
+                Show…
+              </button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
     {:else}
-      {#if !isCasting}<span class="detail">Looking for TVs…</span>{/if}
-    {/each}
+      <span class="detail">Looking for TVs…</span>
+    {/if}
   </div>
 {/if}
 
@@ -217,8 +223,24 @@
     filter: drop-shadow(0 4px 12px #0008);
   }
 
+  .panel:focus-visible {
+    outline: 2px solid var(--ui-accent-normal);
+    outline-offset: -2px;
+  }
+
   .title {
+    margin: 0;
+    font-size: inherit;
     font-weight: bold;
+  }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   .row {

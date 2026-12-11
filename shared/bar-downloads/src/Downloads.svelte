@@ -134,8 +134,8 @@
 
 {#if rows.length > 0}
   <span class="downloads" bind:this={item}>
-    <BarItem title={label} onclick={toggle}>
-      <span aria-label={label}>{mdDownload}</span>
+    <BarItem title={label} expanded={open} onclick={toggle}>
+      <span role="img" aria-label="Downloads">{mdDownload}</span>
       {#if percent !== undefined}<span>{percent}</span>{/if}
     </BarItem>
   </span>
@@ -151,38 +151,40 @@
     onkeydown={(event) => event.key === "Escape" && shut()}
   >
     <header>
-      <span class="title">Downloads</span>
+      <h2 class="title">Downloads</h2>
       <button type="button" disabled={running.length === rows.length} onclick={() => downloads.clear()}> Clear </button>
     </header>
-    {#each rows as download (download.id)}
-      {@const { id, path, receivedBytes, state, totalBytes } = download}
-      <div class="row">
-        <span class="name">
-          {fileName(path)}
-          {#if state === DownloadState.InProgress && totalBytes > 0}
-            <progress value={receivedBytes} max={totalBytes}></progress>
+    <ul>
+      {#each rows as download (download.id)}
+        {@const { id, path, receivedBytes, state, totalBytes } = download}
+        <li class="row">
+          <span class="name">
+            {fileName(path)}
+            {#if state === DownloadState.InProgress && totalBytes > 0}
+              <progress value={receivedBytes} max={totalBytes}></progress>
+            {/if}
+            <span class="detail">{detail(download)}</span>
+            {#if unopened?.id === id}<span class="why">{unopened.why}</span>{/if}
+          </span>
+          {#if state === DownloadState.InProgress}
+            <button type="button" onclick={() => downloads.cancel(id)}>Cancel</button>
+          {:else}
+            {#if state === DownloadState.Complete}
+              <button type="button" onclick={() => show(download, path)}>Open</button>
+              <button type="button" onclick={() => show(download, folder(path))}>Folder</button>
+            {/if}
+            <button
+              type="button"
+              title="Take off the list; the file stays"
+              aria-label="Remove {fileName(path)}"
+              onclick={() => downloads.remove(id)}
+            >
+              ✕
+            </button>
           {/if}
-          <span class="detail">{detail(download)}</span>
-          {#if unopened?.id === id}<span class="why">{unopened.why}</span>{/if}
-        </span>
-        {#if state === DownloadState.InProgress}
-          <button type="button" onclick={() => downloads.cancel(id)}>Cancel</button>
-        {:else}
-          {#if state === DownloadState.Complete}
-            <button type="button" onclick={() => show(download, path)}>Open</button>
-            <button type="button" onclick={() => show(download, folder(path))}>Folder</button>
-          {/if}
-          <button
-            type="button"
-            title="Take off the list; the file stays"
-            aria-label="Remove {fileName(path)}"
-            onclick={() => downloads.remove(id)}
-          >
-            ✕
-          </button>
-        {/if}
-      </div>
-    {/each}
+        </li>
+      {/each}
+    </ul>
   </div>
 {/if}
 
@@ -214,6 +216,11 @@
     filter: drop-shadow(0 4px 12px #0008);
   }
 
+  .panel:focus-visible {
+    outline: 2px solid var(--ui-accent-normal);
+    outline-offset: -2px;
+  }
+
   header {
     display: flex;
     align-items: center;
@@ -221,7 +228,18 @@
 
   .title {
     flex: 1;
+    margin: 0;
+    font-size: inherit;
     font-weight: bold;
+  }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   .row {

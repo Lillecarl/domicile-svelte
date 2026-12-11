@@ -118,6 +118,7 @@
       <input
         bind:value={text}
         placeholder={reply.label || "Reply"}
+        aria-label={reply.label || "Reply"}
         onfocus={() => {
           typing = true;
           windows.focusShell();
@@ -231,8 +232,8 @@
     background: var(--ui-border-normal);
   }
 
-  .content:hover {
-    background: none !important;
+  .content:not(:disabled):hover {
+    background: none;
   }
 
   button:disabled {

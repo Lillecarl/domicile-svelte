@@ -109,28 +109,28 @@
 
 {#if reading === undefined}
   <section>
-    <h3>Wi-Fi</h3>
+    <h2>Wi-Fi</h2>
     <p class="empty">Checking Wi-Fi…</p>
   </section>
 {:else if failure !== undefined}
   <section>
-    <h3>Wi-Fi</h3>
+    <h2>Wi-Fi</h2>
     <p class="failure" title={failure.message}>Couldn't read Wi-Fi. Close this and open it again in a moment.</p>
   </section>
 {:else if wifi !== undefined}
   {@const device = wifi}
   <section>
     <header>
-      <h3>Wi-Fi</h3>
+      <h2>Wi-Fi</h2>
       <span class="actions">
         {#if device.saved.length > 0}
           <button type="button" class="ghost" aria-expanded={savedOpen} onclick={() => (savedOpen = !savedOpen)}>
-            {device.saved.length} saved {savedOpen ? "▾" : "▸"}
+            {device.saved.length} saved <span aria-hidden="true">{savedOpen ? "▾" : "▸"}</span>
           </button>
         {/if}
         {#if device.enabled}
           <button type="button" class="ghost" title="Scan" aria-label="Scan" disabled={scanning} onclick={scan}>
-            <span class:spinning={scanning}>⟳</span>
+            <span class:spinning={scanning} aria-hidden="true">⟳</span>
           </button>
         {/if}
         <label class="switch">
@@ -152,43 +152,46 @@
     {/if}
 
     {#if savedOpen}
-      <div class="saved">
+      <ul class="saved">
         {#each device.saved as saved (saved.profile)}
-          <div class="row saved-row">
-            <span class="name" title={saved.ssid}>{saved.ssid}</span>
-            <label class="auto" title="Join it by itself when it is in range">
-              <input
-                type="checkbox"
-                checked={saved.autoJoin}
-                disabled={requests.pending(`auto:${saved.profile}`)}
-                onchange={() =>
-                  requests.run(`auto:${saved.profile}`, () =>
-                    setWifiAutoJoin(domicile, device, saved, !saved.autoJoin),
-                  )}
-              />
-              auto-join
-            </label>
-            <button
-              type="button"
-              class="forget"
-              title="Forget {saved.ssid}"
-              aria-label="Forget {saved.ssid}"
-              disabled={requests.pending(`forget:${saved.profile}`)}
-              onclick={() => requests.run(`forget:${saved.profile}`, () => forgetWifi(domicile, device, saved))}
-            >
-              ✕
-            </button>
-          </div>
-          {#if requests.failed(`forget:${saved.profile}`) !== undefined || requests.failed(`auto:${saved.profile}`) !== undefined}
-            <p
-              class="failure"
-              title={(requests.failed(`forget:${saved.profile}`) ?? requests.failed(`auto:${saved.profile}`))?.message}
-            >
-              Couldn't change {saved.ssid}
-            </p>
-          {/if}
+          <li>
+            <div class="row saved-row">
+              <span class="name" title={saved.ssid}>{saved.ssid}</span>
+              <label class="auto" title="Join it by itself when it is in range">
+                <input
+                  type="checkbox"
+                  checked={saved.autoJoin}
+                  disabled={requests.pending(`auto:${saved.profile}`)}
+                  onchange={() =>
+                    requests.run(`auto:${saved.profile}`, () =>
+                      setWifiAutoJoin(domicile, device, saved, !saved.autoJoin),
+                    )}
+                />
+                auto-join
+              </label>
+              <button
+                type="button"
+                class="forget"
+                title="Forget {saved.ssid}"
+                aria-label="Forget {saved.ssid}"
+                disabled={requests.pending(`forget:${saved.profile}`)}
+                onclick={() => requests.run(`forget:${saved.profile}`, () => forgetWifi(domicile, device, saved))}
+              >
+                ✕
+              </button>
+            </div>
+            {#if requests.failed(`forget:${saved.profile}`) !== undefined || requests.failed(`auto:${saved.profile}`) !== undefined}
+              <p
+                class="failure"
+                title={(requests.failed(`forget:${saved.profile}`) ?? requests.failed(`auto:${saved.profile}`))
+                  ?.message}
+              >
+                Couldn't change {saved.ssid}
+              </p>
+            {/if}
+          </li>
         {/each}
-      </div>
+      </ul>
     {/if}
 
     {#if !device.enabled}
@@ -227,44 +230,50 @@
         {/if}
       {/if}
 
-      {#each others as network (network.path)}
-        {@const pending = requests.pending(network.path)}
-        {@const failed = requests.failed(network.path)}
-        <button
-          type="button"
-          class="row network-row"
-          title="{network.ssid}, {signalOf(network.strength)} signal{network.secured ? ', secured' : ''}"
-          disabled={pending}
-          onclick={() => pick(network)}
-        >
-          <span class="icon" aria-hidden="true">{iconOf(network.strength)}</span>
-          <span class="text">
-            <span class="name">{network.ssid}</span>
-            {#if pending}<span class="detail">Connecting…</span>{:else if network.profile !== undefined}<span
-                class="detail"
+      {#if others.length > 0}
+        <ul>
+          {#each others as network (network.path)}
+            {@const pending = requests.pending(network.path)}
+            {@const failed = requests.failed(network.path)}
+            <li>
+              <button
+                type="button"
+                class="row network-row"
+                title="{network.ssid}, {signalOf(network.strength)} signal{network.secured ? ', secured' : ''}"
+                disabled={pending}
+                onclick={() => pick(network)}
               >
-                Saved
-              </span>{/if}
-          </span>
-          {#if network.secured}<span class="lock" aria-label="secured">{mdLock}</span>{/if}
-        </button>
-        {#if asking === network.path}
-          <form
-            class="passphrase"
-            onsubmit={(event) => {
-              event.preventDefault();
-              join(network, passphrase);
-            }}
-          >
-            <!-- svelte-ignore a11y_autofocus -->
-            <input type="password" aria-label="Passphrase for {network.ssid}" bind:value={passphrase} autofocus />
-            <button type="submit" class="action">Join</button>
-          </form>
-        {/if}
-        {#if failed !== undefined}
-          <p class="failure" title={failed.message}>Couldn't connect to {network.ssid}</p>
-        {/if}
-      {/each}
+                <span class="icon" aria-hidden="true">{iconOf(network.strength)}</span>
+                <span class="text">
+                  <span class="name">{network.ssid}</span>
+                  {#if pending}<span class="detail">Connecting…</span>{:else if network.profile !== undefined}<span
+                      class="detail"
+                    >
+                      Saved
+                    </span>{/if}
+                </span>
+                {#if network.secured}<span class="lock" role="img" aria-label="secured">{mdLock}</span>{/if}
+              </button>
+              {#if asking === network.path}
+                <form
+                  class="passphrase"
+                  onsubmit={(event) => {
+                    event.preventDefault();
+                    join(network, passphrase);
+                  }}
+                >
+                  <!-- svelte-ignore a11y_autofocus (the field opens on the user's own press, which asks for it) -->
+                  <input type="password" aria-label="Passphrase for {network.ssid}" bind:value={passphrase} autofocus />
+                  <button type="submit" class="action">Join</button>
+                </form>
+              {/if}
+              {#if failed !== undefined}
+                <p class="failure" title={failed.message}>Couldn't connect to {network.ssid}</p>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
 
       {#if device.connection === undefined && others.length === 0}
         <p class="empty">{scanning ? "Looking for networks…" : "No networks nearby."}</p>
@@ -279,10 +288,18 @@
 {/if}
 
 <style>
-  section {
+  section,
+  ul,
+  li {
     display: flex;
     flex-direction: column;
     gap: 4px;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   header {
@@ -292,7 +309,7 @@
     margin-bottom: 4px;
   }
 
-  h3 {
+  h2 {
     margin: 0;
     color: var(--ui-accent-normal);
     font-size: 12px;
@@ -337,6 +354,17 @@
   @keyframes spin {
     to {
       rotate: 360deg;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spinning {
+      animation: none;
+    }
+
+    .slider,
+    .slider::after {
+      transition: none;
     }
   }
 
@@ -414,9 +442,6 @@
   }
 
   .saved {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
     margin-bottom: 8px;
   }
 

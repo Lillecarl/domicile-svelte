@@ -32,9 +32,9 @@
 </script>
 
 <span class="settings" bind:this={item}>
-  <BarItem title="domicile settings" onclick={() => (open ? shut() : (open = true))}>
+  <BarItem title="domicile settings" expanded={open} onclick={() => (open ? shut() : (open = true))}>
     <!-- domicile's mark: a house, in the bar's text colour. -->
-    <svg class="logo" viewBox="0 0 16 16" aria-hidden="true">
+    <svg class="logo" viewBox="0 0 16 16" role="img" aria-label="domicile settings">
       <path d="M8 1.5 1 7.5h2v7h4v-4h2v4h4v-7h2z" fill="currentColor" />
     </svg>
   </BarItem>

@@ -39,83 +39,90 @@
 
 <div class="panel">
   <section aria-label="Apps">
-    <h3>Apps</h3>
-    {#each items as item (item.id)}
-      <div class="row">
-        {#if item.icon === undefined}<span class="icon">{item.title.slice(0, 1)}</span>{:else}<img
-            src={item.icon}
-            alt=""
-          />{/if}
-        <span class="name">{item.title}</span>
-        {@render pin(statusNotifierKey(item.id), item.title)}
-      </div>
+    <h2>Apps</h2>
+    {#if items.length > 0}
+      <ul>
+        {#each items as item (item.id)}
+          <li class="row">
+            {#if item.icon === undefined}<span class="icon" aria-hidden="true">
+                {item.title.slice(0, 1)}
+              </span>{:else}<img src={item.icon} alt="" />{/if}
+            <span class="name">{item.title}</span>
+            {@render pin(statusNotifierKey(item.id), item.title)}
+          </li>
+        {/each}
+      </ul>
     {:else}
       <p class="none">No app has an icon in the tray.</p>
-    {/each}
+    {/if}
   </section>
 
   <section aria-label="Extensions">
-    <h3>Extensions</h3>
-    {#each installed.current as extension (extension.id)}
-      <div class="extension">
-        <div class="row">
-          <img src={extension.icon} alt="" />
-          <span class="name">{extension.name}</span>
-          {@render pin(extensionKey(extension.id), extension.name)}
-        </div>
-        <div class="profiles">
-          {#each profiles.current.filter( (profile) => profile.extensions.includes(extension.id) ) as profile (profile.id)}
-            {@const locked = profile.lockedExtensions.includes(extension.id)}
-            <label title={locked ? "The config switches it here" : undefined}>
-              <input
-                type="checkbox"
-                checked={profile.enabledExtensions.includes(extension.id)}
-                disabled={locked}
-                onchange={(event) =>
-                  browser
-                    .setExtensionEnabled(profile.id, extension.id, event.currentTarget.checked)
-                    .catch(failed(`Switching ${extension.name} in ${profile.name}`))}
-              />
-              <span class="dot" style:background={profile.color}></span>
-              {profile.name}
-            </label>
-          {/each}
-        </div>
-        <div class="buttons">
-          {#if extension.siteAccess !== undefined}
-            <select
-              aria-label="Sites {extension.name} can read and change"
-              value={extension.siteAccess}
-              disabled={extension.configured.includes("siteAccess")}
-              onchange={(event) =>
-                extensions
-                  .configure(extension.id, { siteAccess: siteAccessOf(event.currentTarget.value) })
-                  .catch(failed(`Changing ${extension.name}'s site access`))}
-            >
-              <option value="on_click">When clicked</option>
-              {#if extension.siteAccess === "specific_sites"}
-                <option value="specific_sites">On {extension.sites.length} sites</option>
+    <h2>Extensions</h2>
+    {#if installed.current.length > 0}
+      <ul>
+        {#each installed.current as extension (extension.id)}
+          <li class="extension">
+            <div class="row">
+              <img src={extension.icon} alt="" />
+              <span class="name">{extension.name}</span>
+              {@render pin(extensionKey(extension.id), extension.name)}
+            </div>
+            <div class="profiles">
+              {#each profiles.current.filter( (profile) => profile.extensions.includes(extension.id) ) as profile (profile.id)}
+                {@const locked = profile.lockedExtensions.includes(extension.id)}
+                <label title={locked ? "The config switches it here" : undefined}>
+                  <input
+                    type="checkbox"
+                    checked={profile.enabledExtensions.includes(extension.id)}
+                    disabled={locked}
+                    onchange={(event) =>
+                      browser
+                        .setExtensionEnabled(profile.id, extension.id, event.currentTarget.checked)
+                        .catch(failed(`Switching ${extension.name} in ${profile.name}`))}
+                  />
+                  <span class="dot" style:background={profile.color}></span>
+                  {profile.name}
+                </label>
+              {/each}
+            </div>
+            <div class="buttons">
+              {#if extension.siteAccess !== undefined}
+                <select
+                  aria-label="Sites {extension.name} can read and change"
+                  value={extension.siteAccess}
+                  disabled={extension.configured.includes("siteAccess")}
+                  onchange={(event) =>
+                    extensions
+                      .configure(extension.id, { siteAccess: siteAccessOf(event.currentTarget.value) })
+                      .catch(failed(`Changing ${extension.name}'s site access`))}
+                >
+                  <option value="on_click">When clicked</option>
+                  {#if extension.siteAccess === "specific_sites"}
+                    <option value="specific_sites">On {extension.sites.length} sites</option>
+                  {/if}
+                  <option value="all_sites">On all sites</option>
+                </select>
               {/if}
-              <option value="all_sites">On all sites</option>
-            </select>
-          {/if}
-          {#if extension.optionsUrl !== undefined}
-            {@const options = extension.optionsUrl}
-            <button onclick={() => browser.open(options)}>Options</button>
-          {/if}
-          {#if !extension.fromConfig}
-            <button
-              class="danger"
-              onclick={() => extensions.uninstall(extension.id).catch(failed(`Uninstalling ${extension.name}`))}
-            >
-              Uninstall
-            </button>
-          {/if}
-        </div>
-      </div>
+              {#if extension.optionsUrl !== undefined}
+                {@const options = extension.optionsUrl}
+                <button onclick={() => browser.open(options)}>Options</button>
+              {/if}
+              {#if !extension.fromConfig}
+                <button
+                  class="danger"
+                  onclick={() => extensions.uninstall(extension.id).catch(failed(`Uninstalling ${extension.name}`))}
+                >
+                  Uninstall
+                </button>
+              {/if}
+            </div>
+          </li>
+        {/each}
+      </ul>
     {:else}
       <p class="none">No extension is installed.</p>
-    {/each}
+    {/if}
   </section>
 
   {#if error !== undefined}<p class="error" role="alert">{error}</p>{/if}
@@ -123,13 +130,20 @@
 
 <style>
   .panel,
-  section {
+  section,
+  ul {
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
 
-  h3 {
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  h2 {
     margin: 0;
     font-size: 11px;
     color: var(--ui-global-dark-foreground);

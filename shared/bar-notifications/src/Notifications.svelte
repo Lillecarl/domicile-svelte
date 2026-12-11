@@ -159,8 +159,10 @@
 </script>
 
 <span class="bell" bind:this={item}>
-  <BarItem title={label} onclick={toggle}>
-    <span aria-label={label}>{paused ? mdBellOff : mdBell}</span>
+  <BarItem title={label} expanded={open} onclick={toggle}>
+    <span role="img" aria-label={paused ? "Notifications, paused" : "Notifications"}>
+      {paused ? mdBellOff : mdBell}
+    </span>
     {#if count > 0}<span class="count">{count}</span>{/if}
   </BarItem>
 </span>
@@ -175,7 +177,7 @@
     onkeydown={(event) => event.key === "Escape" && close()}
   >
     <header>
-      <span class="title">Notifications</span>
+      <h2 class="title">Notifications</h2>
       <span class="grouping" role="group" aria-label="List">
         <button type="button" aria-pressed={grouping === "newest"} onclick={() => group("newest")}>Newest</button>
         <button type="button" aria-pressed={grouping === "app"} onclick={() => group("app")}>By app</button>
@@ -226,7 +228,7 @@
           data-domicile-private={sent.some(({ id }) => fromPrivate.has(id)) ? "" : undefined}
         >
           <div class="group-head">
-            <span class="app">{name}</span>
+            <h3 class="app">{name}</h3>
             <button
               type="button"
               aria-label={`Clear ${name}'s notifications`}
@@ -310,6 +312,11 @@
     outline: none;
   }
 
+  .history:focus-visible {
+    outline: 2px solid var(--ui-accent-normal);
+    outline-offset: -2px;
+  }
+
   header {
     display: flex;
     gap: 6px;
@@ -318,6 +325,8 @@
 
   .title {
     flex: 1;
+    margin: 0;
+    font-size: inherit;
     font-weight: bold;
   }
 
@@ -398,6 +407,8 @@
 
   .app {
     flex: 1;
+    margin: 0;
+    font-size: inherit;
     font-weight: bold;
   }
 

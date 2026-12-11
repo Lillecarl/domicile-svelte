@@ -160,10 +160,25 @@
 
 {#if output !== undefined && !bare}
   <span class="volume" bind:this={item}>
-    <BarItem title={output.description} onclick={toggle} oncontextmenu={toggle} onauxclick={middle} onwheel={scrolled}>
-      <span>{output.muted ? "🔇" : "🔊"} {percent(shown)}</span>
+    <BarItem
+      title={output.description}
+      expanded={open}
+      onclick={toggle}
+      oncontextmenu={toggle}
+      onauxclick={middle}
+      onwheel={scrolled}
+    >
+      <span>
+        <span role="img" aria-label={output.muted ? "Volume, muted" : "Volume"}>{output.muted ? "🔇" : "🔊"}</span>
+        {percent(shown)}
+      </span>
       {#if input !== undefined}
-        <span title={input.description}>{input.muted ? faMicrophoneSlash : faMicrophone} {percent(input.volume)}</span>
+        <span title={input.description}>
+          <span role="img" aria-label={input.muted ? "Microphone, muted" : "Microphone"}>
+            {input.muted ? faMicrophoneSlash : faMicrophone}
+          </span>
+          {percent(input.volume)}
+        </span>
       {/if}
     </BarItem>
   </span>
@@ -171,7 +186,7 @@
 
 {#if level !== undefined}
   <div class="level" role="status" transition:fade={{ duration: prefersReducedMotion.current ? 0 : 150 }}>
-    <span class="icon">
+    <span class="icon" aria-hidden="true">
       {#if !level.microphone}{level.muted ? "🔇" : "🔊"}{:else}{level.muted ? faMicrophoneSlash : faMicrophone}{/if}
     </span>
     <span class="label">{level.muted ? `${level.label} muted` : level.label}</span>

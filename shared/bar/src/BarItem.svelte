@@ -7,14 +7,24 @@
   const {
     children,
     title,
+    expanded,
+    pressed,
     onclick,
     onauxclick,
     oncontextmenu,
     onwheel,
   }: {
     children: Snippet;
-    /** Shown in a tooltip the shell draws, which follows a changing text in place. */
+    /**
+     * Shown in a tooltip the shell draws, which follows a changing text in
+     * place. A description, not a name: `children` name the item, so an icon
+     * there is `role="img"` with an `aria-label`.
+     */
     title?: string;
+    /** Set on an item that opens a panel: whether the panel is open. */
+    expanded?: boolean;
+    /** Set on an item that toggles: whether it is on. */
+    pressed?: boolean;
     onclick?: (event: MouseEvent) => void;
     onauxclick?: (event: MouseEvent) => void;
     oncontextmenu?: (event: MouseEvent) => void;
@@ -25,7 +35,17 @@
 {#if onclick === undefined && oncontextmenu === undefined && onwheel === undefined}
   <span class="item" {@attach tip(() => title)}>{@render children()}</span>
 {:else}
-  <button class="item" type="button" {onclick} {onauxclick} {oncontextmenu} {onwheel} {@attach tip(() => title)}>
+  <button
+    class="item"
+    type="button"
+    aria-expanded={expanded}
+    aria-pressed={pressed}
+    {onclick}
+    {onauxclick}
+    {oncontextmenu}
+    {onwheel}
+    {@attach tip(() => title)}
+  >
     {@render children()}
   </button>
 {/if}

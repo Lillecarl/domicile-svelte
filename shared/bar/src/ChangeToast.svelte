@@ -40,7 +40,7 @@
 
 {#if shown !== undefined}
   <div class="toast" role="status" transition:fade={{ duration: prefersReducedMotion.current ? 0 : 150 }}>
-    <span class="icon">{icon(shown.value)}</span>
+    <span class="icon" aria-hidden="true">{icon(shown.value)}</span>
     <span>{text(shown.value)}</span>
   </div>
 {/if}

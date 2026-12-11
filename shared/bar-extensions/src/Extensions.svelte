@@ -113,8 +113,8 @@
 
 {#each shown as extension (extension.id)}
   {@const key = extensionKey(extension.id)}
-  <!-- Dragging reorders; the button inside is what the keyboard reaches. -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <!-- svelte-ignore a11y_no_static_element_interactions (dragging reorders; the button inside is what the keyboard reaches) -->
+
   <span
     class="action"
     bind:this={anchors[extension.id]}
@@ -130,6 +130,7 @@
   >
     <BarItem
       title={extension.title || extension.name}
+      expanded={extension.popup === undefined ? undefined : open?.id === extension.id}
       onclick={() => click(extension.id, extension.popup, extension.profile)}
       oncontextmenu={(event) => showMenu(event, extension.id, extension.title || extension.name, extension.profile)}
     >

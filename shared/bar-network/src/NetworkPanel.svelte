@@ -34,23 +34,27 @@
 <div class="network">
   {#if ports.length > 0}
     <section>
-      <h3>Wired</h3>
-      {#each ports as port (port.name)}
-        <div class="row">
-          <span class="icon" aria-hidden="true">{mdEthernet}</span>
-          <span class="text">
-            <span>{port.up ? "Connected" : "No cable"}</span>
-            {#if port.up && port.speed !== undefined}<span class="detail">{speedOf(port.speed)}</span>{/if}
-          </span>
-        </div>
-        <Details
-          rows={[
-            ...addressRowsOf(addresses, port.name),
-            ["Interface", [port.name]],
-            ["Hardware address", [port.hardwareAddress]],
-          ]}
-        />
-      {/each}
+      <h2>Wired</h2>
+      <ul>
+        {#each ports as port (port.name)}
+          <li>
+            <div class="row">
+              <span class="icon" aria-hidden="true">{mdEthernet}</span>
+              <span class="text">
+                <span>{port.up ? "Connected" : "No cable"}</span>
+                {#if port.up && port.speed !== undefined}<span class="detail">{speedOf(port.speed)}</span>{/if}
+              </span>
+            </div>
+            <Details
+              rows={[
+                ...addressRowsOf(addresses, port.name),
+                ["Interface", [port.name]],
+                ["Hardware address", [port.hardwareAddress]],
+              ]}
+            />
+          </li>
+        {/each}
+      </ul>
     </section>
   {/if}
   <WifiSection reading={wifi.current} {addresses} />
@@ -66,13 +70,21 @@
     gap: 14px;
   }
 
-  section {
+  section,
+  ul,
+  li {
     display: flex;
     flex-direction: column;
     gap: 4px;
   }
 
-  h3 {
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  h2 {
     margin: 0 0 4px;
     color: var(--ui-accent-normal);
     font-size: 12px;

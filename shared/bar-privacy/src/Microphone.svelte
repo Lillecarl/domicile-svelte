@@ -13,8 +13,8 @@
 </script>
 
 {#if apps.length > 0}
-  <span class="microphone" role="status" title="Using the microphone: {apps.join(', ')}" aria-label="Microphone in use">
-    {mdMicrophone}
+  <span class="microphone" role="status" title="Using the microphone: {apps.join(', ')}">
+    <span role="img" aria-label="Microphone in use">{mdMicrophone}</span>
   </span>
 {/if}
 

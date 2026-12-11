@@ -7,7 +7,15 @@
 
 <div class="meter" title="{label}: {text}">
   <span class="label">{label}</span>
-  <span class="bar">
+  <span
+    class="bar"
+    role="meter"
+    aria-label={label}
+    aria-valuemin={0}
+    aria-valuemax={of}
+    aria-valuenow={value}
+    aria-valuetext={text}
+  >
     <span class="fill" class:warm={share >= 75} class:hot={share >= 90} style:width="{share}%"></span>
   </span>
   <span class="text">{text}</span>

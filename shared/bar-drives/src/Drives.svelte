@@ -158,10 +158,13 @@
   <span class="drives" bind:this={item}>
     <BarItem
       title={drives.map(({ name, volumes }) => `${name}: ${volumes.map(volumeName).join(", ")}`).join("\n")}
+      expanded={shown}
       onclick={() => (shown ? shut() : (shown = true))}
     >
       <span>
-        {mdHarddisk}{#if mounted.length > 0}<span class="count">{mounted.length}</span>{/if}
+        <span role="img" aria-label="Drives">{mdHarddisk}</span>{#if mounted.length > 0}<span class="count">
+            {mounted.length}
+          </span>{/if}
       </span>
     </BarItem>
   </span>
