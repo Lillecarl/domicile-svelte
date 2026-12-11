@@ -23,6 +23,8 @@
   import CaptivePortal from "@domicile-svelte/bar-network/captive-portal";
   import Drives from "@domicile-svelte/bar-drives";
   import Media from "@domicile-svelte/bar-media";
+  import Power from "@domicile-svelte/bar-power";
+  import { actionsFor } from "@domicile-svelte/bar-power/power";
   import Microphone from "@domicile-svelte/bar-privacy";
   import WindowTitle from "@domicile-svelte/bar-window-title";
   import Workspaces from "@domicile-svelte/bar-workspaces";
@@ -211,6 +213,7 @@
     "cast",
     "notifications",
     "clock",
+    "power",
   ];
   const barOf = (screen: Screen): readonly string[] => listSetting(screen, "bar", [...LEFT, "title", ...RIGHT]);
   // Where each screen's windows go, the main screen's first: it is home to the
@@ -278,6 +281,16 @@
       })),
   };
 
+  const powerActions: Source = {
+    search: (query) =>
+      actionsFor(query).map((action) => ({
+        key: `power:${action.id}`,
+        label: action.label,
+        detail: "power",
+        run: () => power?.ask(action.id),
+      })),
+  };
+
   const copies: Source = {
     search: (query) =>
       matching(domicile.clipboard.entries ?? [], query, ({ preview }) => [preview]).map((entry) => ({
@@ -301,6 +314,7 @@
   let monitor = $state<ReturnType<typeof Monitor>>();
   let volume = $state<ReturnType<typeof Volume>>();
   let media = $state<ReturnType<typeof Media>>();
+  let power = $state<ReturnType<typeof Power>>();
   let notifications = $state<ReturnType<typeof Notifications>>();
 
   // Kept while closed: the launcher still reads its sources as it goes.
@@ -312,7 +326,7 @@
   };
   const openApps = () => {
     apps.reload().catch((error: unknown) => console.error("[launcher] apps:", error));
-    openLauncher([apps, bookmarked, homeFiles, web], "Run an app, or open a file or an address");
+    openLauncher([apps, powerActions, bookmarked, homeFiles, web], "Run an app, or open a file or an address");
   };
   const closeLauncher = () => {
     if (isLauncherOpen) {
@@ -541,6 +555,10 @@
       onshow={(id) => void layout?.show(`browser:${id}`)}
     />
   {:else if name === "clock"}<Clock onclose={() => layout?.refocus()} />
+  {:else if name === "power"}<Power
+      bind:this={() => power, (bound) => isMain && (power = bound)}
+      onclose={() => layout?.refocus()}
+    />
   {/if}
 {/snippet}
 
