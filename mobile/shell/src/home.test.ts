@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  homeTakesKeys,
   browserHome,
   homeDragged,
   homeLifted,
@@ -119,5 +120,25 @@ describe("an app that runs already", () => {
     expect(openWindowOf(windows, "browser")).toBeUndefined();
     expect(openWindowOf(windows, "files")).toBeUndefined();
     expect(openWindowOf(windows, "app:waydroid.com.bankid.bus.desktop")).toBeUndefined();
+  });
+});
+
+describe("home takes the keyboard", () => {
+  test("when it opens, and only while it shows", () => {
+    expect(homeTakesKeys({ count: 2, shown: false }, { count: 2, shown: true }, false)).toBe(true);
+    expect(homeTakesKeys({ count: 2, shown: true }, { count: 2, shown: false }, false)).toBe(false);
+  });
+
+  test("not again on a step that changes nothing it watches", () => {
+    expect(homeTakesKeys({ count: 2, shown: true }, { count: 2, shown: true }, false)).toBe(false);
+  });
+
+  test("when a window closes under it, not when one opens", () => {
+    expect(homeTakesKeys({ count: 3, shown: true }, { count: 2, shown: true }, false)).toBe(true);
+    expect(homeTakesKeys({ count: 2, shown: true }, { count: 3, shown: true }, false)).toBe(false);
+  });
+
+  test("when a login restores a window behind it", () => {
+    expect(homeTakesKeys({ count: 2, shown: true }, { count: 3, shown: true }, true)).toBe(true);
   });
 });

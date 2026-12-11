@@ -40,7 +40,17 @@
   import Power from "./Power.svelte";
   import Touches from "./Touches.svelte";
   import Recents from "./Recents.svelte";
-  import { browserHome, keepSlots, launched, mostUsed, openWindowOf, readLaunches, readSlots } from "./home";
+  import {
+    browserHome,
+    type HomeKeys,
+    homeTakesKeys,
+    keepSlots,
+    launched,
+    mostUsed,
+    openWindowOf,
+    readLaunches,
+    readSlots,
+  } from "./home";
   import { atScale, readScale } from "./display-size";
   import Brightness from "./Brightness.svelte";
   import DisplaySize from "./DisplaySize.svelte";
@@ -422,10 +432,18 @@
   };
 
   // Home and Recents take the keyboard from the app behind them, so its
-  // keyboard goes too; again when an app closes, which focuses the next.
+  // keyboard goes too; again when an app closes, which focuses the next. The
+  // effect also runs on renders that change neither: see homeTakesKeys.
+  let keysBefore: HomeKeys = { count: 0, shown: false };
   $effect(() => {
-    void layout?.listing().length;
-    if (showingHome || showingRecents) {
+    const now = { count: layout?.listing().length ?? 0, shown: showingHome || showingRecents };
+    const takes = homeTakesKeys(
+      keysBefore,
+      now,
+      untrack(() => layers.restoring),
+    );
+    keysBefore = now;
+    if (takes) {
       untrack(() => domicile.windows.focusShell());
     }
   });

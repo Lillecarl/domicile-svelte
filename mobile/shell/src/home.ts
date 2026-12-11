@@ -135,3 +135,16 @@ export const homeDragged = (drag: HomeDrag, y: number): [HomeDrag, HomeSwipe[]] 
 /** The finger lifted, or the page took it: a pull that began ends. */
 export const homeLifted = (drag: HomeDrag, canceled: boolean): HomeSwipe[] =>
   drag.pulling ? [{ phase: "end", dy: 0, canceled }] : [];
+
+/** What decides whether home takes the keyboard: the windows and whether home or Recents shows. */
+export type HomeKeys = { readonly count: number; readonly shown: boolean };
+
+/**
+ * Whether home takes the keyboard on the step from `before` to `now`: when it
+ * opens, when a window closes under it (the compositor focuses the next), and
+ * when a window a login restores opens behind it. Never on a step that changes
+ * neither: a window that opens takes the keyboard and hides home, and the
+ * shell's ask, sent before home hides, lands after the compositor's focus.
+ */
+export const homeTakesKeys = (before: HomeKeys, now: HomeKeys, restoring: boolean): boolean =>
+  now.shown && (!before.shown || now.count < before.count || (restoring && now.count > before.count));
