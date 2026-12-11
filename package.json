@@ -1,6 +1,7 @@
 {
   "name": "domicile-svelte-workspace",
   "private": true,
+  "license": "EUPL-1.2",
   "type": "module",
   "workspaces": [
     "shared/*",
