@@ -10,6 +10,7 @@ const modem = (state: ModemState): Modem => ({
   state,
   signal: 70,
   operator: "3 SE",
+  access: 0,
   ownNumbers: [],
   messaging: true,
   voice: true,

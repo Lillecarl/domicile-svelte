@@ -11,6 +11,7 @@ import { expect, test } from "bun:test";
 import { dial, hangup, readModem, sendText, watchModem } from "./client";
 import { contactFor, parseVcards } from "./contacts";
 import { FakeModem } from "./fake";
+import { accessOf } from "./mm";
 import {
   CallOutcome,
   conversations,
@@ -220,4 +221,14 @@ test("ModemManager's hour-only zone reads as a time", () => {
   expect(new Date(isoTime("2026-12-08T03:13:40+01")).toISOString()).toBe("2026-12-08T02:13:40.000Z");
   expect(isoTime("2026-12-08T01:31:37.799Z")).toBe("2026-12-08T01:31:37.799Z");
   expect(isoTime("2026-12-08T03:13:40+05:30")).toBe("2026-12-08T03:13:40+05:30");
+});
+
+test("accessOf names the newest technology among the flags", () => {
+  expect(accessOf(0)).toBe("");
+  expect(accessOf(1 << 14)).toBe("4G");
+  expect(accessOf((1 << 14) | (1 << 15))).toBe("5G");
+  expect(accessOf(1 << 9)).toBe("H+");
+  expect(accessOf(1 << 5)).toBe("3G");
+  expect(accessOf(1 << 4)).toBe("E");
+  expect(accessOf(1 << 0)).toBe("");
 });

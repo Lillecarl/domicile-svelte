@@ -1,5 +1,6 @@
 <!-- The status bar's connection icons, as a phone shows them: Bluetooth
-     while on, Wi-Fi while joined, and the cellular signal. Icons only: the
+     while on, Wi-Fi while joined, and the cellular signal with its
+     technology, such as 4G. Icons only: the
      status bar is one button that opens the notification center, and the
      quick settings there hold the panels. -->
 <script lang="ts">
@@ -7,7 +8,7 @@
   import type { SystemError } from "@domicile-desktop/sdk/system";
   import { type Bluetooth, watchBluetooth } from "@domicile-desktop/system-bluetooth/bluetooth";
   import { LinkKind, type Network, watchNetwork } from "@domicile-desktop/system-network/network";
-  import { isRegistered, type ModemSnapshot, watchModem } from "@domicile-svelte/modem";
+  import { accessOf, isRegistered, type ModemSnapshot, watchModem } from "@domicile-svelte/modem";
   import { acrossLocks, listen, useDomicile } from "@domicile-svelte/svelte";
 
   import { cellIcon, wifiIcon } from "./status";
@@ -21,10 +22,9 @@
 
   const link = $derived(network.current?.match({ Ok: (read) => read.link, Err: () => undefined }));
   const wifi = $derived(link?.kind === LinkKind.Wifi ? wifiIcon(link.strength) : undefined);
-  const cell = $derived.by(() => {
-    const found = modem.current?.match({ Ok: ({ modem }) => modem, Err: () => undefined });
-    return found === undefined ? undefined : cellIcon(isRegistered(found) ? found.signal : undefined);
-  });
+  const found = $derived(modem.current?.match({ Ok: ({ modem }) => modem, Err: () => undefined }));
+  const cell = $derived(found === undefined ? undefined : cellIcon(isRegistered(found) ? found.signal : undefined));
+  const access = $derived(found !== undefined && isRegistered(found) ? accessOf(found.access) : "");
   const bt = $derived.by(() => {
     const read = bluetooth.current?.match({ Ok: (each) => each, Err: () => undefined });
     if (read === undefined || !read.adapters.some(({ powered }) => powered)) {
@@ -36,7 +36,9 @@
 
 {#if bt !== undefined}<span aria-label="Bluetooth on">{bt}</span>{/if}
 {#if wifi !== undefined}<span aria-label="Wi-Fi">{wifi}</span>{/if}
-{#if cell !== undefined}<span aria-label="Cellular signal">{cell}</span>{/if}
+{#if cell !== undefined}<span aria-label="Cellular signal">
+    {#if access !== ""}<small aria-label={access}>{access}</small>{/if}{cell}
+  </span>{/if}
 
 <style>
   span {
@@ -44,5 +46,11 @@
     align-items: center;
     font-size: 15px;
     line-height: 1;
+  }
+
+  small {
+    margin-right: 1px;
+    font-size: 9px;
+    font-weight: bold;
   }
 </style>

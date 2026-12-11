@@ -115,6 +115,8 @@ export type Modem = {
   signal: number;
   /** The network's name, empty while it has none. */
   operator: string;
+  /** MMModemAccessTechnology flags of the current link; 0 while unknown. */
+  access: number;
   ownNumbers: readonly string[];
   messaging: boolean;
   voice: boolean;
@@ -139,12 +141,28 @@ export const modemOf = (objects: Objects): Modem | undefined => {
     state: number(valueOf(modem, "State"), ModemState.Unknown),
     signal: Array.isArray(quality) ? number(quality[0]) : 0,
     operator: text(valueOf(ifaces[MODEM_3GPP], "OperatorName")),
+    access: number(valueOf(modem, "AccessTechnologies")),
     ownNumbers: Array.isArray(ownNumbers) ? ownNumbers.filter((each) => typeof each === "string") : [],
     messaging: ifaces[MESSAGING] !== undefined,
     voice: ifaces[VOICE] !== undefined,
     emergencyOnly: valueOf(ifaces[VOICE], "EmergencyOnly") === true,
   };
 };
+
+// MMModemAccessTechnology bits, newest first, with the name a phone shows.
+const ACCESS: readonly (readonly [number, string])[] = [
+  [1 << 15, "5G"],
+  [(1 << 14) | (1 << 16) | (1 << 17), "4G"],
+  [1 << 9, "H+"],
+  [(1 << 6) | (1 << 7) | (1 << 8), "H"],
+  [(1 << 5) | (1 << 10) | (1 << 11) | (1 << 12) | (1 << 13), "3G"],
+  [1 << 4, "E"],
+  [1 << 3, "G"],
+  [(1 << 1) | (1 << 2), "2G"],
+];
+
+/** The newest technology among MMModemAccessTechnology `flags`, as "4G"; empty when none is known. */
+export const accessOf = (flags: number): string => ACCESS.find(([bits]) => (flags & bits) !== 0)?.[1] ?? "";
 
 /** Whether the modem is on a network, so texts and calls can go out. */
 export const isRegistered = (modem: Modem): boolean => modem.state >= ModemState.Registered;
