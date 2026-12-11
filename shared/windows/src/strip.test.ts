@@ -58,6 +58,35 @@ describe("open and close", () => {
     expect(strip.active).toBe("a");
   });
 
+  test("a late report for a closed window leaves the keyboard where it went (#80)", () => {
+    let { strip } = opened(["a", "b", "c"]);
+    strip = step(strip, envOf(["a", "c"]));
+    strip = step(strip, envOf(["a", "c"]), "b");
+    expect(strip.active).toBe("c");
+  });
+
+  test("a report that comes before its window is listed waits for it (#79)", () => {
+    let { strip, env } = opened(["a", "b"]);
+    strip = act(strip, env, S.focus, "a");
+    strip = step(strip, env, "c");
+    expect(strip.active).toBe("a");
+    strip = step(strip, envOf(["a", "b", "c"]), "c");
+    expect({ active: strip.active, windows: strips(strip)[0]?.windows }).toEqual({ active: "c", windows: ["a", "c", "b"] });
+  });
+
+  test("fast moves across native windows step one column each; their echoes pull nothing back (#81)", () => {
+    const { strip: first } = opened(["a", "b", "c", "d"]);
+    const env = { ...envOf(["a", "b", "c", "d"]), echoes: () => true };
+    let strip = act(first, env, S.move, "left");
+    strip = act(strip, env, S.move, "left");
+    strip = act(strip, env, S.move, "left");
+    expect(strip.active).toBe("a");
+    for (const echo of ["c", "b", "a"]) {
+      strip = step(strip, env, echo);
+      expect(strip.active).toBe("a");
+    }
+  });
+
   test("every screen keeps one empty workspace at its end", () => {
     const { strip } = opened(["a"]);
     expect(strips(strip)).toEqual([
