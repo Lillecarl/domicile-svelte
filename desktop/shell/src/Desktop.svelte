@@ -545,6 +545,7 @@
   {:else if name === "media"}<Media
       bind:this={() => media, (bound) => isMain && (media = bound)}
       onclose={() => layout?.refocus()}
+      toasts={isMain}
     />
   {:else if name === "volume"}<Volume
       bind:this={() => volume, (bound) => isMain && (volume = bound)}

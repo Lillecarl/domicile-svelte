@@ -5,7 +5,7 @@
   playing last, or the one chosen in the panel.
 -->
 <script lang="ts">
-  import { BarItem, BarPanel } from "@domicile-svelte/bar";
+  import { BarItem, BarPanel, ChangeToast } from "@domicile-svelte/bar";
   import { useDomicile } from "@domicile-svelte/svelte";
 
   import MediaPanel from "./MediaPanel.svelte";
@@ -14,15 +14,20 @@
 
   const {
     onclose,
+    toasts = false,
   }: {
     /** The panel closed with the keyboard in the shell: hand it back. */
     onclose?: () => void;
+    /** A toast names each new track. */
+    toasts?: boolean;
   } = $props();
 
   const domicile = useDomicile();
   let players = $state.raw<Player[]>([]);
   let chosen = $state<string>();
   const player = $derived(players.find(({ name }) => name === chosen));
+  // A player with no title yet is unknown, so it keeps the last track.
+  const track = $derived(player === undefined || player.title === "" ? undefined : trackText(player));
 
   $effect(() =>
     watchPlayers(domicile, (read) =>
@@ -72,6 +77,10 @@
   <BarPanel {item} label="Media" width="360px" onclose={shut}>
     <MediaPanel {player} {players} onchoose={(name) => (chosen = name)} />
   </BarPanel>
+{/if}
+
+{#if toasts}
+  <ChangeToast value={track} icon={() => "\u{f075a}"} text={(text) => text} />
 {/if}
 
 <style>
