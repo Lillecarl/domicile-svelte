@@ -42,6 +42,19 @@ export const isSavedNative = (value: unknown): value is SavedNative =>
 const sameProcess = (a: OpenNative, b: OpenNative) =>
   a.pid !== undefined && a.pid === b.pid && a.pidfdInode === b.pidfdInode;
 
+// Waydroid names its desktop entries `waydroid.<package>`.
+const WAYDROID = "waydroid.";
+
+/**
+ * How a saved window starts again. An Android window's process is Waydroid's
+ * composer, inside the container, so its command line names a path the host
+ * does not have; its desktop entry's command starts the app.
+ */
+const commandOf = (window: SavedNative): readonly string[] =>
+  window.desktopId.startsWith(WAYDROID)
+    ? ["waydroid", "app", "launch", window.desktopId.slice(WAYDROID.length)]
+    : window.argv;
+
 /**
  * What becomes of each saved native window: its key while its process still
  * runs, as after a shell reload, or a window to wait for. One command per
@@ -62,8 +75,9 @@ export const relaunched = (
       keys.set(window.key, window.key);
       return;
     }
+    const command = commandOf(window);
     // A process that still runs, as over a shell reload, keeps what it has.
-    if (window.argv.length === 0 || open.some((each) => sameProcess(each, window))) {
+    if (command.length === 0 || open.some((each) => sameProcess(each, window))) {
       return;
     }
     if (window.desktopId !== "") {
@@ -71,9 +85,14 @@ export const relaunched = (
       keys.set(window.key, key);
       starting.push({ key, desktopId: window.desktopId, title: window.title });
     }
-    if (!started.some((each) => sameProcess(each, window))) {
+    // Android apps share one process, the composer, but each has its command.
+    const android = window.desktopId.startsWith(WAYDROID);
+    const again = android
+      ? commands.some((each) => each.join("\0") === command.join("\0"))
+      : started.some((each) => sameProcess(each, window));
+    if (!again) {
       started.push(window);
-      commands.push([...window.argv]);
+      commands.push([...command]);
     }
   });
   return { keys, starting, commands };

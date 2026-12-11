@@ -35,6 +35,34 @@ test("a process with two windows starts once and is waited for twice", () => {
   expect(again.commands).toHaveLength(2);
 });
 
+test("an Android window starts through Waydroid, not its composer's command line", () => {
+  const composer = { pid: 50, pidfdInode: 7, argv: ["/vendor/bin/hw/android.hardware.graphics.composer@2.1-service"] };
+  const again = relaunched(
+    [
+      window("app-1", { ...composer, desktopId: "waydroid.com.android.vending" }),
+      window("app-2", { ...composer, desktopId: "waydroid.com.bankid.bus" }),
+      window("app-3", { ...composer, desktopId: "waydroid.com.bankid.bus" }),
+    ],
+    [],
+  );
+  expect(again.commands).toEqual([
+    ["waydroid", "app", "launch", "com.android.vending"],
+    ["waydroid", "app", "launch", "com.bankid.bus"],
+  ]);
+  expect(again.starting.map(({ desktopId }) => desktopId)).toEqual([
+    "waydroid.com.android.vending",
+    "waydroid.com.bankid.bus",
+    "waydroid.com.bankid.bus",
+  ]);
+});
+
+test("an Android window whose composer still runs starts nothing", () => {
+  const again = relaunched([window("app-1", { pid: 50, desktopId: "waydroid.com.android.vending" })], [
+    { key: "app-9", pid: 50, pidfdInode: 99 },
+  ]);
+  expect(again.commands).toEqual([]);
+});
+
 test("a window without a desktop id starts but is not waited for", () => {
   const again = relaunched([window("app-1", { desktopId: "" })], []);
   expect(again.starting).toEqual([]);
