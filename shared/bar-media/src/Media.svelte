@@ -42,6 +42,8 @@
     }
   };
   /** Play or pause the player shown. */
+  /** The player the bar shows, if any. */
+  export const current = (): Player | undefined => player;
   export const playPause = () => press("PlayPause");
   export const next = () => press("Next");
   export const previous = () => press("Previous");
