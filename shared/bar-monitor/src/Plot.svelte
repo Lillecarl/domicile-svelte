@@ -176,7 +176,7 @@
 </script>
 
 <figure>
-  <figcaption>{track.chart.title}</figcaption>
+  <figcaption><span class="section">{track.chart.section}</span> {track.chart.title}</figcaption>
   <div bind:this={host}></div>
 </figure>
 
@@ -192,6 +192,11 @@
   figcaption {
     padding-bottom: 4px;
     font-weight: bold;
+  }
+
+  .section {
+    color: var(--ui-accent-normal);
+    font-weight: normal;
   }
 
   figure :global(.u-legend) {

@@ -5,7 +5,19 @@
   import { duration, format } from "./format";
   import type { History, Track } from "./history";
   import Meter from "./Meter.svelte";
-  import { type Chart, CORES, type Files, type Filesystem, FREQUENCY, inOrder, MEMORY, SWAP, TASKS } from "./metrics";
+  import {
+    type Chart,
+    CORES,
+    type Files,
+    type Filesystem,
+    FREQUENCY,
+    FULL,
+    inOrder,
+    MEMORY,
+    SOME,
+    SWAP,
+    TASKS,
+  } from "./metrics";
   import Plot from "./Plot.svelte";
 
   const {
@@ -52,14 +64,15 @@
     void version;
     return history.since(span);
   });
-  const sections = $derived.by(() => {
+  // Every chart in one grid, section by section: a short section leaves no
+  // empty row. Each chart names its section in its caption.
+  const tracks = $derived.by(() => {
     void version;
-    return SECTIONS.map((name) => ({
-      name,
-      tracks: [...history.tracks.values()]
+    return SECTIONS.flatMap((name) =>
+      [...history.tracks.values()]
         .filter(({ chart }) => chart.section === name)
         .sort((one, other) => inOrder(one.chart, other.chart)),
-    })).filter(({ tracks }) => tracks.length > 0);
+    );
   });
 
   const newest = (id: string): Map<string, number> => {
@@ -84,6 +97,9 @@
   };
   const memory = $derived(filled(MEMORY.id, ["used", "shared"]));
   const swap = $derived(filled(SWAP.id, ["used"]));
+  // The share of time some tasks, and every task, stalled on each resource.
+  const someStalled = $derived(newest(SOME.id));
+  const fullStalled = $derived(newest(FULL.id));
   const ofBytes = ({ used, of }: { used: number; of: number }) => `${format(used, "bytes")} of ${format(of, "bytes")}`;
 
   const line = (path: string) => files.get(path)?.[0] ?? "";
@@ -129,14 +145,25 @@
   {/each}
 </div>
 
-{#each sections as { name, tracks } (name)}
-  <h2>{name}</h2>
-  <div class="charts">
-    {#each tracks as track (track.chart.id)}
-      <Plot {track} times={history.times} {start} {version} />
+{#if someStalled.size > 0}
+  <div class="meters wide">
+    {#each someStalled as [resource, some] (resource)}
+      {@const full = fullStalled.get(resource)}
+      <Meter
+        label={`${resource} stall`}
+        value={some}
+        of={100}
+        text={`${format(some, "percent")} some${full === undefined ? "" : ` · ${format(full, "percent")} full`}`}
+      />
     {/each}
   </div>
-{/each}
+{/if}
+
+<div class="charts">
+  {#each tracks as track (track.chart.id)}
+    <Plot {track} times={history.times} {start} {version} />
+  {/each}
+</div>
 
 <style>
   header {
@@ -170,12 +197,6 @@
   button.chosen {
     background: var(--ui-accent-normal);
     color: var(--ui-accent-on);
-  }
-
-  h2 {
-    margin: 4px 0 0;
-    font-size: 14px;
-    color: var(--ui-accent-normal);
   }
 
   .meters {
