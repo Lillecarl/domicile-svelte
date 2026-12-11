@@ -24,6 +24,7 @@
   import Drives from "@domicile-svelte/bar-drives";
   import Media from "@domicile-svelte/bar-media";
   import Power from "@domicile-svelte/bar-power";
+  import PowerProfile from "@domicile-svelte/bar-power-profile";
   import { actionsFor } from "@domicile-svelte/bar-power/power";
   import Microphone from "@domicile-svelte/bar-privacy";
   import WindowTitle from "@domicile-svelte/bar-window-title";
@@ -216,6 +217,7 @@
     "network",
     "bluetooth",
     "battery",
+    "power-profile",
     "night-light",
     "downloads",
     "extensions",
@@ -535,6 +537,7 @@
   {:else if name === "agents"}<Agents onclose={() => layout?.refocus()} />
   {:else if name === "capturing"}<Capturing />
   {:else if name === "microphone"}<Microphone />
+  {:else if name === "power-profile"}<PowerProfile toasts={isMain} />
   {:else if name === "monitor"}<Monitor
       bind:this={() => monitor, (bound) => isMain && (monitor = bound)}
       onclose={() => layout?.refocus()}

@@ -48,6 +48,7 @@
         "@domicile-svelte/bar-night-light": "workspace:*",
         "@domicile-svelte/bar-notifications": "workspace:*",
         "@domicile-svelte/bar-power": "workspace:*",
+        "@domicile-svelte/bar-power-profile": "workspace:*",
         "@domicile-svelte/bar-privacy": "workspace:*",
         "@domicile-svelte/bar-settings": "workspace:*",
         "@domicile-svelte/bar-tray": "workspace:*",
@@ -285,6 +286,17 @@
     },
     "shared/bar-power": {
       "name": "@domicile-svelte/bar-power",
+      "dependencies": {
+        "@domicile-svelte/bar": "workspace:*",
+        "@domicile-svelte/svelte": "workspace:*",
+      },
+      "peerDependencies": {
+        "@domicile-desktop/sdk": "^2.2.0",
+        "svelte": "^5.59.1",
+      },
+    },
+    "shared/bar-power-profile": {
+      "name": "@domicile-svelte/bar-power-profile",
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
@@ -576,6 +588,8 @@
     "@domicile-svelte/bar-notifications": ["@domicile-svelte/bar-notifications@workspace:shared/bar-notifications"],
 
     "@domicile-svelte/bar-power": ["@domicile-svelte/bar-power@workspace:shared/bar-power"],
+
+    "@domicile-svelte/bar-power-profile": ["@domicile-svelte/bar-power-profile@workspace:shared/bar-power-profile"],
 
     "@domicile-svelte/bar-privacy": ["@domicile-svelte/bar-privacy@workspace:shared/bar-privacy"],
 
