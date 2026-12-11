@@ -35,10 +35,10 @@
   });
 </script>
 
-{#if bt !== undefined}<span aria-label="Bluetooth on">{bt}</span>{/if}
-{#if wifi !== undefined}<span aria-label="Wi-Fi">{wifi}</span>{/if}
-{#if cell !== undefined}<span aria-label="Cellular signal">
-    {#if access !== ""}<small aria-label={access}>{access}</small>{/if}{cell}
+{#if bt !== undefined}<span role="img" aria-label="Bluetooth on">{bt}</span>{/if}
+{#if wifi !== undefined}<span role="img" aria-label="Wi-Fi">{wifi}</span>{/if}
+{#if cell !== undefined}<span role="img" aria-label={access === "" ? "Cellular signal" : `Cellular signal, ${access}`}>
+    {#if access !== ""}<small>{access}</small>{/if}{cell}
   </span>{/if}
 
 <style>

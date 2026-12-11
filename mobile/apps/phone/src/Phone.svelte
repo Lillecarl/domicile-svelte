@@ -187,7 +187,7 @@
     {@const name = dialer.nameOf(call.number)}
     <section class="in-call" class:ended={call.state === CallState.Terminated}>
       <div class="who">
-        <span class="avatar big">{(name ?? "#").slice(0, 1).toUpperCase()}</span>
+        <span class="avatar big" aria-hidden="true">{(name ?? "#").slice(0, 1).toUpperCase()}</span>
         <h1>{name ?? call.number}</h1>
         {#if name !== undefined}<span class="sub">{call.number}</span>{/if}
         <span class="status">{status}</span>
@@ -211,13 +211,23 @@
           </div>
         {:else}
           <div class="controls">
-            <button class="control" class:on={dialer.muted} onclick={() => void dialer.toggleMute()}>
+            <button
+              class="control"
+              class:on={dialer.muted}
+              aria-pressed={dialer.muted}
+              onclick={() => void dialer.toggleMute()}
+            >
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={MIC_OFF} /></svg>Mute
             </button>
             <button class="control" onclick={() => (tones = true)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={DIALPAD} /></svg>Keypad
             </button>
-            <button class="control" class:on={dialer.speaker} onclick={() => void dialer.toggleSpeaker()}>
+            <button
+              class="control"
+              class:on={dialer.speaker}
+              aria-pressed={dialer.speaker}
+              onclick={() => void dialer.toggleSpeaker()}
+            >
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={SPEAKER} /></svg>Speaker
             </button>
           </div>
@@ -238,7 +248,7 @@
       <span class="network" class:offline={dialer.heard && !online}>{network}</span>
     </header>
     {#if dialer.problem !== undefined}
-      <button class="problem" onclick={() => (dialer.problem = undefined)}>{dialer.problem}</button>
+      <button class="problem" onclick={() => dialer.dismissProblem()}>{dialer.problem}</button>
     {/if}
 
     <main>
@@ -255,6 +265,10 @@
                 onpointerdown={() => press(key)}
                 onpointerup={() => release(key)}
                 onpointerleave={() => clearTimeout(held)}
+                onclick={(event) => {
+                  // The keyboard's press (detail 0): a finger's already typed on release.
+                  if (event.detail === 0) type(key);
+                }}
               >
                 <span class="digit">{key}</span><span class="letters">{letters}</span>
               </button>
@@ -315,7 +329,7 @@
             <li>
               <div class="row">
                 <button class="pick" onclick={() => pick(contact.number)}>
-                  <span class="avatar">{contact.name.slice(0, 1).toUpperCase()}</span>
+                  <span class="avatar" aria-hidden="true">{contact.name.slice(0, 1).toUpperCase()}</span>
                   <span class="lines">
                     <span class="name">{contact.name}</span><span class="sub">{contact.number}</span>
                   </span>
@@ -334,7 +348,7 @@
 
     <nav>
       {#each [["keypad", "Keypad", DIALPAD], ["recents", "Recents", CLOCK], ["contacts", "Contacts", PERSON]] as const as [key, label, icon] (key)}
-        <button class:on={tab === key} onclick={() => (tab = key)}>
+        <button class:on={tab === key} aria-current={tab === key ? "page" : undefined} onclick={() => (tab = key)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
           {label}
         </button>

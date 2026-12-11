@@ -38,6 +38,11 @@ export class Inbox {
   heard = $state(false);
   /** What went wrong last, to show; undefined while all is well. */
   problem = $state<string>();
+
+  dismissProblem(): void {
+    this.problem = undefined;
+  }
+
   log = $state<Message[]>([]);
   contacts = $state<Contact[]>([]);
   /** Whether the log was read: the app writes it only then. */

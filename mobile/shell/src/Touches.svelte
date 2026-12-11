@@ -52,7 +52,7 @@
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: rgb(255 255 255 / 35%);
-    border: 2px solid rgb(255 255 255 / 70%);
+    background: color-mix(in srgb, var(--palette-white) 35%, transparent);
+    border: 2px solid color-mix(in srgb, var(--palette-white) 70%, transparent);
   }
 </style>

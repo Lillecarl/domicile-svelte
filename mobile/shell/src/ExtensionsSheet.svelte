@@ -76,7 +76,7 @@
     position: absolute;
     inset: 0;
     z-index: 18;
-    background: #0008;
+    background: color-mix(in srgb, var(--palette-black) 53%, transparent);
   }
   .sheet {
     position: absolute;
@@ -123,7 +123,7 @@
     border-radius: 6px;
     font-size: 10px;
     line-height: 14px;
-    color: #fff;
+    color: var(--palette-white);
   }
   .name {
     max-width: 100%;

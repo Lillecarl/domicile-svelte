@@ -98,7 +98,17 @@
         >
           <div class="head">
             {#if icon !== undefined}<img class="small" src={icon} alt="" />{/if}
-            <span class="title">{card.private ? "Private window" : card.title}</span>
+            <!-- The card's pointer handlers show it for a finger; this click is the keyboard's
+                 and a screen reader's (detail 0), so a tap does not show it twice. -->
+            <button
+              class="title"
+              type="button"
+              onclick={(event) => {
+                if (event.detail === 0) onshow(card.key);
+              }}
+            >
+              {card.private ? "Private window" : card.title}
+            </button>
             <button
               class="close"
               type="button"
@@ -115,7 +125,7 @@
             {:else if icon !== undefined}
               <img class="big" src={icon} alt="" />
             {:else}
-              <span class="letter">{card.title.charAt(0).toLocaleUpperCase()}</span>
+              <span class="letter" aria-hidden="true">{card.title.charAt(0).toLocaleUpperCase()}</span>
             {/if}
           </div>
         </div>
@@ -167,7 +177,7 @@
     border-radius: 20px;
     overflow: hidden;
     background: var(--ui-global-normal-background);
-    box-shadow: 0 6px 24px rgb(0 0 0 / 35%);
+    box-shadow: 0 6px 24px color-mix(in srgb, var(--palette-black) 35%, transparent);
     transition:
       translate 160ms ease-out,
       opacity 160ms ease-out;
@@ -175,6 +185,12 @@
 
   .moving {
     transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card {
+      transition: none;
+    }
   }
 
   .head {
@@ -192,6 +208,13 @@
 
   .title {
     flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
     overflow: hidden;
     font-size: 14px;
     text-overflow: ellipsis;

@@ -805,7 +805,7 @@
   <button
     class="status"
     type="button"
-    aria-label="Open the notification center"
+    aria-label={unread > 0 ? `Open the notification center, ${unread} unread` : "Open the notification center"}
     style:height="{statusHeight}px"
     style:padding-inline="{cornerInset}px"
     style:--notch-clear="{notchWidth / 2 + NOTCH_MARGIN}px"
@@ -815,10 +815,10 @@
       <span class="clock">
         {clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
       </span>
-      {#if unread > 0}<span class="unread" aria-label="{unread} notifications">{mdBell} {unread}</span>{/if}
+      {#if unread > 0}<span class="unread" role="img" aria-label="{unread} notifications">{mdBell} {unread}</span>{/if}
       {#each capturing.current ?? [] as session (session.id)}
         <!-- Inside the status bar's button, so not a button itself; a tap stops the capture. -->
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <!-- svelte-ignore a11y_click_events_have_key_events (nested in the status bar's button: a finger stops it, no keyboard can) -->
         <span
           class="capturing"
           role="button"
@@ -1140,7 +1140,7 @@
     position: absolute;
     right: 0;
     width: 48px;
-    font-family: "Hack Nerd Font", system-ui, sans-serif;
+    font-family: var(--ui-font);
   }
 
   .nav .keys[aria-pressed="true"] {

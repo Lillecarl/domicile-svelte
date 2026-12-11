@@ -75,7 +75,7 @@
     position: fixed;
     inset: 0;
     z-index: 20;
-    background: rgb(0 0 0 / 45%);
+    background: color-mix(in srgb, var(--palette-black) 45%, transparent);
   }
 
   .sheet {

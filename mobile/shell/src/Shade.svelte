@@ -122,7 +122,7 @@
     position: absolute;
     inset: 0;
     z-index: 20;
-    background: #000;
+    background: var(--palette-black);
   }
 
   .shade {
@@ -144,6 +144,12 @@
 
   .dragging {
     transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shade {
+      transition: none;
+    }
   }
 
   header {

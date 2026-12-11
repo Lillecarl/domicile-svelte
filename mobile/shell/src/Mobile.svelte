@@ -77,7 +77,7 @@
     <BarPanel {item} label="Mobile network" width="320px" onclose={shut}>
       <section>
         <header>
-          <h3>Mobile network</h3>
+          <h2>Mobile network</h2>
         </header>
         <div class="row">
           <span>{registered ? modem.operator || "Registered" : "No service"}</span>
@@ -135,7 +135,7 @@
     gap: 8px;
   }
 
-  h3 {
+  h2 {
     margin: 0;
     color: var(--ui-accent-normal);
     font-size: 12px;

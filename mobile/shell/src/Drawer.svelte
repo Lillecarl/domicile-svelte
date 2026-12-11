@@ -4,6 +4,7 @@
      no app searches the web, or opens the address it is. -->
 <script lang="ts">
   import { type Item, matching } from "@domicile-svelte/launcher";
+  import { mdAndroid } from "@domicile-svelte/theme/glyphs";
   import { tick } from "svelte";
 
   import { isAndroid } from "./home";
@@ -78,7 +79,7 @@
         <span class="icon letter" aria-hidden="true">{letterOf(item)}</span>
       {/if}
       {#if isAndroid(item.key)}
-        <span class="android" title="Android app">󰀲</span>
+        <span class="android" role="img" aria-label="Android app">{mdAndroid}</span>
       {/if}
     </span>
     <span class="label">{item.label}</span>
@@ -157,6 +158,12 @@
     transition: none;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    .drawer {
+      transition: none;
+    }
+  }
+
   .handle {
     align-self: center;
     width: 48px;
@@ -178,6 +185,10 @@
     font: inherit;
     font-size: 16px;
     outline: none;
+  }
+
+  input:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--ui-accent-normal);
   }
 
   .list {
@@ -238,8 +249,8 @@
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    background: #3ddc84;
-    color: #000;
+    background: var(--palette-green);
+    color: var(--palette-green-on);
     font-size: 14px;
     line-height: 1;
   }

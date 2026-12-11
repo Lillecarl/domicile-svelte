@@ -49,6 +49,11 @@ export class Dialer {
   /** Whether ModemManager has answered once: until then there is no telling. */
   heard = $state(false);
   problem = $state<string>();
+
+  dismissProblem(): void {
+    this.problem = undefined;
+  }
+
   calls = $state<Call[]>([]);
   log = $state<CallRecord[]>([]);
   contacts = $state<Contact[]>([]);

@@ -35,7 +35,7 @@
   }
   input {
     flex: 1;
-    accent-color: var(--ui-global-active-foreground, currentColor);
+    accent-color: currentColor;
   }
   .small {
     font-size: 13px;

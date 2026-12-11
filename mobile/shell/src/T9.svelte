@@ -119,6 +119,10 @@
       onpointerdown={zeroDown}
       onpointerup={zeroUp}
       onpointercancel={() => clearTimeout(held)}
+      onclick={(event) => {
+        // The keyboard's press (detail 0): a finger's already typed on release.
+        if (event.detail === 0) press("0");
+      }}
     >
       <span class="digit">0</span>
       <span class="letters">+</span>

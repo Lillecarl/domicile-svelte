@@ -143,7 +143,7 @@
       <span class="network" class:offline={inbox.heard && !online}>{network}</span>
     </header>
     {#if inbox.problem !== undefined}
-      <button class="problem" onclick={() => (inbox.problem = undefined)}>{inbox.problem}</button>
+      <button class="problem" onclick={() => inbox.dismissProblem()}>{inbox.problem}</button>
     {/if}
     <ul class="conversations">
       {#each inbox.conversations as conversation (conversation.key)}
@@ -151,7 +151,7 @@
         {@const name = inbox.nameOf(conversation.number)}
         <li>
           <button class="conversation" onclick={() => open({ kind: "thread", number: conversation.number })}>
-            <span class="avatar">{initial(name)}</span>
+            <span class="avatar" aria-hidden="true">{initial(name)}</span>
             <span class="lines">
               <span class="top">
                 <span class="name" class:unread={conversation.unread > 0}>{name}</span>
@@ -161,7 +161,9 @@
                 <span class="preview" class:unread={conversation.unread > 0}>
                   {last?.state === MessageState.Received ? "" : "You: "}{last?.text ?? ""}
                 </span>
-                {#if conversation.unread > 0}<span class="badge">{conversation.unread}</span>{/if}
+                {#if conversation.unread > 0}<span class="badge" role="img" aria-label="{conversation.unread} unread">
+                    {conversation.unread}
+                  </span>{/if}
               </span>
             </span>
           </button>
@@ -199,14 +201,14 @@
     {#if view.kind === "new"}
       <label class="to">
         <span>To</span>
-        <!-- svelte-ignore a11y_autofocus -->
+        <!-- svelte-ignore a11y_autofocus (a new text starts at the recipient, with the keyboard up) -->
         <input bind:value={to} inputmode="tel" autocomplete="off" placeholder="Name or number" autofocus />
       </label>
       <ul class="suggestions">
         {#each suggestions as { name, number } (`${name}:${number}`)}
           <li>
             <button onclick={() => replace({ kind: "thread", number })}>
-              <span class="avatar small">{initial(name)}</span>
+              <span class="avatar small" aria-hidden="true">{initial(name)}</span>
               <span class="lines"><span>{name}</span><span class="sub">{number}</span></span>
             </button>
           </li>
@@ -252,6 +254,7 @@
         bind:this={composer}
         bind:value={draft}
         rows="1"
+        aria-label="Text message"
         placeholder={online ? "Text message" : "Text message (no network)"}
         onkeydown={(event) => {
           if (event.key === "Enter" && !event.shiftKey) {
@@ -481,6 +484,9 @@
     outline: none;
     padding: 10px 0;
   }
+  .to:has(input:focus-visible) {
+    border-bottom-color: var(--accent);
+  }
   .texts {
     flex: 1;
     overflow-y: auto;
@@ -547,6 +553,9 @@
     border-radius: 22px;
     background: var(--surface);
     outline: none;
+  }
+  .composer textarea:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--accent);
   }
   .count {
     align-self: center;
