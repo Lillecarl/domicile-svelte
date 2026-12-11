@@ -37,6 +37,8 @@
     installedSource,
     Launcher,
     matching,
+    rankedByUse,
+    readUses,
     type Source,
     typedPath,
   } from "@domicile-svelte/launcher";
@@ -290,6 +292,10 @@
   };
 
   const calculator = calcSource(() => apps.icon("accessories-calculator"));
+  const usedApps = rankedByUse(apps, {
+    read: () => readUses(localStorage.getItem("launcher-uses")),
+    write: (uses) => localStorage.setItem("launcher-uses", JSON.stringify(uses)),
+  });
 
   const powerActions: Source = {
     search: (query) =>
@@ -337,7 +343,7 @@
   const openApps = () => {
     apps.reload().catch((error: unknown) => console.error("[launcher] apps:", error));
     openLauncher(
-      [calculator, apps, powerActions, bookmarked, homeFiles, web],
+      [calculator, usedApps, powerActions, bookmarked, homeFiles, web],
       "Run an app, or open a file or an address",
     );
   };
