@@ -29,6 +29,7 @@
     bottom?: number;
   } = $props();
 
+  const id = $props.id();
   const domicile = useDomicile();
   const { files, processes, windows } = domicile;
   const displays = watch(domicile.displays, "change", () => domicile.displays.list);
@@ -185,40 +186,51 @@
   </p>
   {#if phase?.kind === "asked"}
     <form onsubmit={submitAnswer}>
+      <label class="hidden" for="{id}-answer">{phase.prompt.trim()}</label>
       <input
         bind:this={answerField}
         bind:value={answerText}
+        id="{id}-answer"
         type={phase.secret ? "password" : "text"}
         placeholder={phase.prompt.trim()}
-        aria-label={phase.prompt.trim()}
         readonly={busy}
+        aria-describedby="{id}-message"
       />
     </form>
   {:else}
     <form onsubmit={submit}>
+      <label class="hidden" for="{id}-user">User</label>
       <input
         bind:this={userField}
         bind:value={username}
+        id="{id}-user"
         type="text"
         autocomplete="username"
         placeholder="User"
-        aria-label="User"
         readonly={busy}
+        aria-describedby="{id}-message"
       />
+      <label class="hidden" for="{id}-passphrase">Passphrase</label>
       <input
         bind:this={passField}
         bind:value={passphrase}
+        id="{id}-passphrase"
         type="password"
         autocomplete="current-password"
         placeholder="Passphrase"
-        aria-label="Passphrase"
         readonly={busy}
+        aria-describedby="{id}-message"
       />
       <!-- Enter in either field submits. -->
       <button type="submit" hidden>Log in</button>
     </form>
   {/if}
-  <p class="message" class:failed={phase?.kind === "failed" || problem !== undefined} aria-live="polite">
+  <p
+    class="message"
+    class:failed={phase?.kind === "failed" || problem !== undefined}
+    id="{id}-message"
+    aria-live="polite"
+  >
     {message}
   </p>
   <!-- As on the desk; the greeter binds no other keys. -->
@@ -274,8 +286,16 @@
     outline: none;
   }
 
-  input:focus {
+  input:focus-visible {
     border-color: var(--ui-accent-normal);
+  }
+
+  .hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   input:read-only {

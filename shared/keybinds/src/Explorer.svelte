@@ -31,6 +31,7 @@
     onclose: () => void;
   } = $props();
 
+  const id = $props.id();
   const { windows } = useDomicile();
 
   const held = new SvelteSet<Modifier>();
@@ -147,7 +148,14 @@
         {modifier}
       </button>
     {/each}
-    <input bind:this={input} bind:value={query} placeholder="Search, or hold a modifier" spellcheck="false" />
+    <label class="hidden" for="{id}-search">Search the keybindings</label>
+    <input
+      bind:this={input}
+      bind:value={query}
+      id="{id}-search"
+      placeholder="Search, or hold a modifier"
+      spellcheck="false"
+    />
   </header>
 
   <p class="picked" aria-live="polite">
@@ -162,9 +170,10 @@
   </p>
 
   <div class="keyboard">
-    {#each keyboard as keys, index (index)}
+    <!-- By the key itself: an ISO keyboard has Enter twice. -->
+    {#each keyboard as keys (keys)}
       <div class="row">
-        {#each keys as key, at (`${key.code}${at}`)}
+        {#each keys as key (key)}
           {@const on = bound.get(keysymOf(key, layout) ?? "") ?? []}
           {@const modifier = MODIFIER_KEYS[key.code]}
           {@const first = on[0]}
@@ -252,7 +261,6 @@
     box-sizing: border-box;
     font: 13px var(--ui-font);
     color: var(--ui-global-normal-foreground);
-    outline: none;
   }
 
   header {
@@ -287,6 +295,18 @@
     color: inherit;
     font: inherit;
     outline: none;
+  }
+
+  input:focus-visible {
+    border-color: var(--ui-accent-normal);
+  }
+
+  .hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .picked {

@@ -22,6 +22,7 @@
     onclose: () => void;
   } = $props();
 
+  const id = $props.id();
   const { windows } = useDomicile();
 
   let launch = $state.raw(opened);
@@ -124,23 +125,33 @@
 </script>
 
 <div class="launcher" role="dialog" aria-label={nested?.title ?? placeholder} onfocusout={focusout}>
+  <label class="hidden" for="{id}-query">{nested?.title ?? placeholder}</label>
   <input
     bind:this={input}
     value={query}
     oninput={(event) => (launch = typed(launch, event.currentTarget.value))}
     onkeydown={keydown}
+    id="{id}-query"
     placeholder={nested?.title ?? placeholder}
     spellcheck="false"
+    role="combobox"
+    aria-expanded={items.length > 0}
+    aria-controls="{id}-list"
+    aria-autocomplete="list"
+    aria-activedescendant={items[chosen] === undefined ? undefined : `${id}-${chosen}`}
   />
   {#if nested !== undefined && (nested.items === undefined || nested.items.length === 0)}
     <p class="note" role="status">
       {nested.items === undefined ? "Looking…" : (nested.error ?? "Nothing to choose from")}
     </p>
   {/if}
-  <ul bind:this={list}>
+  <ul bind:this={list} id="{id}-list" role="listbox" aria-label={nested?.title ?? placeholder}>
     {#each items as item, index (item.key)}
-      <li data-domicile-private={item.private === true ? "" : undefined}>
+      <li role="none" data-domicile-private={item.private === true ? "" : undefined}>
         <button
+          id="{id}-{index}"
+          role="option"
+          aria-selected={index === chosen}
           class:chosen={index === chosen}
           tabindex="-1"
           onpointermove={() => (launch = pointed(launch, index))}
@@ -187,6 +198,18 @@
     font: inherit;
     font-size: 16px;
     outline: none;
+  }
+
+  input:focus-visible {
+    border-bottom-color: var(--ui-accent-normal);
+  }
+
+  .hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   ul {

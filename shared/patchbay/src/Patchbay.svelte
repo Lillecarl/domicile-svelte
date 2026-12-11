@@ -33,7 +33,10 @@
   const problem = $derived(seen !== undefined && "problem" in seen ? seen.problem : undefined);
 
   const columns = $derived(
-    [Column.Gives, Column.Both, Column.Takes].map((column) => graph.nodes.filter((node) => node.column === column)),
+    [Column.Gives, Column.Both, Column.Takes].map((column) => ({
+      column,
+      nodes: graph.nodes.filter((node) => node.column === column),
+    })),
   );
   const carried = $derived(
     new Map(
@@ -98,8 +101,7 @@
   };
 </script>
 
-<!-- The window itself takes the keyboard, as a file browser's list does. -->
-<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+<!-- The window takes the keyboard, as a file browser's list does. --><!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <div
   class="patchbay"
   role="application"
@@ -117,7 +119,7 @@
   </header>
   <div class="scroll">
     <div class="canvas" bind:this={canvas}>
-      {#each columns as nodes, column (column)}
+      {#each columns as { column, nodes } (column)}
         <div class="column">
           {#each nodes as node (node.id)}
             <section class="node" title={subtitle(node)}>
@@ -127,14 +129,17 @@
                 <ul class="inputs">
                   {#each node.inputs as port (port.id)}
                     <li class={port.carries} title={port.name}>
-                      <span class="dot" data-port={port.id}></span><span class="label">{port.name}</span>
+                      <span class="dot" data-port={port.id} aria-hidden="true"></span><span class="label">
+                        {port.name}
+                      </span>
                     </li>
                   {/each}
                 </ul>
                 <ul class="outputs">
                   {#each node.outputs as port (port.id)}
                     <li class={port.carries} class:monitor={port.monitor} title={port.name}>
-                      <span class="label">{port.name}</span><span class="dot" data-port={port.id}></span>
+                      <span class="label">{port.name}</span><span class="dot" data-port={port.id} aria-hidden="true"
+                      ></span>
                     </li>
                   {/each}
                 </ul>
@@ -176,6 +181,11 @@
     background: var(--ui-global-normal-background);
     color: var(--ui-global-normal-foreground);
     font: 13px var(--ui-font);
+  }
+
+  .patchbay:focus-visible {
+    outline: 2px solid var(--ui-accent-normal);
+    outline-offset: -2px;
   }
 
   header {

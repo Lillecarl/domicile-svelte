@@ -255,13 +255,15 @@
     >
       ⌄
     </button>
-    {#each layout as row, index (index)}
+    {#each layout as row (row)}
       <div class="row">
-        {#each row as key, at (at)}
+        {#each row as key (key)}
           <button
             class="key"
             class:wide={key.kind !== "text"}
             class:on={key.kind === "shift" && shift !== "off"}
+            aria-label={key.kind === "shift" ? "Shift" : key.kind === "tap" ? key.key : undefined}
+            aria-pressed={key.kind === "shift" ? shift !== "off" : undefined}
             style:flex-grow={key.width ?? 1}
             onpointerdown={(event) => down(event, key)}
             onpointermove={move}
@@ -280,7 +282,7 @@
     {/each}
     {#if held !== undefined && popupBox !== undefined && held.popup !== undefined}
       <div class="popup" style:left="{popupBox.left}px" style:top="{popupBox.top}px" style:height="{popupBox.height}px">
-        {#each held.popup.choices as choice, at (at)}
+        {#each held.popup.choices as choice, at (choice)}
           <span
             class="choice"
             class:selected={at === held.popup.selected}

@@ -26,6 +26,7 @@
     onclose: () => void;
   } = $props();
 
+  const id = $props.id();
   const { windows } = useDomicile();
   let root = $state<HTMLElement | null>();
   /** The keys of the open submenus, outermost first. */
@@ -35,6 +36,11 @@
 
   const shown = $derived(levels(entries, open));
   const inner = $derived(shown.at(-1) ?? []);
+  const itemId = (level: number, position: number) => `${id}-${level}-${position}`;
+  const activeId = $derived.by(() => {
+    const position = inner.findIndex((entry) => entry.key === at);
+    return at === undefined || position < 0 ? undefined : itemId(shown.length - 1, position);
+  });
 
   const expand = (level: number, item: Item) => {
     item.onshow?.();
@@ -145,15 +151,24 @@
   };
 </script>
 
-<div bind:this={root} class="root" role="menu" aria-label={label} tabindex="-1" onkeydown={keydown}>
+<div
+  bind:this={root}
+  class="root"
+  role="menu"
+  aria-label={label}
+  aria-activedescendant={activeId}
+  tabindex="-1"
+  onkeydown={keydown}
+>
   {#each shown as level, index (index === 0 ? "" : open.slice(0, index).join("\0"))}
     <div class="list" data-level={index} {@attach place(index)}>
-      {#each level as entry (entry.key)}
+      {#each level as entry, position (entry.key)}
         {#if entry.kind === "separator"}
           <hr />
         {:else}
           {@const lit = index === shown.length - 1 && entry.key === at}
           <button
+            id={itemId(index, position)}
             type="button"
             role={entry.toggle === undefined
               ? "menuitem"
@@ -161,6 +176,7 @@
                 ? "menuitemcheckbox"
                 : "menuitemradio"}
             aria-checked={entry.toggle?.on}
+            aria-haspopup={entry.submenu === undefined ? undefined : "menu"}
             aria-expanded={entry.submenu === undefined ? undefined : open[index] === entry.key}
             aria-disabled={!entry.enabled}
             class:lit={lit || open[index] === entry.key}
@@ -168,13 +184,13 @@
             onpointerenter={() => hover(index, entry)}
             onclick={() => choose(index, entry)}
           >
-            <span class="mark">
+            <span class="mark" aria-hidden="true">
               {#if entry.toggle?.on}{entry.toggle.kind === "check" ? "✓" : "●"}
               {:else if entry.image !== undefined}<img src={entry.image} alt="" />{/if}
             </span>
             <span class="label">{entry.label}</span>
             {#if entry.hint !== undefined}<span class="hint">{entry.hint}</span>{/if}
-            {#if entry.submenu !== undefined}<span class="hint">›</span>{/if}
+            {#if entry.submenu !== undefined}<span class="hint" aria-hidden="true">›</span>{/if}
           </button>
         {/if}
       {/each}
@@ -183,8 +199,14 @@
 </div>
 
 <style>
+  /* The focus stays on the menu; the lit item, its active descendant, shows it. */
   .root {
     outline: none;
+  }
+
+  .root:focus-visible button.lit {
+    outline: 2px solid var(--ui-accent-normal);
+    outline-offset: -2px;
   }
 
   .list {

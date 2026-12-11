@@ -36,6 +36,7 @@
     children?: Snippet;
   } = $props();
 
+  const id = $props.id();
   const { session, windows } = useDomicile();
   const locked = watch(session, "lockchange", () => session.locked);
   const refused = listen(fromListening(() => session.unlockRefusals(), "unlock refusals"));
@@ -170,21 +171,23 @@
         {clock.current.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}
       </p>
       <form onsubmit={submit} data-solid>
+        <label class="hidden" for="{id}-passphrase">Passphrase</label>
         <input
           bind:this={input}
           bind:value={passphrase}
           onkeydown={clear}
+          id="{id}-passphrase"
           type="password"
           autocomplete="current-password"
           placeholder={pending ? "Checking…" : "Passphrase"}
           readonly={pending}
-          aria-label="Passphrase"
+          aria-describedby="{id}-message"
         />
       </form>
       {#if pinPad}
         <PinPad onkey={padKey} />
       {/if}
-      <p class="message" aria-live="polite">{message ?? ""}</p>
+      <p class="message" id="{id}-message" aria-live="polite">{message ?? ""}</p>
       {@render children?.()}
     {/if}
   </div>
@@ -257,8 +260,16 @@
     outline: none;
   }
 
-  input:focus {
+  input:focus-visible {
     border-color: var(--ui-accent-normal);
+  }
+
+  .hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   /* Read-only, not disabled, while the passphrase is checked: disabled, it
