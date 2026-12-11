@@ -1,6 +1,7 @@
 <!-- A month of the calendar, Monday first, with today marked. -->
 <script lang="ts">
   import { addMonths, day, weeksOf } from "@domicile-svelte/calendar";
+  import { mdChevronLeft, mdChevronRight } from "@domicile-svelte/theme/glyphs";
 
   const { today }: { today: Date } = $props();
 
@@ -17,9 +18,9 @@
 
 <div class="calendar">
   <div class="head">
-    <button type="button" aria-label="Previous month" onclick={() => (shift -= 1)}>{"\u{f0141}"}</button>
+    <button type="button" aria-label="Previous month" onclick={() => (shift -= 1)}>{mdChevronLeft}</button>
     <span class="title">{title}</span>
-    <button type="button" aria-label="Next month" onclick={() => (shift += 1)}>{"\u{f0142}"}</button>
+    <button type="button" aria-label="Next month" onclick={() => (shift += 1)}>{mdChevronRight}</button>
   </div>
   <table>
     <thead>

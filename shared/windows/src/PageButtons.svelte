@@ -2,6 +2,7 @@
 <script lang="ts">
   import { WEBVIEW_HISTORY_CHANGE_EVENT } from "@domicile-desktop/sdk/webview-element";
   import type { Entry } from "@domicile-svelte/menu";
+  import { mdArrowLeft, mdArrowRight, mdClose, mdRefresh } from "@domicile-svelte/theme/glyphs";
 
   import { historyMenu } from "./history";
 
@@ -112,8 +113,8 @@
   </button>
 {/snippet}
 
-{@render way("back", "Back", "\u{f004d}")}
-{@render way("forward", "Forward", "\u{f0054}")}
+{@render way("back", "Back", mdArrowLeft)}
+{@render way("forward", "Forward", mdArrowRight)}
 <button
   type="button"
   title={loading ? "Stop" : "Reload"}
@@ -121,7 +122,7 @@
   onmousedown={(event) => event.preventDefault()}
   onclick={() => (loading ? view.stop() : view.reload())}
 >
-  {loading ? "\u{f0156}" : "\u{f0450}"}
+  {loading ? mdClose : mdRefresh}
 </button>
 
 <style>

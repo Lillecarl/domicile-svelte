@@ -23,6 +23,13 @@
   } from "@domicile-desktop/system-network/wifi";
   import { Requests, useDomicile } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
+  import {
+    mdLock,
+    mdWifiStrength1,
+    mdWifiStrength2,
+    mdWifiStrength3,
+    mdWifiStrength4,
+  } from "@domicile-svelte/theme/glyphs";
 
   import Details from "./Details.svelte";
   import { addressRowsOf, needsPassphrase, signalOf, speedOf, summaryOf } from "./network";
@@ -96,7 +103,7 @@
   };
 
   // Nerd Font Wi-Fi icons by signal, in quarters.
-  const WIFI = ["\u{f091f}", "\u{f0922}", "\u{f0925}", "\u{f0928}"];
+  const WIFI = [mdWifiStrength1, mdWifiStrength2, mdWifiStrength3, mdWifiStrength4];
   const iconOf = (strength: number) => WIFI[Math.min(3, Math.floor(strength * 4))];
 </script>
 
@@ -239,7 +246,7 @@
                 Saved
               </span>{/if}
           </span>
-          {#if network.secured}<span class="lock" aria-label="secured">{"\u{f033e}"}</span>{/if}
+          {#if network.secured}<span class="lock" aria-label="secured">{mdLock}</span>{/if}
         </button>
         {#if asking === network.path}
           <form

@@ -7,6 +7,7 @@
 <script lang="ts">
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
   import { now, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { mdPause, mdRobot } from "@domicile-svelte/theme/glyphs";
 
   import { type Agent, ago, HOW, isAgent, pillLabel, reach, sessionsName, usesOf } from "./agents";
 
@@ -103,7 +104,7 @@
       onclick={() => (open ? shut() : (open = true))}
     >
       <span class="pill" class:paused aria-label={several}>
-        {paused ? "\u{f03e4}" : "\u{f06a9}"}
+        {paused ? mdPause : mdRobot}
         {paused ? `${label} · Paused` : label}
         {#if several !== undefined}<span class="count">{agents.current.length}</span>{/if}
       </span>

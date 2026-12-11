@@ -10,6 +10,7 @@
   import { LinkKind, type Network, watchNetwork } from "@domicile-desktop/system-network/network";
   import { accessOf, isRegistered, type ModemSnapshot, watchModem } from "@domicile-svelte/modem";
   import { acrossLocks, listen, useDomicile } from "@domicile-svelte/svelte";
+  import { mdBluetooth, mdBluetoothConnect } from "@domicile-svelte/theme/glyphs";
 
   import { cellIcon, wifiIcon } from "./status";
 
@@ -30,7 +31,7 @@
     if (read === undefined || !read.adapters.some(({ powered }) => powered)) {
       return undefined;
     }
-    return read.devices.some(({ connected }) => connected) ? "\u{f00b1}" : "\u{f00af}";
+    return read.devices.some(({ connected }) => connected) ? mdBluetoothConnect : mdBluetooth;
   });
 </script>
 

@@ -3,6 +3,7 @@
      question, as Android's power menu is. -->
 <script lang="ts">
   import { useDomicile } from "@domicile-svelte/svelte";
+  import { mdLock, mdLogout, mdPower, mdRestart } from "@domicile-svelte/theme/glyphs";
 
   const { onchosen }: { /** The sheet closed on a choice: close what opened it. */ onchosen: () => void } = $props();
 
@@ -26,14 +27,14 @@
   // `domicile power-off` does after its dialog. Log out ends this login
   // session, which returns to the greeter.
   const CHOICES = [
-    { label: "Lock", icon: "\u{f033e}", run: () => domicile.session.lock() },
+    { label: "Lock", icon: mdLock, run: () => domicile.session.lock() },
     {
       label: "Log out",
-      icon: "\u{f0343}",
+      icon: mdLogout,
       run: () => run("log out", ["sh", "-c", 'exec loginctl terminate-session "$XDG_SESSION_ID"']),
     },
-    { label: "Restart", icon: "\u{f0709}", run: () => run("restart", ["systemctl", "-i", "reboot"]) },
-    { label: "Power off", icon: "\u{f0425}", run: () => run("power off", ["systemctl", "-i", "poweroff"]) },
+    { label: "Restart", icon: mdRestart, run: () => run("restart", ["systemctl", "-i", "reboot"]) },
+    { label: "Power off", icon: mdPower, run: () => run("power off", ["systemctl", "-i", "poweroff"]) },
   ];
 
   const choose = (choice: (typeof CHOICES)[number]) => {
@@ -44,7 +45,7 @@
 </script>
 
 <button class="power" type="button" aria-label="Power" aria-expanded={open} onclick={() => (open = !open)}>
-  {"\u{f0425}"}
+  {mdPower}
 </button>
 
 {#if open}

@@ -6,6 +6,7 @@
 <script lang="ts">
   import { BarItem } from "@domicile-svelte/bar";
   import { useDomicile } from "@domicile-svelte/svelte";
+  import { mdWeatherNight } from "@domicile-svelte/theme/glyphs";
 
   import { nightLight, type Override, parseOverride } from "./light";
   import { type NightLightOptions, scheduleOf } from "./schedule";
@@ -83,7 +84,7 @@
     onclicked?.();
   }}
 >
-  <span class:on aria-label="Night light" aria-pressed={on}>{"\u{f0594}"}</span>
+  <span class:on aria-label="Night light" aria-pressed={on}>{mdWeatherNight}</span>
 </BarItem>
 
 <style>

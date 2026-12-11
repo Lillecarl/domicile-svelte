@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { mdMouse } from "@domicile-svelte/theme/glyphs";
 
 import { deviceOf, sortedDevices, timeToFullOf } from "./devices";
 
@@ -17,7 +18,7 @@ test("a mouse lists with its model, kind and charge", () => {
   expect(deviceOf("/m", mouse)).toEqual({
     path: "/m",
     kind: "Mouse",
-    icon: "\u{f037d}",
+    icon: mdMouse,
     name: "MX Master 3",
     percent: 55,
     charging: false,

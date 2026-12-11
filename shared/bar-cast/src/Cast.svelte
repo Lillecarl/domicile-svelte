@@ -9,6 +9,7 @@
   import { BarItem } from "@domicile-svelte/bar";
   import { holdAwake, listen, useDomicile, watch } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
+  import { mdCast, mdCastConnected } from "@domicile-svelte/theme/glyphs";
 
   const {
     onclose,
@@ -129,7 +130,7 @@
 
 <span class="cast" bind:this={item}>
   <BarItem title={label} onclick={toggle}>
-    <span class:live={isCasting} aria-label={label}>{isCasting ? "\u{f0119}" : "\u{f0118}"}</span>
+    <span class:live={isCasting} aria-label={label}>{isCasting ? mdCastConnected : mdCast}</span>
   </BarItem>
 </span>
 

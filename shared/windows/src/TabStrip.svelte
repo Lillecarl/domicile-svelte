@@ -3,6 +3,8 @@
   middle click or its button closes it, and the wheel steps through them.
 -->
 <script lang="ts">
+  import { mdClose } from "@domicile-svelte/theme/glyphs";
+
   import type { Box, Stack } from "./columns";
 
   let {
@@ -83,7 +85,7 @@
         {#if icon !== undefined && icon !== ""}<img src={icon} alt="" />{/if}<span>{title}</span>
       </button>
       <button type="button" class="shut" tabindex="-1" aria-label="Close {title}" onclick={() => onclose(tab)}>
-        {"\u{f0156}"}
+        {mdClose}
       </button>
     </div>
   {/each}

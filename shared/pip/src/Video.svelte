@@ -7,6 +7,7 @@
   } from "@domicile-desktop/sdk/domicile-host";
   import { observeArea, useDomicile } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
+  import { mdImport, mdPause, mdPlay, mdSkipNext, mdSkipPrevious } from "@domicile-svelte/theme/glyphs";
 
   import { type Box, type Corner, kept, moved, opening, reshaped, resized } from "./box";
   import { clock, playhead } from "./playhead";
@@ -116,12 +117,12 @@
     onpointercancel={release}
   >
     <div class="top">
-      <button type="button" title="Back to the page" onclick={() => act("back-to-page")}>{"\u{f02fa}"}</button>
+      <button type="button" title="Back to the page" onclick={() => act("back-to-page")}>{mdImport}</button>
       <button type="button" title="Close" onclick={() => act("close")}>✕</button>
     </div>
     <div class="middle">
       {#if video.canPreviousTrack}
-        <button type="button" title="Previous track" onclick={() => act("previous-track")}>{"\u{f04ae}"}</button>
+        <button type="button" title="Previous track" onclick={() => act("previous-track")}>{mdSkipPrevious}</button>
       {/if}
       {#if video.canPlay}
         <button
@@ -129,11 +130,11 @@
           title={video.playing ? "Pause" : "Play"}
           onclick={() => act(video.playing ? "pause" : "play")}
         >
-          {video.playing ? "\u{f03e4}" : "\u{f040a}"}
+          {video.playing ? mdPause : mdPlay}
         </button>
       {/if}
       {#if video.canNextTrack}
-        <button type="button" title="Next track" onclick={() => act("next-track")}>{"\u{f04ad}"}</button>
+        <button type="button" title="Next track" onclick={() => act("next-track")}>{mdSkipNext}</button>
       {/if}
     </div>
     {#if video.duration > 0}

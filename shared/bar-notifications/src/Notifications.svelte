@@ -8,6 +8,7 @@
   import { BarItem } from "@domicile-svelte/bar";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
+  import { mdBell, mdBellOff } from "@domicile-svelte/theme/glyphs";
 
   import { choosingToggled, grouped, hidden, initialBell, pausedAs, reported, shut, toggled } from "./bell";
   import Card from "./Card.svelte";
@@ -159,7 +160,7 @@
 
 <span class="bell" bind:this={item}>
   <BarItem title={label} onclick={toggle}>
-    <span aria-label={label}>{paused ? "\u{f009b}" : "\u{f009a}"}</span>
+    <span aria-label={label}>{paused ? mdBellOff : mdBell}</span>
     {#if count > 0}<span class="count">{count}</span>{/if}
   </BarItem>
 </span>

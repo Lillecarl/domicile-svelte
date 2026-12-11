@@ -7,6 +7,7 @@
 <script lang="ts">
   import type { SystemError } from "@domicile-desktop/sdk/system";
   import { Requests, useDomicile } from "@domicile-svelte/svelte";
+  import { mdHarddisk, mdLock } from "@domicile-svelte/theme/glyphs";
 
   import { type Drive, sizeOf, type Volume, volumeName } from "./drives";
   import { lock, mount, remove, unlock, unmount } from "./udisks";
@@ -92,7 +93,7 @@
         {@const pending = requests.pending(volume.block)}
         {@const failed = requests.failed(volume.block)}
         <div class="volume">
-          <span class="icon" aria-hidden="true">{locked(volume) ? "\u{f033e}" : "\u{f02ca}"}</span>
+          <span class="icon" aria-hidden="true">{locked(volume) ? mdLock : mdHarddisk}</span>
           <span class="text">
             <span class="name" title={volumeName(volume)}>{volumeName(volume)}</span>
             <span class="detail" title={volume.mountPoints[0] ?? volume.device}>

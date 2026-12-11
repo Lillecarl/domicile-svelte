@@ -1,11 +1,23 @@
 /** The status bar's icons, as Nerd Font glyphs. */
 
+import {
+  mdSignalCellular1,
+  mdSignalCellular2,
+  mdSignalCellular3,
+  mdSignalCellularOutline,
+  mdSignalOff,
+  mdWifiStrength1,
+  mdWifiStrength2,
+  mdWifiStrength3,
+  mdWifiStrength4,
+} from "@domicile-svelte/theme/glyphs";
+
 // md-wifi_strength_1..4.
-const WIFI = ["\u{f091f}", "\u{f0922}", "\u{f0925}", "\u{f0928}"] as const;
+const WIFI = [mdWifiStrength1, mdWifiStrength2, mdWifiStrength3, mdWifiStrength4] as const;
 // md-signal_cellular_outline, _1, _2, _3.
-const CELL = ["\u{f08bf}", "\u{f08bc}", "\u{f08bd}", "\u{f08be}"] as const;
+const CELL = [mdSignalCellularOutline, mdSignalCellular1, mdSignalCellular2, mdSignalCellular3] as const;
 // md-signal_off.
-const NO_SERVICE = "\u{f0783}";
+const NO_SERVICE = mdSignalOff;
 
 /** Wi-Fi in quarters of `strength`, 0 to 1. */
 export const wifiIcon = (strength: number): string => WIFI[Math.max(0, Math.min(3, Math.floor(strength * 4)))];

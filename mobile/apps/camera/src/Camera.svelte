@@ -2,6 +2,7 @@
      ~/Pictures/Camera, and the switch steps through the cameras. -->
 <script lang="ts">
   import type { AppDomicile } from "@domicile-desktop/sdk/desktop/app-desktop";
+  import { mdCameraSwitch } from "@domicile-svelte/theme/glyphs";
 
   import { nextCamera, PHOTOS, photoName } from "./photos";
 
@@ -191,7 +192,7 @@
     <button class="shutter" type="button" aria-label="Take a photo" disabled={saving} onclick={() => void shoot()}
     ></button>
     <button class="switch" type="button" aria-label="Switch camera" onclick={() => void switchCamera()}>
-      {"\u{f0108}"}
+      {mdCameraSwitch}
     </button>
   </div>
 </div>

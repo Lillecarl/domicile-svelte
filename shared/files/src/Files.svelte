@@ -10,6 +10,16 @@
   import { useBack, useDomicile } from "@domicile-svelte/svelte";
   import { tick, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
+  import {
+    mdArrowLeft,
+    mdArrowRight,
+    mdArrowUp,
+    mdEye,
+    mdEyeOff,
+    mdFile,
+    mdFolder,
+    mdFolderPlus,
+  } from "@domicile-svelte/theme/glyphs";
 
   import { clip } from "./clip.svelte";
   import {
@@ -442,11 +452,11 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="files" class:touch bind:this={root} onfocusin={onfocus} onpointerdown={onfocus}>
   <header>
-    <button type="button" title="Back (Alt+Left)" disabled={back.length === 0} onclick={goBack}>{"\u{f004d}"}</button>
+    <button type="button" title="Back (Alt+Left)" disabled={back.length === 0} onclick={goBack}>{mdArrowLeft}</button>
     <button type="button" title="Forward (Alt+Right)" disabled={forward.length === 0} onclick={goForward}>
-      {"\u{f0054}"}
+      {mdArrowRight}
     </button>
-    <button type="button" title="Up (Backspace)" disabled={folder === "/"} onclick={goUp}>{"\u{f005d}"}</button>
+    <button type="button" title="Up (Backspace)" disabled={folder === "/"} onclick={goUp}>{mdArrowUp}</button>
     {#if editingPath}
       <input
         class="path"
@@ -492,9 +502,9 @@
       aria-label="Filter this folder"
       spellcheck="false"
     />
-    <button type="button" title="New folder (Ctrl+Shift+N)" onclick={() => void newFolder()}>{"\u{f0257}"}</button>
+    <button type="button" title="New folder (Ctrl+Shift+N)" onclick={() => void newFolder()}>{mdFolderPlus}</button>
     <button type="button" title="Hidden files (Ctrl+H)" aria-pressed={hidden} onclick={() => (hidden = !hidden)}>
-      {hidden ? "\u{f0208}" : "\u{f0209}"}
+      {hidden ? mdEye : mdEyeOff}
     </button>
   </header>
   <div class="body">
@@ -527,7 +537,7 @@
           ondblclick={() => open(entry)}
           onkeydown={() => undefined}
         >
-          <span class="icon" aria-hidden="true">{entry.folder ? "\u{f024b}" : "\u{f0214}"}</span>
+          <span class="icon" aria-hidden="true">{entry.folder ? mdFolder : mdFile}</span>
           {#if renaming === entry.name}
             <input
               class="rename"

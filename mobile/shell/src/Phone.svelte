@@ -32,6 +32,7 @@
   import { untrack } from "svelte";
   import { Portals } from "@domicile-svelte/portals";
   import { devicePixelRatio, innerHeight, innerWidth } from "svelte/reactivity/window";
+  import { mdBell, mdKeyboard } from "@domicile-svelte/theme/glyphs";
 
   import Drawer from "./Drawer.svelte";
   import Flashlight from "./Flashlight.svelte";
@@ -814,7 +815,7 @@
       <span class="clock">
         {clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
       </span>
-      {#if unread > 0}<span class="unread" aria-label="{unread} notifications">{"\u{f009a}"} {unread}</span>{/if}
+      {#if unread > 0}<span class="unread" aria-label="{unread} notifications">{mdBell} {unread}</span>{/if}
       {#each capturing.current ?? [] as session (session.id)}
         <!-- Inside the status bar's button, so not a button itself; a tap stops the capture. -->
         <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -926,7 +927,7 @@
           onpointerdown={(event) => event.preventDefault()}
           onclick={() => (layers = L.keysToggled(layers))}
         >
-          {"\u{f030c}"}
+          {mdKeyboard}
         </button>
       {/if}
     </nav>

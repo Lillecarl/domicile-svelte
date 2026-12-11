@@ -1,4 +1,5 @@
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
+import { mdHistory, mdMagnify, mdStar, mdTab, mdWeb } from "@domicile-svelte/theme/glyphs";
 
 import { addressOf } from "./address";
 import { type Bookmarks, isBookmarked, matching as bookmarkedMatching } from "./bookmarks";
@@ -86,12 +87,12 @@ export class AddressSuggestions {
     const where = privately ? " in a private window" : "";
     const first: Row =
       action.kind === "search"
-        ? { url: action.url, label: action.words, detail: `Search${where}`, icon: "\u{f0349}", visit: false, privately }
+        ? { url: action.url, label: action.words, detail: `Search${where}`, icon: mdMagnify, visit: false, privately }
         : {
             url: action.url,
             label: shownUrl(action.url),
             detail: `Open${where}`,
-            icon: "\u{f059f}",
+            icon: mdWeb,
             visit: false,
             privately,
           };
@@ -101,7 +102,7 @@ export class AddressSuggestions {
         url: page.url,
         label: page.title === "" ? shownUrl(page.url) : page.title,
         detail: tab === undefined ? shownUrl(page.url) : "Switch to tab",
-        icon: tab === undefined ? icon : "\u{f04e9}",
+        icon: tab === undefined ? icon : mdTab,
         visit,
         tab,
       };
@@ -113,16 +114,16 @@ export class AddressSuggestions {
     const engine = this.#offered.words === asked ? this.#offered.list : [];
     const searches = engine.flatMap((words): Row[] => {
       const to = addressOf(words, host.engine());
-      return to === undefined ? [] : [{ url: to.url, label: words, detail: "Search", icon: "\u{f0349}", visit: false }];
+      return to === undefined ? [] : [{ url: to.url, label: words, detail: "Search", icon: mdMagnify, visit: false }];
     });
     const bookmarks = host.bookmarks();
     const literal = host.literal();
     const marks = bookmarkedMatching(bookmarks, literal)
       .filter((bookmark) => !samePage(bookmark.url, action.url))
-      .map((bookmark) => rowOf(bookmark, "\u{f04ce}", false));
+      .map((bookmark) => rowOf(bookmark, mdStar, false));
     const visits = suggested(host.visits(), literal, Date.now())
       .filter((visit) => !samePage(visit.url, action.url) && !isBookmarked(bookmarks, visit.url))
-      .map((visit) => rowOf(visit, "\u{f02da}", true));
+      .map((visit) => rowOf(visit, mdHistory, true));
     return [first, ...searches, ...marks, ...visits];
   }
 }

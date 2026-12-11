@@ -1,3 +1,5 @@
+import { mdLeaf, mdScaleBalance, mdSpeedometer } from "@domicile-svelte/theme/glyphs";
+
 /** power-profiles-daemon's object; the daemon starts on the first call. */
 export const DAEMON = {
   destination: "net.hadess.PowerProfiles",
@@ -41,12 +43,12 @@ export const nextOf = ({ active, names }: Profiles): string | undefined => {
 };
 
 const ICONS: Readonly<Record<string, string>> = {
-  "power-saver": "\u{f032a}",
-  balanced: "\u{f05d1}",
-  performance: "\u{f04c5}",
+  "power-saver": mdLeaf,
+  balanced: mdScaleBalance,
+  performance: mdSpeedometer,
 };
 
-export const iconOf = (profile: string): string => ICONS[profile] ?? "\u{f05d1}";
+export const iconOf = (profile: string): string => ICONS[profile] ?? mdScaleBalance;
 
 export const labelOf = (profile: string): string =>
   ({ "power-saver": "Power saver", balanced: "Balanced", performance: "Performance" })[profile] ?? profile;

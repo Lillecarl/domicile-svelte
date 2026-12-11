@@ -4,6 +4,7 @@
 <script lang="ts">
   import { Bus } from "@domicile-desktop/sdk/system";
   import { useDomicile } from "@domicile-svelte/svelte";
+  import { mdBrightness5, mdBrightness7 } from "@domicile-svelte/theme/glyphs";
 
   import { levelAt, positionOf } from "./brightness";
 
@@ -68,7 +69,7 @@
 </script>
 
 <label class="brightness">
-  <span class="sun" aria-hidden="true">{"\u{f00de}"}</span>
+  <span class="sun" aria-hidden="true">{mdBrightness5}</span>
   <input
     type="range"
     aria-label="Brightness"
@@ -81,7 +82,7 @@
       void send();
     }}
   />
-  <span class="sun bright" aria-hidden="true">{"\u{f00e0}"}</span>
+  <span class="sun bright" aria-hidden="true">{mdBrightness7}</span>
 </label>
 
 <style>

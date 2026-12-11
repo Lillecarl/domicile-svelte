@@ -1,3 +1,5 @@
+import { mdLock, mdLogout, mdPower, mdPowerSleep, mdRestart } from "@domicile-svelte/theme/glyphs";
+
 /** One choice of the power menu. */
 export type Action = {
   readonly id: "lock" | "logout" | "suspend" | "restart" | "poweroff";
@@ -19,12 +21,12 @@ export const COUNTDOWN_S = 5;
 // `-i`: the person chose it, so an inhibitor must not refuse it. Log out
 // ends this login session, which returns to the greeter.
 export const ACTIONS: readonly Action[] = [
-  { id: "lock", label: "Lock", doing: "Locking", icon: "\u{f033e}", aliases: [], countdown: false },
+  { id: "lock", label: "Lock", doing: "Locking", icon: mdLock, aliases: [], countdown: false },
   {
     id: "logout",
     label: "Log out",
     doing: "Logging out",
-    icon: "\u{f0343}",
+    icon: mdLogout,
     aliases: ["sign out", "exit"],
     argv: ["sh", "-c", 'exec loginctl terminate-session "$XDG_SESSION_ID"'],
     countdown: true,
@@ -33,7 +35,7 @@ export const ACTIONS: readonly Action[] = [
     id: "suspend",
     label: "Suspend",
     doing: "Suspending",
-    icon: "\u{f0904}",
+    icon: mdPowerSleep,
     aliases: ["sleep"],
     argv: ["systemctl", "-i", "suspend"],
     countdown: false,
@@ -42,7 +44,7 @@ export const ACTIONS: readonly Action[] = [
     id: "restart",
     label: "Restart",
     doing: "Restarting",
-    icon: "\u{f0709}",
+    icon: mdRestart,
     aliases: ["reboot"],
     argv: ["systemctl", "-i", "reboot"],
     countdown: true,
@@ -51,7 +53,7 @@ export const ACTIONS: readonly Action[] = [
     id: "poweroff",
     label: "Power off",
     doing: "Powering off",
-    icon: "\u{f0425}",
+    icon: mdPower,
     aliases: ["shut down", "shutdown"],
     argv: ["systemctl", "-i", "poweroff"],
     countdown: true,

@@ -11,6 +11,7 @@
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
   import { useDomicile } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
+  import { mdHarddisk } from "@domicile-svelte/theme/glyphs";
 
   import { type Drive, plugged, removalOf, sizeOf, volumeName } from "./drives";
   import DrivesPanel from "./DrivesPanel.svelte";
@@ -160,7 +161,7 @@
       onclick={() => (shown ? shut() : (shown = true))}
     >
       <span>
-        {"\u{f02ca}"}{#if mounted.length > 0}<span class="count">{mounted.length}</span>{/if}
+        {mdHarddisk}{#if mounted.length > 0}<span class="count">{mounted.length}</span>{/if}
       </span>
     </BarItem>
   </span>

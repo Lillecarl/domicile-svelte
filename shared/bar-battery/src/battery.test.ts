@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test";
 
 import type { Battery } from "@domicile-desktop/system-battery/battery";
+import {
+  mdBattery,
+  mdBattery50,
+  mdBatteryCharging100,
+  mdBatteryCharging50,
+  mdBatteryOutline,
+} from "@domicile-svelte/theme/glyphs";
 
 import { durationOf, iconOf, isCritical, isLow, labelOf, percentOf, warningOf } from "./battery";
 
@@ -12,11 +19,11 @@ test("the charge shows in whole percent", () => {
 });
 
 test("the icon fills in tenths, with a bolt while charging", () => {
-  expect(iconOf(battery(0))).toBe("\u{f008e}");
-  expect(iconOf(battery(0.54))).toBe("\u{f007e}");
-  expect(iconOf(battery(1))).toBe("\u{f0079}");
-  expect(iconOf(battery(0.54, { charging: true }))).toBe("\u{f089d}");
-  expect(iconOf(battery(1.2, { charging: true }))).toBe("\u{f0085}");
+  expect(iconOf(battery(0))).toBe(mdBatteryOutline);
+  expect(iconOf(battery(0.54))).toBe(mdBattery50);
+  expect(iconOf(battery(1))).toBe(mdBattery);
+  expect(iconOf(battery(0.54, { charging: true }))).toBe(mdBatteryCharging50);
+  expect(iconOf(battery(1.2, { charging: true }))).toBe(mdBatteryCharging100);
 });
 
 test("a battery is low only while it drains", () => {

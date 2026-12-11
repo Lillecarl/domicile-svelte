@@ -7,6 +7,7 @@
 <script lang="ts">
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
   import { useDomicile } from "@domicile-svelte/svelte";
+  import { mdPower } from "@domicile-svelte/theme/glyphs";
 
   import { type Action, ACTIONS, COUNTDOWN_S } from "./power";
 
@@ -79,7 +80,7 @@
 </script>
 
 <span class="power" bind:this={item}>
-  <BarItem title="Power" onclick={() => (open ? shut() : (open = true))}>{"\u{f0425}"}</BarItem>
+  <BarItem title="Power" onclick={() => (open ? shut() : (open = true))}>{mdPower}</BarItem>
 </span>
 
 {#if open}

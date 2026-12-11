@@ -10,6 +10,7 @@
   import { type Bluetooth, watchBluetooth } from "@domicile-desktop/system-bluetooth/bluetooth";
   import { BarItem, BarPanel, ChangeToast } from "@domicile-svelte/bar";
   import { listen, useDomicile } from "@domicile-svelte/svelte";
+  import { mdBluetooth, mdBluetoothConnect, mdBluetoothOff } from "@domicile-svelte/theme/glyphs";
 
   import { labelOf } from "./bluetooth";
   import BluetoothPanel from "./BluetoothPanel.svelte";
@@ -47,7 +48,7 @@
       onclick={() => (open ? shut() : (open = true))}
     >
       <span class:off={!on}>
-        {#if !on}{"\u{f00b2}"}{:else if connected.length > 0}{"\u{f00b1}"}{:else}{"\u{f00af}"}{/if}
+        {#if !on}{mdBluetoothOff}{:else if connected.length > 0}{mdBluetoothConnect}{:else}{mdBluetooth}{/if}
       </span>
     </BarItem>
   </span>
@@ -56,7 +57,7 @@
 {#if toasts}
   <ChangeToast
     value={known}
-    icon={(now) => (now ? "\u{f00af}" : "\u{f00b2}")}
+    icon={(now) => (now ? mdBluetooth : mdBluetoothOff)}
     text={(now) => (now ? "Bluetooth on" : "Bluetooth off")}
   />
 {/if}

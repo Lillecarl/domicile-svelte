@@ -9,6 +9,8 @@
   nearly every spot is covered, and draws one still frame for reduced motion.
 -->
 <script lang="ts">
+  import { mdLightningBolt, mdMushroom, mdShield, mdStar, mdWeatherTornado } from "@domicile-svelte/theme/glyphs";
+
   import chromiumUrl from "./assets/chromium.svg?url";
   import nixUrl from "./assets/nix.svg?url";
   import pythonUrl from "./assets/python.svg?url";
@@ -62,11 +64,11 @@
   const POWER_MAX = 3;
   // Material Design glyphs in Nerd Fonts: a bolt, a tornado, a mushroom, a star, a shield.
   const POWER_LOOKS: Readonly<Record<PowerKind, { glyph: string; color: string }>> = {
-    speed: { glyph: "\u{f140b}", color: "#f9e2af" },
-    nimble: { glyph: "\u{f0f38}", color: "#cba6f7" },
-    grow: { glyph: "\u{f07df}", color: "#a6e3a1" },
-    frenzy: { glyph: "\u{f04ce}", color: "#f38ba8" },
-    shield: { glyph: "\u{f0498}", color: "#89b4fa" },
+    speed: { glyph: mdLightningBolt, color: "#f9e2af" },
+    nimble: { glyph: mdWeatherTornado, color: "#cba6f7" },
+    grow: { glyph: mdMushroom, color: "#a6e3a1" },
+    frenzy: { glyph: mdStar, color: "#f38ba8" },
+    shield: { glyph: mdShield, color: "#89b4fa" },
   };
 
   let canvas = $state<HTMLCanvasElement>();

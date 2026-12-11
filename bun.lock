@@ -75,6 +75,9 @@
     },
     "mobile/apps/camera": {
       "name": "@domicile-svelte/camera",
+      "dependencies": {
+        "@domicile-svelte/theme": "workspace:*",
+      },
     },
     "mobile/apps/messages": {
       "name": "@domicile-svelte/messages",
@@ -134,6 +137,7 @@
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -146,6 +150,7 @@
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -158,6 +163,7 @@
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -170,6 +176,7 @@
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/calendar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "svelte": "^5.59.1",
@@ -180,6 +187,7 @@
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -191,6 +199,7 @@
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -216,6 +225,7 @@
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -238,6 +248,7 @@
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -260,6 +271,7 @@
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -272,6 +284,7 @@
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -283,6 +296,7 @@
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -294,6 +308,7 @@
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -305,6 +320,7 @@
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -315,6 +331,7 @@
       "name": "@domicile-svelte/bar-privacy",
       "dependencies": {
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -338,6 +355,7 @@
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/menu": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -349,6 +367,7 @@
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -381,6 +400,9 @@
     },
     "shared/chase": {
       "name": "@domicile-svelte/chase",
+      "dependencies": {
+        "@domicile-svelte/theme": "workspace:*",
+      },
       "peerDependencies": {
         "svelte": "^5.59.1",
       },
@@ -399,6 +421,7 @@
       "name": "@domicile-svelte/files",
       "dependencies": {
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -448,6 +471,7 @@
       "name": "@domicile-svelte/lock",
       "dependencies": {
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -485,6 +509,7 @@
       "name": "@domicile-svelte/pip",
       "dependencies": {
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -496,6 +521,7 @@
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",
@@ -535,6 +561,7 @@
         "@domicile-svelte/menu": "workspace:*",
         "@domicile-svelte/portals": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
         "@domicile-desktop/sdk": "^2.2.0",

@@ -12,6 +12,15 @@
   import { type Wifi, watchWifi } from "@domicile-desktop/system-network/wifi";
   import { BarItem, BarPanel, ChangeToast } from "@domicile-svelte/bar";
   import { acrossLocks, listen, useDomicile } from "@domicile-svelte/svelte";
+  import {
+    mdEthernet,
+    mdWifiOff,
+    mdWifiStrength1,
+    mdWifiStrength2,
+    mdWifiStrength3,
+    mdWifiStrength4,
+    mdWifiStrengthOffOutline,
+  } from "@domicile-svelte/theme/glyphs";
 
   import { shownOf } from "./network";
   import NetworkPanel from "./NetworkPanel.svelte";
@@ -45,16 +54,16 @@
   );
 
   // Nerd Font icons: Wi-Fi by signal in quarters, a cable, and Wi-Fi off.
-  const WIFI = ["\u{f091f}", "\u{f0922}", "\u{f0925}", "\u{f0928}"];
+  const WIFI = [mdWifiStrength1, mdWifiStrength2, mdWifiStrength3, mdWifiStrength4];
   const icon = $derived.by(() => {
     switch (shown.link.kind) {
       case LinkKind.Wifi:
         return WIFI[Math.min(3, Math.floor(shown.link.strength * 4))];
       case LinkKind.Wired:
       case LinkKind.Other:
-        return "\u{f0200}";
+        return mdEthernet;
       case LinkKind.None:
-        return "\u{f05aa}";
+        return mdWifiOff;
     }
   });
 
@@ -86,7 +95,7 @@
 {#if toasts}
   <ChangeToast
     value={radio}
-    icon={(on) => (on ? WIFI[3] : "\u{f092e}")}
+    icon={(on) => (on ? WIFI[3] : mdWifiStrengthOffOutline)}
     text={(on) => (on ? "Wi-Fi on" : "Wi-Fi off")}
   />
 {/if}

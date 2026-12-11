@@ -14,6 +14,7 @@
   import { listen, useDomicile } from "@domicile-svelte/svelte";
   import { prefersReducedMotion } from "svelte/motion";
   import { fade } from "svelte/transition";
+  import { faMicrophone, faMicrophoneSlash } from "@domicile-svelte/theme/glyphs";
 
   import { ask, keyRole, keyStep, ROLE_LABELS, roleSinks } from "./mixer";
   import Mixer from "./Mixer.svelte";
@@ -162,7 +163,7 @@
     <BarItem title={output.description} onclick={toggle} oncontextmenu={toggle} onauxclick={middle} onwheel={scrolled}>
       <span>{output.muted ? "🔇" : "🔊"} {percent(shown)}</span>
       {#if input !== undefined}
-        <span title={input.description}>{input.muted ? "\u{f131}" : "\u{f130}"} {percent(input.volume)}</span>
+        <span title={input.description}>{input.muted ? faMicrophoneSlash : faMicrophone} {percent(input.volume)}</span>
       {/if}
     </BarItem>
   </span>
@@ -171,7 +172,7 @@
 {#if level !== undefined}
   <div class="level" role="status" transition:fade={{ duration: prefersReducedMotion.current ? 0 : 150 }}>
     <span class="icon">
-      {#if !level.microphone}{level.muted ? "🔇" : "🔊"}{:else}{level.muted ? "\u{f131}" : "\u{f130}"}{/if}
+      {#if !level.microphone}{level.muted ? "🔇" : "🔊"}{:else}{level.muted ? faMicrophoneSlash : faMicrophone}{/if}
     </span>
     <span class="label">{level.muted ? `${level.label} muted` : level.label}</span>
     <span class="percent">{percent(level.level)}</span>

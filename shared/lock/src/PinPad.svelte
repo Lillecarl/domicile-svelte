@@ -6,6 +6,8 @@
 </script>
 
 <script lang="ts">
+  import { mdBackspace, mdKeyboardReturn } from "@domicile-svelte/theme/glyphs";
+
   const { onkey, enterLabel = "Unlock" }: { onkey: (key: PadKey) => void; enterLabel?: string } = $props();
 </script>
 
@@ -18,7 +20,7 @@
       onpointerdown={(event) => event.preventDefault()}
       onclick={() => onkey(key)}
     >
-      {key === "erase" ? "\u{f006e}" : key === "enter" ? "\u{f0311}" : key}
+      {key === "erase" ? mdBackspace : key === "enter" ? mdKeyboardReturn : key}
     </button>
   {/each}
 </div>

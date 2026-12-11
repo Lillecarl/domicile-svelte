@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import { useDomicile } from "@domicile-svelte/svelte";
+  import { mdMusic, mdPause, mdPlay, mdSkipNext, mdSkipPrevious } from "@domicile-svelte/theme/glyphs";
 
   import { type Player, positionAt, timeText } from "./mpris";
   import { ask, seek } from "./players";
@@ -88,7 +89,7 @@
     {#if cover !== undefined}
       <img class="cover" src={cover} alt="" />
     {:else}
-      <span class="cover none" aria-hidden="true">{"\u{f075a}"}</span>
+      <span class="cover none" aria-hidden="true">{mdMusic}</span>
     {/if}
     <div class="texts">
       <span class="title">{player.title === "" ? player.identity : player.title}</span>
@@ -126,7 +127,7 @@
       disabled={!player.canGoPrevious}
       onclick={() => void ask(domicile, player.name, "Previous")}
     >
-      {"\u{f04ae}"}
+      {mdSkipPrevious}
     </button>
     <button
       type="button"
@@ -135,7 +136,7 @@
       disabled={player.status === "Playing" ? !player.canPause : !player.canPlay}
       onclick={() => void ask(domicile, player.name, "PlayPause")}
     >
-      {player.status === "Playing" ? "\u{f03e4}" : "\u{f040a}"}
+      {player.status === "Playing" ? mdPause : mdPlay}
     </button>
     <button
       type="button"
@@ -143,7 +144,7 @@
       disabled={!player.canGoNext}
       onclick={() => void ask(domicile, player.name, "Next")}
     >
-      {"\u{f04ad}"}
+      {mdSkipNext}
     </button>
   </div>
 
@@ -157,7 +158,7 @@
           aria-pressed={each.name === player.name}
           onclick={() => onchoose(each.name)}
         >
-          {each.status === "Playing" ? "\u{f040a} " : ""}{each.title === "" ? each.identity : each.title}
+          {each.status === "Playing" ? `${mdPlay} ` : ""}{each.title === "" ? each.identity : each.title}
         </button>
       {/each}
     </div>

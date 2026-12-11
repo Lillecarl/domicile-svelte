@@ -13,6 +13,7 @@
   import { Menu } from "@domicile-svelte/menu";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
   import { onDestroy } from "svelte";
+  import { mdChevronDown } from "@domicile-svelte/theme/glyphs";
 
   import { entriesOf } from "./entries";
   import { statusNotifierKey } from "./order";
@@ -141,7 +142,7 @@
 {/each}
 
 <span bind:this={caret}>
-  <BarItem title="Tray icons" onclick={() => (managing ? shut() : (managing = true))}>{"\u{f0140}"}</BarItem>
+  <BarItem title="Tray icons" onclick={() => (managing ? shut() : (managing = true))}>{mdChevronDown}</BarItem>
 </span>
 
 {#if managing}

@@ -11,6 +11,7 @@
   import { type Battery, watchBattery } from "@domicile-desktop/system-battery/battery";
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
   import { acrossLocks, fromListening, listen, useDomicile } from "@domicile-svelte/svelte";
+  import { mdDevices } from "@domicile-svelte/theme/glyphs";
 
   import { iconOf, isCritical, isLow, labelOf, percentOf, warningOf } from "./battery";
   import DevicesPanel from "./DevicesPanel.svelte";
@@ -84,7 +85,7 @@
       onclick={() => (open = !open)}
     >
       {#if battery === undefined}
-        <span role="img" aria-label="Device batteries">{"\u{f0fb0}"}</span>
+        <span role="img" aria-label="Device batteries">{mdDevices}</span>
       {:else}
         <span class:low={isLow(battery)} class:critical={isCritical(battery)}>
           {iconOf(battery)}

@@ -13,7 +13,8 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@domicile-svelte/svelte": "workspace:*"
+    "@domicile-svelte/svelte": "workspace:*",
+    "@domicile-svelte/theme": "workspace:*"
   },
   "peerDependencies": {
     "@domicile-desktop/sdk": "^2.2.0",

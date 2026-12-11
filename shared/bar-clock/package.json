@@ -14,7 +14,8 @@
   "dependencies": {
     "@domicile-svelte/bar": "workspace:*",
     "@domicile-svelte/calendar": "workspace:*",
-    "@domicile-svelte/svelte": "workspace:*"
+    "@domicile-svelte/svelte": "workspace:*",
+    "@domicile-svelte/theme": "workspace:*"
   },
   "peerDependencies": {
     "svelte": "^5.59.1"

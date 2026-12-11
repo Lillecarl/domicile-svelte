@@ -10,6 +10,7 @@
 <script lang="ts">
   import type { Audio, AudioDevice, AudioStream } from "@domicile-desktop/system-audio/audio";
   import type { Levels, Meters, SoundServer } from "@domicile-desktop/system-audio/sound-server";
+  import { faMicrophone, faMicrophoneSlash } from "@domicile-svelte/theme/glyphs";
 
   import { ask, byApp, onTheMeter, primary, profileName, ROLE_LABELS, type Route, roleSinks, routesOf } from "./mixer";
 
@@ -90,7 +91,7 @@
       title={muted ? `Unmute ${name}` : `Mute ${name}`}
       onclick={() => setMuted(ids, !muted)}
     >
-      {#if kind === "output"}{muted ? "🔇" : "🔊"}{:else}{muted ? "\u{f131}" : "\u{f130}"}{/if}
+      {#if kind === "output"}{muted ? "🔇" : "🔊"}{:else}{muted ? faMicrophoneSlash : faMicrophone}{/if}
     </button>
     <span class="track" style:--full={1 / MOST}>
       <span class="full" title="100%"></span>

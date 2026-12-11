@@ -19,6 +19,7 @@
     stopDiscovery,
   } from "@domicile-desktop/system-bluetooth/bluetooth";
   import { Requests, useDomicile } from "@domicile-svelte/svelte";
+  import { mdBluetooth } from "@domicile-svelte/theme/glyphs";
 
   import { detailOf, FAILED, groupsOf, primaryVerb, VERB_LABELS, type Verb } from "./bluetooth";
 
@@ -113,7 +114,7 @@
             {@const failed = failedOf(device)}
             {@const pending = VERBS.some((each) => requests.pending(keyOf(each, device)))}
             <div class="device">
-              <span class="icon" aria-hidden="true">{"\u{f00af}"}</span>
+              <span class="icon" aria-hidden="true">{mdBluetooth}</span>
               <span class="text">
                 <span class="name" title={device.name}>{device.name}</span>
                 <span class="detail">{detailOf(device)}</span>

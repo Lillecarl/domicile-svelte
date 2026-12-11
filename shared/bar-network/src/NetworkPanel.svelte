@@ -10,6 +10,7 @@
   import { type Addressing, type NetworkInterface, watchAddresses } from "@domicile-desktop/system-network/interfaces";
   import { type Wifi, watchWifi } from "@domicile-desktop/system-network/wifi";
   import { acrossLocks, listen, useDomicile } from "@domicile-svelte/svelte";
+  import { mdEthernet } from "@domicile-svelte/theme/glyphs";
 
   import Details from "./Details.svelte";
   import { addressRowsOf, speedOf } from "./network";
@@ -36,7 +37,7 @@
       <h3>Wired</h3>
       {#each ports as port (port.name)}
         <div class="row">
-          <span class="icon" aria-hidden="true">{"\u{f0200}"}</span>
+          <span class="icon" aria-hidden="true">{mdEthernet}</span>
           <span class="text">
             <span>{port.up ? "Connected" : "No cable"}</span>
             {#if port.up && port.speed !== undefined}<span class="detail">{speedOf(port.speed)}</span>{/if}

@@ -1,5 +1,22 @@
 /** UPower's other devices: what they are and how charged. Pure functions over its replies. */
 
+import {
+  mdBattery,
+  mdCellphone,
+  mdDevices,
+  mdGamepadVariant,
+  mdHeadphones,
+  mdHeadset,
+  mdKeyboard,
+  mdMonitor,
+  mdMouse,
+  mdMusic,
+  mdPen,
+  mdPrinter,
+  mdSpeaker,
+  mdTablet,
+} from "@domicile-svelte/theme/glyphs";
+
 /** A device that reports its own charge, such as a mouse or a headset. */
 export type Device = {
   path: string;
@@ -18,26 +35,26 @@ const valueOf = (item: unknown): unknown =>
 // UPower's Device.Type numbers (up-types.h). 1 is line power and 2 a battery
 // that feeds the machine: the bar item shows those, so neither is listed.
 const KINDS: ReadonlyMap<number, { kind: string; icon: string }> = new Map([
-  [3, { kind: "UPS", icon: "\u{f0079}" }],
-  [4, { kind: "Monitor", icon: "\u{f0379}" }],
-  [5, { kind: "Mouse", icon: "\u{f037d}" }],
-  [6, { kind: "Keyboard", icon: "\u{f030c}" }],
-  [7, { kind: "PDA", icon: "\u{f011c}" }],
-  [8, { kind: "Phone", icon: "\u{f011c}" }],
-  [9, { kind: "Media player", icon: "\u{f075a}" }],
-  [10, { kind: "Tablet", icon: "\u{f04f6}" }],
-  [11, { kind: "Computer", icon: "\u{f0379}" }],
-  [12, { kind: "Game controller", icon: "\u{f0297}" }],
-  [13, { kind: "Pen", icon: "\u{f03ea}" }],
-  [14, { kind: "Touchpad", icon: "\u{f037d}" }],
-  [17, { kind: "Headset", icon: "\u{f02ce}" }],
-  [18, { kind: "Speakers", icon: "\u{f04c3}" }],
-  [19, { kind: "Headphones", icon: "\u{f02cb}" }],
-  [21, { kind: "Audio device", icon: "\u{f02cb}" }],
-  [22, { kind: "Remote control", icon: "\u{f0297}" }],
-  [23, { kind: "Printer", icon: "\u{f042a}" }],
+  [3, { kind: "UPS", icon: mdBattery }],
+  [4, { kind: "Monitor", icon: mdMonitor }],
+  [5, { kind: "Mouse", icon: mdMouse }],
+  [6, { kind: "Keyboard", icon: mdKeyboard }],
+  [7, { kind: "PDA", icon: mdCellphone }],
+  [8, { kind: "Phone", icon: mdCellphone }],
+  [9, { kind: "Media player", icon: mdMusic }],
+  [10, { kind: "Tablet", icon: mdTablet }],
+  [11, { kind: "Computer", icon: mdMonitor }],
+  [12, { kind: "Game controller", icon: mdGamepadVariant }],
+  [13, { kind: "Pen", icon: mdPen }],
+  [14, { kind: "Touchpad", icon: mdMouse }],
+  [17, { kind: "Headset", icon: mdHeadset }],
+  [18, { kind: "Speakers", icon: mdSpeaker }],
+  [19, { kind: "Headphones", icon: mdHeadphones }],
+  [21, { kind: "Audio device", icon: mdHeadphones }],
+  [22, { kind: "Remote control", icon: mdGamepadVariant }],
+  [23, { kind: "Printer", icon: mdPrinter }],
 ]);
-const OTHER = { kind: "Device", icon: "\u{f0fb0}" };
+const OTHER = { kind: "Device", icon: mdDevices };
 
 // UPower's Device.State: 1 charging, 4 fully charged, 5 pending charge.
 const CHARGING = new Set([1, 5]);

@@ -10,6 +10,7 @@
 <script lang="ts">
   import { APP_FOCUS_RELEASE_REQUESTED_EVENT, type AppFocusReleaseRequest } from "@domicile-desktop/sdk/app-element";
   import { tip } from "@domicile-svelte/bar";
+  import { mdChevronDown, mdChevronLeft, mdChevronRight, mdChevronUp } from "@domicile-svelte/theme/glyphs";
 
   const {
     onstep,
@@ -34,10 +35,10 @@
   });
 
   const KEYS: readonly { step: Step; glyph: string; title: string }[] = [
-    { step: "up", glyph: "\u{f0143}", title: "The workspace above" },
-    { step: "left", glyph: "\u{f0141}", title: "The column to the left" },
-    { step: "down", glyph: "\u{f0140}", title: "The workspace below" },
-    { step: "right", glyph: "\u{f0142}", title: "The column to the right" },
+    { step: "up", glyph: mdChevronUp, title: "The workspace above" },
+    { step: "left", glyph: mdChevronLeft, title: "The column to the left" },
+    { step: "down", glyph: mdChevronDown, title: "The workspace below" },
+    { step: "right", glyph: mdChevronRight, title: "The column to the right" },
   ];
 </script>
 

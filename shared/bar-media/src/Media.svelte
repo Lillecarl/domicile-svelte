@@ -7,6 +7,7 @@
 <script lang="ts">
   import { BarItem, BarPanel, ChangeToast } from "@domicile-svelte/bar";
   import { useDomicile } from "@domicile-svelte/svelte";
+  import { mdMusic, mdPause, mdPlay } from "@domicile-svelte/theme/glyphs";
 
   import MediaPanel from "./MediaPanel.svelte";
   import { following, type Player, trackText } from "./mpris";
@@ -67,7 +68,7 @@
       onauxclick={(event) => event.button === 1 && playPause()}
       onwheel={(event) => (event.deltaY > 0 ? next() : previous())}
     >
-      <span class="icon">{player.status === "Playing" ? "\u{f03e4}" : "\u{f040a}"}</span>
+      <span class="icon">{player.status === "Playing" ? mdPause : mdPlay}</span>
       <span class="track">{trackText(player)}</span>
     </BarItem>
   </span>
@@ -80,7 +81,7 @@
 {/if}
 
 {#if toasts}
-  <ChangeToast value={track} icon={() => "\u{f075a}"} text={(text) => text} />
+  <ChangeToast value={track} icon={() => mdMusic} text={(text) => text} />
 {/if}
 
 <style>

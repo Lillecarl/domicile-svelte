@@ -8,6 +8,7 @@
   import { type Download, DownloadState } from "@domicile-desktop/sdk/desktop/downloads";
   import { BarItem } from "@domicile-svelte/bar";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
+  import { mdDownload } from "@domicile-svelte/theme/glyphs";
 
   import { detail, fileName, folder, fraction, started } from "./progress";
 
@@ -134,7 +135,7 @@
 {#if rows.length > 0}
   <span class="downloads" bind:this={item}>
     <BarItem title={label} onclick={toggle}>
-      <span aria-label={label}>{"\u{f01da}"}</span>
+      <span aria-label={label}>{mdDownload}</span>
       {#if percent !== undefined}<span>{percent}</span>{/if}
     </BarItem>
   </span>

@@ -3,6 +3,7 @@
 <script lang="ts">
   import { sysfsLine } from "@domicile-desktop/sdk/sysfs";
   import { useDomicile } from "@domicile-svelte/svelte";
+  import { mdFlashlight, mdFlashlightOff } from "@domicile-svelte/theme/glyphs";
 
   const {
     leds = ["/sys/class/leds/white:flash", "/sys/class/leds/yellow:flash"],
@@ -51,7 +52,7 @@
 
 {#if full.length > 0}
   <button class="flashlight" class:on type="button" aria-pressed={on} aria-label="Flashlight" onclick={toggle}>
-    {on ? "\u{f0244}" : "\u{f0245}"}
+    {on ? mdFlashlight : mdFlashlightOff}
   </button>
 {/if}
 

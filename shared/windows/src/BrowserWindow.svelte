@@ -29,6 +29,15 @@
   import type { Entry } from "@domicile-svelte/menu";
   import { useBack, useDomicile, watch } from "@domicile-svelte/svelte";
   import { tick, untrack } from "svelte";
+  import {
+    mdIncognito,
+    mdLock,
+    mdLockOpen,
+    mdShield,
+    mdShieldOff,
+    mdStar,
+    mdStarOutline,
+  } from "@domicile-svelte/theme/glyphs";
 
   import AppMenuBar from "./AppMenuBar.svelte";
   import { addressOf } from "./address";
@@ -659,7 +668,7 @@
   >
     {#if browserWindow.isPrivate}
       <span class="private-badge" title="Private window: no history, no suggestions, hidden from agents">
-        {"\u{f05f9}"} Private
+        {mdIncognito} Private
       </span>
     {/if}
     {#if page !== undefined}<PageButtons view={page} {loading} {onmenu} />{/if}
@@ -672,7 +681,7 @@
       onmousedown={(event) => event.preventDefault()}
       onclick={showPermissions}
     >
-      {site?.secure === false ? "\u{f033f}" : "\u{f033e}"}
+      {site?.secure === false ? mdLockOpen : mdLock}
     </button>
     {#if shield !== undefined}
       <button
@@ -686,7 +695,7 @@
         onmousedown={(event) => event.preventDefault()}
         onclick={showShield}
       >
-        {shield.mode === "off" ? "\u{f099e}" : "\u{f0498}"}{#if shield.blocked > 0}<span class="count">
+        {shield.mode === "off" ? mdShieldOff : mdShield}{#if shield.blocked > 0}<span class="count">
             {shield.blocked}
           </span>{/if}
       </button>
@@ -751,7 +760,7 @@
         onmousedown={(event) => event.preventDefault()}
         onclick={toggleBookmark}
       >
-        {starred ? "\u{f04ce}" : "\u{f04d2}"}
+        {starred ? mdStar : mdStarOutline}
       </button>
     {/if}
     {#if Math.abs(zoom - 1) > 0.001}

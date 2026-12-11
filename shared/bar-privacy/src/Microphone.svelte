@@ -3,6 +3,7 @@
 <script lang="ts">
   import { soundServer } from "@domicile-desktop/system-audio/sound-server";
   import { listen, useDomicile } from "@domicile-svelte/svelte";
+  import { mdMicrophone } from "@domicile-svelte/theme/glyphs";
 
   import { recordingApps } from "./recording";
 
@@ -13,7 +14,7 @@
 
 {#if apps.length > 0}
   <span class="microphone" role="status" title="Using the microphone: {apps.join(', ')}" aria-label="Microphone in use">
-    {"\u{f036c}"}
+    {mdMicrophone}
   </span>
 {/if}
 
