@@ -928,12 +928,13 @@
     onpress={pressedNotification}
   >
     {#snippet quick()}
-      <Network onclose={() => layout?.refocus()} />
-      <Bluetooth onclose={() => layout?.refocus()} />
-      <Volume onclose={() => layout?.refocus()} />
-      <Flashlight />
-      <Battery />
-      <Power onchosen={closeShade} />
+      <!-- Named under each, as a phone's are: a bare icon does not say it opens a panel. -->
+      <span class="tile"><Network onclose={() => layout?.refocus()} /><span class="caption">Wi-Fi</span></span>
+      <span class="tile"><Bluetooth onclose={() => layout?.refocus()} /><span class="caption">Bluetooth</span></span>
+      <span class="tile"><Volume onclose={() => layout?.refocus()} /><span class="caption">Sound</span></span>
+      <span class="tile"><Flashlight /><span class="caption">Torch</span></span>
+      <span class="tile"><Battery /><span class="caption">Battery</span></span>
+      <span class="tile"><Power onchosen={closeShade} /><span class="caption">Power</span></span>
       <Brightness />
       <DisplaySize {scale} onchange={rescale} />
     {/snippet}
@@ -978,6 +979,19 @@
     --desk-font: system-ui, sans-serif, "Hack Nerd Font";
     --panel-font: var(--desk-font);
     font-family: var(--desk-font);
+  }
+
+  .tile {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .caption {
+    font-size: 11px;
+    color: var(--ui-global-normal-foreground);
+    opacity: 0.8;
   }
 
   /* A button takes the engine's own face, not the page's, so its icon glyph
