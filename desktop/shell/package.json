@@ -24,6 +24,7 @@
     "@domicile-svelte/bar-settings": "workspace:*",
     "@domicile-svelte/bar-night-light": "workspace:*",
     "@domicile-svelte/bar-notifications": "workspace:*",
+    "@domicile-svelte/bar-privacy": "workspace:*",
     "@domicile-svelte/bar-tray": "workspace:*",
     "@domicile-svelte/bar-volume": "workspace:*",
     "@domicile-svelte/bar-window-title": "workspace:*",

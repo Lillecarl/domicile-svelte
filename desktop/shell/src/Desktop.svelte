@@ -23,6 +23,7 @@
   import CaptivePortal from "@domicile-svelte/bar-network/captive-portal";
   import Drives from "@domicile-svelte/bar-drives";
   import Media from "@domicile-svelte/bar-media";
+  import Microphone from "@domicile-svelte/bar-privacy";
   import WindowTitle from "@domicile-svelte/bar-window-title";
   import Workspaces from "@domicile-svelte/bar-workspaces";
   import { Files } from "@domicile-svelte/files";
@@ -195,6 +196,7 @@
   const RIGHT = [
     "agents",
     "capturing",
+    "microphone",
     "monitor",
     "media",
     "volume",
@@ -499,6 +501,7 @@
   {:else if name === "navigate"}<Navigate onstep={step} />
   {:else if name === "agents"}<Agents onclose={() => layout?.refocus()} />
   {:else if name === "capturing"}<Capturing />
+  {:else if name === "microphone"}<Microphone />
   {:else if name === "monitor"}<Monitor
       bind:this={() => monitor, (bound) => isMain && (monitor = bound)}
       onclose={() => layout?.refocus()}
