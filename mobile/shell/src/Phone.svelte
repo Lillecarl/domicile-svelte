@@ -36,6 +36,7 @@
   import Drawer from "./Drawer.svelte";
   import Flashlight from "./Flashlight.svelte";
   import Home from "./Home.svelte";
+  import Mobile from "./Mobile.svelte";
   import Power from "./Power.svelte";
   import Touches from "./Touches.svelte";
   import Recents from "./Recents.svelte";
@@ -930,6 +931,7 @@
     {#snippet quick()}
       <!-- Named under each, as a phone's are: a bare icon does not say it opens a panel. -->
       <span class="tile"><Network onclose={() => layout?.refocus()} /><span class="caption">Wi-Fi</span></span>
+      <span class="tile"><Mobile onclose={() => layout?.refocus()} /><span class="caption">Mobile</span></span>
       <span class="tile"><Bluetooth onclose={() => layout?.refocus()} /><span class="caption">Bluetooth</span></span>
       <span class="tile"><Volume onclose={() => layout?.refocus()} /><span class="caption">Sound</span></span>
       <span class="tile"><Flashlight /><span class="caption">Torch</span></span>

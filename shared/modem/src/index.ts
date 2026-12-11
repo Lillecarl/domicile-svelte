@@ -1,6 +1,7 @@
 export * from "./audio";
 export * from "./client";
 export * from "./contacts";
+export * from "./data";
 export * from "./demo";
 export * from "./fake";
 export * from "./logs";

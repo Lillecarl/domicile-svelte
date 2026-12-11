@@ -93,6 +93,7 @@
     "mobile/shell": {
       "name": "@domicile-svelte/mobile",
       "dependencies": {
+        "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/bar-battery": "workspace:*",
         "@domicile-svelte/bar-bluetooth": "workspace:*",
         "@domicile-svelte/bar-extensions": "workspace:*",

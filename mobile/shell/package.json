@@ -8,6 +8,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
+    "@domicile-svelte/bar": "workspace:*",
     "@domicile-svelte/bar-battery": "workspace:*",
     "@domicile-svelte/bar-bluetooth": "workspace:*",
     "@domicile-svelte/bar-extensions": "workspace:*",
