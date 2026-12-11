@@ -102,3 +102,36 @@ export const openWindowOf = (
 
 /** Whether a launcher item runs an Android app: Waydroid names its desktop entries `waydroid.<package>`. */
 export const isAndroid = (itemKey: string): boolean => itemKey.startsWith("app:waydroid.");
+
+/** A finger on home: where it went down and last was, and whether it pulls the drawer yet. */
+export type HomeDrag = { readonly startY: number; readonly lastY: number; readonly pulling: boolean };
+
+/** How far up, in CSS pixels, a finger moves before it pulls the drawer rather than taps. */
+export const PULL_SLOP = 12;
+
+/** What a finger moving on home does to the drawer: a step of a swipe, as the bottom edge sends. */
+export type HomeSwipe = { readonly phase: "begin" | "update" | "end"; readonly dy: number; readonly canceled: boolean };
+
+/**
+ * The finger moved to `y`. Past PULL_SLOP up it begins to pull, and each move
+ * after pulls by what it moved since the last.
+ */
+export const homeDragged = (drag: HomeDrag, y: number): [HomeDrag, HomeSwipe[]] => {
+  if (drag.pulling) {
+    return [{ ...drag, lastY: y }, [{ phase: "update", dy: y - drag.lastY, canceled: false }]];
+  }
+  if (drag.startY - y < PULL_SLOP) {
+    return [drag, []];
+  }
+  return [
+    { ...drag, lastY: y, pulling: true },
+    [
+      { phase: "begin", dy: 0, canceled: false },
+      { phase: "update", dy: y - drag.startY, canceled: false },
+    ],
+  ];
+};
+
+/** The finger lifted, or the page took it: a pull that began ends. */
+export const homeLifted = (drag: HomeDrag, canceled: boolean): HomeSwipe[] =>
+  drag.pulling ? [{ phase: "end", dy: 0, canceled }] : [];

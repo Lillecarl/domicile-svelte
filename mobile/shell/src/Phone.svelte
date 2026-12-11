@@ -631,7 +631,7 @@
   const pullWith = (gesture: Gesture) => {
     layers = L.shadeFollowed(layers, gesture, SHADE_PULL);
   };
-  const drawerWith = (gesture: Gesture) => {
+  const drawerWith = (gesture: L.Swipe) => {
     if (gesture.phase === "begin") {
       reloadApps();
     }
@@ -840,6 +840,7 @@
       onsearch={searchApps}
       onkeypad={openT9}
       onapps={openDrawer}
+      onswipe={drawerWith}
       {wallpaper}
     />
     {#if showingT9}
