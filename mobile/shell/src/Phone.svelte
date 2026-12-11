@@ -481,7 +481,9 @@
   };
   const home = () => {
     layers = L.homed(layers);
-    layout?.refocus();
+    // Home holds the keyboard, as its effect gives it when it opens; pressed
+    // again over itself, it must not hand it to the app behind.
+    domicile.windows.focusShell();
     keyboard?.hide();
   };
   // A call ringing in while Phone is closed or behind: the screen lights, Phone
