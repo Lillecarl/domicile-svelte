@@ -14,7 +14,7 @@
     "build": "bun run build:desktop && bun run build:mobile",
     "build:desktop": "bun run --cwd desktop/shell build && bun run --cwd desktop/greeter build",
     "build:mobile": "bun run --cwd mobile/shell build && bun run --cwd mobile/greeter build && bun run --cwd mobile/apps/camera build && bun run --cwd mobile/apps/messages build && bun run --cwd mobile/apps/phone build",
-    "check": "prettier --check . && bun run --filter '*' check",
+    "check": "prettier --check . && eslint . && bun run --filter '*' check",
     "format": "prettier --write .",
     "lint": "eslint .",
     "parity": "bun parity/check.ts",

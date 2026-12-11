@@ -19,6 +19,11 @@ export default ts.config(
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_", ignoreRestSiblings: true },
       ],
+      // The rule flags every Map, Set and Date in a .svelte file. Most here are effect bookkeeping
+      // (what was told, asked or timed) or a fresh value assigned whole to $state; a SvelteMap there
+      // makes the effect that writes it depend on it and loop. SvelteMap/SvelteSet only where a
+      // template or $derived reads the collection itself (see AGENTS.md).
+      "svelte/prefer-svelte-reactivity": "off",
     },
   },
   {
