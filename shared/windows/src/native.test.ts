@@ -57,9 +57,10 @@ test("an Android window starts through Waydroid, not its composer's command line
 });
 
 test("an Android window whose composer still runs starts nothing", () => {
-  const again = relaunched([window("app-1", { pid: 50, desktopId: "waydroid.com.android.vending" })], [
-    { key: "app-9", pid: 50, pidfdInode: 99 },
-  ]);
+  const again = relaunched(
+    [window("app-1", { pid: 50, desktopId: "waydroid.com.android.vending" })],
+    [{ key: "app-9", pid: 50, pidfdInode: 99 }],
+  );
   expect(again.commands).toEqual([]);
 });
 

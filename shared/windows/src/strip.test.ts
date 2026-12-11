@@ -71,7 +71,10 @@ describe("open and close", () => {
     strip = step(strip, env, "c");
     expect(strip.active).toBe("a");
     strip = step(strip, envOf(["a", "b", "c"]), "c");
-    expect({ active: strip.active, windows: strips(strip)[0]?.windows }).toEqual({ active: "c", windows: ["a", "c", "b"] });
+    expect({ active: strip.active, windows: strips(strip)[0]?.windows }).toEqual({
+      active: "c",
+      windows: ["a", "c", "b"],
+    });
   });
 
   test("fast moves across native windows step one column each; their echoes pull nothing back (#81)", () => {
