@@ -459,7 +459,9 @@
   const back = () => {
     const [closed, after] = L.backed(layers, keyboardHeight > 0);
     layers = after;
-    if (closed === "shade") {
+    // Recents held the keyboard; the app it uncovers gets it back, as Home
+    // keeps it while it shows.
+    if (closed === "shade" || (closed === "recents" && !after.home)) {
       layout?.refocus();
     } else if (closed === "keyboard") {
       keyboard?.hide();
