@@ -1,16 +1,20 @@
 <!--
   The battery on the bar: an icon that fills with the charge, and the percent.
-  The tooltip says how long it lasts. Red at 15% while draining, bold at 5%.
-  With `warn`, a notification says when the charge falls to 15% and to 5%.
-  Hidden on a machine with no battery.
+  The tooltip says how long it lasts, or how long to full. Red at 15% while
+  draining, bold at 5%. With `warn`, a notification says when the charge
+  falls to 15% and to 5%. A press opens a panel with the other devices that
+  report a charge, such as a mouse or a headset. With neither a battery nor
+  such a device, nothing shows.
 -->
 <script lang="ts">
   import { Bus } from "@domicile-desktop/sdk/system";
   import { type Battery, watchBattery } from "@domicile-desktop/system-battery/battery";
-  import { BarItem } from "@domicile-svelte/bar";
-  import { fromListening, listen, useDomicile } from "@domicile-svelte/svelte";
+  import { BarItem, BarPanel } from "@domicile-svelte/bar";
+  import { acrossLocks, fromListening, listen, useDomicile } from "@domicile-svelte/svelte";
 
   import { iconOf, isCritical, isLow, labelOf, percentOf, warningOf } from "./battery";
+  import DevicesPanel from "./DevicesPanel.svelte";
+  import { type Power, watchPower } from "./upower";
 
   const {
     warn = false,
@@ -22,6 +26,12 @@
   const domicile = useDomicile();
   const reading = listen(fromListening(() => watchBattery(domicile), "the battery"));
   const battery = $derived(reading.current?.match({ Some: (read) => read, None: () => undefined }));
+  const power = listen(acrossLocks<Power>(domicile.session, (on) => watchPower(domicile, on)));
+  const devices = $derived(power.current?.devices ?? []);
+  const secondsToFull = $derived(power.current?.timeToFull);
+
+  let open = $state(false);
+  let item = $state<HTMLElement>();
 
   // The last warning's id, which the next one replaces.
   let notice = 0;
@@ -67,15 +77,27 @@
   });
 </script>
 
-{#if battery !== undefined}
-  <span class="battery">
-    <BarItem title={labelOf(battery)}>
-      <span class:low={isLow(battery)} class:critical={isCritical(battery)}>
-        {iconOf(battery)}
-        {percentOf(battery)}%
-      </span>
+{#if battery !== undefined || devices.length > 0}
+  <span class="battery" bind:this={item}>
+    <BarItem
+      title={battery === undefined ? "Device batteries" : labelOf(battery, secondsToFull)}
+      onclick={() => (open = !open)}
+    >
+      {#if battery === undefined}
+        <span role="img" aria-label="Device batteries">{"\u{f0fb0}"}</span>
+      {:else}
+        <span class:low={isLow(battery)} class:critical={isCritical(battery)}>
+          {iconOf(battery)}
+          {percentOf(battery)}%
+        </span>
+      {/if}
     </BarItem>
   </span>
+  {#if open}
+    <BarPanel {item} label="Batteries" width="320px" onclose={() => (open = false)}>
+      <DevicesPanel {battery} {secondsToFull} {devices} />
+    </BarPanel>
+  {/if}
 {/if}
 
 <style>

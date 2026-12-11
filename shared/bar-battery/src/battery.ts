@@ -71,11 +71,11 @@ export const durationOf = (seconds: number): string => {
   return hours === 0 ? `${rest} min` : `${hours} h ${String(rest).padStart(2, "0")} min`;
 };
 
-/** The tooltip: the charge, then whether it charges or how long it lasts. */
-export const labelOf = (battery: Battery): string => {
+/** The tooltip: the charge, then how long to full or how long it lasts. */
+export const labelOf = (battery: Battery, secondsToFull?: number): string => {
   const percent = `Battery ${percentOf(battery)}%`;
   if (battery.charging) {
-    return `${percent}, charging`;
+    return secondsToFull === undefined ? `${percent}, charging` : `${percent}, ${durationOf(secondsToFull)} to full`;
   }
   return battery.secondsLeft === undefined ? percent : `${percent}, ${durationOf(battery.secondsLeft)} left`;
 };

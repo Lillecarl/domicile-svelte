@@ -25,6 +25,11 @@ test("a battery is low only while it drains", () => {
   expect(isLow(battery(0.05, { charging: true }))).toBe(false);
 });
 
+test("a charging battery says how long to full when UPower knows", () => {
+  expect(labelOf(battery(0.5, { charging: true }), 3900)).toBe("Battery 50%, 1 h 05 min to full");
+  expect(labelOf(battery(0.5, { charging: true }))).toBe("Battery 50%, charging");
+});
+
 test("the time left reads in hours and minutes", () => {
   expect(durationOf(45 * 60)).toBe("45 min");
   expect(durationOf(2 * 3600 + 5 * 60 + 20)).toBe("2 h 05 min");
