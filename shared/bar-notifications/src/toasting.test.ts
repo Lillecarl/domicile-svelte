@@ -49,3 +49,16 @@ test("ago", () => {
   expect(ago(now.getTime() - 5 * 60_000, now)).toBe("5 min");
   expect(ago(now.getTime() - 3 * 3_600_000, now)).toBe("3 h");
 });
+
+test("ago past a day names the day and the time", () => {
+  const now = new Date(2026, 11, 11, 19, 30);
+  const clock = (at: Date) => at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const yesterday = new Date(2026, 11, 10, 13, 0);
+  expect(ago(yesterday.getTime(), now)).toBe(`yesterday ${clock(yesterday)}`);
+  const monday = new Date(2026, 11, 7, 9, 5);
+  expect(ago(monday.getTime(), now)).toBe(`${monday.toLocaleDateString([], { weekday: "short" })} ${clock(monday)}`);
+  const november = new Date(2026, 10, 20, 8, 0);
+  expect(ago(november.getTime(), now)).toBe(
+    `${november.toLocaleDateString([], { day: "numeric", month: "short" })} ${clock(november)}`,
+  );
+});

@@ -27,7 +27,16 @@ export const toasts = ({ urgency }: Pick<Notification, "urgency">, paused: boole
 
 export const unread = (list: readonly Stamp[], seen: number): number => list.filter(({ time }) => time > seen).length;
 
-/** "now", "5 min", "3 h" or a date. */
+const clockOf = (at: Date): string =>
+  at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+const dayOf = (at: Date): number => new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
+
+/**
+ * "now", "5 min", "3 h"; older, "yesterday 13:00", a weekday and the time
+ * within the week, or the date and the time. A bare date said neither how
+ * long ago nor when that day.
+ */
 export const ago = (time: number, now: Date): string => {
   const minutes = Math.floor((now.getTime() - time) / 60_000);
   if (minutes < 1) {
@@ -36,5 +45,16 @@ export const ago = (time: number, now: Date): string => {
   if (minutes < 60) {
     return `${minutes} min`;
   }
-  return minutes < 24 * 60 ? `${Math.floor(minutes / 60)} h` : new Date(time).toLocaleDateString();
+  if (minutes < 24 * 60) {
+    return `${Math.floor(minutes / 60)} h`;
+  }
+  const then = new Date(time);
+  const days = Math.round((dayOf(now) - dayOf(then)) / 86_400_000);
+  if (days <= 1) {
+    return `yesterday ${clockOf(then)}`;
+  }
+  if (days < 7) {
+    return `${then.toLocaleDateString([], { weekday: "short" })} ${clockOf(then)}`;
+  }
+  return `${then.toLocaleDateString([], { day: "numeric", month: "short" })} ${clockOf(then)}`;
 };
