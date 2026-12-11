@@ -201,7 +201,7 @@
   const titled = (of: Date, month: "long" | "short") => of.toLocaleString("en", { month, timeZone: "UTC" });
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
+<!-- svelte-ignore a11y_no_static_element_interactions (a press outside the card cancels; Escape does it by keyboard) -->
 <div
   class="layer"
   class:list={kind === "list"}
@@ -228,8 +228,7 @@
     }}
   >
     {#if kind === "list"}
-      <!-- svelte-ignore a11y_interactive_supports_focus -->
-      <div class="options" role="listbox" style:min-width="{request.anchorWidth}px" onkeydown={listKeys}>
+      <div class="options" role="listbox" tabindex="-1" style:min-width="{request.anchorWidth}px" onkeydown={listKeys}>
         {#each request.options as option, at (at)}
           <button
             type="button"
@@ -342,7 +341,7 @@
             {:else}
               {#if kind === "week"}<span class="name">W</span>{/if}
               {#each ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] as name (name)}<span class="name">{name}</span>{/each}
-              {#each weeksOf(cursor) as week, at (at)}
+              {#each weeksOf(cursor) as week (week[0]?.getTime())}
                 {#if kind === "week"}<span class="name">{weekOf(week[0] ?? cursor).week}</span>{/if}
                 {#each week as of (of.getTime())}
                   {@const here = of.getTime() === cursor.getTime()}
@@ -365,7 +364,7 @@
         {/if}
         {#if timed}
           <div class="row time">
-            {#each parts as _, at (at)}
+            {#each parts as _, at (NAMES[at])}
               {#if at > 0}:{/if}
               <input
                 class:first={kind === "time" && at === 0}
@@ -602,6 +601,7 @@
     border-radius: 4px;
   }
 
+  .card:focus-visible,
   .card :focus-visible {
     outline: 2px solid var(--ui-global-normal-foreground);
   }

@@ -100,6 +100,11 @@
     color: var(--palette-red-on);
   }
 
+  section:focus-visible {
+    outline: 2px solid var(--ui-global-normal-foreground);
+    outline-offset: -2px;
+  }
+
   button:focus-visible {
     outline: 2px solid var(--ui-global-normal-foreground);
   }

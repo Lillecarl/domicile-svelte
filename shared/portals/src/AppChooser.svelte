@@ -35,11 +35,11 @@
   onaccept={() => chosen !== undefined && answer(PortalAnswer.AppChooser(chosen))}
   oncancel={() => answer(PortalAnswer.Canceled())}
 >
-  <input bind:value={query} placeholder="Search" spellcheck="false" />
+  <input bind:value={query} placeholder="Search" aria-label="Search the applications" spellcheck="false" />
   <ul>
     {#each shown as id (id)}
       <li>
-        <button type="button" class:chosen={id === chosen} onclick={() => (wanted = id)}>
+        <button type="button" class:chosen={id === chosen} aria-pressed={id === chosen} onclick={() => (wanted = id)}>
           <span class="icon">
             {#if icon(id) !== undefined}<img src={icon(id)} alt="" />{/if}
           </span>

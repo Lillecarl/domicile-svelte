@@ -111,7 +111,15 @@
 </script>
 
 <div class="cover">
-  <div bind:this={dialog} class="cast" role="dialog" aria-label="Share your screen" tabindex="-1" onkeydown={keydown}>
+  <div
+    bind:this={dialog}
+    class="cast"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Share your screen"
+    tabindex="-1"
+    onkeydown={keydown}
+  >
     <header>
       {#if to === undefined}
         <strong>Share your screen</strong> <span>{appId || "An application"} asks to see it</span>
@@ -120,7 +128,7 @@
       {/if}
     </header>
     <ul>
-      {#each offers as { icon, label, detail }, index (index)}
+      {#each offers as { icon, label, detail, source }, index (source)}
         <li>
           <button
             type="button"
@@ -128,9 +136,10 @@
             class="row"
             class:chosen={index === at}
             class:picked={picked.has(index)}
+            aria-pressed={picked.has(index)}
             onclick={() => pick(index)}
           >
-            <span class="icon">{picked.has(index) ? "✓" : icon}</span>
+            <span class="icon" aria-hidden="true">{picked.has(index) ? "✓" : icon}</span>
             <span class="name">{label}</span>
             <span class="detail">{detail}</span>
           </button>
@@ -217,6 +226,12 @@
 
   .row.chosen {
     background: var(--ui-global-light-background);
+  }
+
+  /* The dialog keeps the keyboard; the row it moves shows that. */
+  .cast:focus-visible .row.chosen {
+    outline: 2px solid var(--ui-global-normal-foreground);
+    outline-offset: -2px;
   }
 
   .row.picked {

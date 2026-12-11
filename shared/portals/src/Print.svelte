@@ -113,7 +113,7 @@
     <label>
       Printer
       <select value={String(at)} onchange={(event) => pick(Number(event.currentTarget.value))}>
-        {#each printers as each, index (index)}
+        {#each printers as each, index (each)}
           <option value={String(index)}>{each.description ?? each.name}</option>
         {/each}
       </select>

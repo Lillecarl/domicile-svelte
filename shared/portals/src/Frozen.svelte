@@ -75,6 +75,7 @@
   bind:this={cover}
   class="cover"
   role="dialog"
+  aria-modal="true"
   aria-label={pixel ? "Pick a color" : "Take a screenshot"}
   tabindex="-1"
   onkeydown={(event) => event.key === "Escape" && cancel()}
@@ -129,6 +130,12 @@
     cursor: crosshair;
   }
 
+  /* The cover keeps the keyboard; its bar shows that. */
+  .cover:focus-visible .bar {
+    outline: 2px solid var(--ui-global-normal-foreground);
+    outline-offset: 2px;
+  }
+
   .frame {
     position: absolute;
   }
@@ -143,7 +150,7 @@
   .area {
     position: absolute;
     border: 2px solid var(--ui-accent-normal);
-    background: #74c7ec33;
+    background: color-mix(in srgb, var(--ui-accent-normal) 20%, transparent);
     box-sizing: border-box;
     pointer-events: none;
   }

@@ -31,6 +31,28 @@
     box-shadow: 0 8px 32px rgb(0 0 0 / 0.6);
     animation: shot 2400ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
   }
+  /* Still in its corner, then gone. Still an animation: its end calls `ondone`. */
+  @media (prefers-reduced-motion: reduce) {
+    .shot {
+      animation-name: shot-still;
+      animation-timing-function: linear;
+    }
+  }
+  @keyframes shot-still {
+    0%,
+    80% {
+      transform: scale(0.28);
+      border-radius: 40px;
+      outline: 10px solid white;
+      opacity: 1;
+    }
+    100% {
+      transform: scale(0.28);
+      border-radius: 40px;
+      outline: 10px solid white;
+      opacity: 0;
+    }
+  }
   @keyframes flash {
     from {
       opacity: 0.85;

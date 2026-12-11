@@ -59,7 +59,7 @@
   };
 </script>
 
-<div class="cover" role="dialog" aria-label={title} tabindex="-1" onkeydown={keydown}>
+<div class="cover" role="dialog" aria-modal="true" aria-label={title} tabindex="-1" onkeydown={keydown}>
   <form bind:this={form} class:danger onsubmit={submit}>
     <header>{title}</header>
     {#if children !== undefined}<main>{@render children()}</main>{/if}

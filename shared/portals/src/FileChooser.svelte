@@ -221,14 +221,21 @@
 </script>
 
 <div class="cover">
-  <div class="chooser" role="dialog" aria-label={asked.title} tabindex="-1" onkeydown={keydown}>
+  <div
+    class="chooser"
+    role="dialog"
+    aria-modal="true"
+    aria-label={asked.title || accept}
+    tabindex="-1"
+    onkeydown={keydown}
+  >
     <header>
       <strong>{asked.title || accept}</strong>
       <span class="path" title={folder}>{folder}</span>
     </header>
     <div class="field">
-      <button type="button" title="Up" onclick={() => go(parentOf(folder))}>↑</button>
-      <button type="button" title="Home" onclick={() => go(asked.home)}>~</button>
+      <button type="button" title="Up" aria-label="Up" onclick={() => go(parentOf(folder))}>↑</button>
+      <button type="button" title="Home" aria-label="Home" onclick={() => go(asked.home)}>~</button>
       <input
         bind:this={input}
         bind:value={text}
@@ -237,11 +244,12 @@
           replacing = undefined;
         }}
         placeholder={saving ? "File name, or a path" : "Search this folder, or type a path"}
+        aria-label={saving ? "File name, or a path" : "Search this folder, or type a path"}
         spellcheck="false"
       />
       {#if asked.filters.length > 0}
-        <select bind:value={filterAt}>
-          {#each asked.filters as { name }, index (index)}<option value={index}>{name}</option>{/each}
+        <select bind:value={filterAt} aria-label="File type">
+          {#each asked.filters as each, index (each)}<option value={index}>{each.name}</option>{/each}
         </select>
       {/if}
     </div>
@@ -258,7 +266,13 @@
             class:dim={saving && !entry.folder && !accepts(filter, entry.name)}
             onclick={() => click(entry, index)}
           >
-            <span class="icon">{marked.has(joined(folder, entry.name)) ? "✓" : entry.folder ? "📁" : "📄"}</span>
+            {#if marked.has(joined(folder, entry.name))}
+              <span class="icon" role="img" aria-label="Marked">✓</span>
+            {:else}
+              <span class="icon" role="img" aria-label={entry.folder ? "Folder" : "File"}>
+                {entry.folder ? "📁" : "📄"}
+              </span>
+            {/if}
             <span class="name">{entry.name}</span>
           </button>
         </li>
@@ -351,6 +365,15 @@
     font: inherit;
     font-size: 16px;
     outline: none;
+  }
+
+  .field input:focus-visible {
+    box-shadow: 0 2px 0 var(--ui-accent-normal);
+  }
+
+  .chooser:focus-visible {
+    outline: 2px solid var(--ui-global-normal-foreground);
+    outline-offset: -2px;
   }
 
   button,

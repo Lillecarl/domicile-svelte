@@ -113,6 +113,7 @@
     /** Draw this menu there, on the screen. The answer puts it away. */
     onmenu: (entries: Entry[], x: number, y: number, onclose?: () => void) => () => void;
   } = $props();
+  const suggestionsId = $props.id();
 
   const { browser, extensions, processes } = useDomicile();
 
@@ -655,7 +656,7 @@
 
 {#snippet controls()}
   <!-- In the bar, the page's keys come here: the window's frame is not around it. -->
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions (keys bubble here from the address field and buttons) -->
   <form
     data-domicile-private={hidden}
     class:in-bar={pageBar !== undefined}
@@ -668,7 +669,7 @@
   >
     {#if browserWindow.isPrivate}
       <span class="private-badge" title="Private window: no history, no suggestions, hidden from agents">
-        {mdIncognito} Private
+        <span aria-hidden="true">{mdIncognito}</span> Private
       </span>
     {/if}
     {#if page !== undefined}<PageButtons view={page} {loading} {onmenu} />{/if}
@@ -722,11 +723,14 @@
         }}
         spellcheck="false"
         placeholder="Search or type a URL"
+        role="combobox"
+        aria-label="Search or type a URL"
         aria-autocomplete="both"
+        aria-controls={suggestionsId}
         aria-expanded={rows.length > 0}
       />
       {#if rows.length > 0}
-        <div class="suggestions" role="listbox" aria-label="Suggestions">
+        <div class="suggestions" id={suggestionsId} role="listbox" aria-label="Suggestions">
           {#each rows as row, index (row.url)}
             <button
               type="button"
@@ -764,15 +768,29 @@
       </button>
     {/if}
     {#if Math.abs(zoom - 1) > 0.001}
-      <button type="button" title="Reset the zoom" onmousedown={(event) => event.preventDefault()} onclick={unzoom}>
+      <button
+        type="button"
+        title="Reset the zoom"
+        aria-label="Reset the zoom from {Math.round(zoom * 100)}%"
+        onmousedown={(event) => event.preventDefault()}
+        onclick={unzoom}
+      >
         {Math.round(zoom * 100)}%
       </button>
     {/if}
-    {#if loading}<div class="progress" style:width="{loaded * 100}%"></div>{/if}
+    {#if loading}
+      <div
+        class="progress"
+        role="progressbar"
+        aria-label="Loading"
+        aria-valuenow={Math.round(loaded * 100)}
+        style:width="{loaded * 100}%"
+      ></div>
+    {/if}
   </form>
 {/snippet}
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
+<!-- svelte-ignore a11y_no_static_element_interactions (focus and keys bubble here from the page and its controls) -->
 <div class="browser" data-domicile-private={hidden} onfocusin={onfocus} onkeydown={keydown}>
   {#if chrome && pageBar === undefined}
     {@render controls()}

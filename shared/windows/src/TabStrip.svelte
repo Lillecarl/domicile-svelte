@@ -158,9 +158,10 @@
     opacity: 0.7;
   }
 
-  .shut:hover {
+  /* As specific as the rules above, and after them. */
+  .tab .shut:hover {
     background: var(--ui-border-normal);
-    opacity: 1 !important;
+    opacity: 1;
   }
 
   .tab:hover {

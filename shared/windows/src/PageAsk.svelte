@@ -79,7 +79,7 @@
 </script>
 
 <div class="cover" class:aside={ask.aside}>
-  <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
+  <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role (the form is the question: Enter submits it) -->
   <form bind:this={form} role="alertdialog" aria-label={ask.title} tabindex="-1" onsubmit={submit} onkeydown={keydown}>
     <header>
       {#if ask.icon}<img src={ask.icon} alt="" />{/if}
@@ -110,7 +110,7 @@
       </label>
     {/each}
     {#if ask.choices !== undefined}
-      <div class="choices">
+      <div class="choices" role="radiogroup" aria-label={ask.title}>
         {#each ask.choices as each (each.value)}
           <label>
             <input type="radio" name="choice" value={each.value} bind:group={wanted} />
@@ -300,6 +300,7 @@
     opacity: 0.5;
   }
 
+  form:focus-visible,
   form :focus-visible {
     outline: 2px solid var(--ui-global-normal-foreground);
   }

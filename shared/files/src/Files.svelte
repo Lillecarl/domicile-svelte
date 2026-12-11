@@ -449,14 +449,24 @@
   });
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
+<!-- svelte-ignore a11y_no_static_element_interactions (any focus or press in the app activates its window) -->
 <div class="files" class:touch bind:this={root} onfocusin={onfocus} onpointerdown={onfocus}>
   <header>
-    <button type="button" title="Back (Alt+Left)" disabled={back.length === 0} onclick={goBack}>{mdArrowLeft}</button>
-    <button type="button" title="Forward (Alt+Right)" disabled={forward.length === 0} onclick={goForward}>
+    <button type="button" title="Back (Alt+Left)" aria-label="Back" disabled={back.length === 0} onclick={goBack}>
+      {mdArrowLeft}
+    </button>
+    <button
+      type="button"
+      title="Forward (Alt+Right)"
+      aria-label="Forward"
+      disabled={forward.length === 0}
+      onclick={goForward}
+    >
       {mdArrowRight}
     </button>
-    <button type="button" title="Up (Backspace)" disabled={folder === "/"} onclick={goUp}>{mdArrowUp}</button>
+    <button type="button" title="Up (Backspace)" aria-label="Up" disabled={folder === "/"} onclick={goUp}>
+      {mdArrowUp}
+    </button>
     {#if editingPath}
       <input
         class="path"
@@ -479,7 +489,7 @@
     {:else}
       <nav class="crumbs" aria-label="Folder" ondblclick={editPath}>
         {#each crumbs as crumb, index (crumb.path)}
-          {#if index > 1}<span class="sep">/</span>{/if}
+          {#if index > 1}<span class="sep" aria-hidden="true">/</span>{/if}
           <button type="button" class:here={crumb.path === folder} onclick={() => go(crumb.path)}>{crumb.label}</button>
         {/each}
       </nav>
@@ -502,8 +512,16 @@
       aria-label="Filter this folder"
       spellcheck="false"
     />
-    <button type="button" title="New folder (Ctrl+Shift+N)" onclick={() => void newFolder()}>{mdFolderPlus}</button>
-    <button type="button" title="Hidden files (Ctrl+H)" aria-pressed={hidden} onclick={() => (hidden = !hidden)}>
+    <button type="button" title="New folder (Ctrl+Shift+N)" aria-label="New folder" onclick={() => void newFolder()}>
+      {mdFolderPlus}
+    </button>
+    <button
+      type="button"
+      title="Hidden files (Ctrl+H)"
+      aria-label="Hidden files"
+      aria-pressed={hidden}
+      onclick={() => (hidden = !hidden)}
+    >
       {hidden ? mdEye : mdEyeOff}
     </button>
   </header>
@@ -715,6 +733,11 @@
 
   .body > ul:focus li.at {
     background: var(--ui-border-normal);
+  }
+
+  .body > ul:focus-visible li.at {
+    outline: 2px solid var(--ui-global-normal-foreground);
+    outline-offset: -2px;
   }
 
   .icon {

@@ -117,24 +117,31 @@
     onpointercancel={release}
   >
     <div class="top">
-      <button type="button" title="Back to the page" onclick={() => act("back-to-page")}>{mdImport}</button>
-      <button type="button" title="Close" onclick={() => act("close")}>✕</button>
+      <button type="button" title="Back to the page" aria-label="Back to the page" onclick={() => act("back-to-page")}>
+        {mdImport}
+      </button>
+      <button type="button" title="Close" aria-label="Close" onclick={() => act("close")}>✕</button>
     </div>
     <div class="middle">
       {#if video.canPreviousTrack}
-        <button type="button" title="Previous track" onclick={() => act("previous-track")}>{mdSkipPrevious}</button>
+        <button type="button" title="Previous track" aria-label="Previous track" onclick={() => act("previous-track")}>
+          {mdSkipPrevious}
+        </button>
       {/if}
       {#if video.canPlay}
         <button
           type="button"
           title={video.playing ? "Pause" : "Play"}
+          aria-label={video.playing ? "Pause" : "Play"}
           onclick={() => act(video.playing ? "pause" : "play")}
         >
           {video.playing ? mdPause : mdPlay}
         </button>
       {/if}
       {#if video.canNextTrack}
-        <button type="button" title="Next track" onclick={() => act("next-track")}>{mdSkipNext}</button>
+        <button type="button" title="Next track" aria-label="Next track" onclick={() => act("next-track")}>
+          {mdSkipNext}
+        </button>
       {/if}
     </div>
     {#if video.duration > 0}
@@ -206,7 +213,8 @@
     opacity: 0;
   }
 
-  .hovered {
+  .hovered,
+  .controls:has(:focus-visible) {
     opacity: 1;
   }
 

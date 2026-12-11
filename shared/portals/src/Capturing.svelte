@@ -15,7 +15,7 @@
     title={`${session.appId || "An application"}: ${CapturingKind[session.kind]}. Click to stop.`}
     onclick={() => portals.stopCapturing(session.id)}
   >
-    <span class="live">● {session.appId || "sharing"}</span>
+    <span class="live"><span aria-hidden="true">●</span> {session.appId || "sharing"}</span>
   </BarItem>
 {/each}
 

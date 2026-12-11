@@ -101,10 +101,11 @@
       title={several === undefined
         ? `${first?.agent} can see and use ${first ? reach(first) : ""}`
         : `${several} are in control`}
+      expanded={open}
       onclick={() => (open ? shut() : (open = true))}
     >
-      <span class="pill" class:paused aria-label={several}>
-        {paused ? mdPause : mdRobot}
+      <span class="pill" class:paused>
+        <span aria-hidden="true">{paused ? mdPause : mdRobot}</span>
         {paused ? `${label} · Paused` : label}
         {#if several !== undefined}<span class="count">{agents.current.length}</span>{/if}
       </span>

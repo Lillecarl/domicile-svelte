@@ -1218,7 +1218,7 @@
   };
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
+<!-- svelte-ignore a11y_no_static_element_interactions (a Meta-drag of a window; key bindings move windows by keyboard) -->
 <div
   class="view"
   bind:this={viewElement}
