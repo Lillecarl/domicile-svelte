@@ -1,5 +1,17 @@
 import type { Unit } from "./metrics";
 
+/**
+ * Three significant digits, as 1.23, 12.3 and 123; a larger number keeps its
+ * whole digits. Every unit uses it, so all charts read alike.
+ */
+const significant = (value: number): string => {
+  const size = Math.abs(value);
+  return value.toFixed(size === 0 || size >= 100 ? 0 : size >= 10 ? 1 : 2);
+};
+
+/** A number and its unit, one space apart; no space for no unit. */
+const withUnit = (number: string, unit: string): string => (unit === "" ? number : `${number} ${unit}`);
+
 const scaled = (value: number, step: number, names: readonly string[]): string => {
   let size = Math.abs(value);
   let index = 0;
@@ -7,21 +19,18 @@ const scaled = (value: number, step: number, names: readonly string[]): string =
     size /= step;
     index += 1;
   }
-  const digits = size >= 100 || index === 0 ? 0 : 1;
-  return `${value < 0 ? "-" : ""}${size.toFixed(digits)} ${names[index]}`;
+  // A unit's smallest step counts whole things: 512 B, not 512.00 B.
+  const number = index === 0 && Number.isInteger(size) ? String(size) : significant(size);
+  return withUnit(`${value < 0 ? "-" : ""}${number}`, names[index] ?? "");
 };
 
 const BYTES = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
-
-const few = (value: number): string =>
-  Math.abs(value) >= 10_000
-    ? scaled(value, 1000, ["", "k", "M", "G"])
-    : String(Number(value.toFixed(Math.abs(value) < 10 ? 2 : 0)));
+const THOUSANDS = ["", "k", "M", "G"];
 
 export const format = (value: number, unit: Unit): string => {
   switch (unit) {
     case "percent":
-      return `${value.toFixed(value < 10 && value !== 0 ? 1 : 0)}%`;
+      return withUnit(significant(value), "%");
     case "bytes":
       return scaled(value, 1024, BYTES);
     case "bytes/s":
@@ -29,19 +38,19 @@ export const format = (value: number, unit: Unit): string => {
     case "hertz":
       return scaled(value, 1000, ["Hz", "kHz", "MHz", "GHz"]);
     case "celsius":
-      return `${value.toFixed(0)}°C`;
+      return withUnit(significant(value), "°C");
     case "rpm":
-      return `${value.toFixed(0)} rpm`;
+      return withUnit(significant(value), "rpm");
     case "volts":
-      return `${value.toFixed(2)} V`;
+      return withUnit(significant(value), "V");
     case "amps":
-      return `${value.toFixed(2)} A`;
+      return withUnit(significant(value), "A");
     case "watts":
-      return `${value.toFixed(1)} W`;
+      return withUnit(significant(value), "W");
     case "/s":
-      return `${few(value)}/s`;
+      return `${scaled(value, 1000, THOUSANDS)}/s`;
     case "count":
-      return few(value);
+      return scaled(value, 1000, THOUSANDS);
   }
 };
 

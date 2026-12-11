@@ -175,10 +175,17 @@ test("stacked columns add up", () => {
   ]);
 });
 
-test("values read in their unit", () => {
-  expect(format(1536, "bytes/s")).toBe("1.5 KiB/s");
-  expect(format(4_635_190_000, "hertz")).toBe("4.6 GHz");
-  expect(format(0, "percent")).toBe("0%");
+test("values read in their unit, three significant digits, one space before the unit", () => {
+  expect(format(1536, "bytes/s")).toBe("1.50 KiB/s");
+  expect(format(512, "bytes")).toBe("512 B");
+  expect(format(4_635_190_000, "hertz")).toBe("4.64 GHz");
+  expect(format(0, "percent")).toBe("0 %");
+  expect(format(7.25, "percent")).toBe("7.25 %");
+  expect(format(42.13, "celsius")).toBe("42.1 °C");
+  expect(format(12.06, "volts")).toBe("12.1 V");
+  expect(format(1234, "rpm")).toBe("1234 rpm");
   expect(format(12_345, "/s")).toBe("12.3 k/s");
+  expect(format(5, "/s")).toBe("5/s");
+  expect(format(-2048, "bytes")).toBe("-2.00 KiB");
   expect(duration(156_361)).toBe("1 d 19:26");
 });

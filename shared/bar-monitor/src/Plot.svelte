@@ -208,6 +208,11 @@
     display: contents;
   }
 
+  /* The time: every chart would repeat the clock the x axis already shows. */
+  figure :global(.u-legend .u-series:first-child) {
+    display: none;
+  }
+
   figure :global(.u-legend th),
   figure :global(.u-legend td) {
     padding: 1px 2px;
