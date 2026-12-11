@@ -1,21 +1,25 @@
 <!--
   Bluetooth on the bar: off, on, or on with a device connected, and each
   connected device's battery in the tooltip. A click opens the panel. Hidden
-  on a machine with no adapter.
+  on a machine with no adapter. With `toasts`, a toast tells when Bluetooth
+  turns on or off.
 -->
 <script lang="ts">
   import type { Result } from "@cprussin/option-result";
   import type { SystemError } from "@domicile-desktop/sdk/system";
   import { type Bluetooth, watchBluetooth } from "@domicile-desktop/system-bluetooth/bluetooth";
-  import { BarItem, BarPanel } from "@domicile-svelte/bar";
+  import { BarItem, BarPanel, ChangeToast } from "@domicile-svelte/bar";
   import { listen, useDomicile } from "@domicile-svelte/svelte";
 
   import { labelOf } from "./bluetooth";
   import BluetoothPanel from "./BluetoothPanel.svelte";
 
   const {
+    toasts = false,
     onclose,
   }: {
+    /** Toast each time Bluetooth turns on or off. Set it on one item per desk. */
+    toasts?: boolean;
     /** The panel closed with the keyboard in the shell: hand it back. */
     onclose?: () => void;
   } = $props();
@@ -26,6 +30,7 @@
   const failure = $derived(reading.current?.match({ Ok: () => undefined, Err: (error) => error.message }));
   const on = $derived(bluetooth?.adapters.some(({ powered }) => powered) ?? false);
   const connected = $derived(bluetooth?.devices.filter((device) => device.connected) ?? []);
+  const known = $derived((bluetooth?.adapters.length ?? 0) > 0 ? on : undefined);
 
   let open = $state(false);
   let item = $state<HTMLElement>();
@@ -46,6 +51,14 @@
       </span>
     </BarItem>
   </span>
+{/if}
+
+{#if toasts}
+  <ChangeToast
+    value={known}
+    icon={(now) => (now ? "\u{f00af}" : "\u{f00b2}")}
+    text={(now) => (now ? "Bluetooth on" : "Bluetooth off")}
+  />
 {/if}
 
 {#if open && bluetooth !== undefined}
