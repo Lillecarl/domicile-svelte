@@ -820,7 +820,7 @@
 
   {#if showingRecents}
     <Recents
-      cards={layout?.listing() ?? []}
+      cards={layout?.recent() ?? []}
       {iconOf}
       preview={stillOf}
       top={statusHeight}

@@ -196,6 +196,13 @@ describe("workspaces", () => {
     });
   });
 
+  test("recentFirst puts the windows that held the keyboard last first", () => {
+    let { strip, env } = opened(["a", "b", "c"]);
+    strip = act(strip, env, S.focus, "a");
+    const listed = ["a", "b", "c", "d"].map((key) => ({ key }));
+    expect(S.recentFirst(listed, strip).map(({ key }) => key)).toEqual(["a", "c", "b", "d"]);
+  });
+
   test("go down onto the empty last workspace, then up again", () => {
     let { strip, env } = opened(["a", "b"]);
     strip = act(strip, env, S.moveToWorkspace, "down");

@@ -780,6 +780,9 @@
       .sort((a, b) => Number(a.parked) - Number(b.parked) || order.indexOf(a.key) - order.indexOf(b.key));
   };
 
+  /** Every open window, the one that held the keyboard last first, as a phone's Recents lists them. */
+  export const recent = (): Listed[] => S.recentFirst(listing(), strip);
+
   const settling = new Settling(() => settle);
   // Pictures of windows a change resizes, to cover them while they settle,
   // and for a phone's Recents cards.

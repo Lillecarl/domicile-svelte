@@ -921,6 +921,18 @@ export const dropped = (strip: Strip, env: Env, key: string, where: DropTarget):
   return withWorkspaces(active, moved, env, workspaceOf(moved, key));
 };
 
+/** `items` with the windows that held the keyboard last first; the rest keep their order after them. */
+export const recentFirst = <T extends { readonly key: string }>(items: readonly T[], strip: Strip): T[] => {
+  const rank = (key: string) => {
+    const at = strip.history.indexOf(key);
+    return at === -1 ? strip.history.length : at;
+  };
+  return items
+    .map((item, at) => ({ item, at }))
+    .sort((one, other) => rank(one.item.key) - rank(other.item.key) || one.at - other.at)
+    .map(({ item }) => item);
+};
+
 /** Every workspace of `screen` from the top, and whether it is the one it shows. */
 export const listWorkspaces = (
   strip: Strip,
