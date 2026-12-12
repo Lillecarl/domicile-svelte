@@ -482,6 +482,12 @@
     layers = L.shadeShut(layers);
     layout?.refocus();
   };
+  const pushShade = (swipe: L.Swipe) => {
+    layers = L.shadeFollowed(layers, swipe, SHADE_PULL);
+    if (swipe.phase === "end" && layers.shade.pull === 0) {
+      layout?.refocus();
+    }
+  };
 
   let keyboard = $state<ReturnType<typeof ScreenKeyboard>>();
   const back = () => {
@@ -953,6 +959,7 @@
     pull={shade.pull}
     dragging={shade.dragging}
     onclose={closeShade}
+    onswipe={pushShade}
     onshow={(id) => showApp(`browser:${id}`)}
     onpress={pressedNotification}
   >

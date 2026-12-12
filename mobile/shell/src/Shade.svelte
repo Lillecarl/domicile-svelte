@@ -1,6 +1,7 @@
 <!-- The notification center, pulled down from the top edge: the date, quick
      settings and every notification kept. `pull` is how far it is down, from
-     0 (gone) to 1 (open); a finger moves it, and it settles at either end. -->
+     0 (gone) to 1 (open); a finger moves it either way, and it settles at
+     either end. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { DEFAULT_NOTIFICATION_ACTION, type Notification } from "@domicile-desktop/sdk/notification";
@@ -9,12 +10,15 @@
   import { minutes, useDomicile, watch } from "@domicile-svelte/svelte";
 
   import { aboutLine, newestGeneration, prettyName } from "./about";
+  import type { UpSwipe } from "./home";
+  import { swipeUp } from "./swipe-up";
 
   const {
     pull,
     dragging,
     quick,
     onclose,
+    onswipe,
     onshow,
     onpress,
   }: {
@@ -24,6 +28,8 @@
     /** The quick settings row. */
     quick: Snippet;
     onclose: () => void;
+    /** A finger pushing it back up from anywhere on it, a step at a time. */
+    onswipe: (swipe: UpSwipe) => void;
     /** A press on a page's notification: show its browser window. */
     onshow: (id: string) => void;
     /** A press on any other notification's body. */
@@ -88,6 +94,7 @@
     role="dialog"
     aria-label="Notification center"
     style:translate="0 {(pull - 1) * 100}%"
+    {@attach swipeUp(onswipe)}
   >
     <header>
       <span class="time">{time}</span>
