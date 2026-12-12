@@ -9,6 +9,7 @@
 
   const {
     apps,
+    frequent,
     contacts,
     top,
     bottom,
@@ -18,6 +19,8 @@
     onclose,
   }: {
     apps: readonly Item[];
+    /** The apps it offers before a key is pressed. */
+    frequent: readonly Item[];
     contacts: readonly Contact[];
     /** Pixels at the top it keeps clear: the status bar. */
     top: number;
@@ -31,6 +34,7 @@
 
   let typed = $state("");
   const hits = $derived(t9(typed, apps, contacts));
+  const shown = $derived(typed === "" ? frequent : hits.apps.slice(0, 6));
   // A number typed in full can be called before it is anyone's.
   const DIAL_FROM = 3;
   const dial = $derived(typed.length >= DIAL_FROM ? typed : undefined);
@@ -62,8 +66,8 @@
 </script>
 
 <div class="t9" style:padding-top="{top + 12}px" style:padding-bottom="{bottom + 12}px">
-  <ul class="hits" aria-label="Found">
-    {#each hits.apps.slice(0, 6) as item (item.key)}
+  <ul class="hits" aria-label={typed === "" ? "Most used" : "Found"}>
+    {#each shown as item (item.key)}
       <li>
         <button class="hit" type="button" onclick={() => onrun(item)}>
           {#if item.icon !== undefined}
@@ -98,6 +102,9 @@
     {/if}
     {#if typed !== "" && hits.apps.length === 0 && hits.contacts.length === 0 && dial === undefined}
       <li class="none">Nothing yet</li>
+    {/if}
+    {#if typed === "" && frequent.length > 0}
+      <li class="none" aria-hidden="true">Most used</li>
     {/if}
   </ul>
 

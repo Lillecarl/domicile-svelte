@@ -875,6 +875,7 @@
     {#if showingT9}
       <T9
         apps={allApps}
+        {frequent}
         {contacts}
         top={statusHeight}
         bottom={NAV_HEIGHT}
