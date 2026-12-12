@@ -43,7 +43,7 @@
     type Source,
     typedPath,
   } from "@domicile-svelte/launcher";
-  import { Lock } from "@domicile-svelte/lock";
+  import { Lock, sendLockReadouts } from "@domicile-svelte/lock";
   import PictureInPicture from "@domicile-svelte/pip";
   import { Agents, Capturing, picture, Portals } from "@domicile-svelte/portals";
   import { useDomicile, watch } from "@domicile-svelte/svelte";
@@ -77,6 +77,7 @@
   import { themeSource } from "./theme-picker";
 
   const domicile = useDomicile();
+  sendLockReadouts(domicile.session);
   $effect(() => focusNewWindows(domicile.windows));
 
   // The scheme paints the shell, and its light or dark turns the desk, which

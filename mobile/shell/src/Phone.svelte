@@ -14,7 +14,7 @@
   import Volume from "@domicile-svelte/bar-volume";
   import { Files } from "@domicile-svelte/files";
   import { installedSource, type Item } from "@domicile-svelte/launcher";
-  import { Lock } from "@domicile-svelte/lock";
+  import { Lock, sendLockReadouts } from "@domicile-svelte/lock";
   import { type Contact, dialable, loadContacts, type Sms, watchModem } from "@domicile-svelte/modem";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
   import { minutes, provideBack, useDomicile, watch } from "@domicile-svelte/svelte";
@@ -68,6 +68,7 @@
   import T9 from "./T9.svelte";
 
   const domicile = useDomicile();
+  sendLockReadouts(domicile.session);
   $effect(() => focusNewWindows(domicile.windows));
 
   const deskTheme = new DeskTheme();
