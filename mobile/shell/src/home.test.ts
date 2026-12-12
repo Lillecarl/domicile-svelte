@@ -3,8 +3,8 @@ import { describe, expect, test } from "bun:test";
 import {
   homeTakesKeys,
   browserHome,
-  homeDragged,
-  homeLifted,
+  upDragged,
+  upLifted,
   isAndroid,
   keepSlots,
   launched,
@@ -19,24 +19,24 @@ describe("a finger on home", () => {
   const down = { startY: 600, lastY: 600, pulling: false };
 
   test("a small move is a tap, and pulls nothing", () => {
-    const [drag, swipes] = homeDragged(down, 600 - PULL_SLOP + 1);
+    const [drag, swipes] = upDragged(down, 600 - PULL_SLOP + 1);
     expect(swipes).toEqual([]);
-    expect(homeLifted(drag, false)).toEqual([]);
+    expect(upLifted(drag, false)).toEqual([]);
   });
 
   test("past the slop up it pulls the drawer, then by each move", () => {
-    const [pulling, begun] = homeDragged(down, 580);
+    const [pulling, begun] = upDragged(down, 580);
     expect(begun).toEqual([
       { phase: "begin", dy: 0, canceled: false },
       { phase: "update", dy: -20, canceled: false },
     ]);
-    const [, moved] = homeDragged(pulling, 500);
+    const [, moved] = upDragged(pulling, 500);
     expect(moved).toEqual([{ phase: "update", dy: -80, canceled: false }]);
-    expect(homeLifted(pulling, true)).toEqual([{ phase: "end", dy: 0, canceled: true }]);
+    expect(upLifted(pulling, true)).toEqual([{ phase: "end", dy: 0, canceled: true }]);
   });
 
   test("a move down never begins a pull", () => {
-    expect(homeDragged(down, 700)[1]).toEqual([]);
+    expect(upDragged(down, 700)[1]).toEqual([]);
   });
 });
 
