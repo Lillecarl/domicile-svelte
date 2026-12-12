@@ -95,6 +95,7 @@
     watchShellOptions(domicile, options, (values) => {
       deskTheme.configured = values.theme;
       search.engine = values.search;
+      apps.omit = values.omitApps;
       grants.lines = values.allow;
       statusHeightSet = values.statusHeight;
       cornerInsetSet = values.cornerInset;

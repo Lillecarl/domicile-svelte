@@ -14,6 +14,10 @@ export const options = defineOptions({
     DEFAULT_SCHEME,
   ),
   search: option.text("Search engine, with %s where the words go", DEFAULT_SEARCH),
+  omitApps: option.list(
+    "Desktop file IDs the launcher leaves out, a glob a line, as manganese's applications.omit: `!` takes one back and the last match wins, such as `domicile-shutdown.desktop`",
+    [],
+  ),
   allow: option.list(
     "Permissions a site or app has with no prompt, a line each: its origin, then the permissions, such as `domicile://app-<id> camera microphone`",
     [],

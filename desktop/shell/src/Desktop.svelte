@@ -174,6 +174,7 @@
       }
       font = values.font;
       search.engine = values.search;
+      apps.omit = values.omitApps;
       search.suggestions = values.suggest;
       tabWidth = values.tabWidth;
       nightLightOptions = values.nightLight;

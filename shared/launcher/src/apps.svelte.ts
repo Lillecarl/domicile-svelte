@@ -5,6 +5,7 @@ import { dataDirs } from "@domicile-desktop/system-apps/data-dirs";
 import type { DesktopEntry } from "@domicile-desktop/system-apps/desktop-entry";
 import { findApps } from "@domicile-desktop/system-apps/find-apps";
 import { installedApps } from "@domicile-desktop/system-apps/installed";
+import { omitting } from "@domicile-desktop/system-apps/omit";
 
 import type { Item, Source } from "./item";
 
@@ -24,6 +25,12 @@ export type InstalledSource = Source & {
    * by title: an app module's window has no desktop file ID.
    */
   iconNamed: (name: string) => string | undefined;
+  /**
+   * Desktop file IDs left out, as globs: `!` takes one back and the last
+   * match wins, as manganese's `applications.omit`. A list with a bad glob is
+   * logged, and the list before it stays.
+   */
+  omit: readonly string[];
 };
 
 /**
@@ -34,6 +41,9 @@ export type InstalledSource = Source & {
  */
 export const installedSource = (domicile: Domicile): InstalledSource => {
   let entries = $state<DesktopEntry[]>([]);
+  let omitPatterns = $state.raw<readonly string[]>([]);
+  let omits = $state.raw<(id: string) => boolean>(() => false);
+  const listed = $derived(entries.filter((entry) => !omits(entry.id)));
   // A lookup reads each theme once and each name once: kept while the
   // directories and the theme stay.
   let lookup = $state.raw<{ find: IconLookup; at: string }>();
@@ -124,6 +134,17 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
     appIcon,
     runAt,
     iconNamed,
-    search: (query) => (query.trim() === "" ? entries : findApps(entries, query, 50)).map(item),
+    get omit() {
+      return omitPatterns;
+    },
+    set omit(patterns) {
+      try {
+        omits = omitting(patterns);
+        omitPatterns = patterns;
+      } catch (error) {
+        console.error("[launcher] omit:", error);
+      }
+    },
+    search: (query) => (query.trim() === "" ? listed : findApps(listed, query, 50)).map(item),
   };
 };

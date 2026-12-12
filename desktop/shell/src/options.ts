@@ -17,6 +17,10 @@ export const options = defineOptions({
     "",
   ),
   search: option.text("Search engine, with %s where the words go", DEFAULT_SEARCH),
+  omitApps: option.list(
+    "Desktop file IDs the launcher leaves out, a glob a line, as manganese's applications.omit: `!` takes one back and the last match wins, such as `domicile-shutdown.desktop`",
+    [],
+  ),
   suggest: option.text(
     "Search suggestions as words are typed, with %s where they go, such as https://kagi.com/api/autosuggest?q=%s; empty for none",
     "",
