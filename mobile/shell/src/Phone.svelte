@@ -18,7 +18,7 @@
   import { type Contact, dialable, loadContacts, type Sms, watchModem } from "@domicile-svelte/modem";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
   import { minutes, provideBack, useDomicile, watch } from "@domicile-svelte/svelte";
-  import { DeskTheme, paint } from "@domicile-svelte/theme";
+  import { DeskTheme, fontOf, paint } from "@domicile-svelte/theme";
   import {
     addressOf,
     Bookmarks,
@@ -71,7 +71,8 @@
   $effect(() => focusNewWindows(domicile.windows));
 
   const deskTheme = new DeskTheme();
-  $effect(() => paint(document.documentElement, deskTheme.theme));
+  let font = $state(options.font.default);
+  $effect(() => paint(document.documentElement, deskTheme.theme, fontOf(font)));
   $effect(() => {
     const { variant } = deskTheme.theme;
     untrack(() => {
@@ -94,6 +95,7 @@
   $effect(() =>
     watchShellOptions(domicile, options, (values) => {
       deskTheme.configured = values.theme;
+      font = values.font;
       search.engine = values.search;
       apps.omit = values.omitApps;
       grants.lines = values.allow;
@@ -999,10 +1001,8 @@
 </div>
 
 <style>
-  /* The engine's default face is a serif, and a page that names none gets it.
-     The icons are Nerd Font glyphs, which the sans face lacks. */
+  /* The engine's default face is a serif, and a page that names none gets it. */
   :global(html) {
-    --ui-font: system-ui, sans-serif, "Hack Nerd Font";
     font-family: var(--ui-font);
   }
 

@@ -1,4 +1,4 @@
-export { DESK_FONT, fontOf, paint, propertiesOf } from "./css";
+export { DESK_FONT, fontOf, PHONE_FAMILY, paint, propertiesOf } from "./css";
 export { DeskTheme } from "./desk.svelte";
 export { DEFAULT_SCHEME, schemeNamed, SCHEMES } from "./schemes";
 export { swatchOf } from "./swatch";

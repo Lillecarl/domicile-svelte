@@ -7,6 +7,7 @@
       "svelte": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./css": "./src/css.ts",
     "./schemes": "./src/schemes.ts",
     "./glyphs": "./src/glyphs.ts"
   },

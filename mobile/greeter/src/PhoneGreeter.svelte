@@ -82,10 +82,8 @@
 </div>
 
 <style>
-  /* The engine's default face is a serif, and a page that names none gets it.
-     The icons are Nerd Font glyphs, which the sans face lacks. */
+  /* The engine's default face is a serif, and a page that names none gets it. */
   :global(html) {
-    --ui-font: system-ui, sans-serif, "Hack Nerd Font";
     font-family: var(--ui-font);
   }
 

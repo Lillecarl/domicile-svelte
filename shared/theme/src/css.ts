@@ -26,6 +26,9 @@ export const propertiesOf = (theme: Theme): Record<`--${string}`, string> => {
 /** The desk's own font, after any family the user names: its glyphs draw the bar's icons. */
 export const DESK_FONT = '"Hack Nerd Font", monospace';
 
+/** The phone's face: a touch screen reads a proportional one better than the desk's monospace. */
+export const PHONE_FAMILY = "system-ui, sans-serif";
+
 /** `--ui-font` for `family`, a CSS font-family list; empty for the desk's own font. */
 export const fontOf = (family: string): string => (family.trim() === "" ? DESK_FONT : `${family}, ${DESK_FONT}`);
 
