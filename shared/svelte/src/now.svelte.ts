@@ -34,8 +34,22 @@ export const minutes = (): { readonly current: Date } => {
         MINUTE_MS - (Date.now() % MINUTE_MS) + 20,
       );
     };
+    // The engine holds a hidden page's timers, as while the screens are dark:
+    // without this, a phone that wakes shows the time it went dark at until
+    // the held timer runs, seconds later.
+    const shown = () => {
+      if (document.visibilityState === "visible") {
+        clearTimeout(timer);
+        update();
+        next();
+      }
+    };
     next();
-    return () => clearTimeout(timer);
+    document.addEventListener("visibilitychange", shown);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", shown);
+    };
   });
   return {
     get current() {
