@@ -72,7 +72,13 @@
 
   const layout = $derived(layoutOf(page, field?.purpose ?? "normal", language));
 
-  const failed = (what: string) => (error: unknown) => console.error(`[screen-keyboard] ${what}`, error);
+  const failed = (what: string) => (error: unknown) =>
+    console.error(
+      `[screen-keyboard] ${what}:`,
+      error instanceof Error || typeof (error as { message?: unknown })?.message === "string"
+        ? (error as { message: string }).message
+        : String(error),
+    );
 
   const tap = (key: string) => {
     keyboard
