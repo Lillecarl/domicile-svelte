@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import * as S from "./strip";
+import { problemsOf } from "./strip-invariants";
 
 const screen = (name: string, x = 0): S.Screen => ({ name, room: { x, y: 0, width: 1000, height: 600 } });
 
@@ -14,7 +15,13 @@ const envOf = (tiled: readonly string[], screens = [screen("main")], floating: r
 });
 
 /** What the input side does: the desktop's open windows and its focus report, then a step. */
-const step = (strip: S.Strip, env: S.Env, focused?: string) => S.stepped(strip, env, focused);
+const step = (strip: S.Strip, env: S.Env, focused?: string) => whole(S.stepped(strip, env, focused), env);
+
+/** `strip`, failing the test when it breaks an invariant. */
+const whole = (strip: S.Strip, env: S.Env): S.Strip => {
+  expect(problemsOf(strip, env)).toEqual([]);
+  return strip;
+};
 
 /** Opens `keys` one by one, each reported focused as it opens, as a native window is. */
 const opened = (keys: readonly string[], screens?: S.Screen[]) => {
@@ -30,7 +37,7 @@ const act = <A extends unknown[]>(
   env: S.Env,
   action: (strip: S.Strip, env: S.Env, ...args: A) => S.Strip,
   ...args: A
-) => S.acted(strip, env, action, ...args);
+) => whole(S.acted(strip, env, action, ...args), env);
 
 const strips = (strip: S.Strip) =>
   strip.workspaces.map(({ id, columns }) => ({ id, windows: columns.map(({ windows }) => windows.join("+")) }));
