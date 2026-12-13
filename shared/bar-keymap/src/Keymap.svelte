@@ -5,7 +5,17 @@
 -->
 <script lang="ts">
   import { BarItem } from "@domicile-svelte/bar";
-  import { type Area, areaOf, fromListening, listen, useDomicile } from "@domicile-svelte/svelte";
+  import {
+    type Screen,
+    type ScreenPoint,
+    contains,
+    deskPoint,
+    fromListening,
+    listen,
+    screenOf,
+    toScreen,
+    useDomicile,
+  } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import { fade } from "svelte/transition";
@@ -29,8 +39,7 @@
   const active = $derived(listed.find((keymap) => keymap.name === keymaps.current?.active));
 
   const reducedMotion = new MediaQuery("prefers-reduced-motion: reduce");
-  // `at` is from its screen's corner, which `area` is.
-  let switched = $state<{ name: string; at: Point; area: Area } | undefined>();
+  let switched = $state<{ name: string; at: ScreenPoint; screen: Screen } | undefined>();
   let anchor = $state<HTMLElement>();
   let labelWidth = $state(0);
   let labelHeight = $state(0);
@@ -39,7 +48,7 @@
       near(
         switched.at,
         { height: labelHeight, width: labelWidth },
-        { height: switched.area.height, width: switched.area.width },
+        { height: switched.screen.area.height, width: switched.screen.area.width },
       ),
   );
 
@@ -56,11 +65,15 @@
     switched = undefined;
   };
 
-  // Off the desk, the label stays where the pointer left it.
+  // Each screen's bar has this item; the one whose screen has the pointer
+  // shows the label. Off the desk, the label stays where the pointer left it.
   const moved = (at: Point | undefined) => {
     if (at !== undefined) {
-      const area = areaOf(anchor);
-      switched = { at: { x: at.x - area.left, y: at.y - area.top }, area, name: shownName };
+      const screen = screenOf(anchor);
+      const pointer = deskPoint(at);
+      switched = contains(screen.area, pointer)
+        ? { at: toScreen(screen, pointer), screen, name: shownName }
+        : undefined;
     }
   };
 
