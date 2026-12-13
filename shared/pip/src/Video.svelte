@@ -5,7 +5,7 @@
     DomicilePictureInPictureAction,
     DomicilePictureInPictureVideo,
   } from "@domicile-desktop/sdk/domicile-host";
-  import { observeArea, useDomicile } from "@domicile-svelte/svelte";
+  import { type DeskPoint, between, deskArea, observeScreen, pointerAt, useDomicile } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { mdImport, mdPause, mdPlay, mdSkipNext, mdSkipPrevious } from "@domicile-svelte/theme/glyphs";
 
@@ -15,7 +15,8 @@
   const { video, onclose }: { video: DomicilePictureInPictureVideo; onclose?: (() => void) | undefined } = $props();
 
   const { pictureInPicture } = useDomicile();
-  let screen = $state.raw({ width: innerWidth, height: innerHeight });
+  // The box is in its screen's own coordinates; only the screen's size matters to it.
+  let screen = $state.raw<{ width: number; height: number }>(untrack(() => deskArea()));
   const shape = $derived({ width: video.width, height: video.height });
   let box = $state.raw<Box>(untrack(() => opening(screen, shape)));
 
@@ -45,17 +46,17 @@
     onclose?.();
   };
 
-  let drag: { pointer: number; x: number; y: number; from: Box; corner: Corner | undefined } | undefined;
+  let drag: { pointer: number; at: DeskPoint; from: Box; corner: Corner | undefined } | undefined;
   const press = (corner?: Corner) => (event: PointerEvent & { currentTarget: HTMLElement }) => {
     if (event.button === 0 && event.target === event.currentTarget) {
       event.currentTarget.setPointerCapture(event.pointerId);
-      drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, from: box, corner };
+      drag = { pointer: event.pointerId, at: pointerAt(event), from: box, corner };
     }
   };
   const follow = (event: PointerEvent) => {
     if (drag?.pointer === event.pointerId) {
-      const { x, y, from, corner } = drag;
-      const [dx, dy] = [event.clientX - x, event.clientY - y];
+      const { at, from, corner } = drag;
+      const { x: dx, y: dy } = between(at, pointerAt(event));
       box = corner === undefined ? moved(from, screen, dx, dy) : resized(from, screen, shape, corner, dx);
     }
   };
@@ -97,7 +98,7 @@
   class:drawn
   role="group"
   aria-label="Picture in picture"
-  {@attach (node) => observeArea(node, ({ width, height }) => (screen = { width, height }))}
+  {@attach (node) => observeScreen(node, ({ area: { width, height } }) => (screen = { width, height }))}
   style:translate="{box.x}px {box.y}px"
   style:width="{box.width}px"
   style:height="{box.height}px"
