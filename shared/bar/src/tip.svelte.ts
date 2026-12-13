@@ -1,4 +1,4 @@
-import { areaOf } from "@domicile-svelte/svelte";
+import { bottomOf, fixedHost, rectOf, screenOf, toScreen } from "@domicile-svelte/svelte";
 import type { Attachment } from "svelte/attachments";
 
 import { GAP, tipLeft } from "./tip-place";
@@ -39,10 +39,10 @@ export const tip =
       if (box === undefined) {
         return;
       }
-      const area = areaOf(node);
-      const at = node.getBoundingClientRect();
-      box.style.left = `${tipLeft(at.left - area.left, at.width, box.offsetWidth, area.width)}px`;
-      box.style.top = `${at.bottom - area.top + GAP}px`;
+      const screen = screenOf(node);
+      const at = toScreen(screen, rectOf(node));
+      box.style.left = `${tipLeft(at.left, at.width, box.offsetWidth, screen.area.width)}px`;
+      box.style.top = `${bottomOf(at) + GAP}px`;
     };
     const hide = () => {
       clearTimeout(wait);
@@ -58,8 +58,7 @@ export const tip =
       box.setAttribute("role", "tooltip");
       Object.assign(box.style, STYLE);
       box.textContent = said;
-      // In the item's screen, which places what is fixed in it.
-      (node.closest("[data-screen]") ?? document.body).append(box);
+      fixedHost(node).append(box);
       place();
     };
     const enter = () => {

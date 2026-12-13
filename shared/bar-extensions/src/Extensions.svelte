@@ -9,7 +9,7 @@
   import { BarItem } from "@domicile-svelte/bar";
   import { commandsOf, entriesOf, runsCommands } from "@domicile-svelte/extensions";
   import { type Entry, Menu } from "@domicile-svelte/menu";
-  import { areaOf, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { rectOf, rightOf, screenOf, toScreen, useDomicile, watch } from "@domicile-svelte/svelte";
   import { extensionKey } from "@domicile-svelte/bar-tray/order";
   import { dragToReorder, trayPins } from "@domicile-svelte/bar-tray/pins";
 
@@ -30,9 +30,10 @@
   const anchors: Record<string, HTMLElement> = {};
 
   const show = (id: string, url: string, profile: string) => {
-    const box = anchors[id]?.getBoundingClientRect();
-    const area = areaOf(anchors[id]);
-    open = { id, url, profile, right: box === undefined ? 0 : Math.max(0, area.left + area.width - box.right) };
+    const anchor = anchors[id];
+    const screen = screenOf(anchor);
+    const box = anchor === undefined ? undefined : toScreen(screen, rectOf(anchor));
+    open = { id, url, profile, right: box === undefined ? 0 : Math.max(0, screen.area.width - rightOf(box)) };
   };
 
   const close = () => {

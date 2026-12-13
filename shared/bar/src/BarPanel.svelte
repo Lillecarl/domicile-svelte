@@ -4,7 +4,7 @@
   Escape, on a press outside it and its item, and on a page taking focus.
 -->
 <script lang="ts">
-  import { areaOf, useDomicile } from "@domicile-svelte/svelte";
+  import { bottomOf, rectOf, rightOf, screenOf, toScreen, useDomicile } from "@domicile-svelte/svelte";
   import type { Snippet } from "svelte";
 
   const {
@@ -31,12 +31,12 @@
 
   // Read once, when it opens: the bar does not move under an open panel.
   // svelte-ignore state_referenced_locally
-  const box = item?.getBoundingClientRect();
+  const screen = screenOf(item);
   // svelte-ignore state_referenced_locally
-  const area = areaOf(item);
+  const box = item === undefined ? undefined : toScreen(screen, rectOf(item));
   // svelte-ignore state_referenced_locally
-  const right = atEdge || box === undefined ? 8 : Math.max(8, area.left + area.width - box.right);
-  const top = box === undefined ? 0 : box.bottom - area.top + 8;
+  const right = atEdge || box === undefined ? 8 : Math.max(8, screen.area.width - rightOf(box));
+  const top = box === undefined ? 0 : bottomOf(box) + 8;
 
   $effect(() => {
     const own = panel;
