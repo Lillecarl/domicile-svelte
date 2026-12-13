@@ -46,7 +46,7 @@
   import { Lock, sendLockReadouts } from "@domicile-svelte/lock";
   import PictureInPicture from "@domicile-svelte/pip";
   import { Agents, Capturing, picture, Portals } from "@domicile-svelte/portals";
-  import { useDomicile, watch } from "@domicile-svelte/svelte";
+  import { deskArea, useDomicile, watch } from "@domicile-svelte/svelte";
   import { DeskTheme, fontOf, paint, propertiesOf, schemeNamed } from "@domicile-svelte/theme";
   import {
     addressOf,
@@ -61,7 +61,6 @@
     stateWriter,
   } from "@domicile-svelte/windows";
   import { untrack } from "svelte";
-  import { innerHeight, innerWidth } from "svelte/reactivity/window";
 
   // Inlined, so the bundle needs no asset served beside it. Traced with
   // potrace, a layer per color, from swaylock's picture in croshome
@@ -201,9 +200,7 @@
   let layout = $state<ReturnType<typeof Scrolling>>();
 
   const displays = watch(domicile.displays, "change", () => domicile.displays.list);
-  const screens = $derived(
-    screensOf(displays.current, screenRules, { width: innerWidth.current ?? 0, height: innerHeight.current ?? 0 }),
-  );
+  const screens = $derived(screensOf(displays.current, screenRules, deskArea()));
   const main = $derived(screens.find(({ role }) => role === "main"));
   const locked = watch(domicile.session, "lockchange", () => domicile.session.locked);
   // In the order the bar shows them.
@@ -755,7 +752,7 @@
     padding: 0 8px;
     box-sizing: border-box;
     container-type: size;
-    /* So a position: fixed overlay is placed in this screen, as areaOf in
+    /* So a position: fixed overlay is placed in this screen, as toScreen in
        @domicile-svelte/svelte expects: container-type has no layout
        containment, and without it fixed is from the desk's corner. */
     contain: layout;

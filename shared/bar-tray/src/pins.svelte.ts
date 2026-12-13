@@ -2,6 +2,7 @@
  * The tray's order and the icons kept out of it, stored on this machine. One
  * for the page: the app icons and the extension actions both read it.
  */
+import { between, elementAt, pointerAt } from "@domicile-svelte/svelte";
 import { parseKeys } from "./order";
 import { moved, pinned, pinnedAs, type Pins, shownOf } from "./pinning";
 
@@ -56,17 +57,18 @@ export const dragToReorder = (event: PointerEvent, key: string, move: (target: s
   if (event.button !== 0 || !(on instanceof HTMLElement)) {
     return;
   }
-  const from = { x: event.clientX, y: event.clientY };
+  const from = pointerAt(event);
   let dragging = false;
   // Followed on the window, not by capturing the pointer: a captured pointer's
   // click lands on `on`, and the button inside it never sees one.
   const over = (moved: PointerEvent) => {
-    if (!dragging && Math.hypot(moved.clientX - from.x, moved.clientY - from.y) < 6) {
+    const at = pointerAt(moved);
+    const { x, y } = between(from, at);
+    if (!dragging && Math.hypot(x, y) < 6) {
       return;
     }
     dragging = true;
-    const target = document.elementFromPoint(moved.clientX, moved.clientY)?.closest<HTMLElement>("[data-tray-key]")
-      ?.dataset.trayKey;
+    const target = elementAt(at)?.closest<HTMLElement>("[data-tray-key]")?.dataset.trayKey;
     if (target !== undefined && target !== key) {
       move(target);
     }

@@ -62,10 +62,9 @@
 <script lang="ts">
   import type { BrowserWindow as Page } from "@domicile-desktop/sdk/desktop/browser";
   import { PreviewedWindow } from "@domicile-desktop/sdk/previewed-window";
-  import { useDomicile, watch } from "@domicile-svelte/svelte";
+  import { contains, deskArea, offsetIn, pointerAt, rectOf, useDomicile, watch } from "@domicile-svelte/svelte";
   import { type Snippet, tick, untrack } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
-  import { innerHeight, innerWidth } from "svelte/reactivity/window";
 
   import BrowserWindow from "./BrowserWindow.svelte";
   import { followAppBounds, overlaps } from "./app-bounds.svelte";
@@ -222,7 +221,8 @@
 
   // With no screens given, one the window's size.
   const whole = (): ScreenPlace => {
-    const box = { x: 0, y: 0, width: innerWidth.current ?? 0, height: innerHeight.current ?? 0 };
+    const { width, height } = deskArea();
+    const box = { x: 0, y: 0, width, height };
     return { name: "page", box, room: box };
   };
   const screens = $derived(placed.length === 0 ? [whole()] : placed);
@@ -869,9 +869,7 @@
       if (stripElement !== undefined && stripBefore !== now) {
         settling.holdAlong(stripElement, [{ transform: stripBefore }, { transform: now }]);
       }
-      settling.ease(
-        stripElement === undefined || viewWidth === 0 ? 1 : stripElement.getBoundingClientRect().width / viewWidth,
-      );
+      settling.ease(stripElement === undefined || viewWidth === 0 ? 1 : rectOf(stripElement).width / viewWidth);
     });
   });
 
@@ -881,12 +879,12 @@
     if (key === covering) {
       return placeOf(screenOfKey(key)).box;
     }
-    const corner = viewElement?.getBoundingClientRect();
+    const corner = viewElement === undefined ? undefined : rectOf(viewElement);
     const floating = isFloating(key);
     const box = floating ? afloat.box(key) : boxes.get(key);
     return corner === undefined || box === undefined
       ? undefined
-      : { ...box, x: corner.x + box.x - (floating ? 0 : scroll), y: corner.y + box.y };
+      : { ...box, x: corner.left + box.x - (floating ? 0 : scroll), y: corner.top + box.y };
   };
 
   followConfinement(
@@ -1018,25 +1016,20 @@
   };
 
   // Where a point on screen is in the boxes' coordinates.
-  const pointIn = ({ clientX, clientY }: MouseEvent) => {
+  const pointIn = (event: MouseEvent) => {
+    const at = pointerAt(event);
     if (!overview) {
-      const corner = viewElement?.getBoundingClientRect();
-      return { x: clientX - (corner?.left ?? 0) + scroll, y: clientY - (corner?.top ?? 0) };
+      const { x, y } = viewElement === undefined ? at : offsetIn(rectOf(viewElement), at);
+      return { x: x + scroll, y };
     }
-    const corner = layer?.getBoundingClientRect();
-    return {
-      x: (clientX - (corner?.left ?? 0) - viewWidth / 2) / camera.zoom + camera.pan,
-      y: (clientY - (corner?.top ?? 0) - camera.top) / camera.zoom,
-    };
+    const { x, y } = layer === undefined || layer === null ? at : offsetIn(rectOf(layer), at);
+    return { x: (x - viewWidth / 2) / camera.zoom + camera.pan, y: (y - camera.top) / camera.zoom };
   };
 
   // Floating windows are over the others.
-  const keyAt = ({ clientX: x, clientY: y }: MouseEvent) =>
+  const keyAt = (event: MouseEvent) =>
     Object.entries(settling.tiles)
-      .filter(([, tile]) => {
-        const rect = tile?.getBoundingClientRect();
-        return rect !== undefined && x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
-      })
+      .filter(([, tile]) => tile !== null && contains(rectOf(tile), pointerAt(event)))
       .map(([key]) => key)
       .sort((one, other) => Number(boxes.has(one)) - Number(boxes.has(other)))[0];
 

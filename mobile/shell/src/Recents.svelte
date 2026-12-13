@@ -1,6 +1,7 @@
 <!-- The running apps as cards, newest first, side by side: a tap shows one, a
      swipe up closes it, and Close all closes every one. -->
 <script lang="ts">
+  import { type DeskPoint, between, pointerAt } from "@domicile-svelte/svelte";
   import { SvelteMap } from "svelte/reactivity";
 
   type Card = { key: string; title: string; app: string; private: boolean };
@@ -47,17 +48,17 @@
   });
 
   // A card a finger holds, and how far up it has moved.
-  let held = $state<{ key: string; pointer: number; from: number; lift: number }>();
+  let held = $state<{ key: string; pointer: number; from: DeskPoint; lift: number }>();
   // How far up a card goes before it closes.
   const CLOSE_AT = 120;
 
   const down = (event: PointerEvent, key: string) => {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    held = { key, pointer: event.pointerId, from: event.clientY, lift: 0 };
+    held = { key, pointer: event.pointerId, from: pointerAt(event), lift: 0 };
   };
   const move = (event: PointerEvent) => {
     if (held?.pointer === event.pointerId) {
-      held.lift = Math.max(0, held.from - event.clientY);
+      held.lift = Math.max(0, -between(held.from, pointerAt(event)).y);
     }
   };
   const up = (event: PointerEvent, key: string) => {
@@ -65,7 +66,7 @@
       return;
     }
     // From the release too: a fast flick may send no move between.
-    const lift = Math.max(held.lift, held.from - event.clientY);
+    const lift = Math.max(held.lift, -between(held.from, pointerAt(event)).y);
     held = undefined;
     if (lift > CLOSE_AT) {
       onclose(key);

@@ -9,6 +9,7 @@
   nearly every spot is covered, and draws one still frame for reduced motion.
 -->
 <script lang="ts">
+  import { type DeskPoint, type DeskRect, clipped, offsetIn, pointerAt, rectOf } from "@domicile-svelte/svelte";
   import { mdLightningBolt, mdMushroom, mdShield, mdStar, mdWeatherTornado } from "@domicile-svelte/theme/glyphs";
 
   import chromiumUrl from "./assets/chromium.svg?url";
@@ -23,7 +24,6 @@
     gridOf,
     jawOf,
     type Kind,
-    type Point,
     type PowerKind,
     type PowerUp,
     radiusOf,
@@ -78,9 +78,9 @@
   let droppedAt = 0;
   let arena: Arena = { width: 0, height: 0, solids: [] };
   let roomy = true;
-  let pointer: (Point & { at: number }) | undefined;
+  let pointer: { point: DeskPoint; at: number } | undefined;
   let wonAt: number | undefined;
-  let pending: Point | "middle" | undefined;
+  let pending: DeskPoint | "middle" | undefined;
 
   const images = Object.fromEntries(
     Object.entries(URLS).map(([kind, url]) => {
@@ -90,29 +90,22 @@
     }),
   ) as Record<Kind, HTMLImageElement>;
 
-  /** Scare every critter away from `at`, in the page's pixels, or from the middle. */
-  export const startle = (at?: Point) => {
+  /** Scare every critter away from `at`, or from the middle. */
+  export const startle = (at?: DeskPoint) => {
     pending = at ?? "middle";
   };
 
   // A solid is there only where it shows: inside the nearest `data-cuts`
   // ancestor, such as a tile's screen room. A tile scrolled past its screen's
   // edge lies over the screen beside, cut away.
-  const shownOf = (element: Element) => {
-    const rect = element.getBoundingClientRect();
-    const cut = element.parentElement?.closest("[data-cuts]")?.getBoundingClientRect();
-    if (cut === undefined) {
-      return rect;
-    }
-    const left = Math.max(rect.left, cut.left);
-    const top = Math.max(rect.top, cut.top);
-    const right = Math.min(rect.right, cut.right);
-    const bottom = Math.min(rect.bottom, cut.bottom);
-    return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+  const shownOf = (element: Element): DeskRect => {
+    const rect = rectOf(element);
+    const cut = element.parentElement?.closest("[data-cuts]");
+    return cut === null || cut === undefined ? rect : clipped(rect, rectOf(cut));
   };
 
   const measure = (target: HTMLCanvasElement, now: number) => {
-    const box = target.getBoundingClientRect();
+    const box = rectOf(target);
     const scale = devicePixelRatio;
     if (target.width !== Math.round(box.width * scale) || target.height !== Math.round(box.height * scale)) {
       target.width = Math.round(box.width * scale);
@@ -121,31 +114,26 @@
     const root = scope === "parent" ? (target.parentElement ?? document) : document;
     const solids: Rect[] = [...root.querySelectorAll("[data-solid]")]
       .map(shownOf)
-      .filter(
-        (rect) =>
-          rect.width > 0 &&
-          rect.height > 0 &&
-          rect.right > box.left &&
-          rect.left < box.right &&
-          rect.bottom > box.top &&
-          rect.top < box.bottom,
-      )
-      .map((rect) => ({ x: rect.left - box.left, y: rect.top - box.top, width: rect.width, height: rect.height }));
+      .filter((rect) => {
+        const seen = clipped(rect, box);
+        return seen.width > 0 && seen.height > 0;
+      })
+      .map((rect) => {
+        const { left, top, width, height } = offsetIn(box, rect);
+        return { x: left, y: top, width, height };
+      });
     const near = pointer !== undefined && now - pointer.at < POINTER_FOR;
     arena = {
       width: box.width,
       height: box.height,
       solids,
-      ...(near && pointer !== undefined ? { pointer: { x: pointer.x - box.left, y: pointer.y - box.top } } : {}),
+      ...(near && pointer !== undefined ? { pointer: offsetIn(box, pointer.point) } : {}),
     };
     roomy = freeShare(arena) > 0.04;
     // Three breadth-first searches over about 1,600 cells for 1280x720: well under a millisecond.
     arena = { ...arena, routes: routesOf(gridOf(arena), critters) };
     if (pending !== undefined) {
-      const from =
-        pending === "middle"
-          ? { x: box.width / 2, y: box.height / 2 }
-          : { x: pending.x - box.left, y: pending.y - box.top };
+      const from = pending === "middle" ? { x: box.width / 2, y: box.height / 2 } : offsetIn(box, pending);
       critters = burst(critters, from, 400);
       pending = undefined;
     }
@@ -276,7 +264,7 @@
 
   $effect(() => {
     const away = (event: PointerEvent) => {
-      pointer = { x: event.clientX, y: event.clientY, at: performance.now() };
+      pointer = { point: pointerAt(event), at: performance.now() };
     };
     const gone = () => {
       pointer = undefined;

@@ -5,7 +5,7 @@
   now. Ctrl+W closes it.
 -->
 <script lang="ts">
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { offsetIn, rectOf, useDomicile } from "@domicile-svelte/svelte";
   import { tick, untrack } from "svelte";
 
   import { Carries, Column, type Graph, type Node } from "./graph";
@@ -60,14 +60,11 @@
 
   const measure = () => {
     if (canvas === undefined) return;
-    const origin = canvas.getBoundingClientRect();
+    const origin = rectOf(canvas);
     const next = new Map<number, Point>();
     for (const dot of canvas.querySelectorAll<HTMLElement>("[data-port]")) {
-      const box = dot.getBoundingClientRect();
-      next.set(Number(dot.dataset.port), {
-        x: box.left + box.width / 2 - origin.left,
-        y: box.top + box.height / 2 - origin.top,
-      });
+      const box = offsetIn(origin, rectOf(dot));
+      next.set(Number(dot.dataset.port), { x: box.left + box.width / 2, y: box.top + box.height / 2 });
     }
     dots = next;
     size = { width: canvas.scrollWidth, height: canvas.scrollHeight };

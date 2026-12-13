@@ -17,7 +17,7 @@
   import { Lock, sendLockReadouts } from "@domicile-svelte/lock";
   import { type Contact, dialable, loadContacts, type Sms, watchModem } from "@domicile-svelte/modem";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
-  import { minutes, provideBack, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { deskArea, minutes, provideBack, useDomicile, watch } from "@domicile-svelte/svelte";
   import { DeskTheme, fontOf, paint } from "@domicile-svelte/theme";
   import {
     addressOf,
@@ -31,7 +31,7 @@
   } from "@domicile-svelte/windows";
   import { untrack } from "svelte";
   import { Portals } from "@domicile-svelte/portals";
-  import { devicePixelRatio, innerHeight, innerWidth } from "svelte/reactivity/window";
+  import { devicePixelRatio } from "svelte/reactivity/window";
   import { mdBell, mdKeyboard } from "@domicile-svelte/theme/glyphs";
 
   import Drawer from "./Drawer.svelte";
@@ -199,8 +199,7 @@
   const displays = watch(domicile.displays, "change", () => domicile.displays.list);
   const screen = $derived.by(() => {
     const display = displays.current?.[0];
-    const width = innerWidth.current ?? 0;
-    const height = innerHeight.current ?? 0;
+    const { width, height } = deskArea();
     return display === undefined
       ? { name: "screen", x: 0, y: 0, width, height }
       : { name: display.name, x: display.x, y: display.y, width: display.width, height: display.height };

@@ -3,7 +3,7 @@
      domicile's docs/architecture/TEXT-INPUT.md#on-screen-keyboard. -->
 <script lang="ts">
   import type { KeyboardField } from "@domicile-desktop/sdk/screen-keyboard";
-  import { fromListening, listen, useDomicile } from "@domicile-svelte/svelte";
+  import { fromListening, listen, offsetIn, pointerAt, rectOf, rightOf, useDomicile } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
 
   import {
@@ -173,13 +173,12 @@
       commit(held);
     }
     if (key.kind === "text") {
-      const at = target.getBoundingClientRect();
-      const origin = surface?.getBoundingClientRect() ?? { left: 0, top: 0 };
+      const at = surface === undefined ? rectOf(target) : offsetIn(rectOf(surface), rectOf(target));
       const more = key.more;
       held = {
         key,
         pointer: event.pointerId,
-        box: { x: at.left - origin.left, y: at.top - origin.top, width: at.width, height: at.height },
+        box: { x: at.left, y: at.top, width: at.width, height: at.height },
         timer:
           more === undefined
             ? undefined
@@ -205,8 +204,11 @@
   const move = (event: PointerEvent) => {
     if (held?.popup !== undefined && held.pointer === event.pointerId) {
       const selected = pickAt(
-        event.clientX,
-        cells.map((cell) => cell.getBoundingClientRect()),
+        pointerAt(event).x,
+        cells.map((cell) => {
+          const box = rectOf(cell);
+          return { left: box.left, right: rightOf(box) };
+        }),
       );
       if (selected !== held.popup.selected) {
         held = { ...held, popup: { ...held.popup, selected } };

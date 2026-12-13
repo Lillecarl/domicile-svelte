@@ -401,6 +401,7 @@
     "shared/chase": {
       "name": "@domicile-svelte/chase",
       "dependencies": {
+        "@domicile-svelte/svelte": "workspace:*",
         "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {

@@ -1,3 +1,4 @@
+import { pointerAt } from "@domicile-svelte/svelte";
 import type { Attachment } from "svelte/attachments";
 
 import { type UpDrag, upDragged, upLifted, type UpSwipe } from "./home";
@@ -14,7 +15,8 @@ export const swipeUp =
     const pressed = (event: PointerEvent) => {
       const onSlider = event.target instanceof Element && event.target.closest('input, [role="slider"]') !== null;
       if (event.isPrimary && !onSlider) {
-        drag = { id: event.pointerId, at: { startY: event.clientY, lastY: event.clientY, pulling: false } };
+        const { y } = pointerAt(event);
+        drag = { id: event.pointerId, at: { startY: y, lastY: y, pulling: false } };
       }
     };
     const moved = (event: PointerEvent) => {
@@ -22,7 +24,7 @@ export const swipeUp =
         return;
       }
       const was = drag.at.pulling;
-      const [at, swipes] = upDragged(drag.at, event.clientY);
+      const [at, swipes] = upDragged(drag.at, pointerAt(event).y);
       drag = { ...drag, at };
       if (!was && at.pulling) {
         element.setPointerCapture(event.pointerId);

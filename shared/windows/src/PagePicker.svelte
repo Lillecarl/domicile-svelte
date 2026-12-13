@@ -3,7 +3,7 @@
   pick from, hung from the control.
 -->
 <script lang="ts">
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { offsetIn, pointerAt, rectOf, useDomicile } from "@domicile-svelte/svelte";
   import { tick, untrack } from "svelte";
 
   import {
@@ -109,13 +109,10 @@
 
   const clamp = (value: number) => Math.max(0, Math.min(1, value));
   const pickColor = (event: PointerEvent & { currentTarget: HTMLElement }) => {
-    const box = event.currentTarget.getBoundingClientRect();
+    const box = rectOf(event.currentTarget);
+    const { x, y } = offsetIn(box, pointerAt(event));
     typed = undefined;
-    hsv = {
-      ...hsv,
-      saturation: clamp((event.clientX - box.left) / box.width),
-      value: clamp(1 - (event.clientY - box.top) / box.height),
-    };
+    hsv = { ...hsv, saturation: clamp(x / box.width), value: clamp(1 - y / box.height) };
   };
   const colorKeys = (event: KeyboardEvent) => {
     const step = event.shiftKey ? 0.1 : 0.02;

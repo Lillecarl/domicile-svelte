@@ -15,6 +15,7 @@
  * it shows only as the scale nears 1.
  */
 
+import { type DeskRect, rectOf } from "@domicile-svelte/svelte";
 import { MediaQuery, SvelteMap } from "svelte/reactivity";
 
 export const SETTLE_CURVE = "cubic-bezier(0.2, 0, 0, 1)";
@@ -30,7 +31,7 @@ export class Settling {
   readonly stills = new SvelteMap<string, string>();
   readonly #reducedMotion = new MediaQuery("prefers-reduced-motion: reduce");
   readonly #duration: () => number;
-  #drawnBefore = new Map<string, DOMRect>();
+  #drawnBefore = new Map<string, DeskRect>();
   /** Counts measurements, for the effect that eases after each. */
   measured = $state(0);
   // While a gesture moves things: `follow` eases nothing, so they stay under
@@ -155,7 +156,7 @@ export class Settling {
     this.#drawnBefore = new Map();
     for (const [key, tile] of Object.entries(this.tiles)) {
       if (tile !== null) {
-        this.#drawnBefore.set(key, tile.getBoundingClientRect());
+        this.#drawnBefore.set(key, rectOf(tile));
       }
     }
     this.measured += 1;
@@ -187,7 +188,7 @@ export class Settling {
       for (const running of tile.getAnimations()) {
         running.cancel();
       }
-      const after = tile.getBoundingClientRect();
+      const after = rectOf(tile);
       if (after.width === 0 || after.height === 0) {
         continue;
       }
