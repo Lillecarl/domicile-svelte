@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { type FrozenDesk, PortalAnswer } from "@domicile-desktop/sdk/portal";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { type Area, observeArea, useDomicile } from "@domicile-svelte/svelte";
 
   import { draggedArea, framePoint } from "./geometry";
 
@@ -18,6 +18,11 @@
   let to = $state<{ x: number; y: number }>();
   let copy = $state(false);
   const area = $derived(from !== undefined && to !== undefined && !pixel ? draggedArea(from, to) : undefined);
+
+  // The cover is fixed in its screen, so the desk's corner is the screen's
+  // corner less the screen's place on the desk.
+  let screen = $state<Area>({ left: 0, top: 0, width: 0, height: 0 });
+  $effect(() => (cover === undefined || cover === null ? undefined : observeArea(cover, (seen) => (screen = seen))));
 
   // A page has the keyboard until the shell takes it.
   $effect(() => {
@@ -82,8 +87,8 @@
 >
   <div
     class="frame"
-    style:left={`${desk.desk.position[0]}px`}
-    style:top={`${desk.desk.position[1]}px`}
+    style:left={`${desk.desk.position[0] - screen.left}px`}
+    style:top={`${desk.desk.position[1] - screen.top}px`}
     style:width={`${desk.desk.size[0]}px`}
     style:height={`${desk.desk.size[1]}px`}
   >
