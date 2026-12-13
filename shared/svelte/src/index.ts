@@ -1,4 +1,26 @@
 export { type Area, areaOf, observeArea } from "./area";
+export {
+  type DeskPoint,
+  type DeskRect,
+  type Point,
+  type Rect,
+  type Screen,
+  type ScreenPoint,
+  type ScreenRect,
+  between,
+  bottomOf,
+  clipped,
+  contains,
+  deskPoint,
+  deskRect,
+  deskRectAt,
+  offsetIn,
+  rightOf,
+  screenBounds,
+  toDesk,
+  toScreen,
+} from "./coords";
+export { deskArea, elementAt, fixedHost, observeScreen, pointerAt, rectOf, screenOf } from "./screen";
 export { Back, type GoBack, provideBack, useBack } from "./back";
 export { mountShell, useDomicile } from "./desktop";
 export { watch } from "./watch.svelte";
