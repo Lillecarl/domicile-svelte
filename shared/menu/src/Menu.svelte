@@ -1,24 +1,22 @@
 <!--
-  A popup menu with its corner at (`x`, `y`), kept on the screen. It has the
+  A popup menu with its corner at `at` on the desk, kept on its screen. It has the
   keyboard while open; whoever assigns focus takes it back in `onclose`.
 -->
 <script lang="ts">
-  import { areaOf, useDomicile } from "@domicile-svelte/svelte";
+  import { type DeskPoint, rectOf, rightOf, screenOf, toScreen, useDomicile } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
 
   import { beside, type Entry, fitted, type Item, itemOf, levels, opened, stepped } from "./walk";
 
   const {
     entries,
-    x,
-    y,
+    at: corner,
     label,
     trigger,
     onclose,
   }: {
     entries: readonly Entry[];
-    x: number;
-    y: number;
+    at: DeskPoint;
     label: string;
     /** What opened the menu: its own press toggles the menu, so it does not close it here. */
     trigger?: HTMLElement | undefined;
@@ -139,15 +137,16 @@
   const place = (level: number) => (list: HTMLElement) => {
     void shown[level];
     const row = level === 0 ? null : root?.querySelector(`[data-level="${level - 1}"] [aria-expanded="true"]`);
-    const box = row?.getBoundingClientRect();
-    // Fixed inside its screen: placed from that screen's corner.
-    const area = areaOf(list);
+    const screen = screenOf(list);
+    const { width, height } = screen.area;
+    const box = row === null || row === undefined ? undefined : toScreen(screen, rectOf(row));
+    const start = toScreen(screen, corner);
     const left =
       box === undefined
-        ? fitted(x - area.left, list.offsetWidth, area.width)
-        : beside({ left: box.left - area.left, right: box.right - area.left }, list.offsetWidth, area.width);
+        ? fitted(start.x, list.offsetWidth, width)
+        : beside({ left: box.left, right: rightOf(box) }, list.offsetWidth, width);
     list.style.left = `${left}px`;
-    list.style.top = `${fitted((box === undefined ? y : box.top - 5) - area.top, list.offsetHeight, area.height)}px`;
+    list.style.top = `${fitted(box === undefined ? start.y : box.top - 5, list.offsetHeight, height)}px`;
   };
 </script>
 

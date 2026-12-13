@@ -8,6 +8,7 @@
 <script lang="ts">
   import { type PortalAnswer, PortalAnswerKind } from "@domicile-desktop/sdk/portal";
   import { type Entry, Menu } from "@domicile-svelte/menu";
+  import type { DeskPoint } from "@domicile-svelte/svelte";
   import { FileChooser } from "@domicile-svelte/portals";
 
   import type { Box } from "./columns";
@@ -26,7 +27,7 @@
     refocus: () => void;
   } = $props();
 
-  type Shown = { entries: Entry[]; x: number; y: number; onclose?: (() => void) | undefined };
+  type Shown = { entries: Entry[]; at: DeskPoint; onclose?: (() => void) | undefined };
   let menu = $state.raw<Shown>();
   let choosing = $state.raw<readonly DomicileFileChooserEvent[]>([]);
 
@@ -38,10 +39,10 @@
     which?.onclose?.();
   };
 
-  /** Shows `entries` at `x`, `y` in place of any menu shown; the answer closes it. */
-  export const openMenu = (entries: Entry[], x: number, y: number, onclose?: () => void) => {
+  /** Shows `entries` at `at` in place of any menu shown; the answer closes it. */
+  export const openMenu = (entries: Entry[], at: DeskPoint, onclose?: () => void) => {
     const replaced = menu;
-    const next = { entries, x, y, onclose };
+    const next = { entries, at, onclose };
     menu = next;
     replaced?.onclose?.();
     return () => closeMenu(next);
@@ -87,7 +88,7 @@
 
   {#if menu !== undefined}
     {#key menu}
-      <Menu entries={menu.entries} x={menu.x} y={menu.y} label="Page" onclose={() => closeMenu(menu)} />
+      <Menu entries={menu.entries} at={menu.at} label="Page" onclose={() => closeMenu(menu)} />
     {/key}
   {/if}
 </div>

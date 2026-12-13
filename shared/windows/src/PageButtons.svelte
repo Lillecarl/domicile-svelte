@@ -2,6 +2,7 @@
 <script lang="ts">
   import { WEBVIEW_HISTORY_CHANGE_EVENT } from "@domicile-desktop/sdk/webview-element";
   import type { Entry } from "@domicile-svelte/menu";
+  import { type DeskPoint, bottomLeftOf, rectOf } from "@domicile-svelte/svelte";
   import { mdArrowLeft, mdArrowRight, mdClose, mdRefresh } from "@domicile-svelte/theme/glyphs";
 
   import { historyMenu } from "./history";
@@ -13,7 +14,7 @@
   }: {
     view: HTMLWebViewElement;
     loading: boolean;
-    onmenu: (entries: Entry[], x: number, y: number) => void;
+    onmenu: (entries: Entry[], at: DeskPoint) => void;
   } = $props();
 
   type Side = "back" | "forward";
@@ -45,8 +46,7 @@
       .then((history) => {
         const entries = historyMenu(history[side], (id) => page.goToHistoryEntry(id));
         if (entries.length > 0 && button.isConnected) {
-          const box = button.getBoundingClientRect();
-          onmenu(entries, box.left, box.bottom);
+          onmenu(entries, bottomLeftOf(rectOf(button)));
         }
       })
       .catch((error: unknown) => console.error("[windows] history", error));

@@ -11,7 +11,7 @@
   import type { TrayItem } from "@domicile-desktop/sdk/tray";
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
   import { Menu } from "@domicile-svelte/menu";
-  import { useDomicile, watch } from "@domicile-svelte/svelte";
+  import { type DeskPoint, bottomLeftOf, deskPoint, rectOf, useDomicile, watch } from "@domicile-svelte/svelte";
   import { onDestroy } from "svelte";
   import { mdChevronDown } from "@domicile-svelte/theme/glyphs";
 
@@ -42,7 +42,7 @@
   };
   const anchors: Record<string, HTMLElement> = {};
 
-  let open = $state.raw<{ id: string; title: string; x: number; y: number; watched: WatchedMenu }>();
+  let open = $state.raw<{ id: string; title: string; at: DeskPoint; watched: WatchedMenu }>();
   let menu = $state.raw<readonly MenuEntry[]>();
 
   const failed = (error: unknown) => console.error("[bar-tray]", error);
@@ -79,7 +79,8 @@
       return;
     }
     stop();
-    const box = anchors[id]?.getBoundingClientRect();
+    const anchor = anchors[id];
+    const at = anchor === undefined ? deskPoint({ x: 0, y: 0 }) : bottomLeftOf(rectOf(anchor));
     const watched = tray.menu({ bus, path }, (read) =>
       read.match({
         Ok: (entries) => {
@@ -93,7 +94,7 @@
         },
       }),
     );
-    open = { id, title, x: box?.left ?? 0, y: box?.bottom ?? 0, watched };
+    open = { id, title, at, watched };
     // Applications fill their menu on this.
     sent(watched.aboutToShow(0));
   };
@@ -154,7 +155,7 @@
 {/if}
 
 {#if open !== undefined && menu !== undefined}
-  {@const { id, title, x, y, watched } = open}
+  {@const { id, title, at, watched } = open}
   {#key id}
     <Menu
       entries={entriesOf(menu, {
@@ -163,8 +164,7 @@
         icon,
       })}
       label={title}
-      {x}
-      {y}
+      {at}
       trigger={anchors[id]}
       onclose={close}
     />

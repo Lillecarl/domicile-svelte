@@ -27,7 +27,7 @@
   } from "@domicile-desktop/sdk/webview-element";
   import { commandFor, extensionItemsOf, runsCommands } from "@domicile-svelte/extensions";
   import type { Entry } from "@domicile-svelte/menu";
-  import { useBack, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { type DeskPoint, atOffset, bottomLeftOf, rectOf, useBack, useDomicile, watch } from "@domicile-svelte/svelte";
   import { tick, untrack } from "svelte";
   import {
     mdIncognito,
@@ -111,7 +111,7 @@
     /** The page or an extension asked to be raised. */
     onfocusrequest: () => void;
     /** Draw this menu there, on the screen. The answer puts it away. */
-    onmenu: (entries: Entry[], x: number, y: number, onclose?: () => void) => () => void;
+    onmenu: (entries: Entry[], at: DeskPoint, onclose?: () => void) => () => void;
   } = $props();
   const suggestionsId = $props.id();
 
@@ -241,7 +241,7 @@
     if (text === undefined || page === undefined) {
       return undefined;
     }
-    const box = page.getBoundingClientRect();
+    const box = rectOf(page);
     return untrack(() => {
       const popup = read(text, appPopupMenu);
       let chosen = 0;
@@ -257,7 +257,7 @@
         return undefined;
       }
       const entries = appEntries(popup.entries, (entry) => (chosen = entry));
-      const close = onmenu(entries, box.left + popup.at.x, box.top + popup.at.y, answer);
+      const close = onmenu(entries, atOffset(box, popup.at), answer);
       return () => {
         // The app took it back, or has another: no answer.
         answered = true;
@@ -370,7 +370,7 @@
       }
     });
     view.addEventListener(WEBVIEW_CONTEXT_MENU_EVENT, (event) => {
-      const box = view.getBoundingClientRect();
+      const box = rectOf(view);
       const entries = pageMenu(
         event,
         {
@@ -390,7 +390,7 @@
             : [{ kind: "item" as const, key: "unload", label: "Unload", enabled: true, run: onunload }]),
         ],
       );
-      onmenu(entries, box.left + event.x, box.top + event.y);
+      onmenu(entries, atOffset(box, event));
     });
     // Uploads and downloads. Unclaimed, it is canceled.
     hears(WEBVIEW_FILE_CHOOSER_EVENT, (event) => {
@@ -489,7 +489,7 @@
     if (view === undefined || shield === undefined) {
       return;
     }
-    const box = event.currentTarget.getBoundingClientRect();
+    const at = bottomLeftOf(rectOf(event.currentTarget));
     // A mode or protection applies from the next request.
     onmenu(
       shieldMenu(shield, {
@@ -503,8 +503,7 @@
         },
         openPopup: (id) => view.openBlockedPopup(id),
       }),
-      box.left,
-      box.bottom,
+      at,
     );
   };
 
@@ -612,8 +611,7 @@
   const showPermissions = (event: MouseEvent & { currentTarget: HTMLElement }) => {
     const [menu] = page === undefined ? [] : permissionsOf(page);
     if (menu?.kind === "item" && menu.submenu !== undefined) {
-      const box = event.currentTarget.getBoundingClientRect();
-      onmenu([...menu.submenu], box.left, box.bottom);
+      onmenu([...menu.submenu], bottomLeftOf(rectOf(event.currentTarget)));
     }
   };
 

@@ -9,7 +9,17 @@
   import { BarItem } from "@domicile-svelte/bar";
   import { commandsOf, entriesOf, runsCommands } from "@domicile-svelte/extensions";
   import { type Entry, Menu } from "@domicile-svelte/menu";
-  import { rectOf, rightOf, screenOf, toScreen, useDomicile, watch } from "@domicile-svelte/svelte";
+  import {
+    type DeskPoint,
+    bottomLeftOf,
+    deskPoint,
+    rectOf,
+    rightOf,
+    screenOf,
+    toScreen,
+    useDomicile,
+    watch,
+  } from "@domicile-svelte/svelte";
   import { extensionKey } from "@domicile-svelte/bar-tray/order";
   import { dragToReorder, trayPins } from "@domicile-svelte/bar-tray/pins";
 
@@ -50,7 +60,7 @@
     }
   };
 
-  let menu = $state.raw<{ id: string; title: string; entries: Entry[]; x: number; y: number }>();
+  let menu = $state.raw<{ id: string; title: string; entries: Entry[]; at: DeskPoint }>();
   const closeMenu = () => {
     menu = undefined;
     onclose?.();
@@ -94,7 +104,8 @@
     if (!runsCommands(extensions)) {
       return;
     }
-    const box = anchors[id]?.getBoundingClientRect();
+    const anchor = anchors[id];
+    const at = anchor === undefined ? deskPoint({ x: 0, y: 0 }) : bottomLeftOf(rectOf(anchor));
     extensions
       .menu(id)
       .then((items) => {
@@ -104,7 +115,7 @@
           ...own(id, profile),
         ];
         open = undefined;
-        menu = { id, title, entries, x: box?.left ?? 0, y: box?.bottom ?? 0 };
+        menu = { id, title, entries, at };
       })
       .catch((error: unknown) => console.error("[bar-extensions] menu:", error));
   };
@@ -151,14 +162,7 @@
 
 {#if menu !== undefined}
   {#key menu}
-    <Menu
-      entries={menu.entries}
-      x={menu.x}
-      y={menu.y}
-      label={menu.title}
-      trigger={anchors[menu.id]}
-      onclose={closeMenu}
-    />
+    <Menu entries={menu.entries} at={menu.at} label={menu.title} trigger={anchors[menu.id]} onclose={closeMenu} />
   {/key}
 {/if}
 

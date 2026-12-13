@@ -2,6 +2,7 @@
 <script lang="ts">
   import { type AppMenuItem, MenuEntryKind, type AppMenuEntry } from "@domicile-desktop/sdk/app-menu";
   import type { Entry } from "@domicile-svelte/menu";
+  import { type DeskPoint, bottomLeftOf, rectOf } from "@domicile-svelte/svelte";
 
   import { appEntries } from "./app-menu";
 
@@ -12,7 +13,7 @@
     onclose,
   }: {
     entries: readonly AppMenuEntry[];
-    onmenu: (entries: Entry[], x: number, y: number, onclose?: () => void) => void;
+    onmenu: (entries: Entry[], at: DeskPoint, onclose?: () => void) => void;
     /** The entry chosen; the app runs it. */
     onchoose: (id: number) => void;
     /** A menu of the bar's was put away. */
@@ -37,8 +38,7 @@
       onclose();
       return;
     }
-    const box = button.getBoundingClientRect();
-    onmenu(appEntries(item.submenu, onchoose), box.left, box.bottom, onclose);
+    onmenu(appEntries(item.submenu, onchoose), bottomLeftOf(rectOf(button)), onclose);
   };
 </script>
 

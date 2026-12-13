@@ -1331,7 +1331,7 @@
               windows.focusShell();
             }}
             onfocusrequest={() => focus(key)}
-            onmenu={(entries, x, y, onclose) => asks?.openMenu(entries, x, y, onclose) ?? (() => {})}
+            onmenu={(entries, at, onclose) => asks?.openMenu(entries, at, onclose) ?? (() => {})}
             onfiles={(request) => asks?.askFiles(request)}
             onunload={unloads ? () => unload(key) : undefined}
           />
