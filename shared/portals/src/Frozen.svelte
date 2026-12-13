@@ -4,7 +4,16 @@
 -->
 <script lang="ts">
   import { type FrozenDesk, PortalAnswer } from "@domicile-desktop/sdk/portal";
-  import { type Area, observeArea, useDomicile } from "@domicile-svelte/svelte";
+  import {
+    type Point,
+    type Screen,
+    deskRectAt,
+    observeScreen,
+    pointerAt,
+    rectOf,
+    toScreen,
+    useDomicile,
+  } from "@domicile-svelte/svelte";
 
   import { draggedArea, framePoint } from "./geometry";
 
@@ -14,15 +23,16 @@
   const { windows } = useDomicile();
   let cover = $state<HTMLElement | null>();
   let image = $state<HTMLImageElement | null>();
-  let from = $state<{ x: number; y: number }>();
-  let to = $state<{ x: number; y: number }>();
+  let from = $state<Point>();
+  let to = $state<Point>();
   let copy = $state(false);
   const area = $derived(from !== undefined && to !== undefined && !pixel ? draggedArea(from, to) : undefined);
 
-  // The cover is fixed in its screen, so the desk's corner is the screen's
-  // corner less the screen's place on the desk.
-  let screen = $state<Area>({ left: 0, top: 0, width: 0, height: 0 });
-  $effect(() => (cover === undefined || cover === null ? undefined : observeArea(cover, (seen) => (screen = seen))));
+  let screen = $state.raw<Screen>();
+  $effect(() => (cover === undefined || cover === null ? undefined : observeScreen(cover, (seen) => (screen = seen))));
+  const frame = $derived(
+    screen === undefined ? undefined : toScreen(screen, deskRectAt(desk.desk.position, desk.desk.size)),
+  );
 
   // A page has the keyboard until the shell takes it.
   $effect(() => {
@@ -33,9 +43,7 @@
   });
 
   const at = (event: PointerEvent) =>
-    image === undefined || image === null
-      ? undefined
-      : framePoint({ x: event.clientX, y: event.clientY }, image.getBoundingClientRect(), desk);
+    image === undefined || image === null ? undefined : framePoint(pointerAt(event), rectOf(image), desk);
 
   const down = (event: PointerEvent) => {
     if (event.button === 0) {
@@ -87,10 +95,10 @@
 >
   <div
     class="frame"
-    style:left={`${desk.desk.position[0] - screen.left}px`}
-    style:top={`${desk.desk.position[1] - screen.top}px`}
-    style:width={`${desk.desk.size[0]}px`}
-    style:height={`${desk.desk.size[1]}px`}
+    style:left={`${frame?.left ?? 0}px`}
+    style:top={`${frame?.top ?? 0}px`}
+    style:width={`${frame?.width ?? 0}px`}
+    style:height={`${frame?.height ?? 0}px`}
   >
     <img
       bind:this={image}

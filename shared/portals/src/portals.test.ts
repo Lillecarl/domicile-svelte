@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { PortalAnswer, PortalRequest } from "@domicile-desktop/sdk/portal";
+import { deskPoint, deskRect } from "@domicile-svelte/svelte/coords";
 
 import { draggedArea, framePoint } from "./geometry";
 import { pageRanges, pagesText } from "./pages";
@@ -36,11 +37,12 @@ describe("questions", () => {
 });
 
 describe("a frozen desk", () => {
-  const box = { left: 0, top: 0, width: 100, height: 50 };
+  // Drawn on a screen below the desk's top edge.
+  const box = deskRect({ x: 0, y: 324, width: 100, height: 50 });
 
   test("a point scales to the frame, and stays on it", () => {
-    expect(framePoint({ x: 50, y: 25 }, box, { width: 200, height: 100 })).toEqual({ x: 100, y: 50 });
-    expect(framePoint({ x: 500, y: -3 }, box, { width: 200, height: 100 })).toEqual({ x: 199, y: 0 });
+    expect(framePoint(deskPoint({ x: 50, y: 349 }), box, { width: 200, height: 100 })).toEqual({ x: 100, y: 50 });
+    expect(framePoint(deskPoint({ x: 500, y: -3 }), box, { width: 200, height: 100 })).toEqual({ x: 199, y: 0 });
   });
 
   test("a drag covers both its ends, either way", () => {

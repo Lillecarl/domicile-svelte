@@ -1,16 +1,11 @@
 import type { ShotRect } from "@domicile-desktop/sdk/portal";
+import { type DeskPoint, type DeskRect, type Point, offsetIn } from "@domicile-svelte/svelte/coords";
 
-type Point = { x: number; y: number };
-
-/** The frame pixel under `client` when the frame is drawn over `box`, kept on its edge when off it. */
-export const framePoint = (
-  client: Point,
-  box: { left: number; top: number; width: number; height: number },
-  frame: { width: number; height: number },
-): Point => ({
-  x: along(client.x - box.left, box.width, frame.width),
-  y: along(client.y - box.top, box.height, frame.height),
-});
+/** The frame pixel under `at` when the frame is drawn over `drawn`, kept on its edge when off it. */
+export const framePoint = (at: DeskPoint, drawn: DeskRect, frame: { width: number; height: number }): Point => {
+  const { x, y } = offsetIn(drawn, at);
+  return { x: along(x, drawn.width, frame.width), y: along(y, drawn.height, frame.height) };
+};
 
 const along = (offset: number, drawn: number, pixels: number): number =>
   Math.min(pixels - 1, Math.max(0, Math.floor((offset / drawn) * pixels)));
