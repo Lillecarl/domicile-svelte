@@ -62,7 +62,16 @@
 <script lang="ts">
   import type { BrowserWindow as Page } from "@domicile-desktop/sdk/desktop/browser";
   import { PreviewedWindow } from "@domicile-desktop/sdk/previewed-window";
-  import { contains, deskArea, offsetIn, pointerAt, rectOf, useDomicile, watch } from "@domicile-svelte/svelte";
+  import {
+    contains,
+    deskArea,
+    deskRect,
+    offsetIn,
+    pointerAt,
+    rectOf,
+    useDomicile,
+    watch,
+  } from "@domicile-svelte/svelte";
   import { type Snippet, tick, untrack } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
 
@@ -70,7 +79,7 @@
   import { followAppBounds, overlaps } from "./app-bounds.svelte";
   import { followWindowStates } from "./window-states.svelte";
   import { columnOf, type Direction, neighbor, type Stack, stacksIn, stripHeight } from "./columns";
-  import { boundsOf, dropAt, markOf, parkedRow, ROW_GAP, type Size } from "./overview";
+  import { boundsOf, dropAt, markOf, parkedRow, ROW_GAP, type Size, zoomFor } from "./overview";
   import { Camera } from "./camera.svelte";
   import { followConfinement } from "./confinement.svelte";
   import { followed, type Follower, landing } from "./follow";
@@ -351,13 +360,13 @@
   let pull = $state<{ screen: string; y: number }>();
   // The part of the view's height that an empty workspace takes in the overview.
   const EMPTY = 0.2;
-  // Each screen's, down from its room's top; the overview spreads the one it
-  // shows, down from its first workspace, so showing another moves no row.
+  // Each screen's, down from its room's top; the overview spreads every
+  // screen's, down from its first workspace, so showing another moves no row.
   const rows = $derived(
     new Map(
       names.flatMap((name) => {
         const { height } = roomOf(name);
-        const wide = overview && name === here;
+        const wide = overview;
         const own = workspaces.filter((each) => each.screen === name);
         return [
           ...rowsOf(own, (wide ? own[0]?.id : strip.shownOn.get(name)) ?? -1, {
@@ -369,7 +378,7 @@
       }),
     ),
   );
-  const rowsHere = $derived(new Map([...rows].filter(([id]) => screenOf(workspaces, id) === here)));
+  const rowsOn = (screen: string) => new Map([...rows].filter(([id]) => screenOf(workspaces, id) === screen));
   // In page pixels and the shown strip's `scroll`: each screen's strip as its
   // own scroll leaves it, in its room. The overview draws every strip of its
   // screen from the same edge.
@@ -818,8 +827,10 @@
   };
 
   let stripElement = $state<HTMLElement>();
-  // Where the last workspace of the screen with the keyboard ends, down from its room's top.
-  const bottom = $derived(Math.max(viewHeight, ...[...rowsHere.values()].map((row) => row.y + row.height)));
+  // Where a screen's last workspace ends, down from its room's top.
+  const bottomOf = (screen: string) =>
+    Math.max(roomOf(screen).height, ...[...rowsOn(screen).values()].map((row) => row.y + row.height));
+  const bottom = $derived(bottomOf(here));
   const parkedBoxes = $derived.by(() => {
     if (!overview) {
       return new Map<string, Box>();
@@ -911,43 +922,95 @@
 
   let asks = $state<ReturnType<typeof PageAsks>>();
 
-  // The overview: the strip's box, drawn smaller by a transform. The windows
-  // keep their layout, so no client draws anew, and stay live. A layer over
-  // them takes the pointer and the keyboard.
-  let layer = $state<HTMLElement | null>();
-  const view = $derived({ width: viewWidth, height: viewHeight });
-  // Of the screen with the keyboard; the overview shows only its workspaces.
-  // Measured from its room's corner, which boundsOf always takes in.
-  const bounds = $derived.by(() => {
+  // The overview: every screen's strips, drawn smaller by one transform. The
+  // windows keep their layout, so no client draws anew, and stay live. A layer
+  // over each screen takes the pointer, and the one with the keyboard the keys.
+  const layers = $state<Record<string, HTMLElement | null>>({});
+  const layer = $derived(layers[here]);
+  const viewOf = (screen: string): Size => {
+    const { width, height } = roomOf(screen);
+    return { width, height };
+  };
+  // What a screen's overview shows: its workspaces, and the parked row on the
+  // screen with the keyboard. Measured from its room's corner, which boundsOf
+  // always takes in.
+  const boundsOn = (screen: string): Box => {
+    const room = roomOf(screen);
     const local = boundsOf(
       [
-        ...[...rowsHere.values()].map((row) => ({ x: area.x, width: 0, height: row.height, y: area.y + row.y })),
-        ...[...boxes].filter(([key]) => screenOfKey(key) === here).map(([, box]) => box),
-        ...parkedBoxes.values(),
-      ].map((box) => ({ ...box, x: box.x - area.x, y: box.y - area.y })),
+        ...[...rowsOn(screen).values()].map((row) => ({ x: room.x, width: 0, height: row.height, y: room.y + row.y })),
+        ...[...boxes].filter(([key]) => screenOfKey(key) === screen).map(([, box]) => box),
+        ...(screen === here ? parkedBoxes.values() : []),
+      ].map((box) => ({ ...box, x: box.x - room.x, y: box.y - room.y })),
     );
-    return { ...local, x: local.x + area.x, y: local.y + area.y };
+    return { ...local, x: local.x + room.x, y: local.y + room.y };
+  };
+  const bounds = $derived(boundsOn(here));
+  // One zoom on every screen, so a window keeps its size dragged across, and
+  // one transform draws them all: a <webview> moved in the document reloads.
+  const zoom = $derived(Math.min(...names.map((name) => zoomFor(boundsOn(name), viewOf(name)))));
+  // Each screen's own pan, kept while the screens stay.
+  const cameras = new Map<string, Camera>();
+  const cameraOf = (screen: string): Camera => {
+    let found = cameras.get(screen);
+    if (found === undefined) {
+      found = new Camera(
+        () => boundsOn(screen),
+        () => viewOf(screen),
+        () => zoom,
+      );
+      cameras.set(screen, found);
+    }
+    return found;
+  };
+  const camera = $derived(cameraOf(here));
+  // Where the lens puts the strip's corner: as the camera of the screen with
+  // the keyboard looks.
+  const lensAt = $derived({
+    x: area.x + viewWidth / 2 - zoom * (camera.pan - scroll),
+    y: area.y + camera.top,
   });
-  const camera = new Camera(
-    () => bounds,
-    () => view,
-  );
-  const lens = $derived(
-    overview
-      ? `translate(${area.x + viewWidth / 2 - camera.zoom * (camera.pan - scroll)}px, ${area.y + camera.top}px) scale(${camera.zoom})`
-      : "none",
-  );
-  // In the overview, a window of another screen is not drawn.
-  const offView = (key: string) => overview && !parked.includes(key) && screenOfKey(key) !== here;
+  const lens = $derived(overview ? `translate(${lensAt.x}px, ${lensAt.y}px) scale(${zoom})` : "none");
+  // How far another screen's tiles move in the strip so the lens shows them
+  // as their own screen's camera looks: nothing on the screen with the keyboard.
+  const liftOf = (screen: string): { x: number; y: number } => {
+    if (!overview || screen === here) {
+      return { x: 0, y: 0 };
+    }
+    const room = roomOf(screen);
+    const look = cameraOf(screen);
+    return {
+      x: (room.x + room.width / 2 - zoom * look.pan - lensAt.x) / zoom,
+      y: (room.y + look.top - lensAt.y) / zoom,
+    };
+  };
+  // The parked row is on the screen with the keyboard.
+  const screenDrawnOn = (key: string): string => (parked.includes(key) ? here : (screenOfKey(key) ?? here));
+  // A screen's room in the strip's own pixels, as the lens draws them.
+  const lensedRoom = (screen: string): Box => {
+    const room = roomOf(screen);
+    return {
+      x: (room.x - lensAt.x) / zoom,
+      y: (room.y - lensAt.y) / zoom,
+      width: room.width / zoom,
+      height: room.height / zoom,
+    };
+  };
 
-  // The overview opens looking at the strip as it was, then keeps the active window in view.
+  // The overview opens looking at each screen's strip as it was, then keeps
+  // the active window in view.
   let looking = false;
   $effect.pre(() => {
     const open = overview;
-    const middle = {
-      x: area.x + (strip.scrolls.get(shown) ?? 0) + viewWidth / 2,
-      y: area.y + (rows.get(shown)?.y ?? 0) + viewHeight / 2,
-    };
+    const middles = names.map((name) => {
+      const room = roomOf(name);
+      const showing = name === here ? shown : strip.shownOn.get(name);
+      return {
+        name,
+        x: room.x + (showing === undefined ? 0 : (strip.scrolls.get(showing) ?? 0)) + room.width / 2,
+        y: room.y + (showing === undefined ? 0 : (rows.get(showing)?.y ?? 0)) + room.height / 2,
+      };
+    });
     const row = rows.get(shown);
     // With no active window, as on the empty last workspace, the shown row.
     const box =
@@ -958,7 +1021,9 @@
         : (boxes.get(active) ?? parkedBoxes.get(active));
     untrack(() => {
       if (open && !looking) {
-        camera.center(middle.x, middle.y);
+        for (const { name, x, y } of middles) {
+          cameraOf(name).center(x, y);
+        }
       }
       looking = open;
       if (open && box !== undefined) {
@@ -1015,15 +1080,23 @@
     };
   };
 
-  // Where a point on screen is in the boxes' coordinates.
+  // The screen the pointer was last over in the overview.
+  let pointed = $state("");
+  const pointedScreen = $derived(names.includes(pointed) ? pointed : here);
+  // Where a point on screen is in the boxes' coordinates; in the overview, as
+  // the camera of the screen under it looks.
   const pointIn = (event: MouseEvent) => {
     const at = pointerAt(event);
     if (!overview) {
       const { x, y } = viewElement === undefined ? at : offsetIn(rectOf(viewElement), at);
       return { x: x + scroll, y };
     }
-    const { x, y } = layer === undefined || layer === null ? at : offsetIn(rectOf(layer), at);
-    return { x: (x - viewWidth / 2) / camera.zoom + camera.pan, y: (y - camera.top) / camera.zoom };
+    pointed = screenAt(at.x, at.y);
+    const room = roomOf(pointed);
+    const look = cameraOf(pointed);
+    // A room is in the page's pixels, which are the desk's.
+    const { x, y } = offsetIn(deskRect(room), at);
+    return { x: (x - room.width / 2) / zoom + look.pan, y: (y - look.top) / zoom };
   };
 
   // Floating windows are over the others.
@@ -1034,10 +1107,9 @@
       .sort((one, other) => Number(boxes.has(one)) - Number(boxes.has(other)))[0];
 
   const targetAt = (key: string, at: { x: number; y: number }): Target | undefined => {
-    const onto = overview ? here : screenAt(at.x - scroll, at.y);
-    const ownRows = new Map([...rows].filter(([id]) => screenOf(workspaces, id) === onto));
-    const into = workspaces.find(({ id }) => id === rowAt(ownRows, at.y - roomOf(onto).y));
-    return overview && at.y - area.y > bottom + ROW_GAP / 2
+    const onto = overview ? pointedScreen : screenAt(at.x - scroll, at.y);
+    const into = workspaces.find(({ id }) => id === rowAt(rowsOn(onto), at.y - roomOf(onto).y));
+    return overview && onto === here && at.y - area.y > bottom + ROW_GAP / 2
       ? "park"
       : into?.columns.length === 0
         ? into.id
@@ -1066,7 +1138,7 @@
   const dragging = new Dragging(
     {
       overview: () => overview,
-      zoom: () => camera.zoom,
+      zoom: () => zoom,
       pointIn,
       keyAt,
       isFloating,
@@ -1077,9 +1149,9 @@
       focus,
       bring: (key) => act(S.bring, key),
       leave: (event) => {
-        const y = pointIn(event).y - area.y;
-        const id = rowAt(rowsHere, y);
-        if (id !== undefined && y < bottom) {
+        const y = pointIn(event).y - roomOf(pointedScreen).y;
+        const id = rowAt(rowsOn(pointedScreen), y);
+        if (id !== undefined && y < bottomOf(pointedScreen)) {
           warping(S.showWorkspace, id);
         }
         toggleOverview();
@@ -1094,7 +1166,8 @@
 
   const wheel = (event: WheelEvent) => {
     event.preventDefault();
-    camera.wheel(event);
+    const at = pointerAt(event);
+    cameraOf(screenAt(at.x, at.y)).wheel(event);
   };
 
   const ARROWS: Record<string, Direction> = {
@@ -1120,6 +1193,14 @@
   };
 
   const mark = $derived.by(() => {
+    const unlifted = markUnlifted();
+    if (unlifted === undefined) {
+      return undefined;
+    }
+    const lift = liftOf(pointedScreen);
+    return { ...unlifted, x: unlifted.x + lift.x, y: unlifted.y + lift.y };
+  });
+  const markUnlifted = () => {
     const { dropping } = dragging;
     if (dropping === undefined) {
       return undefined;
@@ -1138,7 +1219,7 @@
     const room = roomOf(screenOf(workspaces, dropping));
     const row = rows.get(dropping) ?? { y: 0, height: 0 };
     return { x: room.x + scroll, width: gap, y: room.y + row.y, height: row.height };
-  });
+  };
 
   const favicons = new SvelteMap<string, string>();
   const tabOf = (key: string): { title: string; icon: string | undefined } => {
@@ -1163,14 +1244,18 @@
     return { title: waiting?.title ?? key, icon: waiting === undefined ? undefined : iconOf(waiting.desktopId) };
   };
 
-  // The room that cuts a tile: its screen's. None in the overview, which shows
-  // one screen, nor while it is dragged, so it can cross to another screen.
+  // The room that cuts a tile: its screen's, as the lens draws it in the
+  // overview. None while it is dragged, so it can cross to another screen.
   const roomFor = (key: string): Box | undefined =>
-    overview || key === covering || dragging.drag?.key === key ? undefined : roomOf(screenOfKey(key));
+    key === covering || dragging.drag?.key === key
+      ? undefined
+      : overview
+        ? lensedRoom(screenDrawnOn(key))
+        : roomOf(screenOfKey(key));
   // Where a window is drawn on the page, as its tile and the strip's lens place
   // it, or undefined where none of it shows: past its screen's room, on a
-  // workspace not shown, behind its stack's front tab, parked outside the
-  // overview, or on another screen in the overview.
+  // workspace not shown, behind its stack's front tab, or parked outside the
+  // overview.
   const shownBox = (key: string): Box | undefined => {
     if (key === covering) {
       return coverBox;
@@ -1178,7 +1263,7 @@
     const isParked = parked.includes(key);
     const fixed = isFloatKey(key) && !isParked;
     const box = isParked ? parkedBoxes.get(key) : fixed ? afloat.box(key) : boxes.get(key);
-    if (box === undefined || behind.has(key) || offView(key) || (fixed && !overview && !floatInView(key))) {
+    if (box === undefined || behind.has(key) || (fixed && !overview && !floatInView(key))) {
       return undefined;
     }
     const by = dragging.drag?.key === key ? dragging.drag.by : { x: 0, y: 0 };
@@ -1189,10 +1274,12 @@
       height: box.height,
     };
     if (overview) {
-      const { zoom } = camera;
+      const screen = screenDrawnOn(key);
+      const room = roomOf(screen);
+      const look = cameraOf(screen);
       return {
-        x: area.x + viewWidth / 2 - zoom * (camera.pan - scroll) + zoom * drawn.x,
-        y: area.y + camera.top + zoom * drawn.y,
+        x: room.x + room.width / 2 - zoom * (look.pan - scroll) + zoom * drawn.x,
+        y: room.y + look.top + zoom * drawn.y,
         width: zoom * drawn.width,
         height: zoom * drawn.height,
       };
@@ -1207,7 +1294,8 @@
 
   const translateOf = (key: string, box: Box | undefined, fixed = false) => {
     const by = dragging.drag?.key === key ? dragging.drag.by : { x: 0, y: 0 };
-    return `${(box?.x ?? 0) - (fixed ? 0 : scroll) + by.x}px ${(box?.y ?? 0) + by.y + pulled(key, fixed)}px`;
+    const lift = liftOf(screenDrawnOn(key));
+    return `${(box?.x ?? 0) - (fixed ? 0 : scroll) + by.x + lift.x}px ${(box?.y ?? 0) + by.y + pulled(key, fixed) + lift.y}px`;
   };
 </script>
 
@@ -1217,9 +1305,6 @@
   bind:this={viewElement}
   bind:clientWidth={pageWidth}
   bind:clientHeight={pageHeight}
-  style:clip-path={overview
-    ? `inset(${area.y}px ${pageWidth - area.x - area.width}px ${pageHeight - area.y - area.height}px ${area.x}px)`
-    : undefined}
   style:--cover-x="{coverBox?.x ?? 0}px"
   style:--cover-y="{coverBox?.y ?? 0}px"
   style:--cover-width="{coverBox?.width ?? 0}px"
@@ -1240,7 +1325,7 @@
     bind:this={stripElement}
     style:transform={lens}
     style:transition={settling.transition("transform")}
-    style:--zoom={overview ? camera.zoom : 1}
+    style:--zoom={overview ? zoom : 1}
   >
     {#each apps as window (window.appId)}
       {@const isParked = parked.includes(window.appId)}
@@ -1256,7 +1341,7 @@
           native
           {floating}
           {box}
-          hidden={box === undefined || behind.has(window.appId) || offView(window.appId)}
+          hidden={box === undefined || behind.has(window.appId)}
           covering={window.appId === covering}
           menu={popups.some((popup) => popup.window.grab)}
           active={window.appId === active}
@@ -1294,7 +1379,7 @@
           {floating}
           {box}
           covering={key === covering}
-          hidden={box === undefined || behind.has(key) || offView(key)}
+          hidden={box === undefined || behind.has(key)}
           active={key === active}
           dragged={key === dragging.drag?.key}
           bind:element={settling.tiles[key]}
@@ -1341,7 +1426,7 @@
       <Room room={roomFor(page.key)}>
         <Tile
           {box}
-          hidden={box === undefined || behind.has(page.key) || offView(page.key)}
+          hidden={box === undefined || behind.has(page.key)}
           active={page.key === active}
           dragged={page.key === dragging.drag?.key}
           bind:element={settling.tiles[page.key]}
@@ -1356,7 +1441,7 @@
       <Room room={roomFor(window.key)}>
         <Tile
           {box}
-          hidden={box === undefined || behind.has(window.key) || offView(window.key)}
+          hidden={box === undefined || behind.has(window.key)}
           active={window.key === active}
           bind:element={settling.tiles[window.key]}
           translate={translateOf(window.key, box)}
@@ -1371,7 +1456,7 @@
         <Tile
           own
           {box}
-          hidden={box === undefined || behind.has(window.key) || offView(window.key)}
+          hidden={box === undefined || behind.has(window.key)}
           active={window.key === active}
           bind:element={settling.tiles[window.key]}
           translate={translateOf(window.key, box)}
@@ -1399,7 +1484,7 @@
         <TabStrip
           {stack}
           {box}
-          hidden={offView(stack.front)}
+          hidden={false}
           {active}
           least={tabWidth}
           gap={sizes.tabs?.gap ?? 0}
@@ -1413,16 +1498,20 @@
       </Room>
     {/each}
     {#if overview}
-      {#each workspaces.filter((each) => each.screen === here && isEmpty(each)) as { id } (id)}
+      {#each workspaces.filter(isEmpty) as { id, screen } (id)}
         {@const row = rows.get(id)}
-        <div
-          class="empty"
-          class:shown={id === shown}
-          style:translate="{area.x - scroll}px {area.y + (row?.y ?? 0)}px"
-          style:transition={settling.transition("translate")}
-          style:width="{viewWidth}px"
-          style:height="{row?.height ?? 0}px"
-        ></div>
+        {@const room = roomOf(screen)}
+        {@const lift = liftOf(screen)}
+        <Room room={lensedRoom(screen)}>
+          <div
+            class="empty"
+            class:shown={id === (screen === here ? shown : strip.shownOn.get(screen))}
+            style:translate="{room.x - scroll + lift.x}px {room.y + (row?.y ?? 0) + lift.y}px"
+            style:transition={settling.transition("translate")}
+            style:width="{room.width}px"
+            style:height="{row?.height ?? 0}px"
+          ></div>
+        </Room>
       {/each}
     {/if}
     {#if (overview || dragging.drag !== undefined) && mark !== undefined}
@@ -1436,23 +1525,26 @@
     {/if}
   </div>
   {#if overview}
-    <div
-      class="layer"
-      role="dialog"
-      aria-label="Overview"
-      tabindex="-1"
-      bind:this={layer}
-      style:left="{area.x}px"
-      style:top="{area.y}px"
-      style:width="{viewWidth}px"
-      style:height="{viewHeight}px"
-      onpointerdown={dragging.press}
-      onpointermove={dragging.move}
-      onpointerup={dragging.release}
-      onpointercancel={() => dragging.cancel()}
-      onwheel={wheel}
-      onkeydown={keydown}
-    ></div>
+    {#each screens as { name, room } (name)}
+      <div
+        class="layer"
+        role="dialog"
+        aria-label="Overview"
+        tabindex="-1"
+        data-screen={name}
+        bind:this={layers[name]}
+        style:left="{room.x}px"
+        style:top="{room.y}px"
+        style:width="{room.width}px"
+        style:height="{room.height}px"
+        onpointerdown={dragging.press}
+        onpointermove={dragging.move}
+        onpointerup={dragging.release}
+        onpointercancel={() => dragging.cancel()}
+        onwheel={wheel}
+        onkeydown={keydown}
+      ></div>
+    {/each}
   {/if}
 </div>
 
@@ -1495,8 +1587,9 @@
 
   .empty {
     position: absolute;
-    top: 0;
-    left: 0;
+    /* From the strip's corner, inside its screen's room. */
+    top: calc(-1 * var(--room-y, 0px));
+    left: calc(-1 * var(--room-x, 0px));
     border: calc(1px / var(--zoom, 1)) solid var(--ui-border-normal);
     border-radius: 8px;
     box-sizing: border-box;

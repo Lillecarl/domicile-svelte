@@ -16,11 +16,15 @@ export class Camera {
   /** Where what the camera looks at is drawn, down from the room's top. */
   readonly top: number;
 
-  /** `bounds` is what the overview shows, `view` the screen it is drawn on. */
-  constructor(bounds: () => Box, view: () => Size) {
+  /**
+   * `bounds` is what the overview shows, `view` the screen it is drawn on.
+   * `zoom`, when given, is shared with other screens' cameras instead of fit
+   * to `bounds`.
+   */
+  constructor(bounds: () => Box, view: () => Size, zoom?: () => number) {
     this.#bounds = bounds;
     this.#view = view;
-    this.zoom = $derived(zoomFor(bounds(), view()));
+    this.zoom = $derived(zoom === undefined ? zoomFor(bounds(), view()) : zoom());
     this.pan = $derived(clampPan(this.#wanted, bounds(), view(), this.zoom));
     this.panDown = $derived(clampPan(this.#wantedDown, turned(bounds()), turned(view()), this.zoom));
     this.top = $derived(view().height / 2 - this.zoom * this.panDown);
