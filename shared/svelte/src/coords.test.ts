@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 
 import {
   type Point,
+  atOffset,
+  bottomLeftOf,
   type Rect,
   type Screen,
   between,
@@ -50,6 +52,13 @@ describe("spaceless measures", () => {
   test("offsetIn is from the outer corner", () => {
     const outer = deskRect({ x: 100, y: 200, width: 50, height: 50 });
     expect(offsetIn(outer, deskPoint({ x: 110, y: 230 }))).toEqual({ x: 10, y: 30 });
+  });
+
+  test("atOffset undoes offsetIn", () => {
+    const outer = deskRect({ x: 100, y: 200, width: 50, height: 50 });
+    const at = deskPoint({ x: 110, y: 230 });
+    expect(atOffset(outer, offsetIn(outer, at))).toEqual(at);
+    expect(plain(bottomLeftOf(outer))).toEqual({ x: 100, y: 250 });
   });
 
   test("between is a move", () => {

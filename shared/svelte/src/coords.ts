@@ -73,6 +73,20 @@ export function offsetIn(outer: Rect, at: Point | Rect): Point | Rect {
     : { left: at.left - outer.left, top: at.top - outer.top, width: at.width, height: at.height };
 }
 
+/** The point `offset` from `outer`'s corner, such as a page's own point inside its element. */
+export function atOffset(outer: DeskRect, offset: Point): DeskPoint;
+export function atOffset(outer: ScreenRect, offset: Point): ScreenPoint;
+export function atOffset(outer: Rect, { x, y }: Point): Point {
+  return { x: outer.left + x, y: outer.top + y };
+}
+
+/** Where a menu under `rect` starts. */
+export function bottomLeftOf(rect: DeskRect): DeskPoint;
+export function bottomLeftOf(rect: ScreenRect): ScreenPoint;
+export function bottomLeftOf(rect: Rect): Point {
+  return { x: rect.left, y: bottomOf(rect) };
+}
+
 /** How far `to` is from `from`: a move, which belongs to no space. Both in the same space. */
 export function between(from: DeskPoint, to: DeskPoint): Point;
 export function between(from: ScreenPoint, to: ScreenPoint): Point;
