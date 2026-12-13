@@ -23,8 +23,12 @@ export const propertiesOf = (theme: Theme): Record<`--${string}`, string> => {
   return properties;
 };
 
-/** The desk's own font, after any family the user names: its glyphs draw the bar's icons. */
-export const DESK_FONT = '"Hack Nerd Font", monospace';
+/**
+ * The desk's own font, after any family the user names: its glyphs draw the bar's icons.
+ * Propo, because plain Hack Nerd Font draws an icon wider than its advance, so
+ * it spills right of the box around it.
+ */
+export const DESK_FONT = '"Hack Nerd Font Propo", monospace';
 
 /** The phone's face: a touch screen reads a proportional one better than the desk's monospace. */
 export const PHONE_FAMILY = "system-ui, sans-serif";

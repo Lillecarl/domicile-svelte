@@ -8,5 +8,5 @@ test("no family named: the desk's own font", () => {
 });
 
 test("a named family comes first, and the desk's font keeps the icons", () => {
-  expect(fontOf('"Inter", sans-serif')).toBe('"Inter", sans-serif, "Hack Nerd Font", monospace');
+  expect(fontOf('"Inter", sans-serif')).toBe('"Inter", sans-serif, "Hack Nerd Font Propo", monospace');
 });
