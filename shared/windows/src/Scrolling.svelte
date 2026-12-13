@@ -1377,7 +1377,8 @@
           translate={translateOf(window.key, box)}
         >
           {@render drawOwn?.(window, {
-            active: window.key === active,
+            // The overview has the keyboard until it closes on a window.
+            active: window.key === active && !overview,
             ontitle: (title) => {
               if (title !== window.title) {
                 own = own.map((each) => (each.key === window.key ? { ...each, title } : each));
