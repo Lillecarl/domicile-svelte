@@ -26,6 +26,45 @@ export default ts.config(
       "svelte/prefer-svelte-reactivity": "off",
     },
   },
+  // Positions on the page are desk coordinates, and a screen places what is
+  // fixed in it from its own corner. Read them through @domicile-svelte/svelte's
+  // pointerAt, rectOf and screenOf, which type the space, and cross with toScreen.
+  {
+    // A browser extension runs in a page, which has no screens.
+    ignores: ["shared/svelte/src/screen.ts", "extensions/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "MemberExpression[property.name=/^(innerWidth|innerHeight|outerWidth|outerHeight)$/][object.name=/^(window|globalThis|self)$/]",
+          message: "The window's size is the desk's: use deskArea from @domicile-svelte/svelte.",
+        },
+        {
+          selector:
+            "MemberExpression[property.name=/^(clientX|clientY|pageX|pageY|screenX|screenY|getBoundingClientRect|getClientRects|elementFromPoint|elementsFromPoint)$/]",
+          message: "A raw page position has no space: use pointerAt, rectOf or elementAt from @domicile-svelte/svelte.",
+        },
+        {
+          selector: "ObjectPattern > Property[key.name=/^(clientX|clientY|pageX|pageY|screenX|screenY)$/]",
+          message: "A raw page position has no space: use pointerAt from @domicile-svelte/svelte.",
+        },
+      ],
+      "no-restricted-globals": [
+        "error",
+        { name: "innerWidth", message: "The window's size is the desk's: use deskArea from @domicile-svelte/svelte." },
+        { name: "innerHeight", message: "The window's size is the desk's: use deskArea from @domicile-svelte/svelte." },
+      ],
+      "no-restricted-imports": [
+        "error",
+        {
+          name: "svelte/reactivity/window",
+          importNames: ["innerWidth", "innerHeight"],
+          message: "The window's size is the desk's: use deskArea from @domicile-svelte/svelte.",
+        },
+      ],
+    },
+  },
   {
     files: ["**/*.svelte", "**/*.svelte.ts"],
     languageOptions: { parserOptions: { parser: ts.parser, extraFileExtensions: [".svelte"] } },

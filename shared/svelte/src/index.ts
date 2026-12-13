@@ -1,4 +1,3 @@
-export { type Area, areaOf, observeArea } from "./area";
 export {
   type DeskPoint,
   type DeskRect,
