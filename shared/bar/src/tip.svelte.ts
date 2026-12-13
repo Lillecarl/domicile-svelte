@@ -1,10 +1,10 @@
 import { areaOf } from "@domicile-svelte/svelte";
 import type { Attachment } from "svelte/attachments";
 
+import { GAP, tipLeft } from "./tip-place";
+
 /** How long the pointer rests on the element before its tip shows, as a browser's tooltip. */
 const DELAY_MS = 600;
-/** Between the element and its tip, and between the tip and the screen's edge. */
-const GAP = 4;
 
 /** As the shell draws a page's tooltip, a little see-through. */
 const STYLE: Partial<CSSStyleDeclaration> = {
@@ -41,8 +41,7 @@ export const tip =
       }
       const area = areaOf(node);
       const at = node.getBoundingClientRect();
-      const left = Math.max(GAP, Math.min(at.left - area.left, area.width - box.offsetWidth - GAP));
-      box.style.left = `${left}px`;
+      box.style.left = `${tipLeft(at.left - area.left, at.width, box.offsetWidth, area.width)}px`;
       box.style.top = `${at.bottom - area.top + GAP}px`;
     };
     const hide = () => {
