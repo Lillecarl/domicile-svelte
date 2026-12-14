@@ -17,10 +17,14 @@ export class Serial {
     return this.#waiting > 0;
   }
 
-  /** Runs `step` now, or after the steps that wait. */
+  /** Runs `step` now, or after the steps that wait. A step that throws is reported either way, never thrown to the caller. */
   run(step: () => void): void {
     if (this.#waiting === 0) {
-      step();
+      try {
+        step();
+      } catch (error) {
+        this.#failed(error);
+      }
       return;
     }
     void this.after(() => undefined, step);

@@ -52,6 +52,17 @@ describe("Serial", () => {
     expect(errors).toHaveLength(1);
   });
 
+  test("a step that throws at once is reported like one that waited", () => {
+    const { serial, errors } = failing();
+    const ran: string[] = [];
+    serial.run(() => {
+      throw new Error("bad step");
+    });
+    serial.run(() => ran.push("next"));
+    expect(ran).toEqual(["next"]);
+    expect(errors).toHaveLength(1);
+  });
+
   test("after resolves once its own step ran", async () => {
     const { serial } = failing();
     const ran: string[] = [];
