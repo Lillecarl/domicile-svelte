@@ -17,7 +17,7 @@
   import { Lock, sendLockReadouts } from "@domicile-svelte/lock";
   import { type Contact, dialable, loadContacts, type Sms, watchModem } from "@domicile-svelte/modem";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
-  import { deskArea, minutes, provideBack, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { deskArea, minutes, provideBack, serveCommands, useDomicile, watch } from "@domicile-svelte/svelte";
   import { followDeskTheme } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import {
@@ -57,6 +57,7 @@
   import { atScale, readScale } from "./display-size";
   import Brightness from "./Brightness.svelte";
   import DisplaySize from "./DisplaySize.svelte";
+  import { commandsOf } from "./commands";
   import ExtensionsSheet from "./ExtensionsSheet.svelte";
   import { EXPLODE, EXPLODE_FRAMES, EXPLODE_MS, explode } from "./explode";
   import { inCall, newRing, newTexts, ringingIn, senderOf } from "./incoming";
@@ -641,6 +642,29 @@
     }
     layers = L.allClosed(layers);
   };
+
+  const commands = commandsOf({
+    home,
+    back,
+    recents,
+    drawer: (open) => (open ? openDrawer() : closeDrawer()),
+    shade: (open) => (open ? openShade() : closeShade()),
+    power: () => powerKey(),
+    closeAll,
+    focus: (side) => layout?.move(side),
+    state: () => ({
+      home: layers.home,
+      recents: layers.recents,
+      t9: layers.t9,
+      extensions: layers.extensions,
+      shade: layers.shade.pull,
+      drawer: layers.drawer.pull,
+      windows: layout?.listing().map(({ key }) => key) ?? [],
+      focused: domicile.windows.focused,
+      slept: power.slept,
+    }),
+  });
+  $effect(() => serveCommands(domicile.shell, commands));
 
   // A finger in from an edge: the sides step between apps, the top pulls the
   // notification center down with it, and the bottom pulls the apps up.
