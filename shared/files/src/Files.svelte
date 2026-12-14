@@ -75,6 +75,8 @@
   let back = $state.raw<readonly string[]>([]);
   let forward = $state.raw<readonly string[]>([]);
   let entries = $state.raw<readonly Entry[]>([]);
+  // The folder `entries` lists, which lags `folder` while a read runs.
+  let entriesOf = $state("");
   let problem = $state<string>();
   let filter = $state("");
   let hidden = $state(false);
@@ -86,16 +88,23 @@
   let renameText = $state("");
   // Bumped to read the folder again after a change made here.
   let reread = $state(0);
-  // A folder just made, to rename once the listing has it.
-  let toRename = $state<string>();
+  // Where the cursor goes once the folder's listing has that name.
+  let landing = $state<{ folder: string; name: string; rename: boolean }>();
   $effect(() => {
-    const index = toRename === undefined ? -1 : rows.findIndex(({ name }) => name === toRename);
-    if (toRename !== undefined && index >= 0) {
+    if (landing === undefined || landing.folder !== entriesOf) {
+      return;
+    }
+    const { name, rename } = landing;
+    const index = rows.findIndex((row) => row.name === name);
+    if (index >= 0) {
       at = index;
-      startRename(toRename);
-      toRename = undefined;
+      landing = undefined;
+      if (rename) {
+        untrack(() => startRename(name));
+      }
     }
   });
+  const landOn = (name: string, rename = false) => (landing = { folder, name, rename });
 
   const rows = $derived(listed(entries, hidden, filter));
   const current = $derived(rows[at]);
@@ -163,6 +172,7 @@
       });
       if (live) {
         entries = typeof got === "string" ? [] : got;
+        entriesOf = path;
         problem = typeof got === "string" ? got : undefined;
       }
     };
@@ -195,10 +205,10 @@
               reread += 1;
             }
           },
-          Err: () => undefined,
+          Err: async (error) => console.error("[files] watching", path, error),
         }),
       )
-      .catch(() => undefined);
+      .catch((error: unknown) => console.error("[files] watching", path, error));
     return () => {
       live = false;
       stop?.();
@@ -226,6 +236,7 @@
     folder = path;
     filter = "";
     at = 0;
+    landing = undefined;
     marked.clear();
   };
 
@@ -267,14 +278,7 @@
   const goUp = () => {
     const was = nameOf(folder);
     go(parentOf(folder));
-    // The cursor lands on the folder just left, once the listing comes.
-    const land = () => {
-      const index = rows.findIndex(({ name }) => name === was);
-      if (index >= 0) {
-        at = index;
-      }
-    };
-    setTimeout(land, 100);
+    landOn(was);
   };
 
   const open = (entry: Entry | undefined) => {
@@ -330,7 +334,7 @@
     made.match({
       Ok: () => {
         reread += 1;
-        toRename = name;
+        landOn(name, true);
       },
       Err: (error) => (problem = error.message),
     });
@@ -351,9 +355,9 @@
     renaming = undefined;
     const to = renameText.trim();
     if (from !== undefined && to !== from && isName(to)) {
-      await run(renameArgv(joined(folder, from), to));
-      const index = () => rows.findIndex(({ name }) => name === to);
-      setTimeout(() => index() >= 0 && (at = index()), 100);
+      if (await run(renameArgv(joined(folder, from), to))) {
+        landOn(to);
+      }
     }
     list?.focus();
   };
