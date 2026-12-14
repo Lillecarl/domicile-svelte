@@ -7,7 +7,7 @@ import { Err, Ok, type Result } from "@cprussin/option-result";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import { Bus, type DbusMatch, ListenedKind, type SystemError } from "@domicile-desktop/sdk/system";
 
-import { rerun, failed } from "@domicile-svelte/svelte";
+import { failed, rerun } from "@domicile-svelte/svelte";
 
 import { MPRIS_PREFIX, type Player, playerOf, propertiesOf } from "./mpris";
 
@@ -69,7 +69,7 @@ const listen = (domicile: MediaDesktop, match: DbusMatch, heard: (body: readonly
   void (async () => {
     const matched = await domicile.dbus.match(match);
     await matched.match({
-      Err: async (error) => console.error("[media] listening", match, error),
+      Err: failed("[media] listening", match),
       Ok: async (listening) => {
         stop = listening.stop;
         if (stopped) {
@@ -83,7 +83,7 @@ const listen = (domicile: MediaDesktop, match: DbusMatch, heard: (body: readonly
         }
       },
     });
-  })().catch((error: unknown) => console.error("[media] listening", match, error));
+  })().catch(failed("[media] listening", match));
   return () => {
     stopped = true;
     stop();
@@ -100,18 +100,15 @@ export const watchPlayers = (
   onPlayers: (players: Result<Player[], SystemError>) => void,
 ): (() => void) => {
   let stopped = false;
-  const reread = rerun(
-    async () => {
-      if (stopped) {
-        return;
-      }
-      const players = await readPlayers(domicile);
-      if (!stopped) {
-        onPlayers(players);
-      }
-    },
-    (error) => console.error("[media] players", error),
-  );
+  const reread = rerun(async () => {
+    if (stopped) {
+      return;
+    }
+    const players = await readPlayers(domicile);
+    if (!stopped) {
+      onPlayers(players);
+    }
+  }, failed("[media] players"));
   const stops = [
     listen(
       domicile,

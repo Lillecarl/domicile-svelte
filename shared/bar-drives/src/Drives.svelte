@@ -9,7 +9,7 @@
   import type { Result } from "@cprussin/option-result";
   import { Bus, ListenedKind, type SystemError } from "@domicile-desktop/sdk/system";
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
-  import { useDomicile, failed } from "@domicile-svelte/svelte";
+  import { failed, useDomicile } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { mdHarddisk } from "@domicile-svelte/theme/glyphs";
 
@@ -108,7 +108,7 @@
       .match({ bus: Bus.Session, interface: "org.freedesktop.Notifications", member: "ActionInvoked" })
       .then((matched) =>
         matched.match({
-          Err: async (error) => console.error("[drives] notification actions", error),
+          Err: failed("[drives] notification actions"),
           Ok: async (listening) => {
             stop = listening.stop;
             if (stopped) {

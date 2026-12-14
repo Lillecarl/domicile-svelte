@@ -5,7 +5,7 @@
 import type { Option, Result } from "@cprussin/option-result";
 import type { SystemError } from "@domicile-desktop/sdk/system";
 import { type Link, LinkKind, type Network } from "@domicile-desktop/system-network/network";
-import { after } from "@domicile-svelte/svelte";
+import { after, failed } from "@domicile-svelte/svelte";
 
 /** How long to wait between checks while the sign-in page shows. */
 const RECHECK_MS = 3000;
@@ -83,7 +83,7 @@ export const followPortals = ({ watch, check, show, report, wait = after }: Foll
             }),
         });
       })
-      .catch((error: unknown) => console.error("[network] checking for a captive portal:", error));
+      .catch(failed("[network] checking for a captive portal:"));
   };
 
   const unwatch = watch((reading) =>

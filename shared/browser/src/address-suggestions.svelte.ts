@@ -1,5 +1,5 @@
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
-import { after } from "@domicile-svelte/svelte";
+import { after, describe } from "@domicile-svelte/svelte";
 import { mdHistory, mdMagnify, mdStar, mdTab, mdWeb } from "@domicile-svelte/theme/glyphs";
 
 import { addressOf } from "./address";
@@ -70,7 +70,7 @@ export class AddressSuggestions {
               this.#offered = { words, list: suggestionsOf(body, words) };
             }
           })
-          .catch((error: unknown) => console.warn("[suggestions]", error));
+          .catch((error: unknown) => console.warn("[suggestions]", describe(error)));
       });
       return () => {
         current = false;

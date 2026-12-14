@@ -18,7 +18,7 @@
     startDiscovery,
     stopDiscovery,
   } from "@domicile-desktop/system-bluetooth/bluetooth";
-  import { Requests, useDomicile, failed } from "@domicile-svelte/svelte";
+  import { Requests, failed, useDomicile } from "@domicile-svelte/svelte";
   import { mdBluetooth } from "@domicile-svelte/theme/glyphs";
   import Switch from "@domicile-svelte/theme/switch";
 
@@ -37,7 +37,7 @@
   const logged = (what: string) => (asking: Promise<Result<NonNullable<unknown>, SystemError>>) => {
     asking
       .then((result) => result.match({ Ok: () => undefined, Err: failed(`[bluetooth] ${what}`) }))
-      .catch((error: unknown) => console.error(`[bluetooth] ${what}`, error));
+      .catch(failed(`[bluetooth] ${what}`));
   };
 
   // Each powered adapter scans while the panel is open. Keyed by the paths: a

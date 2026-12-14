@@ -51,18 +51,18 @@
   import type { BrowserWindow as Page } from "@domicile-desktop/sdk/desktop/browser";
   import { PreviewedWindow } from "@domicile-desktop/sdk/previewed-window";
   import {
+    Latest,
     contains,
     deskArea,
     deskRect,
-    Latest,
+    failed,
     offsetIn,
+    payOwed,
     pointerAt,
     rectOf,
-    payOwed,
     useDomicile,
     useTimers,
     watch,
-    failed,
   } from "@domicile-svelte/svelte";
   import { onDestroy, type Snippet, tick, untrack } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
@@ -335,7 +335,7 @@
   };
   // Every action, in the order it came: one that waits for stills holds the rest.
   // Declared before the effects that queue on it: a first run can queue at once.
-  const actions = new Serial((error: unknown) => console.error("[windows] action", error));
+  const actions = new Serial(failed("[windows] action"));
   // Before the DOM update, so a window that opens is drawn in its place at
   // once. The desktop's focus report is input like a key, so it waits its
   // turn: a click during a waiting rearrange must not change what that

@@ -8,7 +8,7 @@ import type { BrowserWindow as Page } from "@domicile-desktop/sdk/desktop/browse
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import type { ClientWindow } from "@domicile-desktop/sdk/desktop/windows";
 import { readSession, sessionWriter } from "@domicile-svelte/browser/session-file";
-import { after, type Cancel, type Timers, failed } from "@domicile-svelte/svelte";
+import { after, failed, type Cancel, type Timers } from "@domicile-svelte/svelte";
 import { tick, untrack } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 
@@ -85,8 +85,8 @@ export class LastSession {
     this.#processes = processes;
     readSession(files, lock)
       .then((text) => (this.#kept = { text }))
-      .catch((error: unknown) => console.error("[windows] session", error));
-    const write = sessionWriter(files, lock, (error) => console.error("[windows] session", error));
+      .catch(failed("[windows] session"));
+    const write = sessionWriter(files, lock, failed("[windows] session"));
 
     $effect(() => {
       for (const window of host.apps()) {

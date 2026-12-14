@@ -11,7 +11,7 @@
   import type { TrayItem } from "@domicile-desktop/sdk/tray";
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
   import { Menu } from "@domicile-svelte/menu";
-  import { type DeskPoint, bottomLeftOf, deskPoint, rectOf, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { bottomLeftOf, deskPoint, failed, rectOf, type DeskPoint, useDomicile, watch } from "@domicile-svelte/svelte";
   import { onDestroy } from "svelte";
   import { mdChevronDown } from "@domicile-svelte/theme/glyphs";
 
@@ -41,9 +41,9 @@
   let open = $state.raw<{ id: string; title: string; at: DeskPoint; watched: WatchedMenu }>();
   let menu = $state.raw<readonly MenuEntry[]>();
 
-  const failed = (error: unknown) => console.error("[bar-tray]", error);
+  const fail = failed("[bar-tray]");
   const sent = (request: Promise<Result<string, SystemError>>) => {
-    request.then((result) => result.match({ Err: failed, Ok: () => undefined })).catch(failed);
+    request.then((result) => result.match({ Err: fail, Ok: () => undefined })).catch(fail);
   };
 
   const stop = () => {
@@ -82,7 +82,7 @@
           menu = entries;
         },
         Err: (error) => {
-          failed(error);
+          fail(error);
           if (open?.watched === watched) {
             close();
           }

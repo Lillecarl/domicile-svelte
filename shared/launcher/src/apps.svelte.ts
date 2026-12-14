@@ -7,7 +7,7 @@ import { findApps } from "@domicile-desktop/system-apps/find-apps";
 import { installedApps } from "@domicile-desktop/system-apps/installed";
 import { omitting } from "@domicile-desktop/system-apps/omit";
 
-import { rerun, failed } from "@domicile-svelte/svelte";
+import { failed, rerun } from "@domicile-svelte/svelte";
 
 import type { Item, Source } from "./item";
 
@@ -98,7 +98,7 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
             Err: failed("[launcher] icon", name),
           }),
         )
-        .catch((error: unknown) => console.error("[launcher] icon", name, error));
+        .catch(failed("[launcher] icon", name));
     }
     return icons[name] ?? undefined;
   };
@@ -129,7 +129,7 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
   });
 
   return {
-    reload: rerun(read, (error) => console.error("[launcher] apps:", error)),
+    reload: rerun(read, failed("[launcher] apps:")),
     icon,
     appIcon,
     runAt,

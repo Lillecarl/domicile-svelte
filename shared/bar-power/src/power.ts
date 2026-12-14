@@ -1,5 +1,6 @@
 import type { Domicile } from "@domicile-desktop/sdk/shell";
 import { mdLock, mdLogout, mdPower, mdPowerSleep, mdRestart } from "@domicile-svelte/theme/glyphs";
+import { failed } from "@domicile-svelte/svelte";
 
 /** One choice of the power menu. */
 export type Action = {
@@ -67,16 +68,16 @@ export const perform = ({ session, processes }: Pick<Domicile, "session" | "proc
     session.lock();
     return;
   }
-  const failed = (error: unknown) => console.error(`[power] ${action.label}`, error);
+  const fail = failed(`[power] ${action.label}`);
   processes
     .run(action.argv)
     .then((result) =>
       result.match({
-        Ok: ({ code, stderr }) => (code === 0 ? undefined : failed(stderr)),
-        Err: failed,
+        Ok: ({ code, stderr }) => (code === 0 ? undefined : fail(stderr)),
+        Err: fail,
       }),
     )
-    .catch(failed);
+    .catch(fail);
 };
 
 /** The actions with these ids, in the menu's order. */

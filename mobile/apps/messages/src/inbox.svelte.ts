@@ -26,7 +26,7 @@ import {
   watchModem,
   withReceived,
 } from "@domicile-svelte/modem";
-import { InOrder } from "@domicile-svelte/svelte";
+import { InOrder, failed } from "@domicile-svelte/svelte";
 
 export type InboxDesktop = {
   bus: ModemBus;
@@ -87,9 +87,7 @@ export class Inbox {
           if (this.problem?.startsWith("ModemManager:") === true) {
             this.problem = undefined;
           }
-          this.#snapshots
-            .run(() => this.#take(read))
-            .catch((error: unknown) => console.error("[message] snapshot", error));
+          this.#snapshots.run(() => this.#take(read)).catch(failed("[message] snapshot"));
         },
         Err: (error) => {
           this.heard = true;

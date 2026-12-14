@@ -2,6 +2,7 @@ import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import { Bus, ListenedKind, type SystemError } from "@domicile-desktop/sdk/system";
 
 import { Timers } from "./timers";
+import { failed as logFailure } from "./failure";
 
 /**
  * `run` behind a call that never overlaps it: a call while it runs asks for
@@ -75,7 +76,8 @@ export const watchService = <V>({
   let stopMatch = () => undefined as void;
   const timers = new Timers();
   const retry = timers.slot();
-  const report = (error: unknown) => console.error(`[${tag}]`, error);
+  // `failed` here is the option, not failure.ts's.
+  const report = logFailure(`[${tag}]`);
   const reread: () => void = rerun(async () => {
     if (stopped) {
       return;

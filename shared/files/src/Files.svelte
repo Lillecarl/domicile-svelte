@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { FileType } from "@domicile-desktop/sdk/system";
-  import { useBack, useDomicile } from "@domicile-svelte/svelte";
+  import { failed, useBack, useDomicile } from "@domicile-svelte/svelte";
   import { tick, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import {
@@ -205,10 +205,10 @@
               reread += 1;
             }
           },
-          Err: async (error) => console.error("[files] watching", path, error),
+          Err: failed("[files] watching", path),
         }),
       )
-      .catch((error: unknown) => console.error("[files] watching", path, error));
+      .catch(failed("[files] watching", path));
     return () => {
       live = false;
       stop?.();

@@ -4,7 +4,7 @@
  */
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import { Bus } from "@domicile-desktop/sdk/system";
-import { watchService } from "@domicile-svelte/svelte";
+import { failed, watchService } from "@domicile-svelte/svelte";
 
 import { type Device, deviceOf, sortedDevices, timeToFullOf } from "./devices";
 
@@ -67,6 +67,6 @@ export const watchPower = (domicile: UpowerDesktop, onPower: (power: Power) => v
     // move with PropertiesChanged on each device.
     read: () => read(domicile),
     onValue: (power) => power !== undefined && onPower(power),
-    onRefused: (error) => console.error("[battery] watching UPower", error),
+    onRefused: failed("[battery] watching UPower"),
     tag: "battery",
   });

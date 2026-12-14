@@ -3,6 +3,7 @@ import type { ClientWindow } from "@domicile-desktop/sdk/desktop/windows";
 
 import type { Box } from "./columns";
 import { confinedTo, confineFor, followPointerLock } from "./pointer";
+import { failed } from "@domicile-svelte/svelte";
 
 export type ConfinementHost = {
   list: () => readonly ClientWindow[];
@@ -45,13 +46,13 @@ export const followConfinement = (host: ConfinementHost, { pointer, windows }: D
               windows.pointerConstrained(key, true);
             }
           })
-          .catch((error: unknown) => console.error("[windows] confining the pointer", error));
+          .catch(failed("[windows] confining the pointer"));
       });
     });
     return () => {
       held = false;
       stop();
-      pointer.confine([]).catch((error: unknown) => console.error("[windows] letting the pointer go", error));
+      pointer.confine([]).catch(failed("[windows] letting the pointer go"));
       if (said) {
         windows.pointerConstrained(key, false);
       }

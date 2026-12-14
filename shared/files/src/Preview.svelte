@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { type FilePreview, FilePreviewKind, previewFile } from "@domicile-desktop/sdk/file-preview";
-  import { after, useDomicile, failed } from "@domicile-svelte/svelte";
+  import { after, failed, useDomicile } from "@domicile-svelte/svelte";
 
   import { homeUrl, type MediaKind, mediaOf, readable } from "./media";
   import { type Entry, joined } from "./paths";
@@ -33,7 +33,7 @@
     let live = true;
     previewFile(domicile, path)
       .then((got) => live && (preview = got))
-      .catch((error: unknown) => console.error("[files] previewing", path, error));
+      .catch(failed("[files] previewing", path));
     return () => {
       live = false;
     };
@@ -78,7 +78,7 @@
             Err: failed("[files] reading", path),
           }),
         )
-        .catch((error: unknown) => console.error("[files] reading", path, error));
+        .catch(failed("[files] reading", path));
     });
     return () => {
       live = false;

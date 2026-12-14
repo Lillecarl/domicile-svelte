@@ -2,7 +2,7 @@
      Hidden on a device without them. -->
 <script lang="ts">
   import { sysfsLine } from "@domicile-desktop/sdk/sysfs";
-  import { Latest, useDomicile } from "@domicile-svelte/svelte";
+  import { Latest, failed, useDomicile } from "@domicile-svelte/svelte";
   import { mdFlashlight, mdFlashlightOff } from "@domicile-svelte/theme/glyphs";
 
   const {
@@ -17,7 +17,7 @@
   let full = $state<readonly { led: string; max: string }[]>([]);
   let on = $state(false);
 
-  const failed = (what: string) => (error: unknown) => console.error(`[flashlight] ${what}`, error);
+  const fail = (what: string) => failed(`[flashlight] ${what}`);
 
   // A file's line; empty for a missing file or one it could not read.
   const line = async (path: string) => (await sysfsLine(domicile, path)).mapOr("", (read) => read.unwrapOr(""));
@@ -40,7 +40,7 @@
           on = present.some(({ lit }) => lit);
         }
       })
-      .catch(failed("read"));
+      .catch(fail("read"));
   });
 
   const toggle = () => {
@@ -50,8 +50,8 @@
     for (const { led, max } of full) {
       domicile.files
         .write(`${led}/brightness`, next ? max : "0", { atomic: false })
-        .then((result) => result.match({ Ok: () => undefined, Err: failed(`write ${led}`) }))
-        .catch(failed(`write ${led}`));
+        .then((result) => result.match({ Ok: () => undefined, Err: fail(`write ${led}`) }))
+        .catch(fail(`write ${led}`));
     }
   };
 </script>

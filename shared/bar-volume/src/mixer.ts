@@ -183,6 +183,6 @@ export const ask = (asking: Promise<Result<Asked, AudioError>>): void => {
         Err: failed("[mixer] the sound server refused"),
         Ok: () => undefined,
       }),
-    (error: unknown) => console.error("[mixer] could not ask the sound server", error),
+    failed("[mixer] could not ask the sound server"),
   );
 };

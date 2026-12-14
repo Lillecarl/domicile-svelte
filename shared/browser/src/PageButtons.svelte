@@ -2,7 +2,7 @@
 <script lang="ts">
   import { WEBVIEW_HISTORY_CHANGE_EVENT } from "@domicile-desktop/sdk/webview-element";
   import type { Entry } from "@domicile-svelte/menu";
-  import { type DeskPoint, bottomLeftOf, rectOf, useTimers } from "@domicile-svelte/svelte";
+  import { bottomLeftOf, failed, rectOf, type DeskPoint, useTimers } from "@domicile-svelte/svelte";
   import { mdArrowLeft, mdArrowRight, mdClose, mdRefresh } from "@domicile-svelte/theme/glyphs";
 
   import { historyMenu } from "./history";
@@ -49,7 +49,7 @@
           onmenu(entries, bottomLeftOf(rectOf(button)));
         }
       })
-      .catch((error: unknown) => console.error("[windows] history", error));
+      .catch(failed("[windows] history"));
   };
 
   const down = (side: Side, event: PointerEvent & { currentTarget: HTMLElement }) => {

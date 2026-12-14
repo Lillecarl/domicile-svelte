@@ -1,5 +1,6 @@
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import { Bus } from "@domicile-desktop/sdk/system";
+import { failed } from "@domicile-svelte/svelte";
 
 type Caller = Pick<Dbus, "call">;
 
@@ -26,24 +27,21 @@ export const triggerFeedback = async (
   event: string,
   timeout: number,
 ): Promise<number | undefined> => {
-  const failed = (error: unknown) => {
-    console.error("[feedback]", event, error);
-    return undefined;
-  };
+  const fail = failed("[feedback]", event);
   try {
     const started = await call(dbus, "TriggerFeedback", "ssa{sv}i", [app, event, {}, timeout]);
     return started.match({
       Ok: ({ body: [id] }) => (typeof id === "number" ? id : undefined),
-      Err: failed,
+      Err: fail,
     });
   } catch (error) {
-    return failed(error);
+    return fail(error);
   }
 };
 
 /** Stops the event `triggerFeedback` answered `id` for. */
 export const endFeedback = (dbus: Caller, id: number): void => {
-  call(dbus, "EndFeedback", "u", [id]).catch((error: unknown) => console.error("[feedback] end", error));
+  call(dbus, "EndFeedback", "u", [id]).catch(failed("[feedback] end"));
 };
 
 /** A key's tap. A desk with no feedbackd answers an error, which a tap ignores. */

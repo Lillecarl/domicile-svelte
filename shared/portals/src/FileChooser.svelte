@@ -6,7 +6,7 @@
 <script lang="ts">
   import { type FileChooserBody, FileChooserMode, PortalAnswer } from "@domicile-desktop/sdk/portal";
   import { FileType } from "@domicile-desktop/sdk/system";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { failed, useDomicile } from "@domicile-svelte/svelte";
   import Modal from "@domicile-svelte/theme/modal";
   import { untrack } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
@@ -81,7 +81,7 @@
       }
     };
     read().catch((error: unknown) => {
-      console.error("[portals]", path, error);
+      failed("[portals]", path)(error);
       if (current) {
         entries = [];
         problem = "Cannot read this folder.";

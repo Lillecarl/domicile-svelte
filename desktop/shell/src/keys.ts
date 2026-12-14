@@ -11,6 +11,7 @@ import type { Binding } from "@domicile-svelte/keybinds";
 import type { WindowManager } from "@domicile-svelte/windows/manager";
 
 import { openOwnApp } from "./own-apps";
+import { failed } from "@domicile-svelte/svelte";
 
 /** What the bindings act on. */
 export type KeyDesk = {
@@ -38,7 +39,7 @@ export const logged = <T extends NonNullable<unknown>>(what: string, asked: Prom
         },
       }),
     )
-    .catch((error: unknown) => console.error("[shell]", what, error));
+    .catch(failed("[shell]", what));
 };
 
 export const keysOf = (desk: KeyDesk): Binding[] => {

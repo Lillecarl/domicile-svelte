@@ -7,7 +7,7 @@
 <script lang="ts">
   import { type Download, DownloadState } from "@domicile-desktop/sdk/desktop/downloads";
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
-  import { useDomicile, watch, failed } from "@domicile-svelte/svelte";
+  import { failed, useDomicile, watch } from "@domicile-svelte/svelte";
   import { mdDownload } from "@domicile-svelte/theme/glyphs";
 
   import { detail, fileName, folder, fraction, started } from "./progress";
@@ -88,7 +88,7 @@
     });
   };
   const show = ({ id }: Download, path: string) => {
-    launch(id, path).catch((error: unknown) => console.error("[downloads] open", path, error));
+    launch(id, path).catch(failed("[downloads] open", path));
   };
 
   let item = $state<HTMLElement>();

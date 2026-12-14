@@ -1,6 +1,7 @@
 import type { Result } from "@cprussin/option-result";
 import type { Listening } from "@domicile-desktop/sdk/system";
 import { createSubscriber } from "svelte/reactivity";
+import { failed } from "./failure";
 
 /** Calls `onValue` now and on each change, and returns a function that stops. */
 export type Watch<Value> = (onValue: (value: Value) => void) => () => void;
@@ -37,23 +38,21 @@ export const fromListening =
     what: string,
   ): Watch<Value> =>
   (onValue) => {
-    const failed = (error: unknown) => {
-      console.error(`could not watch ${what}`, error);
-    };
+    const fail = failed(`could not watch ${what}`);
     const started = start().then((result) =>
       result.match<Listening<Value> | undefined>({
         Err: (error) => {
-          failed(error);
+          fail(error);
           return undefined;
         },
         Ok: (listening) => {
-          eachOf(listening.items, onValue).catch(failed);
+          eachOf(listening.items, onValue).catch(fail);
           return listening;
         },
       }),
     );
     return () => {
-      started.then((listening) => listening?.stop()).catch(failed);
+      started.then((listening) => listening?.stop()).catch(fail);
     };
   };
 

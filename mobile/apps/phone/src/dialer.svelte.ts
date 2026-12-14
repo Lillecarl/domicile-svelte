@@ -30,7 +30,7 @@ import {
   sendTones,
   watchModem,
 } from "@domicile-svelte/modem";
-import { InOrder, Timers } from "@domicile-svelte/svelte";
+import { InOrder, Timers, failed } from "@domicile-svelte/svelte";
 
 export type DialerDesktop = {
   bus: ModemBus;
@@ -112,9 +112,7 @@ export class Dialer {
           if (this.problem?.startsWith("ModemManager:") === true) {
             this.problem = undefined;
           }
-          this.#snapshots
-            .run(() => this.#take(read))
-            .catch((error: unknown) => console.error("[call] snapshot", error));
+          this.#snapshots.run(() => this.#take(read)).catch(failed("[call] snapshot"));
         },
         Err: (error) => {
           this.heard = true;

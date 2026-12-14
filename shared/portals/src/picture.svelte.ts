@@ -1,4 +1,4 @@
-import { useDomicile, failed } from "@domicile-svelte/svelte";
+import { failed, useDomicile } from "@domicile-svelte/svelte";
 
 const TYPES: Readonly<Record<string, string>> = { svg: "image/svg+xml", png: "image/png", webp: "image/webp" };
 
@@ -25,7 +25,7 @@ export const picture = (read: () => string | undefined): { readonly url: string 
             },
           }),
         )
-        .catch((error: unknown) => console.error("[portals]", path, error));
+        .catch(failed("[portals]", path));
     }
     return () => {
       current = false;

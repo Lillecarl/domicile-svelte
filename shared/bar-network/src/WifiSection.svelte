@@ -21,7 +21,7 @@
     type Wifi,
     type WifiNetwork,
   } from "@domicile-desktop/system-network/wifi";
-  import { Requests, useDomicile, describe } from "@domicile-svelte/svelte";
+  import { Requests, describe, failed, useDomicile } from "@domicile-svelte/svelte";
   import Switch from "@domicile-svelte/theme/switch";
   import { untrack } from "svelte";
   import {
@@ -82,7 +82,7 @@
       .then((result) =>
         result.match({ Ok: () => undefined, Err: (error) => console.warn("[network] scan refused", describe(error)) }),
       )
-      .catch((error: unknown) => console.error("[network] scan", error));
+      .catch(failed("[network] scan"));
   });
 
   const join = (network: WifiNetwork, secret: string | undefined) => {

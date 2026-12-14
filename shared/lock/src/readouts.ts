@@ -6,6 +6,7 @@
 // repository installs predate that export, so they are written out here.
 import type { Session } from "@domicile-desktop/sdk/desktop/session";
 import { Bus, type LockReadout, SystemErrorKind } from "@domicile-desktop/sdk/system";
+import { failed } from "@domicile-svelte/svelte";
 
 const PROPERTIES = "org.freedesktop.DBus.Properties";
 const UPOWER = "org.freedesktop.UPower";
@@ -124,7 +125,7 @@ const bluetooth: readonly LockReadout[] = [
 
 export const LOCK_READOUTS: readonly LockReadout[] = [...battery, ...backlight, ...audio, ...bluetooth];
 
-const failed = (error: unknown) => console.error("[lock] could not set the lock screen readouts", error);
+const fail = failed("[lock] could not set the lock screen readouts");
 
 /**
  * Send `LOCK_READOUTS` to the compositor. A page reloaded while locked is
@@ -140,10 +141,10 @@ export const sendLockReadouts = (session: Partial<Pick<Session, "setLockReadouts
     .then((set) => {
       set.match({
         Err: (error) => {
-          if (error.kind !== SystemErrorKind.Locked) failed(error);
+          if (error.kind !== SystemErrorKind.Locked) fail(error);
         },
         Ok: () => undefined,
       });
     })
-    .catch(failed);
+    .catch(fail);
 };

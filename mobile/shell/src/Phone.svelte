@@ -27,19 +27,19 @@
   import { endFeedback, triggerFeedback } from "@domicile-svelte/screen-keyboard/feedback";
   import {
     deskArea,
+    failed,
     grabGestures,
     minutes,
+    payOwed,
     provideBack,
     provideKeyboard,
     provideKeyboardStandIns,
-    windowsHome,
+    reducedMotion,
     serveCommands,
     useDomicile,
     useTimers,
-    payOwed,
-    reducedMotion,
     watch,
-    failed,
+    windowsHome,
   } from "@domicile-svelte/svelte";
   import { grabChords } from "@domicile-svelte/keybinds";
   import { followDeskTheme } from "@domicile-svelte/theme";
@@ -205,7 +205,7 @@
           Err: failed("[phone] display size"),
         }),
       )
-      .catch((error: unknown) => console.error("[phone] display size", error));
+      .catch(failed("[phone] display size"));
   };
   let rescaled = false;
   $effect(() => {
@@ -359,7 +359,7 @@
     layers = L.keypadShown(layers);
     loadContacts(domicile.files)
       .then((read) => (contacts = read))
-      .catch((error: unknown) => console.error("[phone] contacts:", error));
+      .catch(failed("[phone] contacts:"));
   };
   // Hidden at once, home showed the last app until the new one came. Android
   // starts an app's window in seconds, and the app uncovered meanwhile took
@@ -409,7 +409,7 @@
       layers = L.appShown(L.ran(layers));
       layout.show(open);
     }
-    Promise.resolve(item.run()).catch((error: unknown) => console.error("[phone] run", item.label, error));
+    Promise.resolve(item.run()).catch(failed("[phone] run", item.label));
   };
 
   // The one place the keys move as the layers change: the shell takes them
@@ -476,7 +476,7 @@
         domicile.keyboard
           .tapOnScreen("XF86Back")
           .then((result) => result.match({ Ok: () => undefined, Err: failed("[phone] back") }))
-          .catch((error: unknown) => console.error("[phone] back", error));
+          .catch(failed("[phone] back"));
       } else if (!went) {
         home();
       }
@@ -525,7 +525,7 @@
   const textedBy = new Map<number, string>();
   const notifyText = async (text: Sms) => {
     const known = await loadContacts(domicile.files).catch((error: unknown) => {
-      console.error("[phone] could not load contacts", error);
+      failed("[phone] could not load contacts")(error);
       return [];
     });
     const sent = await domicile.dbus.call({
@@ -690,7 +690,7 @@
   const logged = <T extends NonNullable<unknown>>(what: string, done: Promise<Result<T, SystemError>>) =>
     done
       .then((result) => result.match({ Ok: () => undefined, Err: failed(`[phone] ${what}`) }))
-      .catch((error: unknown) => console.error(`[phone] ${what}`, error));
+      .catch(failed(`[phone] ${what}`));
   const CHORDS: Readonly<Record<ChordAction, () => void>> = {
     none: () => undefined,
     screenshot: () => void logged("screenshot", domicile.capture.screenshot()),

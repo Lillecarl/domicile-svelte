@@ -6,15 +6,16 @@
 <script lang="ts">
   import { BarItem } from "@domicile-svelte/bar";
   import {
-    type Screen,
-    type ScreenPoint,
     contains,
     deskPoint,
+    failed,
     fromListening,
     listen,
     quickFade,
     screenOf,
     toScreen,
+    type Screen,
+    type ScreenPoint,
     useDomicile,
     useTimers,
   } from "@domicile-svelte/svelte";
@@ -91,10 +92,7 @@
       stopFollowing = pointer.follow(moved);
     } catch (error: unknown) {
       console.error("could not follow the pointer", error);
-      pointer
-        .position()
-        .then(moved)
-        .catch((failure: unknown) => console.error("could not find the pointer", failure));
+      pointer.position().then(moved).catch(failed("could not find the pointer"));
     }
   };
 

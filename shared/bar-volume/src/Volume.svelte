@@ -11,7 +11,7 @@
 <script lang="ts">
   import { soundServer } from "@domicile-desktop/system-audio/sound-server";
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
-  import { listen, quickFade, useDomicile, useTimers } from "@domicile-svelte/svelte";
+  import { failed, listen, quickFade, useDomicile, useTimers } from "@domicile-svelte/svelte";
   import { faMicrophone, faMicrophoneSlash } from "@domicile-svelte/theme/glyphs";
 
   import { ask, keyRole, keyStep, ROLE_LABELS, roleSinks } from "./mixer";
@@ -54,8 +54,8 @@
     }
   });
 
-  const failed = (error: unknown) => {
-    console.error("could not set the volume", error);
+  const fail = (error: unknown) => {
+    failed("could not set the volume")(error);
     target = undefined;
   };
 
@@ -63,8 +63,8 @@
     target = volume;
     sound
       .setVolume(id, volume)
-      .then((result) => result.match({ Err: failed, Ok: () => undefined }))
-      .catch(failed);
+      .then((result) => result.match({ Err: fail, Ok: () => undefined }))
+      .catch(fail);
   };
 
   const scrolled = (event: WheelEvent) => {

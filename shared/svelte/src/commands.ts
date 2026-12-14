@@ -62,7 +62,7 @@ export const serveCommands = (
     runWords(commands, words, agent)
       .then((result) => shell.answer(sent, result))
       .then((answered) => answered.match({ Ok: () => undefined, Err: failed("[shell] answer") }))
-      .catch((error: unknown) => console.error("[shell] answer", error));
+      .catch(failed("[shell] answer"));
   const hear = async (items: ReadableStream<ShellCommand>) => {
     const reader = items.getReader();
     for (;;) {
@@ -82,12 +82,12 @@ export const serveCommands = (
             return;
           }
           stop = end;
-          hear(items).catch((error: unknown) => console.error("[shell] commands", error));
+          hear(items).catch(failed("[shell] commands"));
         },
         Err: failed("[shell] commands"),
       }),
     )
-    .catch((error: unknown) => console.error("[shell] commands", error));
+    .catch(failed("[shell] commands"));
   return () => {
     stopped = true;
     stop();

@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
-  import { Timers, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { Timers, failed, useDomicile, watch } from "@domicile-svelte/svelte";
 
   import Dashboard from "./Dashboard.svelte";
   import { format } from "./format";
@@ -93,7 +93,7 @@
     [...bars.map(({ text }) => text), ...(celsius === undefined ? [] : [`CPU ${celsius}°C`])].join("\n"),
   );
 
-  const failed = (what: string) => (error: unknown) => console.error(`could not read ${what}`, error);
+  const fail = (what: string) => failed(`could not read ${what}`);
 
   let before: Counts | undefined;
   const sample = async () => {
@@ -115,7 +115,7 @@
   const poll = (read: () => Promise<void>, ms: number, what: string) => {
     const timers = new Timers();
     const step = async () => {
-      await read().catch(failed(what));
+      await read().catch(fail(what));
       timers.after(ms, () => void step());
     };
     void step();

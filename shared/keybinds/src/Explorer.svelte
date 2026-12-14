@@ -7,7 +7,7 @@
   (`heard`). Escape, or focus leaving, closes.
 -->
 <script lang="ts">
-  import { useKeyboard } from "@domicile-svelte/svelte";
+  import { failed, useKeyboard } from "@domicile-svelte/svelte";
   import { SvelteSet } from "svelte/reactivity";
 
   import {
@@ -61,7 +61,7 @@
       .then((read) => {
         layout = read ?? US_LAYOUT;
       })
-      .catch((error: unknown) => console.error("[keybinds] reading the layout", error));
+      .catch(failed("[keybinds] reading the layout"));
   });
 
   const MODIFIER_NAMES: Readonly<Record<string, Modifier>> = {

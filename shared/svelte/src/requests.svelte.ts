@@ -1,5 +1,6 @@
 import type { Result } from "@cprussin/option-result";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
+import { failed } from "./failure";
 
 /**
  * Requests a panel makes, by key: which are on their way, and why the last of
@@ -26,7 +27,7 @@ export class Requests<E extends NonNullable<unknown>> {
           },
         }),
       )
-      .catch((error: unknown) => console.error("[requests]", key, error))
+      .catch(failed("[requests]", key))
       .finally(() => this.#pending.delete(key));
   }
 

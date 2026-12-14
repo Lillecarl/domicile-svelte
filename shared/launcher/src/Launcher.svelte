@@ -5,7 +5,7 @@
   closes, as focus leaving does.
 -->
 <script lang="ts">
-  import { useKeyboard } from "@domicile-svelte/svelte";
+  import { failed, useKeyboard } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
 
   import type { Item, Source } from "./item";
@@ -56,7 +56,7 @@
     }
     ran = true;
     onclose();
-    Promise.resolve(item.run()).catch((error: unknown) => console.error("[launcher]", item.key, error));
+    Promise.resolve(item.run()).catch(failed("[launcher]", item.key));
   };
 
   const listAlternatives = (item: Item | undefined) => {

@@ -170,7 +170,7 @@ export class Asking {
             this.ask("external-app", event, externalAppAsk(event, app));
           }
         })
-        .catch((error: unknown) => console.error("[windows] what opens", event.url, error));
+        .catch(failed("[windows] what opens", event.url));
     });
     hears(WEBVIEW_EXTERNAL_APP_WITHDRAWN_EVENT, (event) => {
       if (link?.target === event.target) {

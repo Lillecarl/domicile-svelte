@@ -52,14 +52,14 @@
   import { picture, Portals } from "@domicile-svelte/portals";
   import {
     deskArea,
+    failed,
     grabGestures,
-    runWords as runCommandWords,
     provideKeyboard,
-    windowsHome,
+    runWords as runCommandWords,
     serveCommands,
     useDomicile,
     watch,
-    failed,
+    windowsHome,
   } from "@domicile-svelte/svelte";
   import { followDeskTheme, propertiesOf, schemeNamed } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
@@ -440,7 +440,7 @@
               Err: failed("[shell] gesture", words.join(" ")),
             }),
           )
-          .catch((error: unknown) => console.error("[shell] gesture", words.join(" "), error));
+          .catch(failed("[shell] gesture", words.join(" ")));
       },
       (words) => followWords(commands, words),
     );

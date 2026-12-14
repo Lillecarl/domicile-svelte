@@ -1,6 +1,7 @@
 import type { Result } from "@cprussin/option-result";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
+import { failed } from "./failure";
 
 /** The Inhibit portal's flag for the idle timer. */
 const IDLE = 8;
@@ -20,9 +21,9 @@ const inhibit = async (dbus: Pick<Dbus, "call">, reason: string): Promise<Result
 
 /** Holds off idle blanking until the function it returns is called. */
 export const holdAwake = (dbus: Pick<Dbus, "call">, reason: string): (() => void) => {
-  const failed = (error: unknown) => console.error("could not hold off idle blanking", error);
+  const fail = failed("could not hold off idle blanking");
   const held = inhibit(dbus, reason);
-  held.then((result) => result.match({ Err: failed, Ok: () => undefined })).catch(failed);
+  held.then((result) => result.match({ Err: fail, Ok: () => undefined })).catch(fail);
   return () => {
     held
       .then((result) =>
@@ -32,6 +33,6 @@ export const holdAwake = (dbus: Pick<Dbus, "call">, reason: string): (() => void
           Ok: (path) => dbus.call({ ...PORTAL, path, interface: "org.freedesktop.portal.Request", member: "Close" }),
         }),
       )
-      .catch(failed);
+      .catch(fail);
   };
 };

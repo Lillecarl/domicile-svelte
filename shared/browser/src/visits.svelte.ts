@@ -5,6 +5,7 @@ import { getContext, setContext } from "svelte";
 
 import { readState, stateWriter } from "./session-file";
 import { clearedSince, forgotten, merged, parsed, recorded, serialized, type Visits } from "./visits";
+import { failed } from "@domicile-svelte/svelte";
 
 const FILE = "history.json";
 // Visits come in bursts as pages load and redirect; one write after them.
@@ -23,8 +24,8 @@ export class BrowsingHistory {
     timers: Timers,
   ) {
     this.#saving = timers.slot();
-    const failed = (error: unknown) => console.error("[history]", error);
-    this.#save = stateWriter(files, lock, FILE, failed);
+    const fail = failed("[history]");
+    this.#save = stateWriter(files, lock, FILE, fail);
     readState(files, lock, FILE)
       .then((text) => {
         // What was recorded while it loaded goes on top of what was saved.
@@ -35,7 +36,7 @@ export class BrowsingHistory {
           this.#saveSoon();
         }
       })
-      .catch(failed);
+      .catch(fail);
   }
 
   /** `url` seen in a window; `counted` when the window went there, not only retitled it. */

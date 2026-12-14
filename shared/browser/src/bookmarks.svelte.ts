@@ -4,6 +4,7 @@ import { getContext, setContext } from "svelte";
 
 import { type Bookmarks as List, merged, parsed, serialized, toggled } from "./bookmarks";
 import { readState, stateWriter } from "./session-file";
+import { failed } from "@domicile-svelte/svelte";
 
 const FILE = "bookmarks.json";
 
@@ -14,8 +15,8 @@ export class Bookmarks {
   #loaded = false;
 
   constructor(files: Pick<Files, "createDir" | "readText" | "write">, lock: Pick<Session, "locked" | "on">) {
-    const failed = (error: unknown) => console.error("[bookmarks]", error);
-    this.#save = stateWriter(files, lock, FILE, failed);
+    const fail = failed("[bookmarks]");
+    this.#save = stateWriter(files, lock, FILE, fail);
     readState(files, lock, FILE)
       .then((text) => {
         const recent = this.list;
@@ -25,7 +26,7 @@ export class Bookmarks {
           this.#save(serialized(this.list));
         }
       })
-      .catch(failed);
+      .catch(fail);
   }
 
   /** Add `url`, or remove it if it is bookmarked. */

@@ -10,13 +10,14 @@
   import { commandsOf, entriesOf, runsCommands } from "@domicile-svelte/extensions";
   import { type Entry, Menu } from "@domicile-svelte/menu";
   import {
-    type DeskPoint,
     bottomLeftOf,
     deskPoint,
+    failed,
     rectOf,
     rightOf,
     screenOf,
     toScreen,
+    type DeskPoint,
     useDomicile,
     watch,
   } from "@domicile-svelte/svelte";
@@ -108,7 +109,7 @@
         open = undefined;
         menu = { id, title, entries, at };
       })
-      .catch((error: unknown) => console.error("[bar-extensions] menu:", error));
+      .catch(failed("[bar-extensions] menu:"));
   };
 
   $effect(() => extensions.on("popup", ({ id, popup, profile }) => show(id, popup, profile)));

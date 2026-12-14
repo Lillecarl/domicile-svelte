@@ -4,7 +4,7 @@
   show one of them instead.
 -->
 <script lang="ts">
-  import { every, useDomicile, failed } from "@domicile-svelte/svelte";
+  import { every, failed, useDomicile } from "@domicile-svelte/svelte";
   import { mdMusic, mdPause, mdPlay, mdSkipNext, mdSkipPrevious } from "@domicile-svelte/theme/glyphs";
 
   import { type Player, positionAt, timeText } from "./mpris";
@@ -50,7 +50,7 @@
           Err: failed("[media] cover", art),
         }),
       )
-      .catch((error: unknown) => console.error("[media] cover", art, error));
+      .catch(failed("[media] cover", art));
     return () => {
       live = false;
       if (url !== undefined) {
