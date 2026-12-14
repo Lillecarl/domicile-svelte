@@ -81,6 +81,25 @@ export const cellOf = (
   return stack === undefined ? undefined : { at, row, cells, stack };
 };
 
+/**
+ * The windows nearest `id` that show, nearest first: the other cells of its
+ * column, then the columns beside it, the left one before the right. A
+ * window that comes to show where nothing was drawn moves in with them.
+ */
+export const shownNear = (columns: Columns, id: string): string[] => {
+  const at = columnOf(columns, id);
+  const column = columns[at];
+  if (column === undefined) {
+    return [];
+  }
+  const fronts = (each: Column | undefined) => (each === undefined ? [] : cellsOf(each).map(({ front }) => front));
+  const near = fronts(column).filter((front) => front !== id && !cellOf([column], id)?.stack.tabs.includes(front));
+  for (let step = 1; step < columns.length; step += 1) {
+    near.push(...fronts(columns[at - step]), ...fronts(columns[at + step]));
+  }
+  return near;
+};
+
 /** The stacks of two or more windows in `columns`. */
 export const stacksIn = (columns: Columns): Stack[] =>
   columns.flatMap((column) => cellsOf(column).filter(({ tabs }) => tabs.length > 1));

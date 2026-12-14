@@ -78,7 +78,7 @@
   import BrowserWindow from "./BrowserWindow.svelte";
   import { followAppBounds, overlaps } from "./app-bounds.svelte";
   import { followWindowStates } from "./window-states.svelte";
-  import { columnOf, type Direction, neighbor, type Stack, stacksIn, stripHeight } from "./columns";
+  import { columnOf, type Direction, neighbor, shownNear, type Stack, stacksIn, stripHeight } from "./columns";
   import { boundsOf, dropAt, markOf, parkedRow, ROW_GAP, type Size, zoomFor } from "./overview";
   import { Camera } from "./camera.svelte";
   import { followConfinement } from "./confinement.svelte";
@@ -439,6 +439,10 @@
       const height = stripHeight(stack.tabs.length, box?.width ?? 0, sizes.tabs);
       return box === undefined ? [] : [{ stack, box: { ...box, y: box.y - height, height } }];
     }),
+  );
+  // Each tab's stack's strip, which a tab coming to the front moves with.
+  const tabStripOf = $derived(
+    new Map(stacks.flatMap((stack) => stack.tabs.map((key): [string, string] => [key, `tabs:${stack.tabs[0]}`]))),
   );
   // Fullscreen windows. One fills the screen while it is the active window,
   // and keeps its place on the strip.
@@ -839,7 +843,16 @@
   /** Every open window, the one that held the keyboard last first, as a phone's Recents lists them. */
   export const recent = (): Listed[] => S.recentFirst(listing(), strip);
 
-  const settling = new Settling(() => settle);
+  // A window that comes to show where nothing was drawn, as a hidden tab or
+  // an unparked window, moves in with what shows near it.
+  const settling = new Settling(
+    () => settle,
+    (key) => {
+      const columns = workspaces.find((each) => columnOf(each.columns, key) !== -1)?.columns ?? [];
+      const strip = tabStripOf.get(key);
+      return [...(strip === undefined ? [] : [strip]), ...shownNear(columns, key)];
+    },
+  );
   // Pictures of windows a change resizes, to cover them while they settle,
   // and for a phone's Recents cards.
   export const previewOf = (key: string): Promise<string | undefined> | undefined => {

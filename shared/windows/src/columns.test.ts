@@ -21,6 +21,7 @@ import {
   pullIntoStack,
   scrollTo,
   setFull,
+  shownNear,
   spans,
   stackedWith,
   stripHeight,
@@ -344,4 +345,22 @@ test("a window asks to be maximized, and not to be", () => {
   expect(after.map(({ full }) => full)).toEqual([false, true]);
   expect(setFull(after, "b", true)).toEqual(after);
   expect(setFull(after, "b", false)).toEqual(before);
+});
+
+describe("shownNear", () => {
+  const columns = [
+    columnOfWidth(["a"], 0.5),
+    { ...columnOfWidth(["b", "c", "d"], 0.5), stacks: [{ tabs: ["b", "c"], front: "c" }] },
+    columnOfWidth(["e"], 0.5),
+    columnOfWidth(["f"], 0.5),
+  ];
+
+  test("its column's other cells first, then the columns beside it, nearest first and left first", () => {
+    expect(shownNear(columns, "b")).toEqual(["d", "a", "e", "f"]);
+    expect(shownNear(columns, "f")).toEqual(["e", "c", "d", "a"]);
+  });
+
+  test("a window off the strip has none", () => {
+    expect(shownNear(columns, "z")).toEqual([]);
+  });
 });

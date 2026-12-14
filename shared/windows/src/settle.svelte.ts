@@ -33,6 +33,7 @@ export class Settling {
   readonly stills = new SvelteMap<string, string>();
   readonly #reducedMotion = new MediaQuery("prefers-reduced-motion: reduce");
   readonly #duration: () => number;
+  readonly #along: (key: string) => readonly string[];
   #drawnBefore = new Map<string, DeskRect>();
   /** Counts measurements, for the effect that eases after each. */
   measured = $state(0);
@@ -41,9 +42,15 @@ export class Settling {
   #gesture = $state<"follow" | "hold">();
   #held: Animation[] = [];
 
-  /** `duration` is how long a settle takes, in milliseconds. */
-  constructor(duration: () => number) {
+  /**
+   * `duration` is how long a settle takes, in milliseconds. `along` names
+   * what a tile drawn nowhere before moves with, nearest first, as a hidden
+   * tab its stack's tab strip: it comes in by the first one's shift, not at
+   * its new box at once.
+   */
+  constructor(duration: () => number, along: (key: string) => readonly string[] = () => []) {
     this.#duration = duration;
+    this.#along = along;
   }
 
   /** Whether things jump to where they go, as the user asked. */
@@ -171,30 +178,46 @@ export class Settling {
       return;
     }
     const holding = this.#gesture === "hold";
-    for (const [key, tile] of this.#eased()) {
-      if (this.#gesture === "follow") {
+    if (this.#gesture === "follow") {
+      for (const [, tile] of this.#eased()) {
         for (const running of tile?.getAnimations() ?? []) {
           running.cancel();
         }
-        continue;
       }
-      const before = this.#drawnBefore.get(key);
-      if (tile === null || before === undefined || before.width === 0 || before.height === 0) {
-        this.stills.delete(key);
-        continue;
-      }
-      this.#fadeStill(key);
+      return;
+    }
+    // Every ease that starts again stops first, before any box is read: a
+    // box read under a running ease is where the ease draws it, not its box.
+    const easing = this.#eased().filter(
+      (entry): entry is [string, HTMLElement] => entry[1] !== null && this.#movable(entry[0]),
+    );
+    for (const [, tile] of easing) {
       for (const running of tile.getAnimations()) {
         running.cancel();
       }
-      const after = rectOf(tile);
+    }
+    for (const [key, tile] of this.#eased()) {
+      if (tile === null || !this.#movable(key)) {
+        this.stills.delete(key);
+      }
+    }
+    // Every box is read before any ease starts: one read after would see
+    // where its ease draws it, and a tile that moves along it would not move.
+    const boxes = new Map(easing.map(([key, tile]) => [key, rectOf(tile)]));
+    for (const [key, tile] of easing) {
+      const after = boxes.get(key);
+      const from = after === undefined ? undefined : this.#from(key, after, boxes);
+      if (after === undefined || from === undefined) {
+        continue;
+      }
+      this.#fadeStill(key);
       if (after.width === 0 || after.height === 0) {
         continue;
       }
-      const x = (before.left - after.left) / drawn;
-      const y = (before.top - after.top) / drawn;
-      const scaleX = before.width / after.width;
-      const scaleY = before.height / after.height;
+      const x = (from.left - after.left) / drawn;
+      const y = (from.top - after.top) / drawn;
+      const scaleX = from.width / after.width;
+      const scaleY = from.height / after.height;
       if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5 && Math.abs(scaleX - 1) < 0.001 && Math.abs(scaleY - 1) < 0.001) {
         continue;
       }
@@ -208,6 +231,41 @@ export class Settling {
         this.adopt(animation);
       }
     }
+  }
+
+  #drawn(key: string): boolean {
+    const before = this.#drawnBefore.get(key);
+    return before !== undefined && before.width > 0 && before.height > 0;
+  }
+
+  #element(name: string): HTMLElement | null {
+    return this.tiles[name] ?? this.riders[name] ?? null;
+  }
+
+  // What `key`, drawn nowhere before, moves along with: the first it names
+  // that was drawn before.
+  #leader(key: string): string | undefined {
+    return this.#along(key).find((name) => this.#element(name) !== null && this.#drawn(name));
+  }
+
+  // Whether `key` has a place to ease from: its own, or its leader's.
+  #movable(key: string): boolean {
+    return this.#drawn(key) || this.#leader(key) !== undefined;
+  }
+
+  // Where `key` eases from: where it was drawn, or, drawn nowhere, its box
+  // shifted as its leader's was. `boxes` holds each easing tile's new box.
+  #from(key: string, after: DeskRect, boxes: ReadonlyMap<string, DeskRect>): DeskRect | undefined {
+    if (this.#drawn(key)) {
+      return this.#drawnBefore.get(key);
+    }
+    const leader = this.#leader(key);
+    const before = leader === undefined ? undefined : this.#drawnBefore.get(leader);
+    const now = leader === undefined ? undefined : boxes.get(leader);
+    if (before === undefined || now === undefined || now.width === 0 || now.height === 0) {
+      return undefined;
+    }
+    return { ...after, left: after.left + before.left - now.left, top: after.top + before.top - now.top };
   }
 
   #fadeStill(key: string) {
