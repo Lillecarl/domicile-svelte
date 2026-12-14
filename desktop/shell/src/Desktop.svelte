@@ -1,5 +1,6 @@
 <script lang="ts">
   import { readOptions, watchShellOptions } from "@domicile-desktop/sdk/options";
+  import { untrack } from "svelte";
   import { Bar } from "@domicile-svelte/bar";
   import Cast from "@domicile-svelte/bar-cast";
   import Clock from "@domicile-svelte/bar-clock";
@@ -181,7 +182,11 @@
         console.error("[shell] a screens line that is not NAME key=value...:", line);
       }
       const gestures = parseGestures(values.gestures);
-      gestureLines = gestures.bindings;
+      // Every option change comes here; a new list restarts the runner, which
+      // cancels a gesture under way.
+      if (JSON.stringify(gestures.bindings) !== JSON.stringify(untrack(() => gestureLines))) {
+        gestureLines = gestures.bindings;
+      }
       for (const line of gestures.bad) {
         console.error("[shell] a gestures line that is not GESTURE COMMAND...:", line);
       }
@@ -421,26 +426,27 @@
 
   // The `gestures` option: each runs its shell command, as `send-shell` would,
   // or the view follows it as it goes, where its command can.
-  $effect(() =>
-    grabGestures(
-      domicile.gestures,
-      grabsOf(gestureLines),
-      gestureRunner(
-        gestureLines,
-        (words) => {
-          runWords(words, undefined)
-            .then((result) =>
-              result.match({
-                Ok: () => undefined,
-                Err: (why) => console.error("[shell] gesture", words.join(" "), why),
-              }),
-            )
-            .catch((error: unknown) => console.error("[shell] gesture", words.join(" "), error));
-        },
-        (words) => followWords(commands, words),
-      ),
-    ),
-  );
+  $effect(() => {
+    const runner = gestureRunner(
+      gestureLines,
+      (words) => {
+        runWords(words, undefined)
+          .then((result) =>
+            result.match({
+              Ok: () => undefined,
+              Err: (why) => console.error("[shell] gesture", words.join(" "), why),
+            }),
+          )
+          .catch((error: unknown) => console.error("[shell] gesture", words.join(" "), error));
+      },
+      (words) => followWords(commands, words),
+    );
+    const ungrab = grabGestures(domicile.gestures, grabsOf(gestureLines), runner);
+    return () => {
+      ungrab();
+      runner.cancel();
+    };
+  });
 
   // How long tiles take to ease into a new box; `settle-ms` slows it down to
   // watch it.

@@ -129,6 +129,23 @@ describe("following", () => {
     ).toEqual(["workspace up 0.10", "workspace up -0.10", "end -0.0200 canceled"]);
   });
 
+  test("a new gesture, or the runner's end, ends a follower left live", () => {
+    const heard: string[] = [];
+    const feed = gestureRunner(
+      parseGestures(DEFAULT_GESTURES).bindings,
+      () => undefined,
+      () => ({ update: () => undefined, end: (_, canceled) => heard.push(canceled ? "canceled" : "ended") }),
+    );
+    feed(phase("swipe", 3, { phase: "begin" }));
+    feed(phase("swipe", 3, { dy: -60 }));
+    feed(phase("swipe", 3, { phase: "begin" }));
+    expect(heard).toEqual(["canceled"]);
+    feed(phase("swipe", 3, { dy: -60 }));
+    feed.cancel();
+    feed.cancel();
+    expect(heard).toEqual(["canceled", "canceled"]);
+  });
+
   test("a binding with no follower runs when the gesture ends", () => {
     expect(
       followed(DEFAULT_GESTURES, [

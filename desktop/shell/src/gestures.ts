@@ -128,24 +128,33 @@ export const velocityOf = (samples: readonly (readonly [number, number])[]): num
  * binding for that way is asked to `follow`; one that follows hears each move
  * and the end. Otherwise `run` hears the words of the binding a finished
  * gesture fits best.
+ *
+ * A follower always hears its end, exactly once: from the gesture's end, from
+ * a new gesture that begins without one, or from `cancel` as its owner stops
+ * the runner. A follower left without an end holds the view mid-gesture.
  */
 export const gestureRunner = (
   bindings: readonly GestureLine[],
   run: (words: readonly string[]) => void,
   follow: (words: readonly string[]) => Follower | undefined = () => undefined,
   now: () => number = () => performance.now(),
-): ((gesture: Gesture) => void) => {
+): GestureRunner => {
   const tracker = gestureTracker();
   let motion: Motion = { x: 0, y: 0, scale: 1 };
   let way: GestureDirection | undefined;
   let follower: Follower | undefined;
   let samples: [number, number][] = [];
-  return (gesture) => {
+  const abandon = () => {
+    const left = follower;
+    follower = undefined;
+    left?.end(0, true);
+  };
+  const feed = (gesture: Gesture) => {
     const finished = tracker.feed(gesture);
     if (gesture.phase === "begin") {
+      abandon();
       motion = { x: 0, y: 0, scale: 1 };
       way = undefined;
-      follower = undefined;
       samples = [];
     }
     if (gesture.phase !== "end") {
@@ -168,8 +177,9 @@ export const gestureRunner = (
       return;
     }
     if (follower !== undefined) {
-      follower.end(velocityOf(samples), gesture.canceled);
+      const ending = follower;
       follower = undefined;
+      ending.end(velocityOf(samples), gesture.canceled);
       return;
     }
     const words = finished === undefined ? undefined : bestGesture(bindings, finished);
@@ -177,4 +187,8 @@ export const gestureRunner = (
       run(words);
     }
   };
+  return Object.assign(feed, { cancel: abandon });
 };
+
+/** Feeds a gesture's phases in; `cancel` ends a follower still live. */
+export type GestureRunner = ((gesture: Gesture) => void) & { readonly cancel: () => void };
