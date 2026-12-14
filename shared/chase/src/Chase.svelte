@@ -63,13 +63,26 @@
   const POWER_EVERY = 5000;
   const POWER_MAX = 3;
   // Material Design glyphs in Nerd Fonts: a bolt, a tornado, a mushroom, a star, a shield.
-  const POWER_LOOKS: Readonly<Record<PowerKind, { glyph: string; color: string }>> = {
-    speed: { glyph: mdLightningBolt, color: "#f9e2af" },
-    nimble: { glyph: mdWeatherTornado, color: "#cba6f7" },
-    grow: { glyph: mdMushroom, color: "#a6e3a1" },
-    frenzy: { glyph: mdStar, color: "#f38ba8" },
-    shield: { glyph: mdShield, color: "#89b4fa" },
+  const POWER_LOOKS: Readonly<Record<PowerKind, { glyph: string; hue: string }>> = {
+    speed: { glyph: mdLightningBolt, hue: "yellow" },
+    nimble: { glyph: mdWeatherTornado, hue: "magenta" },
+    grow: { glyph: mdMushroom, hue: "green" },
+    frenzy: { glyph: mdStar, hue: "red" },
+    shield: { glyph: mdShield, hue: "blue" },
   };
+  // A canvas takes no var(), so each chase reads the scheme's hues as it starts.
+  const tintsNow = (): Readonly<Record<PowerKind, string>> => {
+    const root = getComputedStyle(document.documentElement);
+    const tint = (kind: PowerKind) => root.getPropertyValue(`--palette-${POWER_LOOKS[kind].hue}`);
+    return {
+      speed: tint("speed"),
+      nimble: tint("nimble"),
+      grow: tint("grow"),
+      frenzy: tint("frenzy"),
+      shield: tint("shield"),
+    };
+  };
+  let tints = tintsNow();
 
   let canvas = $state<HTMLCanvasElement>();
   let critters: Critter[] = [];
@@ -149,7 +162,7 @@
     if (critter.boost > 0) {
       const speed = Math.max(Math.hypot(critter.vx, critter.vy), 1);
       const back = { x: -critter.vx / speed, y: -critter.vy / speed };
-      context.strokeStyle = POWER_LOOKS.speed.color;
+      context.strokeStyle = tints.speed;
       context.lineWidth = 2;
       for (const offset of [-0.5, 0, 0.5]) {
         const side = { x: -back.y * r * offset, y: back.x * r * offset };
@@ -160,21 +173,21 @@
       }
     }
     if (critter.nimble > 0) {
-      context.strokeStyle = POWER_LOOKS.nimble.color;
+      context.strokeStyle = tints.nimble;
       context.lineWidth = 3;
       context.beginPath();
       context.arc(0, 0, r * 1.25, seconds * 8, seconds * 8 + Math.PI * 0.8);
       context.stroke();
     }
     if (critter.frenzy > 0) {
-      context.strokeStyle = POWER_LOOKS.frenzy.color;
+      context.strokeStyle = tints.frenzy;
       context.lineWidth = 2 + 3 * pulse;
       context.beginPath();
       context.arc(0, 0, r * (1.15 + 0.15 * pulse), 0, 2 * Math.PI);
       context.stroke();
     }
     if (critter.shield > 0) {
-      context.strokeStyle = POWER_LOOKS.shield.color;
+      context.strokeStyle = tints.shield;
       context.globalAlpha = 0.5 + 0.4 * pulse;
       context.lineWidth = 3;
       context.beginPath();
@@ -193,7 +206,7 @@
     }
     const bob = Math.sin(seconds * 3 + power.x) * 3;
     context.globalAlpha = 0.25;
-    context.fillStyle = look.color;
+    context.fillStyle = tints[power.kind];
     context.beginPath();
     context.arc(power.x, power.y + bob, 16, 0, 2 * Math.PI);
     context.fill();
@@ -284,6 +297,7 @@
       return;
     }
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    tints = tintsNow();
     let handle = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let last = performance.now();
@@ -352,7 +366,7 @@
         ...moved.pickups.map(({ power, x, y }) => ({
           x,
           y,
-          color: POWER_LOOKS[power].color,
+          color: tints[power],
           age: 0,
           angle: Math.random() * Math.PI,
         })),
