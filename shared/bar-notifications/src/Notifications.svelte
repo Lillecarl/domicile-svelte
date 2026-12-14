@@ -281,8 +281,8 @@
   .count {
     padding: 0 5px;
     border-radius: 8px;
-    background: var(--palette-red);
-    color: var(--palette-red-on);
+    background: var(--ui-status-error);
+    color: var(--ui-status-error-on);
     font-size: 10px;
     line-height: 14px;
   }
@@ -345,7 +345,7 @@
 
   .paused {
     margin: 0;
-    color: var(--palette-yellow);
+    color: var(--ui-status-warning);
     font-size: 11px;
   }
 

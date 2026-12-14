@@ -203,7 +203,7 @@
   }
 
   .problem {
-    color: var(--palette-yellow);
+    color: var(--ui-status-warning);
   }
 
   .scroll {

@@ -393,7 +393,7 @@
   .problem {
     margin: 0;
     padding: 8px 12px;
-    color: var(--palette-red);
+    color: var(--ui-status-error);
   }
 
   ul {
@@ -447,7 +447,7 @@
   .note {
     flex: 1;
     overflow: hidden;
-    color: var(--palette-yellow);
+    color: var(--ui-status-warning);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -458,7 +458,7 @@
   }
 
   .accept.replace {
-    background: var(--palette-red);
-    color: var(--palette-red-on);
+    background: var(--ui-status-error);
+    color: var(--ui-status-error-on);
   }
 </style>

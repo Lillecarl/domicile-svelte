@@ -44,7 +44,7 @@
     max-width: 640px;
     margin: 0 auto;
     padding: 8px 12px;
-    border: 1px solid var(--palette-yellow);
+    border: 1px solid var(--ui-status-warning);
     border-radius: 8px;
     background: var(--ui-global-normal-background);
     box-shadow: var(--ui-shadow-lg);
@@ -72,8 +72,8 @@
   }
 
   .allow {
-    background: var(--palette-green);
-    color: var(--palette-green-on);
+    background: var(--ui-status-success);
+    color: var(--ui-status-success-on);
   }
 
   .allow:not(:disabled):hover {

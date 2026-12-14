@@ -96,8 +96,8 @@
   }
 
   .risk {
-    background: var(--palette-red);
-    color: var(--palette-red-on);
+    background: var(--ui-status-error);
+    color: var(--ui-status-error-on);
   }
 
   section:focus-visible {

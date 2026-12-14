@@ -1055,8 +1055,8 @@
   .capturing {
     padding: 0 6px;
     border-radius: 10px;
-    background: var(--palette-red);
-    color: var(--palette-red-on);
+    background: var(--ui-status-error);
+    color: var(--ui-status-error-on);
     font-size: 12px;
     font-weight: 600;
   }

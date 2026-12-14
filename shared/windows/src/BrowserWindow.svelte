@@ -898,7 +898,7 @@
 
   button.insecure,
   button.off {
-    color: var(--palette-red);
+    color: var(--ui-status-error);
   }
 
   /* The private profile's colour in croshome. */
@@ -931,7 +931,7 @@
 
   /* A popup waits in the shield's menu to be opened. */
   button.popups {
-    color: var(--palette-yellow);
+    color: var(--ui-status-warning);
   }
 
   .site {

@@ -146,7 +146,7 @@
   }
 
   article.critical {
-    border-left-color: var(--palette-red);
+    border-left-color: var(--ui-status-error);
   }
 
   .top {

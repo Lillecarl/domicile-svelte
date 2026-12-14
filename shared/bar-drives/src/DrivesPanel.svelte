@@ -264,7 +264,7 @@
 
   .failure {
     margin: 0;
-    color: var(--palette-yellow);
+    color: var(--ui-status-warning);
     font-size: 12px;
   }
 </style>

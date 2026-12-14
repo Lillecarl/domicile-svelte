@@ -99,8 +99,8 @@
   }
 
   form.danger {
-    --accent: var(--palette-red);
-    --accent-on: var(--palette-red-on);
+    --accent: var(--ui-status-error);
+    --accent-on: var(--ui-status-error-on);
   }
 
   header {
@@ -134,7 +134,7 @@
   }
 
   main :global(.bad) {
-    color: var(--palette-red);
+    color: var(--ui-status-error);
   }
 
   form :global(button),

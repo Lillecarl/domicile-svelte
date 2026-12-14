@@ -47,15 +47,15 @@
   .fill {
     display: block;
     height: 100%;
-    background: var(--palette-green);
+    background: var(--ui-status-success);
   }
 
   .warm {
-    background: var(--palette-yellow);
+    background: var(--ui-status-warning);
   }
 
   .hot {
-    background: var(--palette-red);
+    background: var(--ui-status-error);
   }
 
   .text {

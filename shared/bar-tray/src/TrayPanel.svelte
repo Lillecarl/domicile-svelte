@@ -226,8 +226,8 @@
   }
 
   .danger {
-    border-color: var(--palette-red);
-    color: var(--palette-red);
+    border-color: var(--ui-status-error);
+    color: var(--ui-status-error);
   }
 
   .none {
@@ -237,6 +237,6 @@
 
   .error {
     margin: 0;
-    color: var(--palette-red);
+    color: var(--ui-status-error);
   }
 </style>

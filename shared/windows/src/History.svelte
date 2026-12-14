@@ -238,6 +238,6 @@
   }
 
   .armed {
-    color: var(--palette-red);
+    color: var(--ui-status-error);
   }
 </style>

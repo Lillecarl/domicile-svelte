@@ -774,7 +774,7 @@
   }
 
   .problem {
-    color: var(--palette-red);
+    color: var(--ui-status-error);
   }
 
   /* A narrow window gives the names the room: the preview goes first, then the dates. */

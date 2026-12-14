@@ -346,7 +346,7 @@
     left: 0;
     height: 3px;
     border-radius: 2px;
-    background: var(--palette-green);
+    background: var(--ui-status-success);
     transition: width 80ms linear;
   }
 

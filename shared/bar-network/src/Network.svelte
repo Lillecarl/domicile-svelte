@@ -114,6 +114,6 @@
   }
 
   .offline {
-    color: var(--palette-yellow);
+    color: var(--ui-status-warning);
   }
 </style>

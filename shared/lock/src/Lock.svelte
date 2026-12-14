@@ -281,7 +281,7 @@
   .message {
     min-height: 1.5em;
     margin: 0;
-    color: var(--palette-red);
+    color: var(--ui-status-error);
     font-size: 14px;
   }
 </style>

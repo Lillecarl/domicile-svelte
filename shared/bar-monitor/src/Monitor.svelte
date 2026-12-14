@@ -234,11 +234,11 @@
   }
 
   .bar.warm {
-    --fill: var(--palette-yellow);
+    --fill: var(--ui-status-warning);
   }
 
   .bar.hot {
-    --fill: var(--palette-red);
+    --fill: var(--ui-status-error);
   }
 
   .dashboard {

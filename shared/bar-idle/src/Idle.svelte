@@ -36,10 +36,10 @@
 
 <style>
   .held {
-    color: var(--palette-yellow);
+    color: var(--ui-status-warning);
   }
 
   .on {
-    color: var(--palette-green);
+    color: var(--ui-status-success);
   }
 </style>

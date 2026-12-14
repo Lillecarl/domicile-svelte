@@ -169,7 +169,7 @@
     flex-direction: column;
     width: min(680px, calc(100cqw - 32px));
     max-height: min(560px, calc(100cqh - 64px));
-    border: 2px solid var(--palette-red);
+    border: 2px solid var(--ui-status-error);
     border-radius: 10px;
     background: var(--ui-global-normal-background);
     box-shadow: var(--ui-shadow-xl);
@@ -261,7 +261,7 @@
   }
 
   .accept {
-    background: var(--palette-red);
-    color: var(--palette-red-on);
+    background: var(--ui-status-error);
+    color: var(--ui-status-error-on);
   }
 </style>

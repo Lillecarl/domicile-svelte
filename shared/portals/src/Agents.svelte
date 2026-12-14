@@ -163,7 +163,7 @@
   }
 
   .pill.paused {
-    background: var(--palette-yellow);
+    background: var(--ui-status-warning);
   }
 
   .count {
@@ -253,18 +253,18 @@
   }
 
   .danger {
-    border-color: var(--palette-red);
-    background: var(--palette-red);
-    color: var(--palette-red-on);
+    border-color: var(--ui-status-error);
+    background: var(--ui-status-error);
+    color: var(--ui-status-error-on);
   }
 
   .danger.quiet {
     background: transparent;
-    color: var(--palette-red);
+    color: var(--ui-status-error);
   }
 
   .danger:hover {
-    background: color-mix(in srgb, var(--palette-red) 80%, black);
-    color: var(--palette-red-on);
+    background: color-mix(in srgb, var(--ui-status-error) 80%, black);
+    color: var(--ui-status-error-on);
   }
 </style>
