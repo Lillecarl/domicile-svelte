@@ -153,7 +153,7 @@
     justify-items: center;
     align-items: start;
     padding: 24px 12px;
-    background: #0008;
+    background: var(--ui-scrim);
     overflow: hidden;
   }
 
@@ -178,7 +178,7 @@
     border: 2px solid var(--ui-accent-normal);
     border-radius: 10px;
     background: var(--ui-global-normal-background);
-    box-shadow: 0 12px 48px #000c;
+    box-shadow: var(--ui-shadow-xl);
     color: var(--ui-global-normal-foreground);
     font: 13px var(--ui-font);
     outline: none;

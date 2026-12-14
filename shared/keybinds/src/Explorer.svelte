@@ -257,7 +257,7 @@
     border: 2px solid var(--ui-accent-normal);
     border-radius: 10px;
     background: var(--ui-global-normal-background);
-    box-shadow: 0 12px 48px #000c;
+    box-shadow: var(--ui-shadow-xl);
     box-sizing: border-box;
     font: 13px var(--ui-font);
     color: var(--ui-global-normal-foreground);

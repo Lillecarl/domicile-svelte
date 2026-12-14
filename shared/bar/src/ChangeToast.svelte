@@ -62,7 +62,7 @@
     font-weight: bold;
     transform: translateX(-50%);
     pointer-events: none;
-    filter: drop-shadow(0 4px 12px #0008);
+    filter: drop-shadow(var(--ui-shadow-drop));
   }
   .icon {
     font-size: 24px;

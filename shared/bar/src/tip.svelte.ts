@@ -20,7 +20,7 @@ const STYLE: Partial<CSSStyleDeclaration> = {
   color: "var(--ui-global-normal-foreground)",
   font: "12px var(--ui-font)",
   whiteSpace: "pre-line",
-  boxShadow: "0 4px 16px #0008",
+  boxShadow: "var(--ui-shadow-md)",
   pointerEvents: "none",
 };
 

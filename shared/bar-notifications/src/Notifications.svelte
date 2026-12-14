@@ -300,7 +300,7 @@
     overflow-y: auto;
     white-space: normal;
     user-select: text;
-    filter: drop-shadow(0 4px 12px #0008);
+    filter: drop-shadow(var(--ui-shadow-drop));
   }
 
   .history {

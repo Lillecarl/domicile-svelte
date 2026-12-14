@@ -28,7 +28,7 @@
     height: 100%;
     border-radius: 0;
     transform-origin: 16px calc(100% - 96px);
-    box-shadow: 0 8px 32px rgb(0 0 0 / 0.6);
+    box-shadow: var(--ui-shadow-lg);
     animation: shot 2400ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
   }
   /* Still in its corner, then gone. Still an animation: its end calls `ondone`. */

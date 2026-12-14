@@ -161,7 +161,7 @@
     z-index: 10;
     border-radius: 8px;
     overflow: hidden;
-    box-shadow: 0 4px 16px #0008;
+    box-shadow: var(--ui-shadow-md);
   }
 
   /* Opacity, not visibility: a page under `visibility: hidden` stops drawing,

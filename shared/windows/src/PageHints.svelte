@@ -75,7 +75,7 @@
     max-width: min(352px, 90%);
     padding: 5px 9px;
     border-radius: 6px;
-    box-shadow: 0 4px 16px #0008;
+    box-shadow: var(--ui-shadow-md);
     overflow-wrap: anywhere;
     white-space: pre-line;
   }

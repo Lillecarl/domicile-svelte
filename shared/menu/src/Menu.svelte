@@ -221,7 +221,7 @@
     border: 1px solid var(--ui-border-normal);
     border-radius: 8px;
     background: var(--ui-global-normal-background);
-    box-shadow: 0 4px 16px #0008;
+    box-shadow: var(--ui-shadow-md);
     color: var(--ui-global-normal-foreground);
     font: 13px var(--ui-font);
     overflow-y: auto;

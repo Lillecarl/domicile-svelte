@@ -98,7 +98,7 @@
 
   .floating {
     z-index: 1;
-    box-shadow: 0 8px 32px #000a;
+    box-shadow: var(--ui-shadow-lg);
   }
 
   .dragged {

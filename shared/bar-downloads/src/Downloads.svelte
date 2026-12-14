@@ -213,7 +213,7 @@
     box-sizing: border-box;
     overflow-y: auto;
     outline: none;
-    filter: drop-shadow(0 4px 12px #0008);
+    filter: drop-shadow(var(--ui-shadow-drop));
   }
 
   .panel:focus-visible {

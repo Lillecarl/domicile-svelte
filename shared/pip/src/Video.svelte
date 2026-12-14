@@ -188,7 +188,7 @@
     z-index: 6;
     border-radius: 8px;
     overflow: hidden;
-    box-shadow: 0 8px 32px #000a;
+    box-shadow: var(--ui-shadow-lg);
     opacity: 0;
     color: #fff;
     font: 13px var(--ui-font);
@@ -262,7 +262,7 @@
     padding: 2px 8px;
     border: 0;
     border-radius: 6px;
-    background: #0008;
+    background: var(--ui-scrim);
     color: inherit;
     font: inherit;
   }

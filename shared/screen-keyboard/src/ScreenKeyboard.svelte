@@ -390,7 +390,7 @@
     border-radius: 8px;
     background: var(--ui-global-light-background);
     color: var(--ui-global-normal-foreground);
-    box-shadow: 0 2px 10px rgb(0 0 0 / 45%);
+    box-shadow: var(--ui-shadow-sm);
     pointer-events: none;
     font-size: 26px;
   }
