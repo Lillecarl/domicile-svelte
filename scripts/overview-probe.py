@@ -11,7 +11,8 @@ second later. A grabbed chord, such as Meta+Return or Meta+Right, reaches the
 shell as a shortcut and as a keydown; a case fails when either acts twice or
 the keyboard ends anywhere but the window the keys chose. A last case reads
 the accessibility tree: the overview's key hint, and the live line naming
-the chosen window.
+the chosen window. The last drags A onto C's right edge with the pointer,
+and reads the frame trace: A must stand right of C, with no drag left held.
 
 Prints JSON on stdout: each case with what it found. Exits 1 when one fails.
 Needs `domicile`, `dbus-run-session` and `foot` on PATH.
@@ -93,7 +94,7 @@ def ids_by_title(desk: Any) -> dict[str, str]:
     }
 
 
-def probe(desk: Any) -> list[Found]:
+def probe(desk: Any, root: Path) -> list[Found]:
     for title in ("A", "B", "C"):
         desk.run("exec", "foot", "-T", title, "sleep", "600")
         deadline = time.monotonic() + screens_probe.WAIT_S
@@ -124,7 +125,63 @@ def probe(desk: Any) -> list[Found]:
             desk.run("send-shell", "overview", "close")
             time.sleep(ACT_S)
     found.append(spoken(desk, ids["A"]))
+    found.append(dragged(desk, root))
     return found
+
+
+Frame = dict[str, Any]  # Any: a frame-trace record, as JSON
+
+
+def last_frame(desk: Any, file: Path) -> tuple[Frame, dict[str, Frame]]:
+    """The last frame the shell drew, with its tiles by key."""
+    desk.run("send-shell", "trace", "start", "10", "probe")
+    time.sleep(0.3)
+    desk.run("send-shell", "trace", "stop", str(file))
+    records = [json.loads(line) for line in file.read_text().splitlines()]
+    frame = max((r for r in records if r["k"] == "frame"), key=lambda r: r["f"])
+    tiles = {r["key"]: r for r in records if r["k"] == "tile" and r["f"] == frame["f"]}
+    return frame, tiles
+
+
+def dragged(desk: Any, root: Path) -> Found:  # Any: as above
+    """Drag A onto C's right edge in the overview: A lands right of C, and nothing stays held."""
+    desk.run("send-shell", "overview", "open")
+    time.sleep(ACT_S)
+    _, before = last_frame(desk, root / "before.jsonl")
+    # Tiles are keyed by the shell's own names, not window ids: A, B and C
+    # stand left to right.
+    order = sorted(before, key=lambda key: before[key]["rect"][0])
+    if len(order) != 3:
+        desk.run("send-shell", "overview", "close")
+        return Found("a drag in the overview drops", False, {"tiles": order})
+    a_key, c_key = order[0], order[-1]
+    ax, ay, aw, ah = before[a_key]["rect"]
+    cx, cy, cw, ch = before[c_key]["rect"]
+    start = f"{round(ax + aw / 2)},{round(ay + ah / 2)}"
+    end = f"{round(cx + cw * 0.95)},{round(cy + ch / 2)}"
+    desk.run("drag", start, end)
+    time.sleep(ACT_S * 2)
+    frame, after = last_frame(desk, root / "after.jsonl")
+    seen = {
+        "a": after.get(a_key, {}).get("rect"),
+        "c": after.get(c_key, {}).get("rect"),
+        "drag": frame.get("state", {}).get("drag"),
+        "overview": overview_open(desk),
+        "from": start,
+        "to": end,
+    }
+    if seen["overview"]:
+        desk.run("send-shell", "overview", "close")
+        time.sleep(ACT_S)
+    a, c = seen["a"], seen["c"]
+    ok = (
+        a is not None
+        and c is not None
+        and a[0] > c[0]
+        and seen["drag"] is None
+        and seen["overview"]
+    )
+    return Found("a drag in the overview drops", ok, seen)
 
 
 Node = dict[str, Any]  # Any: a CDP accessibility node, as JSON
@@ -197,7 +254,7 @@ def main() -> int:
     try:
         desk = Desk(root, options.shell.resolve())
         try:
-            results = probe(desk)
+            results = probe(desk, root)
         finally:
             desk.stop(root)
     finally:

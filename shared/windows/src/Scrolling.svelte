@@ -1225,12 +1225,8 @@
     screens.find(({ room }) => x >= room.x && x < room.x + room.width && y >= room.y && y < room.y + room.height)
       ?.name ?? here;
 
-  const drop = (key: string, where: Target | undefined, letGo: () => void) => {
-    if (where === undefined) {
-      letGo();
-    } else {
-      void rearrange(S.dropped, key, where).then(letGo);
-    }
+  const drop = (key: string, where: Target, landed: () => void) => {
+    void rearrange(S.dropped, key, where).then(landed);
   };
 
   // Meta and the left button drag a window outside the overview too, and drop
