@@ -564,6 +564,7 @@
       overview: () => overview,
       covered: () => covered,
       after: () => letGoAfter,
+      preview: (key) => previewOf(key),
     },
     domicile,
     timers,
@@ -1439,9 +1440,7 @@
   // page or client as it is, and the shell never waits for it to draw.
   const isMoving = (key: string): boolean =>
     settling.moving(key) || dragging.drag?.key === key || dragging.sizing === key;
-  // In the overview every motion sweeps: a page it brings into view wakes
-  // when it ends, not while the shell animates.
-  const motionOf = (key: string): Motion => (!isMoving(key) ? "settled" : overview ? "sweeping" : "moving");
+  const motionOf = (key: string): Motion => (lettingGo.isAsleep(key) ? "asleep" : isMoving(key) ? "moving" : "settled");
 
   const NOWHERE: Box = { x: 0, y: 0, width: 0, height: 0 };
   const translateOf = (key: string, box: Box | undefined, fixed = false) => {
@@ -1532,7 +1531,7 @@
           {...tile}
           bind:element={settling.tiles[key]}
           bind:stillImage={settling.stillImages[key]}
-          still={settling.stills.get(key)}
+          still={settling.stills.get(key) ?? lettingGo.stillOf(key)}
         >
           <BrowserWindow
             bind:this={frames[key]}

@@ -9,80 +9,22 @@
  * (Lillecarl/domicile#69). Clearing it waits once, for the final box. So a
  * view has it exactly while it moves.
  *
- * A page out of the shell's viewport is occluded: the engine throttles it as
- * a background tab. One that comes into view is shown and wakes, and a page
- * that wakes works for 80 ms to 1.6 s (measured: the overview opening woke
- * six at once, and the shell's frames reached the screen 40 to 90 ms late).
- * `visibility: hidden` hides the page without detaching it, so a sweep keeps
- * the views it brings into view hidden until it ends.
- */
+ * `asleep`: `visibility: hidden` hides the page without detaching it, so it
+ * sleeps as a background tab and keeps its place. A page that wakes works
+ * for 80 ms to 1.6 s: the overview opening woke six at once, and the shell's
+ * frames reached the screen 40 to 90 ms late. */
 
 import type { Attachment } from "svelte/attachments";
 
 const RESIZING = "resizing";
 
-/**
- * How a view moves. `sweeping` is a motion past many views at once, as the
- * overview opening: a view out of view as it starts stays hidden until it
- * ends, and its page wakes then.
- */
-export type Motion = "settled" | "moving" | "sweeping";
-
-/** Whether a view is hidden after its motion goes from `was` to `now`; `seen` is whether it was in view. */
-export const hiddenAfter = (was: Motion, now: Motion, seen: boolean | undefined, hidden: boolean): boolean => {
-  if (now !== "sweeping") {
-    return false;
-  }
-  return was === "sweeping" ? hidden : seen !== true;
-};
-
-type Followed = { motion: Motion; seen: boolean | undefined; hidden: boolean };
-
-// Strong references, swept of views that left the document: an observer
-// tells nothing of a view that leaves while it was already out of view.
-const followed = new Map<Element, Followed>();
-let observer: IntersectionObserver | undefined;
-
-const sweepGone = () => {
-  for (const view of followed.keys()) {
-    if (!view.isConnected) {
-      observer?.unobserve(view);
-      followed.delete(view);
-    }
-  }
-};
-
-const follow = (view: Element): Followed => {
-  const known = followed.get(view);
-  if (known !== undefined) {
-    return known;
-  }
-  sweepGone();
-  const state: Followed = { motion: "settled", seen: undefined, hidden: false };
-  followed.set(view, state);
-  if (typeof IntersectionObserver !== "undefined") {
-    // The same geometry the engine reads to occlude a page: the viewport cut
-    // by every clipping ancestor.
-    observer ??= new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        const each = followed.get(entry.target);
-        if (each !== undefined) {
-          each.seen = entry.isIntersecting;
-        }
-      }
-    });
-    observer.observe(view);
-  }
-  return state;
-};
+/** How a view moves. `asleep`: hidden, and its page sleeps; something else draws in its place. */
+export type Motion = "settled" | "moving" | "asleep";
 
 /** Gives `view` its motion. */
 export const setMotion = (view: HTMLElement, motion: Motion) => {
-  const state = follow(view);
-  state.hidden = hiddenAfter(state.motion, motion, state.seen, state.hidden);
-  state.motion = motion;
-  view.toggleAttribute(RESIZING, motion !== "settled");
-  view.style.visibility = state.hidden ? "hidden" : "";
+  view.toggleAttribute(RESIZING, motion === "moving");
+  view.style.visibility = motion === "asleep" ? "hidden" : "";
 };
 
 /**

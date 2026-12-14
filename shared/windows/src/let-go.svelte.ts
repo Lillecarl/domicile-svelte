@@ -7,8 +7,8 @@
 import type { BrowserWindow as Page } from "@domicile-desktop/sdk/desktop/browser";
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import type { Cancel, Timers } from "@domicile-svelte/svelte";
-import { tick } from "svelte";
-import { SvelteSet } from "svelte/reactivity";
+import { tick, untrack } from "svelte";
+import { SvelteMap, SvelteSet } from "svelte/reactivity";
 
 export type LetGoHost = {
   pages: () => readonly Page[] | undefined;
@@ -27,6 +27,8 @@ export type LetGoHost = {
   covered: () => boolean;
   /** How long a page is out of view before it is let go, in milliseconds. */
   after: () => number;
+  /** A still of `key` as it draws now, if one can be taken. */
+  preview: (key: string) => Promise<string | undefined> | undefined;
 };
 
 export class LettingGo {
@@ -37,11 +39,39 @@ export class LettingGo {
   // Each page out of view, with its timer. An entry stays after its timer
   // fires: no new timer starts until the page is in view again or closes.
   readonly #leaving = new Map<string, Cancel>();
+  // Pages in view at the last run, and a still of each page as it left view.
+  readonly #shown = new Set<string>();
+  readonly #stills = new SvelteMap<string, string>();
+  // Pages out of view as the overview opened: they sleep under their stills.
+  readonly #asleep = new SvelteSet<string>();
 
   /** Call while a component starts: it follows the pages with an effect. */
   constructor(host: LetGoHost, { browser }: Domicile, timers: Timers) {
     this.#host = host;
     this.unloads = "discard" in browser;
+    // Each page out of view as the overview opens sleeps until it closes: in
+    // view, it would wake, and six waking at once held the shell's frames
+    // 40 to 90 ms. Only one with a still, so no tile shows empty.
+    $effect(() => {
+      if (!host.overview()) {
+        this.#asleep.clear();
+        return;
+      }
+      untrack(() => {
+        for (const page of host.pages() ?? []) {
+          const key = host.keyOf(page);
+          if (this.#shown.has(key)) {
+            continue;
+          }
+          if (this.#stills.has(key)) {
+            this.#asleep.add(key);
+          } else {
+            // Awake in the overview, so a still as it closes costs little.
+            this.#shown.add(key);
+          }
+        }
+      });
+    });
     $effect(() => {
       if (!this.unloads) {
         return;
@@ -50,7 +80,11 @@ export class LettingGo {
       for (const page of host.pages() ?? []) {
         const key = host.keyOf(page);
         open.add(key);
-        if (!host.covered() && (host.inView(key) || (host.isFloating(key) && host.floatInView(key)))) {
+        const shown = !host.covered() && (host.inView(key) || (host.isFloating(key) && host.floatInView(key)));
+        if (!host.overview()) {
+          untrack(() => this.#follow(key, shown));
+        }
+        if (shown) {
           this.#leaving.get(key)?.();
           this.#leaving.delete(key);
           // After the focus that brought it into view, which looks here.
@@ -67,9 +101,38 @@ export class LettingGo {
           cancel();
           this.#leaving.delete(key);
           this.#letGo.delete(key);
+          this.#shown.delete(key);
+          this.#stills.delete(key);
         }
       }
     });
+  }
+
+  // A page leaving view is still awake: its still costs little now, and
+  // would wake it later.
+  #follow(key: string, shown: boolean) {
+    if (shown) {
+      this.#shown.add(key);
+      return;
+    }
+    if (!this.#shown.delete(key)) {
+      return;
+    }
+    void this.#host.preview(key)?.then((still) => {
+      if (still !== undefined && !this.#shown.has(key)) {
+        this.#stills.set(key, still);
+      }
+    });
+  }
+
+  /** Whether `key` sleeps under its still: out of view as the overview opened. */
+  isAsleep(key: string): boolean {
+    return this.#asleep.has(key);
+  }
+
+  /** The still `key` sleeps under, while it does. */
+  stillOf(key: string): string | undefined {
+    return this.#asleep.has(key) ? this.#stills.get(key) : undefined;
   }
 
   /** Lets go of `key` now. */
@@ -88,7 +151,11 @@ export class LettingGo {
     if (page.isCaptured || (!overview && (host.inView(key) || (floating && host.floatInView(key))))) {
       return true;
     }
-    // The overview shows every page that runs, and wakes none that does not.
+    // The overview shows every page that runs, and wakes none that does not
+    // or that sleeps under its still.
+    if (this.#asleep.has(key)) {
+      return !this.#letGo.has(key);
+    }
     return page.isDiscarded !== true && (overview || !this.#letGo.has(key));
   }
 }

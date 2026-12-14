@@ -43,4 +43,4 @@ export { rerun, RETRY_MS, type ServiceWatch, watchService } from "./watch-servic
 export { motionMs, QUICK_MS, quickFade, reducedMotion } from "./motion";
 export { after, type Cancel, coalesce, type Coalesced, every, type Slot, sleep, Timers, useTimers } from "./timers";
 export { describe, failed } from "./failure";
-export { hiddenAfter, makeWebview, marksMotion, type Motion, setMotion } from "./embed";
+export { makeWebview, marksMotion, type Motion, setMotion } from "./embed";
