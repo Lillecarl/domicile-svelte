@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { FrameTrace, type TileSample, type Ticks } from "./frame-trace";
+import { FrameTrace, type TileSample, type Ticks, tileSamples } from "./frame-trace";
 
 const clock = () => {
   let now = 1000;
@@ -92,4 +92,29 @@ test("it stops itself past its time", () => {
   trace.frame(sample(0));
   expect(trace.on).toBe(false);
   expect(lines(trace.stop().text).at(-1)).toMatchObject({ k: "limit" });
+});
+
+test("tileSamples reads each tile, its cut and its target; a tab strip samples on its first tab's screen", () => {
+  const cut = { name: "cut", closest: () => null };
+  const element = (name: string, cuts: boolean) => ({ name, closest: () => (cuts ? cut : null) });
+  const rects: Record<string, { left: number; top: number; width: number; height: number }> = {
+    a: { left: 10, top: 20, width: 100, height: 50 },
+    "tabs:a": { left: 10, top: 0, width: 100, height: 20 },
+    cut: { left: 0, top: 0, width: 1000, height: 600 },
+  };
+  const samples = tileSamples(
+    { a: element("a", true), "tabs:a": element("tabs:a", false), gone: null } as unknown as Record<
+      string,
+      Element | null
+    >,
+    {
+      rect: (each) => rects[(each as unknown as { name: string }).name] ?? { left: 0, top: 0, width: 0, height: 0 },
+      target: (key) => (key === "a" ? { x: 1, y: 2, width: 3, height: 4 } : undefined),
+      screen: (key) => (key === "a" ? "main" : undefined),
+    },
+  );
+  expect(samples).toEqual([
+    { key: "a", rect: [10, 20, 100, 50], clip: [0, 0, 1000, 600], screen: "main", target: [1, 2, 3, 4] },
+    { key: "tabs:a", rect: [10, 0, 100, 20], clip: undefined, screen: "main", target: undefined },
+  ]);
 });

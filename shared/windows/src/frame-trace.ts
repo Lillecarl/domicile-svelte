@@ -61,6 +61,42 @@ export const quad = ({ x, y, width, height }: { x: number; y: number; width: num
   round(height),
 ];
 
+/** What a tile's sample reads from the page and the layout. */
+export type TileReader = {
+  /** An element's drawn box in page pixels, transforms included. */
+  readonly rect: (element: Element) => { left: number; top: number; width: number; height: number };
+  /** Where a window is drawn once it settles, if it shows. */
+  readonly target: (key: string) => { x: number; y: number; width: number; height: number } | undefined;
+  readonly screen: (key: string) => string | undefined;
+};
+
+const TABS = "tabs:";
+
+/** Each drawn tile's sample. A stack's tab strip, keyed `tabs:<first tab>`, samples on its first tab's screen. */
+export const tileSamples = (tiles: Readonly<Record<string, Element | null>>, read: TileReader): TileSample[] => {
+  const quadOf = (element: Element): Quad => {
+    const { left, top, width, height } = read.rect(element);
+    return quad({ x: left, y: top, width, height });
+  };
+  return Object.entries(tiles).flatMap(([key, element]): TileSample[] => {
+    if (element === null) {
+      return [];
+    }
+    const window = key.startsWith(TABS) ? key.slice(TABS.length) : key;
+    const cut = element.closest("[data-cuts]");
+    const target = key === window ? read.target(window) : undefined;
+    return [
+      {
+        key,
+        rect: quadOf(element),
+        clip: cut === null ? undefined : quadOf(cut),
+        screen: read.screen(window),
+        target: target === undefined ? undefined : quad(target),
+      },
+    ];
+  });
+};
+
 export class FrameTrace {
   readonly #ticks: Ticks;
   #on = false;

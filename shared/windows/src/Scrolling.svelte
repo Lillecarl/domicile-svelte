@@ -89,7 +89,7 @@
   import { LastSession, WAKE_LIMIT_MS } from "./last-session.svelte";
   import { LettingGo } from "./let-go.svelte";
   import * as S from "./strip";
-  import { type FrameSample, frameTrace, type Quad, quad, type TileSample } from "./frame-trace";
+  import { type FrameSample, frameTrace, quad, tileSamples } from "./frame-trace";
   import { type OpenPage, recordable, sightings, tabShowing } from "./visits";
   import { BrowsingHistory, provideHistory } from "./visits.svelte";
   import { isEmpty, placeAll, rowAt, rowsOf, screenOf, widest, windowsOf, workspaceOf } from "./workspaces";
@@ -1368,27 +1368,6 @@
   const coverBox = $derived(covering === undefined ? undefined : placeOf(screenOfKey(covering)).box);
 
   // What `frameTrace` records each frame while it runs: read outside any effect.
-  const quadOf = (element: Element): Quad => {
-    const { left, top, width, height } = rectOf(element);
-    return quad({ x: left, y: top, width, height });
-  };
-  const traceTile = ([key, element]: [string, HTMLElement | null]): TileSample[] => {
-    if (element === null) {
-      return [];
-    }
-    const window = key.startsWith("tabs:") ? key.slice("tabs:".length) : key;
-    const cut = element.closest("[data-cuts]");
-    const target = key === window ? shownBox(window) : undefined;
-    return [
-      {
-        key,
-        rect: quadOf(element),
-        clip: cut === null ? undefined : quadOf(cut),
-        screen: screenDrawnOn(window),
-        target: target === undefined ? undefined : quad(target),
-      },
-    ];
-  };
   const traceSample = (): FrameSample => ({
     state: {
       overview,
@@ -1405,7 +1384,7 @@
       waiting: actions.busy,
     },
     screens: Object.fromEntries(names.map((name) => [name, quad(roomOf(name))])),
-    tiles: Object.entries(settling.tiles).flatMap(traceTile),
+    tiles: tileSamples(settling.tiles, { rect: rectOf, target: shownBox, screen: screenDrawnOn }),
   });
   $effect(() => {
     frameTrace.sample(traceSample);
