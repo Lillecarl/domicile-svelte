@@ -113,6 +113,7 @@
         "@domicile-svelte/bar-privacy": "workspace:*",
         "@domicile-svelte/bar-volume": "workspace:*",
         "@domicile-svelte/files": "workspace:*",
+        "@domicile-svelte/keybinds": "workspace:*",
         "@domicile-svelte/launcher": "workspace:*",
         "@domicile-svelte/lock": "workspace:*",
         "@domicile-svelte/modem": "workspace:*",
@@ -236,6 +237,7 @@
       "name": "@domicile-svelte/bar-keymap",
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
+        "@domicile-svelte/keybinds": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
       },
       "peerDependencies": {

@@ -30,7 +30,7 @@
   import Workspaces from "@domicile-svelte/bar-workspaces";
   import { Files } from "@domicile-svelte/files";
   import { Patchbay } from "@domicile-svelte/patchbay";
-  import { Explorer, grabs, resolve, type Table } from "@domicile-svelte/keybinds";
+  import { Explorer, grabChords, resolve, type Table } from "@domicile-svelte/keybinds";
   import {
     calcSource,
     filesSource,
@@ -45,7 +45,14 @@
   import { Lock, sendLockReadouts } from "@domicile-svelte/lock";
   import PictureInPicture from "@domicile-svelte/pip";
   import { Agents, Capturing, picture, Portals } from "@domicile-svelte/portals";
-  import { deskArea, runWords as runCommandWords, serveCommands, useDomicile, watch } from "@domicile-svelte/svelte";
+  import {
+    deskArea,
+    grabGestures,
+    runWords as runCommandWords,
+    serveCommands,
+    useDomicile,
+    watch,
+  } from "@domicile-svelte/svelte";
   import { followDeskTheme, propertiesOf, schemeNamed } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import {
@@ -374,48 +381,15 @@
     }
   };
 
-  $effect(() => {
-    for (const chord of chords) {
-      // A chord the keyboard cannot type throws; the others still bind.
-      try {
-        domicile.keyboard.grab(chord, { whileInhibited: inhibited.has(chord) });
-      } catch (error) {
-        console.error("[shell] grabbing", chord, error);
-      }
-    }
-    const unlisten = domicile.keyboard.on("shortcut", ({ chord }) => pressed(chord));
-    // The shortcut is the one way a grabbed chord acts: its keydown, which the
-    // shell page still gets while it has the keyboard, reaches no handler.
-    const swallow = (event: KeyboardEvent) => {
-      if (grabs(chords, event)) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      }
-    };
-    window.addEventListener("keydown", swallow, { capture: true });
-    return () => {
-      unlisten();
-      window.removeEventListener("keydown", swallow, { capture: true });
-      for (const chord of chords) {
-        domicile.keyboard.ungrab(chord);
-      }
-    };
-  });
+  const chordGrabs = chords.map((chord) => ({ chord, whileInhibited: inhibited.has(chord) }));
+  $effect(() => grabChords(domicile.keyboard, chordGrabs, pressed));
 
   // The `gestures` option: each runs its shell command, as `send-shell` would,
   // or the view follows it as it goes, where its command can.
-  $effect(() => {
-    const grabbed = grabsOf(gestureLines).filter((gesture) => {
-      try {
-        domicile.gestures.grab(gesture);
-        return true;
-      } catch (error) {
-        console.error("[shell] grabbing", gesture, error);
-        return false;
-      }
-    });
-    const unlisten = domicile.gestures.on(
-      "gesture",
+  $effect(() =>
+    grabGestures(
+      domicile.gestures,
+      grabsOf(gestureLines),
       gestureRunner(
         gestureLines,
         (words) => {
@@ -430,14 +404,8 @@
         },
         (words) => followWords(commands, words),
       ),
-    );
-    return () => {
-      unlisten();
-      for (const gesture of grabbed) {
-        domicile.gestures.ungrab(gesture);
-      }
-    };
-  });
+    ),
+  );
 
   // How long tiles take to ease into a new box; `settle-ms` slows it down to
   // watch it.

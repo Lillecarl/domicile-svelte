@@ -4,6 +4,7 @@
   the focus from the field. Hidden while the config lists one keymap or none.
 -->
 <script lang="ts">
+  import { grabChords } from "@domicile-svelte/keybinds";
   import { fromListening, listen, useDomicile } from "@domicile-svelte/svelte";
 
   import { nextKeymap } from "./switch";
@@ -25,27 +26,7 @@
   const listed = $derived(keymaps.current?.keymaps ?? []);
   const active = $derived(listed.find((keymap) => keymap.name === keymaps.current?.active));
 
-  $effect(() => {
-    if (chord === undefined) {
-      return;
-    }
-    const grabbed = chord;
-    try {
-      keyboard.grab(grabbed);
-    } catch (error) {
-      console.error("could not grab", grabbed, error);
-      return;
-    }
-    const stop = keyboard.on("shortcut", (heard) => {
-      if (heard.chord === grabbed) {
-        nextKeymap(keyboard);
-      }
-    });
-    return () => {
-      stop();
-      keyboard.ungrab(grabbed);
-    };
-  });
+  $effect(() => (chord === undefined ? undefined : grabChords(keyboard, [{ chord }], () => nextKeymap(keyboard))));
 </script>
 
 {#if listed.length > 1 && active !== undefined}

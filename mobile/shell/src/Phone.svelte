@@ -17,7 +17,16 @@
   import { Lock, sendLockReadouts } from "@domicile-svelte/lock";
   import { type Contact, dialable, loadContacts, type Sms, watchModem } from "@domicile-svelte/modem";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
-  import { deskArea, minutes, provideBack, serveCommands, useDomicile, watch } from "@domicile-svelte/svelte";
+  import {
+    deskArea,
+    grabGestures,
+    minutes,
+    provideBack,
+    serveCommands,
+    useDomicile,
+    watch,
+  } from "@domicile-svelte/svelte";
+  import { grabChords } from "@domicile-svelte/keybinds";
   import { followDeskTheme } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import {
@@ -683,35 +692,24 @@
     }
     layers = L.drawerFollowed(layers, gesture, -DRAWER_PULL);
   };
-  $effect(() => {
-    const grabbed = (Object.keys(EDGES) as GestureEdge[]).flatMap((edge) => {
-      try {
-        domicile.gestures.grab(`edge:${edge}`);
-        return [edge];
-      } catch (error) {
-        console.error("[phone] grabbing edge", edge, error);
-        return [];
-      }
-    });
-    const unlisten = domicile.gestures.on("gesture", (gesture: Gesture) => {
-      if (gesture.kind !== "edge" || gesture.edge === undefined) {
-        return;
-      }
-      if (gesture.edge === "top") {
-        pullWith(gesture);
-      } else if (gesture.edge === "bottom") {
-        drawerWith(gesture);
-      } else if (gesture.phase === "end" && !gesture.canceled) {
-        EDGES[gesture.edge]();
-      }
-    });
-    return () => {
-      unlisten();
-      for (const edge of grabbed) {
-        domicile.gestures.ungrab(`edge:${edge}`);
-      }
-    };
-  });
+  $effect(() =>
+    grabGestures(
+      domicile.gestures,
+      Object.keys(EDGES).map((edge) => `edge:${edge}`),
+      (gesture: Gesture) => {
+        if (gesture.kind !== "edge" || gesture.edge === undefined) {
+          return;
+        }
+        if (gesture.edge === "top") {
+          pullWith(gesture);
+        } else if (gesture.edge === "bottom") {
+          drawerWith(gesture);
+        } else if (gesture.phase === "end" && !gesture.canceled) {
+          EDGES[gesture.edge]();
+        }
+      },
+    ),
+  );
 
   // The side keys. The shade's own Volume item mounts only while it shows,
   // so the keys go to one that always does.
@@ -761,17 +759,14 @@
   };
   $effect(() => {
     const keys = sideKeys();
-    for (const chord of Object.keys(SIDE_KEYS)) {
-      try {
-        domicile.keyboard.grab(chord, { whileInhibited: true });
-      } catch (error) {
-        console.error("[phone] grabbing", chord, error);
-      }
-    }
-    return domicile.keyboard.on("shortcut", ({ chord }) => {
-      const key = SIDE_KEYS[chord];
-      if (key !== undefined) keys.press(key, performance.now()).forEach(sideEffect(keys));
-    });
+    return grabChords(
+      domicile.keyboard,
+      Object.keys(SIDE_KEYS).map((chord) => ({ chord, whileInhibited: true })),
+      (chord) => {
+        const key = SIDE_KEYS[chord];
+        if (key !== undefined) keys.press(key, performance.now()).forEach(sideEffect(keys));
+      },
+    );
   });
   // While locked no grab fires: the page keeps every key instead
   // (docs/LOCK.md), so the same keys are heard as the page's own.

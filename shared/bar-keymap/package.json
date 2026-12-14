@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@domicile-svelte/bar": "workspace:*",
+    "@domicile-svelte/keybinds": "workspace:*",
     "@domicile-svelte/svelte": "workspace:*"
   },
   "peerDependencies": {
