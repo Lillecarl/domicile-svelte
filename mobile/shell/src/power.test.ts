@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
+import { paid } from "@domicile-svelte/svelte";
+
 import * as P from "./power";
 
 const lit = (over: Partial<P.Power> = {}): P.Power =>
@@ -45,6 +47,6 @@ describe("power", () => {
   test("told drops what was done, not what came after", () => {
     const owed = P.pressed(lit(), 10_000);
     const more = P.woken(owed);
-    expect(P.told(more, owed.owed).owed).toEqual(["wake"]);
+    expect(paid(more, owed.owed.length).owed).toEqual(["wake"]);
   });
 });

@@ -1,6 +1,8 @@
 // The screen's power, as a phone's: locking darkens it, and the power key
 // locks a lit screen and lights a dark one.
 
+import { owe } from "@domicile-svelte/svelte";
+
 /** What the shell must tell the desktop. */
 export type Owed = "lock" | "sleep" | "wake";
 
@@ -29,11 +31,7 @@ export const IDLE_WAKE_MS = 1000;
 
 export const initialPower: Power = { slept: false, idleEnded: -Infinity, report: undefined, owed: [] };
 
-const slept = (power: Power, ...owed: Owed[]): Power => ({
-  ...power,
-  slept: true,
-  owed: [...power.owed, ...owed, "sleep"],
-});
+const slept = (power: Power, ...owed: Owed[]): Power => owe({ ...power, slept: true }, ...owed, "sleep");
 
 /** Locking turns the screen off. The first report is the state at start, not a lock. */
 export const reported = (power: Power, report: Report, now: number): Power => {
@@ -46,7 +44,7 @@ export const reported = (power: Power, report: Report, now: number): Power => {
   return before?.locked === false && report.locked ? slept(lit) : lit;
 };
 
-export const woken = (power: Power): Power => ({ ...power, slept: false, owed: [...power.owed, "wake"] });
+export const woken = (power: Power): Power => owe({ ...power, slept: false }, "wake");
 
 /** A touch lights the screen, so it is no longer the shell's sleep. */
 export const touched = (power: Power): Power => (power.slept ? { ...power, slept: false } : power);
@@ -55,7 +53,3 @@ export const pressed = (power: Power, now: number): Power =>
   power.slept || power.report?.idle === true || now - power.idleEnded < IDLE_WAKE_MS
     ? woken(power)
     : slept(power, "lock");
-
-/** The shell did what was owed. */
-export const told = (power: Power, owed: readonly Owed[]): Power =>
-  owed.length === 0 ? power : { ...power, owed: power.owed.slice(owed.length) };

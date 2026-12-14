@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
+import { paid } from "@domicile-svelte/svelte";
+
 import * as S from "./strip";
 import { problemsOf } from "./strip-invariants";
 
@@ -412,7 +414,7 @@ describe("pages and what the desktop is owed", () => {
     let strip = S.stepped(S.initial(pagesEnv([])), pagesEnv(["a", "b"]), undefined);
     expect({ active: strip.active, owed: strip.owed }).toEqual({ active: undefined, owed: [] });
     strip = act(strip, pagesEnv(["a", "b"]), S.focus, "a");
-    strip = S.told(strip, strip.owed);
+    strip = paid(strip, strip.owed.length);
     strip = S.stepped(strip, pagesEnv(["a", "b", "c"]), undefined);
     expect({ windows: strips(strip)[0]?.windows, active: strip.active, owed: strip.owed }).toEqual({
       windows: ["a", "c", "b"],
@@ -426,7 +428,7 @@ describe("pages and what the desktop is owed", () => {
     let strip = S.stepped(S.initial(pagesEnv([])), pagesEnv(["a"]), undefined);
     strip = act(strip, pagesEnv(["a"]), S.focus, "a");
     strip = act(strip, pagesEnv(["a"]), S.quieted, "q");
-    strip = S.told(strip, strip.owed);
+    strip = paid(strip, strip.owed.length);
     strip = S.stepped(strip, pagesEnv(["a", "q", "g"], {}, new Map([["g", { agent: "seat" }]])), undefined);
     expect({ active: strip.active, owed: strip.owed, quiet: strip.quiet }).toEqual({
       active: "a",
@@ -458,7 +460,7 @@ describe("pages and what the desktop is owed", () => {
     strip = S.stepped(strip, pagesEnv(["a", "t"], { t: "https://t.example/" }), undefined);
     strip = S.stepped(strip, pagesEnv(["a"]), undefined);
     expect(strip.closed).toEqual([{ url: "https://t.example/", profile: undefined, joins: "a" }]);
-    strip = S.told(strip, strip.owed);
+    strip = paid(strip, strip.owed.length);
     strip = act(strip, pagesEnv(["a"]), S.reopen);
     expect({ closed: strip.closed, asks: strip.tabAsks, owed: strip.owed }).toEqual({
       closed: [],
@@ -469,19 +471,19 @@ describe("pages and what the desktop is owed", () => {
 
   test("two focus moves in one task owe both, in order, and told drops them", () => {
     let { strip, env } = opened(["a", "b", "c"]);
-    strip = S.told(strip, strip.owed);
+    strip = paid(strip, strip.owed.length);
     strip = S.warped(strip, act(strip, env, S.move, "left"));
     strip = S.warped(strip, act(strip, env, S.move, "left"));
     expect(strip.owed).toEqual([
       { kind: "focus", key: "b", warp: true },
       { kind: "focus", key: "a", warp: true },
     ]);
-    expect(S.told(strip, strip.owed.slice(0, 1)).owed).toEqual([{ kind: "focus", key: "a", warp: true }]);
+    expect(paid(strip, 1).owed).toEqual([{ kind: "focus", key: "a", warp: true }]);
   });
 
   test("the last window parked: the shell takes the keyboard; the size is kept", () => {
     let { strip, env } = opened(["a"]);
-    strip = S.told(strip, strip.owed);
+    strip = paid(strip, strip.owed.length);
     strip = act(strip, env, S.park);
     expect({ active: strip.active, owed: strip.owed, size: strip.parkedSizes.get("a") }).toEqual({
       active: undefined,
@@ -514,7 +516,7 @@ describe("pages and what the desktop is owed", () => {
 
   test("closing the overview gives the keyboard back to the active window", () => {
     let { strip, env } = opened(["a", "b"]);
-    strip = S.told(strip, strip.owed);
+    strip = paid(strip, strip.owed.length);
     strip = act(strip, env, S.toggleOverview);
     strip = act(strip, env, S.toggleOverview);
     expect(strip.owed).toEqual([{ kind: "release" }, { kind: "focus", key: "b", warp: false }]);

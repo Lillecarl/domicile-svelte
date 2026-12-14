@@ -57,6 +57,7 @@
     offsetIn,
     pointerAt,
     rectOf,
+    payOwed,
     useDomicile,
     useTimers,
     watch,
@@ -520,13 +521,10 @@
   };
 
   // What the strip owes the desktop, once the DOM shows the state that owes it.
-  $effect(() => {
-    const owed = strip.owed;
-    if (owed.length === 0) {
-      return;
-    }
-    untrack(() => {
-      commit(S.told(strip, owed));
+  payOwed(
+    () => strip,
+    commit,
+    (owed) => {
       for (const each of S.payable(owed)) {
         perform(each);
       }
@@ -534,8 +532,8 @@
       if (warps && warp?.kind === "focus") {
         warpTo(warp.key);
       }
-    });
-  });
+    },
+  );
 
   const inView = (key: string) => boxes.has(key) && shownBox(key) !== undefined;
   const floatInView = (key: string) => {

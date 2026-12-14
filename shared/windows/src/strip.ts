@@ -201,12 +201,6 @@ export const initial = (env: Env): Strip => ({
   agentWorkspaces: new Map(),
 });
 
-/** Drops what the desktop was told. */
-export const told = (strip: Strip, them: readonly Owed[]): Strip => ({
-  ...strip,
-  owed: strip.owed.filter((each) => !them.includes(each)),
-});
-
 /**
  * `owed` as it is paid: of the keyboard handoffs, a focus or the shell, only
  * the last. Paid in turn, an earlier one focuses a window for a moment, and

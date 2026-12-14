@@ -27,6 +27,7 @@
     serveCommands,
     useDomicile,
     useTimers,
+    payOwed,
     watch,
   } from "@domicile-svelte/svelte";
   import { grabChords } from "@domicile-svelte/keybinds";
@@ -152,14 +153,11 @@
     sleep: () => void logged("sleep", domicile.displays.sleep()),
     wake: () => void logged("wake", domicile.displays.wake()),
   };
-  $effect(() => {
-    const { owed } = power;
-    if (owed.length === 0) return;
-    untrack(() => {
-      power = P.told(power, owed);
-      for (const each of owed) OWED[each]();
-    });
-  });
+  payOwed(
+    () => power,
+    (paid) => (power = paid),
+    (owed) => owed.forEach((each) => OWED[each]()),
+  );
   const wake = () => {
     power = P.woken(power);
   };
