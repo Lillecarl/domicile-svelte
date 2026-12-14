@@ -35,4 +35,5 @@ export { type Command, helpOf, runWords, serveCommands } from "./commands";
 export { grabGestures } from "./grab";
 export { type Owing, owe, paid } from "./owing";
 export { payOwed } from "./owing.svelte";
+export { KeyboardStandIns, provideKeyboardStandIns, useKeyboardStandIns } from "./stand-in.svelte";
 export { after, type Cancel, every, type Slot, sleep, Timers, useTimers } from "./timers";

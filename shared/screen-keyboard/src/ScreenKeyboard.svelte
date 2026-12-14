@@ -12,6 +12,7 @@
     rectOf,
     rightOf,
     useDomicile,
+    useKeyboardStandIns,
     useTimers,
   } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
@@ -66,7 +67,9 @@
     board = hiddenFor(board, field);
   };
   const typing = $derived(field?.enabled === true);
-  const shown = $derived((typing || keysOnly) && !board.dismissed && !suppressed);
+  // A field that draws its own keys, such as a PIN pad, has them instead.
+  const standIns = useKeyboardStandIns();
+  const shown = $derived((typing || keysOnly) && !board.dismissed && !suppressed && standIns?.active !== true);
   let drawn = $state(0);
   $effect(() => {
     height = shown ? drawn : 0;
