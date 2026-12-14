@@ -245,11 +245,16 @@ class Desk:
             raise
 
     def _ready(self) -> None:
-        # The socket comes before the engine answers, and nothing says when it does.
+        # The socket comes before the engine answers, and the engine before the
+        # shell serves its commands; nothing says when either does.
         deadline = time.monotonic() + WAIT_S
-        while self.run("status", check=False) == "" or not self._answers():
+        while (
+            self.run("status", check=False) == ""
+            or not self._answers()
+            or self.run("list-shell-commands", check=False) == ""
+        ):
             if time.monotonic() > deadline:
-                raise RuntimeError("the desk's engine never answered")
+                raise RuntimeError("the desk's engine or shell never answered")
             time.sleep(0.5)
 
     def _answers(self) -> bool:
