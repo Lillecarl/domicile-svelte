@@ -39,6 +39,24 @@ test("a resize keeps the top left corner", () => {
   expect(afloat.box("a")).toEqual({ x: before.x, y: before.y, width: 500, height: 250 });
 });
 
+test("a floating window keeps the size it first asked for", () => {
+  let wanted: { width?: number; height?: number } | undefined;
+  const afloat = new Floats({
+    opens: () => true,
+    wanted: () => wanted,
+    roomOf: () => room,
+    placeOf: () => ({ room, y: 0 }),
+  });
+  const fallback = afloat.sizeOf("a");
+  wanted = { width: 400, height: 200 };
+  expect(afloat.sizeOf("a")).toEqual({ width: 400, height: 200 });
+  expect(fallback).not.toEqual({ width: 400, height: 200 });
+  wanted = { width: 410, height: 230 };
+  expect(afloat.sizeOf("a")).toEqual({ width: 400, height: 200 });
+  afloat.keepOnly(new Set());
+  expect(afloat.sizeOf("a")).toEqual({ width: 410, height: 230 });
+});
+
 test("it forgets closed windows", () => {
   const afloat = floats();
   afloat.choose("a", true, { width: 500, height: 300 });

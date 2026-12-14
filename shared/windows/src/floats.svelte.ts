@@ -32,6 +32,9 @@ export class Floats {
   // Once toggled or resized; else the size its window asks.
   readonly #sizes = new SvelteMap<string, Size>();
   readonly #moves = new SvelteMap<string, Point>();
+  // The size each window first asked for. A client's later commits answer the
+  // size the shell gave it, so reading them again chases its own redraws.
+  readonly #asked = new Map<string, Partial<Size>>();
 
   constructor(of: FloatsOf) {
     this.#of = of;
@@ -51,7 +54,7 @@ export class Floats {
   }
 
   sizeOf(key: string): Size {
-    return this.#sizes.get(key) ?? floatSize(this.#of.wanted(key), this.#room(key));
+    return this.#sizes.get(key) ?? floatSize(this.#wanted(key), this.#room(key));
   }
 
   movedOf(key: string): Point {
@@ -104,13 +107,25 @@ export class Floats {
 
   /** Forgets what it holds of windows not in `open`. */
   keepOnly(open: ReadonlySet<string>) {
-    for (const map of [this.#chosen, this.#sizes, this.#moves]) {
+    for (const map of [this.#chosen, this.#sizes, this.#moves, this.#asked]) {
       for (const key of [...map.keys()]) {
         if (!open.has(key)) {
           map.delete(key);
         }
       }
     }
+  }
+
+  #wanted(key: string): Partial<Size> | undefined {
+    const asked = this.#asked.get(key);
+    if (asked !== undefined) {
+      return asked;
+    }
+    const wanted = this.#of.wanted(key);
+    if (wanted?.width !== undefined || wanted?.height !== undefined) {
+      this.#asked.set(key, { ...wanted });
+    }
+    return wanted;
   }
 
   #room(key: string): Size {
