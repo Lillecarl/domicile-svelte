@@ -79,6 +79,8 @@ export type WindowLayout = {
   isOverview: () => boolean;
   setOverview: (open: boolean) => void;
   followOverview: (open?: boolean) => Follower | undefined;
+  /** Writes the session now; settles once it is on disk. */
+  saveSession: () => Promise<void>;
   /** Runs `step` in its turn among the actions, so it reads the state the actions before it leave. */
   inTurn: (step: () => void) => void;
 };
@@ -189,6 +191,7 @@ export class WindowManager {
   isOverview = (): boolean => this.#ask(false, (l) => l.isOverview());
   setOverview = (open: boolean) => this.#act("setOverview", (l) => l.setOverview(open));
   followOverview = (open?: boolean): Follower | undefined => this.#ask(undefined, (l) => l.followOverview(open));
+  saveSession = (): Promise<void> => this.#ask(Promise.resolve(), (l) => l.saveSession());
   /** With no layout mounted, `step` has no actions to wait behind and runs now. */
   inTurn = (step: () => void) => {
     const layout = this.#current();

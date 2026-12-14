@@ -15,6 +15,48 @@ export const every = (ms: number, fn: () => void): Cancel => {
   return () => clearInterval(timer);
 };
 
+/** `run` once changes rest, or now: what `coalesce` returns. */
+export type Coalesced = {
+  /** Something changed: `run` once changes rest for `quiet`, and no later than `most` after the first. */
+  poke(): void;
+  /** Runs `run` now, if anything changed since it last ran. */
+  flush(): void;
+  /** Forgets the change. */
+  cancel(): void;
+};
+
+/**
+ * Runs `run` once changes rest for `quiet` milliseconds, and at least every
+ * `most` while they keep coming. A wait that every change starts again never
+ * ends while a window changes on every frame: the session went unsaved, and
+ * a reload restored a layout minutes old.
+ */
+export const coalesce = (quiet: number, most: number, run: () => void): Coalesced => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let since: number | undefined;
+  const cancel = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    since = undefined;
+  };
+  const flush = () => {
+    if (since !== undefined) {
+      cancel();
+      run();
+    }
+  };
+  return {
+    poke: () => {
+      const now = Date.now();
+      since ??= now;
+      clearTimeout(timer);
+      timer = setTimeout(flush, Math.max(0, Math.min(quiet, since + most - now)));
+    },
+    flush,
+    cancel,
+  };
+};
+
 /** Resolves after `ms`, or at once when `signal` aborts. */
 export const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
   new Promise((resolve) => {

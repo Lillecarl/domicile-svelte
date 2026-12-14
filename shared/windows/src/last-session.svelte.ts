@@ -8,7 +8,7 @@ import type { BrowserWindow as Page } from "@domicile-desktop/sdk/desktop/browse
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import type { ClientWindow } from "@domicile-desktop/sdk/desktop/windows";
 import { readSession, sessionWriter } from "@domicile-svelte/browser/session-file";
-import { after, failed, type Cancel, type Timers } from "@domicile-svelte/svelte";
+import { after, type Cancel, coalesce, type Coalesced, failed, type Timers } from "@domicile-svelte/svelte";
 import { tick, untrack } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 
@@ -51,6 +51,8 @@ const START_LIMIT_MS = 30_000;
 // A page the focus rests on is opened, not one it passes over.
 const REST_MS = 300;
 const SAVE_MS = 1000;
+// While the layout keeps changing, it is still saved this often.
+const SAVE_MOST_MS = 5000;
 
 const processOf = (window: { pid?: number | undefined; pidfdInode?: number | undefined }) =>
   window.pid === undefined ? undefined : `${window.pid}:${window.pidfdInode ?? ""}`;
@@ -69,6 +71,8 @@ export class LastSession {
   // Asked to open, and not listed yet.
   readonly #waking = new Map<string, Cancel>();
   readonly #timers: Timers;
+  readonly #write: (text: string) => Promise<void>;
+  readonly #saving: Coalesced;
   // Each native window's command line, by process. Read once: a process's
   // command line does not change.
   readonly #argvs = new SvelteMap<string, readonly string[]>();
@@ -86,7 +90,9 @@ export class LastSession {
     readSession(files, lock)
       .then((text) => (this.#kept = { text }))
       .catch(failed("[windows] session"));
-    const write = sessionWriter(files, lock, failed("[windows] session"));
+    this.#write = sessionWriter(files, lock, failed("[windows] session"));
+    this.#saving = coalesce(SAVE_MS, SAVE_MOST_MS, () => void this.#write(this.#saved()));
+    $effect(() => () => this.#saving.flush());
 
     $effect(() => {
       for (const window of host.apps()) {
@@ -139,11 +145,18 @@ export class LastSession {
         host.apps(),
         this.#argvs.size,
       ];
-      if (!this.#resumed) {
-        return undefined;
+      if (this.#resumed) {
+        untrack(() => this.#saving.poke());
       }
-      return after(SAVE_MS, () => write(this.#saved()));
     });
+  }
+
+  /** Writes the session now; settles once it is on disk. A reload loses nothing saved here first. */
+  async save(): Promise<void> {
+    if (this.#resumed) {
+      this.#saving.cancel();
+      await this.#write(this.#saved());
+    }
   }
 
   isAsleep(key: string): boolean {

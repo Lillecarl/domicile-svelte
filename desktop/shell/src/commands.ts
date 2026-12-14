@@ -344,6 +344,18 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
           : Err("let-go-ms takes a number of milliseconds");
       },
     },
+    session: {
+      usage: "session save",
+      description:
+        "Write the window layout to disk now, and answer once it is there. Run it before reloading the shell.",
+      run: async ([verb]) => {
+        if (verb !== "save") {
+          return Err("session takes save");
+        }
+        await layout.saveSession();
+        return Ok("ran");
+      },
+    },
     trace: {
       usage: "trace start [<seconds>]|mark <label>|still [<frames>]|stop <file>",
       description:

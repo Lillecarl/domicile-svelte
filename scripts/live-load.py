@@ -30,6 +30,25 @@ DEFAULT_KEEP = (
 )
 
 
+def save_session() -> None:
+    """Has the running shell write its layout, so the next one restores it as it is now.
+
+    The shell saves a moment after the layout changes; a reload inside that
+    moment restored an older layout. A shell older than the command cannot.
+    """
+    ran = subprocess.run(
+        ["domicile", "send-shell", "session", "save"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if ran.returncode != 0:
+        print(
+            f"live-load: the running shell did not save its layout: {ran.stderr.strip() or ran.returncode}",
+            file=sys.stderr,
+        )
+
+
 def load(bundle: Path) -> str | None:
     """The desk's refusal, or None when it took the bundle."""
     ran = subprocess.run(
@@ -56,6 +75,7 @@ def main() -> int:
     )
     options = parser.parse_args()
     good = options.keep / "last-good-shell.js"
+    save_session()
     refused = load(options.shell.resolve())
     if refused is None:
         options.keep.mkdir(parents=True, exist_ok=True)

@@ -1196,6 +1196,7 @@
       inTurn: (step: () => void) => actions.run(step),
       setOverview,
       followOverview,
+      saveSession: () => session.save(),
     }),
   );
 

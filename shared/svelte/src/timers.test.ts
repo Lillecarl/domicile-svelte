@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { after, sleep, Timers } from "./timers";
+import { after, coalesce, sleep, Timers } from "./timers";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -82,4 +82,37 @@ test("finished timers leave nothing behind for the owner to cancel", async () =>
   await wait(10);
   timers.end();
   expect(ran).toEqual(["ran"]);
+});
+
+test("coalesce runs once changes rest", async () => {
+  let runs = 0;
+  const saving = coalesce(20, 1000, () => (runs += 1));
+  saving.poke();
+  saving.poke();
+  await sleep(40);
+  expect(runs).toBe(1);
+});
+
+test("coalesce still runs while changes never rest", async () => {
+  let runs = 0;
+  const saving = coalesce(30, 60, () => (runs += 1));
+  const started = Date.now();
+  while (Date.now() - started < 150) {
+    saving.poke();
+    await sleep(5);
+  }
+  saving.cancel();
+  expect(runs).toBeGreaterThanOrEqual(2);
+});
+
+test("flush runs a pending change now, and nothing without one", () => {
+  let runs = 0;
+  const saving = coalesce(1000, 1000, () => (runs += 1));
+  saving.flush();
+  expect(runs).toBe(0);
+  saving.poke();
+  saving.flush();
+  expect(runs).toBe(1);
+  saving.flush();
+  expect(runs).toBe(1);
 });

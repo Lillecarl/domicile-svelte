@@ -47,17 +47,17 @@ export const readState = async (files: Kept, lock: Lock, name: string): Promise<
   }
 };
 
-/** A writer to file `name` of the text last asked for, one write at a time. */
+/** A writer to file `name` of the text last asked for, one write at a time. Its promise settles once that text is on disk, or failed. */
 export const stateWriter = (
   files: Kept,
   lock: Lock,
   name: string,
   failed: (error: unknown) => void,
-): ((text: string) => void) => {
+): ((text: string) => Promise<void>) => {
   const path = pathOf(name);
   let wanted: string | undefined;
   let written: string | undefined;
-  let running = false;
+  let running: Promise<void> | undefined;
 
   const write = async (text: string): Promise<void> => {
     const outcome = async () =>
@@ -80,26 +80,29 @@ export const stateWriter = (
   };
 
   const run = async (): Promise<void> => {
-    running = true;
     try {
       while (wanted !== undefined && wanted !== written) {
         await unlocked(lock);
         await write(wanted);
       }
+    } catch (error) {
+      failed(error);
     } finally {
-      running = false;
+      running = undefined;
     }
   };
 
   return (text) => {
     wanted = text;
-    if (!running) {
-      run().catch(failed);
-    }
+    running ??= run();
+    return running;
   };
 };
 
 export const readSession = (files: Kept, lock: Lock): Promise<string | null> => readState(files, lock, "session.json");
 
-export const sessionWriter = (files: Kept, lock: Lock, failed: (error: unknown) => void): ((text: string) => void) =>
-  stateWriter(files, lock, "session.json", failed);
+export const sessionWriter = (
+  files: Kept,
+  lock: Lock,
+  failed: (error: unknown) => void,
+): ((text: string) => Promise<void>) => stateWriter(files, lock, "session.json", failed);
