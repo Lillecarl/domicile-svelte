@@ -157,7 +157,7 @@
 <style>
   .panel {
     position: fixed;
-    top: calc(var(--bar-height, 32px) + 4px);
+    top: calc(var(--bar-height) + 4px);
     z-index: 10;
     border-radius: 8px;
     overflow: hidden;

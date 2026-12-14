@@ -888,7 +888,7 @@
   form.in-bar {
     width: min(80ch, 50cqw);
     min-width: 0;
-    height: calc(var(--bar-height, 32px) - 6px);
+    height: calc(var(--bar-height) - 6px);
     padding: 0;
   }
 

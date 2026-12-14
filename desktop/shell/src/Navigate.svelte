@@ -67,7 +67,7 @@
     grid-template-rows: repeat(2, 11px);
     gap: 1px;
     align-content: center;
-    height: calc(var(--bar-height, 32px) - 8px);
+    height: calc(var(--bar-height) - 8px);
     padding: 0 4px;
   }
 
@@ -77,8 +77,8 @@
     padding: 0;
     border: 0;
     border-radius: 3px;
-    background: var(--bar-theme-hover, var(--ui-global-light-background));
-    color: var(--bar-theme-dim, var(--ui-global-dark-foreground));
+    background: var(--ui-global-light-background);
+    color: var(--ui-global-dark-foreground);
     font: 11px var(--ui-font);
     line-height: 1;
   }

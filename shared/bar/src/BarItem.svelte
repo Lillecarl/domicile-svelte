@@ -55,7 +55,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: calc(var(--bar-height, 32px) - 8px);
+    height: calc(var(--bar-height) - 8px);
     padding: 0 8px;
     border: 0;
     border-radius: 6px;
@@ -68,6 +68,6 @@
   }
 
   button.item:hover {
-    background: var(--bar-theme-hover, var(--ui-global-light-background));
+    background: var(--ui-global-light-background);
   }
 </style>

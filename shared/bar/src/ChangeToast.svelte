@@ -2,7 +2,7 @@
   A short toast at the bottom of the screen each time `value` changes,
   whoever changed it: a panel, a key, a script. The first known value is the
   baseline and shows nothing, so a starting shell is quiet. An undefined
-  value is unknown and keeps the baseline. `--toast-bottom` places it.
+  value is unknown and keeps the baseline.
 -->
 <script lang="ts" generics="T">
   import { prefersReducedMotion } from "svelte/motion";
@@ -49,7 +49,7 @@
   .toast {
     position: fixed;
     z-index: 30;
-    bottom: var(--toast-bottom, 48px);
+    bottom: 48px;
     left: 50%;
     display: flex;
     gap: 10px;

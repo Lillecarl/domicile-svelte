@@ -64,10 +64,10 @@
     justify-content: center;
     gap: 3px;
     align-items: center;
-    height: var(--bar-height, 32px);
+    height: var(--bar-height);
     padding: 1px 8px 0;
     box-sizing: border-box;
-    font-size: calc(var(--bar-height, 32px) * 0.47);
+    font-size: calc(var(--bar-height) * 0.47);
     line-height: 1;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -79,7 +79,7 @@
   }
 
   .clock:hover {
-    background: var(--bar-theme-hover, var(--ui-global-light-background));
+    background: var(--ui-global-light-background);
   }
 
   .clock > span {
@@ -87,6 +87,6 @@
   }
 
   .date {
-    color: var(--bar-theme-dim, var(--ui-global-dark-foreground));
+    color: var(--ui-global-dark-foreground);
   }
 </style>
