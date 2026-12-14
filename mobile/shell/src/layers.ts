@@ -1,12 +1,15 @@
 // What the phone shows over its apps: home, Recents, the keypad, the
 // extensions, and the two sheets a finger pulls.
 
+/** What pulls a sheet: a finger in from the screen's edge, or one on the sheet itself. */
+export type Holder = "edge" | "touch";
+
 /** A sheet a finger pulls: the notification center down, the drawer up. */
 export type Sheet = {
   /** How far out, from 0 to 1. */
   pull: number;
-  /** Whether a finger holds it. */
-  dragging: boolean;
+  /** The finger that holds it. Only its moves count, so two fingers never fight over one sheet. */
+  holder: Holder | undefined;
 };
 
 /** A desktop report. */
@@ -17,15 +20,19 @@ export type Report = {
   focus: unknown;
 };
 
+/** What shows under the overlays: the apps, or home over them; they keep running. */
+export type Base = "app" | "home";
+
+/**
+ * What covers the base, one at a time: the running apps as cards, the
+ * browser extensions that Home held opens, or the T9 keypad, which only
+ * home shows.
+ */
+export type Over = "none" | "recents" | "extensions" | "t9";
+
 export type Layers = {
-  /** Home shows over the apps; they keep running. */
-  home: boolean;
-  /** The running apps as cards, over everything but the bars. */
-  recents: boolean;
-  /** The T9 keypad, over home. */
-  t9: boolean;
-  /** The browser extensions, which Home held opens. */
-  extensions: boolean;
+  base: Base;
+  over: Over;
   /** The notification center. */
   shade: Sheet;
   drawer: Sheet;
@@ -35,19 +42,17 @@ export type Layers = {
   restoring: boolean;
   /** The number of the latest launch. */
   launch: number;
-  /** Whether that launch waits for its window to hide home. */
+  /** Whether that launch waits for its window to hide home. Anything the user does ends the wait. */
   waiting: boolean;
   /** The last report, to tell a change from a repeat. */
   report: Report;
 };
 
-const shut: Sheet = { pull: 0, dragging: false };
+const shut: Sheet = { pull: 0, holder: undefined };
 
 export const initialLayers: Layers = {
-  home: true,
-  recents: false,
-  t9: false,
-  extensions: false,
+  base: "home",
+  over: "none",
   shade: shut,
   drawer: shut,
   keys: false,
@@ -57,10 +62,39 @@ export const initialLayers: Layers = {
   report: { windows: undefined, focus: undefined },
 };
 
-const pulled = (sheet: Sheet, pull: number): Sheet => (sheet.pull === pull ? sheet : { ...sheet, pull });
+/** What a layout shows, as flags for the components. */
+export const viewOf = (layers: Layers) => ({
+  home: layers.base === "home",
+  recents: layers.over === "recents",
+  t9: layers.over === "t9",
+  extensions: layers.over === "extensions",
+});
 
-const changed = (layers: Layers, next: Partial<Layers>): Layers =>
-  (Object.keys(next) as (keyof Layers)[]).every((key) => layers[key] === next[key]) ? layers : { ...layers, ...next };
+/** Broken rules, empty for a sound value. Tests check every reducer keeps it sound. */
+export const problemsOf = (layers: Layers): string[] => [
+  ...(layers.over === "t9" && layers.base !== "home" ? ["the keypad shows without home"] : []),
+  ...(layers.shade.pull < 0 || layers.shade.pull > 1 ? ["shade pull out of range"] : []),
+  ...(layers.drawer.pull < 0 || layers.drawer.pull > 1 ? ["drawer pull out of range"] : []),
+];
+
+const pulled = (sheet: Sheet, pull: number): Sheet => (sheet.pull === pull ? sheet : { ...sheet, pull });
+const settled = (sheet: Sheet): Sheet => (sheet.pull === 0 && sheet.holder === undefined ? sheet : shut);
+
+/**
+ * `layers` with `next`, kept sound: the keypad goes with home. Answers the
+ * same value when nothing changes.
+ */
+const changed = (layers: Layers, next: Partial<Layers>): Layers => {
+  const merged = { ...layers, ...next };
+  const sound = merged.over === "t9" && merged.base !== "home" ? { ...merged, over: "none" as const } : merged;
+  return (Object.keys(sound) as (keyof Layers)[]).every((key) => layers[key] === sound[key]) ? layers : sound;
+};
+
+/** A step the user took: a launch still waiting for its window no longer hides home when it comes. */
+const acted = (layers: Layers, next: Partial<Layers>): Layers => changed(layers, { waiting: false, ...next });
+
+/** `over` closed, if it is what shows. */
+const without = (layers: Layers, over: Over): Over => (layers.over === over ? "none" : layers.over);
 
 /**
  * With no window left, home shows. A window opened from outside, such as a
@@ -76,9 +110,14 @@ export const reported = (layers: Layers, report: Report): Layers => {
     next = { ...next, keys: false };
   }
   if (report.windows === 0 && before.windows !== 0) {
-    next = { ...next, home: true };
+    next = changed(next, { base: "home" });
   } else if (!layers.restoring && (report.windows ?? 0) > (before.windows ?? 0)) {
-    next = { ...next, drawer: pulled(next.drawer, 0), home: false, recents: false, waiting: false };
+    next = changed(next, {
+      drawer: pulled(next.drawer, 0),
+      base: "app",
+      over: layers.over === "extensions" ? "extensions" : "none",
+      waiting: false,
+    });
   }
   return next;
 };
@@ -89,99 +128,135 @@ export const restored = (layers: Layers): Layers => changed(layers, { restoring:
 /**
  * Home stays up until the launched app's window arrives (reported). An app
  * that only raises a window it has open opens none, so home goes after a
- * while regardless: waitedOut.
+ * while regardless: waitedOut. A launch also ends the restore: what opens
+ * now is the user's.
  */
-export const launched = (layers: Layers): Layers => ({ ...layers, launch: layers.launch + 1, waiting: true });
+export const launched = (layers: Layers): Layers => ({
+  ...layers,
+  launch: layers.launch + 1,
+  waiting: true,
+  restoring: false,
+});
 
 export const waitedOut = (layers: Layers, launch: number): Layers =>
-  layers.waiting && layers.launch === launch ? { ...layers, home: false, waiting: false } : layers;
+  layers.waiting && layers.launch === launch ? changed(layers, { base: "app", waiting: false }) : layers;
 
 /** An item runs: what covers the apps goes. */
 export const ran = (layers: Layers): Layers =>
-  launched(changed(layers, { drawer: pulled(layers.drawer, 0), recents: false, t9: false }));
+  launched(
+    changed(layers, {
+      drawer: pulled(layers.drawer, 0),
+      over: layers.over === "recents" || layers.over === "t9" ? "none" : layers.over,
+    }),
+  );
 
 /** An app runs from the keypad. */
-export const ranAt = (layers: Layers): Layers => launched(changed(layers, { t9: false }));
+export const ranAt = (layers: Layers): Layers => launched(changed(layers, { over: without(layers, "t9") }));
 
+/** Home pressed: everything over home goes. */
 export const homed = (layers: Layers): Layers =>
-  changed(layers, {
+  acted(layers, {
     shade: pulled(layers.shade, 0),
     drawer: pulled(layers.drawer, 0),
     keys: false,
-    recents: false,
-    t9: false,
-    home: true,
+    over: "none",
+    base: "home",
   });
 
 export const recentsToggled = (layers: Layers): Layers =>
-  changed(layers, { shade: pulled(layers.shade, 0), drawer: pulled(layers.drawer, 0), recents: !layers.recents });
+  acted(layers, {
+    shade: pulled(layers.shade, 0),
+    drawer: pulled(layers.drawer, 0),
+    over: layers.over === "recents" ? "none" : "recents",
+  });
 
 /** Home held. */
 export const extensionsShown = (layers: Layers): Layers =>
-  changed(layers, { shade: pulled(layers.shade, 0), drawer: pulled(layers.drawer, 0), extensions: true });
+  acted(layers, { shade: pulled(layers.shade, 0), drawer: pulled(layers.drawer, 0), over: "extensions" });
 
-export const extensionsShut = (layers: Layers): Layers => changed(layers, { extensions: false });
+export const extensionsShut = (layers: Layers): Layers => changed(layers, { over: without(layers, "extensions") });
 
-export const appShown = (layers: Layers): Layers => changed(layers, { recents: false, home: false });
+export const appShown = (layers: Layers): Layers => acted(layers, { over: "none", base: "app" });
 
 /** Every window closed from Recents. */
-export const allClosed = (layers: Layers): Layers => changed(layers, { recents: false, home: true });
+export const allClosed = (layers: Layers): Layers => acted(layers, { over: "none", base: "home" });
 
 /** A call rings in: everything goes, and Phone comes up. */
 export const rang = (layers: Layers): Layers =>
-  changed(layers, {
-    shade: pulled(layers.shade, 0),
-    drawer: pulled(layers.drawer, 0),
-    recents: false,
-    t9: false,
-    home: false,
-  });
+  acted(layers, { shade: pulled(layers.shade, 0), drawer: pulled(layers.drawer, 0), over: "none", base: "app" });
 
-export const keypadShown = (layers: Layers): Layers => changed(layers, { t9: true });
-export const keypadShut = (layers: Layers): Layers => changed(layers, { t9: false });
+/** The keypad opens over home. */
+export const keypadShown = (layers: Layers): Layers => acted(layers, { base: "home", over: "t9" });
+export const keypadShut = (layers: Layers): Layers => changed(layers, { over: without(layers, "t9") });
 export const keysToggled = (layers: Layers): Layers => ({ ...layers, keys: !layers.keys });
-export const shadeShown = (layers: Layers): Layers => changed(layers, { shade: pulled(layers.shade, 1) });
+export const shadeShown = (layers: Layers): Layers => acted(layers, { shade: pulled(layers.shade, 1) });
 export const shadeShut = (layers: Layers): Layers => changed(layers, { shade: pulled(layers.shade, 0) });
-export const drawerShown = (layers: Layers): Layers => changed(layers, { drawer: pulled(layers.drawer, 1) });
+export const drawerShown = (layers: Layers): Layers => acted(layers, { drawer: pulled(layers.drawer, 1) });
 export const drawerShut = (layers: Layers): Layers => changed(layers, { drawer: pulled(layers.drawer, 0) });
 
+/**
+ * The desk locked: the sheets settle shut, a finger's pull among them, whose
+ * end the lock screen may swallow; what covered the base goes.
+ */
+export const locked = (layers: Layers): Layers =>
+  changed(layers, { shade: settled(layers.shade), drawer: settled(layers.drawer), over: "none", keys: false });
+
 /** What Back closed, which the caller finishes on the desktop. */
-export type Backed = "shade" | "drawer" | "recents" | "t9" | "keyboard" | "app" | "nothing";
+export type Backed = "shade" | "drawer" | "recents" | "t9" | "extensions" | "keyboard" | "app" | "nothing";
 
 /** Back closes what is over the app first, as Android's does. */
-export const backed = (layers: Layers, keyboardShown: boolean): [Backed, Layers] =>
-  layers.shade.pull > 0
-    ? ["shade", shadeShut(layers)]
-    : layers.drawer.pull > 0
-      ? ["drawer", drawerShut(layers)]
-      : layers.recents
-        ? ["recents", changed(layers, { recents: false })]
-        : layers.t9
-          ? ["t9", keypadShut(layers)]
-          : keyboardShown
-            ? ["keyboard", changed(layers, { keys: false })]
-            : layers.home
-              ? ["nothing", layers]
-              : ["app", layers];
+export const backed = (layers: Layers, keyboardShown: boolean): [Backed, Layers] => {
+  if (layers.shade.pull > 0) {
+    return ["shade", shadeShut(layers)];
+  }
+  if (layers.drawer.pull > 0) {
+    return ["drawer", drawerShut(layers)];
+  }
+  switch (layers.over) {
+    case "recents":
+    case "t9":
+    case "extensions":
+      return [layers.over, changed(layers, { over: "none" })];
+    case "none":
+      return keyboardShown
+        ? ["keyboard", changed(layers, { keys: false })]
+        : layers.base === "home"
+          ? ["nothing", layers]
+          : ["app", layers];
+  }
+};
 
 /** The part of an edge swipe a sheet follows. */
 export type Swipe = { phase: "begin" | "update" | "end"; dy: number; canceled: boolean };
 
-/** A finger moves a sheet `span` pixels for a full pull, settling at either end. */
-const followed = (sheet: Sheet, swipe: Swipe, span: number): Sheet =>
-  swipe.phase === "begin"
-    ? { ...sheet, dragging: true }
-    : swipe.phase === "update"
-      ? pulled(sheet, Math.min(1, Math.max(0, sheet.pull + swipe.dy / span)))
-      : { pull: !swipe.canceled && sheet.pull > 0.3 ? 1 : 0, dragging: false };
+/**
+ * A finger moves a sheet `span` pixels for a full pull, settling at either
+ * end. A begin takes the sheet only while no other finger holds it, and only
+ * the holder's moves and end count.
+ */
+const followed = (sheet: Sheet, swipe: Swipe, span: number, by: Holder): Sheet => {
+  if (swipe.phase === "begin") {
+    return sheet.holder === undefined ? { ...sheet, holder: by } : sheet;
+  }
+  if (sheet.holder !== by) {
+    return sheet;
+  }
+  return swipe.phase === "update"
+    ? pulled(sheet, Math.min(1, Math.max(0, sheet.pull + swipe.dy / span)))
+    : { pull: !swipe.canceled && sheet.pull > 0.3 ? 1 : 0, holder: undefined };
+};
 
-export const shadeFollowed = (layers: Layers, swipe: Swipe, span: number): Layers => ({
-  ...layers,
-  shade: followed(layers.shade, swipe, span),
-});
+export const shadeFollowed = (layers: Layers, swipe: Swipe, span: number, by: Holder): Layers => {
+  const shade = followed(layers.shade, swipe, span, by);
+  return shade === layers.shade ? layers : swipe.phase === "begin" ? acted(layers, { shade }) : { ...layers, shade };
+};
 
 /** Up is negative, so a negative span pulls the drawer up. */
-export const drawerFollowed = (layers: Layers, swipe: Swipe, span: number): Layers => ({
-  ...layers,
-  drawer: followed(layers.drawer, swipe, span),
-});
+export const drawerFollowed = (layers: Layers, swipe: Swipe, span: number, by: Holder): Layers => {
+  const drawer = followed(layers.drawer, swipe, span, by);
+  return drawer === layers.drawer
+    ? layers
+    : swipe.phase === "begin"
+      ? acted(layers, { drawer })
+      : { ...layers, drawer };
+};

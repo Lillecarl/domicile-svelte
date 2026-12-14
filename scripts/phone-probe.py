@@ -1,0 +1,154 @@
+#!/usr/bin/env agent-python
+"""Drive the phone shell's layers through its shell commands, and check what shows.
+
+Usage: phone-probe.py SHELL_JS [--log FILE]
+
+Starts the same headless desk as screens-probe.py with the phone shell, and
+reads `send-shell state` after each step:
+
+- the keypad opens over home, and Back closes it, then does nothing;
+- a window that opens while the keypad shows comes to the front and closes
+  the keypad with home, so the next Back reaches the app, not a hidden keypad;
+- Back closes the extensions sheet before the app behind it;
+- Home closes whatever covers it.
+
+Prints JSON on stdout: each case, whether it passed, and the states it read.
+Exits 1 when one failed. Needs `domicile`, `dbus-run-session` and `foot` on PATH.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import shutil
+import signal
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+_spec = importlib.util.spec_from_file_location(
+    "screens_probe", Path(__file__).with_name("screens-probe.py")
+)
+if _spec is None or _spec.loader is None:
+    raise RuntimeError("screens-probe.py is missing")
+screens_probe = importlib.util.module_from_spec(_spec)
+# Its dataclasses look their module up here.
+sys.modules["screens_probe"] = screens_probe
+_spec.loader.exec_module(screens_probe)
+
+# How long a step has to show.
+SHOWN_S = 1.0
+
+
+def state(desk: Any) -> dict[str, Any]:  # Any: Desk comes from a module loaded by path
+    return json.loads(desk.run("send-shell", "state"))
+
+
+def send(desk: Any, *words: str) -> dict[str, Any]:
+    desk.run("send-shell", *words)
+    time.sleep(SHOWN_S)
+    return state(desk)
+
+
+def window_opened(desk: Any, title: str) -> dict[str, Any]:
+    before = len(state(desk)["windows"])
+    desk.run("exec", "foot", "-T", title, "sleep", "600")
+    deadline = time.monotonic() + screens_probe.WAIT_S
+    while len(state(desk)["windows"]) <= before and time.monotonic() < deadline:
+        time.sleep(0.2)
+    time.sleep(SHOWN_S)
+    return state(desk)
+
+
+def shows(read: dict[str, Any], **wanted: Any) -> bool:
+    return all(read.get(key) == value for key, value in wanted.items())
+
+
+def cases(desk: Any) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = []
+
+    def case(name: str, ok: bool, **detail: Any) -> None:
+        found.append({"name": name, "ok": ok, "detail": detail})
+
+    start = state(desk)
+    case("home shows at start", shows(start, home=True, t9=False), state=start)
+
+    keypad = send(desk, "keypad", "open")
+    closed = send(desk, "back")
+    again = send(desk, "back")
+    case(
+        "Back closes the keypad, then leaves home",
+        shows(keypad, t9=True)
+        and shows(closed, t9=False, home=True)
+        and shows(again, home=True),
+        keypad=keypad,
+        closed=closed,
+        again=again,
+    )
+
+    send(desk, "keypad", "open")
+    arrived = window_opened(desk, "alpha")
+    case(
+        "a window that opens over the keypad closes it with home",
+        shows(arrived, home=False, t9=False, recents=False),
+        state=arrived,
+    )
+
+    sheet = send(desk, "extensions", "open")
+    backed = send(desk, "back")
+    case(
+        "Back closes the extensions before the app",
+        shows(sheet, extensions=True) and shows(backed, extensions=False, home=False),
+        sheet=sheet,
+        backed=backed,
+    )
+
+    send(desk, "recents")
+    send(desk, "drawer", "open")
+    homed = send(desk, "home")
+    case(
+        "Home closes what covers it",
+        shows(
+            homed,
+            home=True,
+            recents=False,
+            t9=False,
+            extensions=False,
+            drawer=0,
+            shade=0,
+        ),
+        state=homed,
+    )
+    return found
+
+
+def main() -> int:
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("shell", type=Path)
+    parser.add_argument("--log", type=Path, help="copy the desk's log here")
+    options = parser.parse_args()
+    for needed in ("domicile", "foot"):
+        if shutil.which(needed) is None:
+            sys.exit(f"needs {needed} on PATH")
+    # Short: a Wayland socket path must fit in 108 bytes.
+    root = Path(tempfile.mkdtemp(prefix="dpp.", dir="/tmp"))
+    try:
+        desk = screens_probe.Desk(root, options.shell.resolve())
+        try:
+            found = cases(desk)
+        finally:
+            desk.stop(root)
+    finally:
+        if options.log is not None and (root / "desk.log").exists():
+            shutil.copyfile(root / "desk.log", options.log)
+        shutil.rmtree(root, ignore_errors=True)
+    print(json.dumps(found, indent=2))
+    return 0 if all(each["ok"] for each in found) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

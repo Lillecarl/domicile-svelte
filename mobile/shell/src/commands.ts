@@ -14,6 +14,8 @@ export type PhoneDesk = {
   recents: () => void;
   drawer: (open: boolean) => void;
   shade: (open: boolean) => void;
+  keypad: (open: boolean) => void;
+  extensions: (open: boolean) => void;
   power: () => void;
   closeAll: () => void;
   focus: (side: "left" | "right") => void;
@@ -44,6 +46,16 @@ export const commandsOf = (desk: PhoneDesk): Record<string, Command> => ({
     usage: "shade open|close",
     description: "Pulls the notification center down, or pushes it up.",
     run: openOrClose("shade", desk.shade),
+  },
+  keypad: {
+    usage: "keypad open|close",
+    description: "Opens the T9 keypad over home, or closes it.",
+    run: openOrClose("keypad", desk.keypad),
+  },
+  extensions: {
+    usage: "extensions open|close",
+    description: "Opens the browser extensions, as Home held does, or closes them.",
+    run: openOrClose("extensions", desk.extensions),
   },
   power: {
     usage: "power",

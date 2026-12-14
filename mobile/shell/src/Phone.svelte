@@ -223,10 +223,8 @@
     recents: showingRecents,
     t9: showingT9,
     extensions: showingExtensions,
-    shade,
-    drawer: drawerSheet,
-    keys: typingKeys,
-  } = $derived(layers);
+  } = $derived(L.viewOf(layers));
+  const { shade, drawer: drawerSheet, keys: typingKeys } = $derived(layers);
   // The last still of each window, for its Recents card: a window off screen
   // draws no frame to take a new one from.
   const stills = new Map<string, string>();
@@ -391,6 +389,10 @@
   };
   const closeDrawer = () => {
     layers = L.drawerShut(layers);
+    // The drawer's search held the keyboard; the app it uncovers gets it back.
+    if (layers.base === "app") {
+      layout.refocus();
+    }
   };
   const searchApps = () => {
     openDrawer();
@@ -456,7 +458,7 @@
     layout.refocus();
   };
   const pushShade = (swipe: L.Swipe) => {
-    layers = L.shadeFollowed(layers, swipe, SHADE_PULL);
+    layers = L.shadeFollowed(layers, swipe, SHADE_PULL, "touch");
     if (swipe.phase === "end" && layers.shade.pull === 0) {
       layout.refocus();
     }
@@ -466,9 +468,13 @@
   const back = () => {
     const [closed, after] = L.backed(layers, keyboardHeight > 0);
     layers = after;
-    // Recents held the keyboard; the app it uncovers gets it back, as Home
-    // keeps it while it shows.
-    if (closed === "shade" || (closed === "recents" && !after.home)) {
+    // What closed held the keyboard; the app it uncovers gets it back, as
+    // Home keeps it while it shows.
+    if (
+      closed === "shade" ||
+      closed === "extensions" ||
+      ((closed === "recents" || closed === "drawer") && after.base === "app")
+    ) {
       layout.refocus();
     } else if (closed === "keyboard") {
       keyboard?.hide();
@@ -624,14 +630,16 @@
     recents,
     drawer: (open) => (open ? openDrawer() : closeDrawer()),
     shade: (open) => (open ? openShade() : closeShade()),
+    keypad: (open) => (open ? openT9() : (layers = L.keypadShut(layers))),
+    extensions: (open) => {
+      layers = open ? L.extensionsShown(layers) : L.extensionsShut(layers);
+      layout.refocus();
+    },
     power: () => powerKey(),
     closeAll,
     focus: (side) => layout.move(side),
     state: () => ({
-      home: layers.home,
-      recents: layers.recents,
-      t9: layers.t9,
-      extensions: layers.extensions,
+      ...L.viewOf(layers),
       shade: layers.shade.pull,
       drawer: layers.drawer.pull,
       windows: layout.listing().map(({ key }) => key),
@@ -650,26 +658,33 @@
     top: () => undefined,
   };
   const pullWith = (gesture: Gesture) => {
-    layers = L.shadeFollowed(layers, gesture, SHADE_PULL);
+    layers = L.shadeFollowed(layers, gesture, SHADE_PULL, "edge");
   };
-  const drawerWith = (gesture: L.Swipe) => {
+  const drawerWith = (by: L.Holder) => (gesture: L.Swipe) => {
     if (gesture.phase === "begin") {
       reloadApps();
     }
-    layers = L.drawerFollowed(layers, gesture, -DRAWER_PULL);
+    layers = L.drawerFollowed(layers, gesture, -DRAWER_PULL, by);
   };
+  // Locked, the lock screen covers everything: the sheets settle, and an
+  // edge pull opens nothing under it.
+  $effect(() => {
+    if (locked.current === true) {
+      layers = L.locked(untrack(() => layers));
+    }
+  });
   $effect(() =>
     grabGestures(
       domicile.gestures,
       Object.keys(EDGES).map((edge) => `edge:${edge}`),
       (gesture: Gesture) => {
-        if (gesture.kind !== "edge" || gesture.edge === undefined) {
+        if (gesture.kind !== "edge" || gesture.edge === undefined || locked.current === true) {
           return;
         }
         if (gesture.edge === "top") {
           pullWith(gesture);
         } else if (gesture.edge === "bottom") {
-          drawerWith(gesture);
+          drawerWith("edge")(gesture);
         } else if (gesture.phase === "end" && !gesture.canceled) {
           EDGES[gesture.edge]();
         }
@@ -886,7 +901,7 @@
       onsearch={searchApps}
       onkeypad={openT9}
       onapps={openDrawer}
-      onswipe={drawerWith}
+      onswipe={drawerWith("touch")}
       wallpaper={wallpaperPicture.url}
     />
     {#if showingT9}
@@ -907,7 +922,7 @@
   <Drawer
     bind:this={drawer}
     pull={drawerSheet.pull}
-    dragging={drawerSheet.dragging}
+    dragging={drawerSheet.holder !== undefined}
     apps={allApps}
     {frequent}
     {web}
@@ -967,7 +982,7 @@
 
   <Shade
     pull={shade.pull}
-    dragging={shade.dragging}
+    dragging={shade.holder !== undefined}
     onclose={closeShade}
     onswipe={pushShade}
     onshow={(id) => showApp(`browser:${id}`)}

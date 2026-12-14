@@ -13,6 +13,8 @@ const deskOf = () => {
     recents: () => did.push("recents"),
     drawer: (open) => did.push(`drawer ${open}`),
     shade: (open) => did.push(`shade ${open}`),
+    keypad: (open) => did.push(`keypad ${open}`),
+    extensions: (open) => did.push(`extensions ${open}`),
     power: () => did.push("power"),
     closeAll: () => did.push("close-all"),
     focus: (side) => did.push(`focus ${side}`),
@@ -23,10 +25,28 @@ const deskOf = () => {
 
 test("each command does its action", async () => {
   const { did, commands } = deskOf();
-  for (const words of [["home"], ["back"], ["recents"], ["drawer", "open"], ["shade", "close"], ["focus", "left"]]) {
+  for (const words of [
+    ["home"],
+    ["back"],
+    ["recents"],
+    ["drawer", "open"],
+    ["shade", "close"],
+    ["keypad", "open"],
+    ["extensions", "close"],
+    ["focus", "left"],
+  ]) {
     expect((await runWords(commands, words, undefined)).isOk()).toBe(true);
   }
-  expect(did).toEqual(["home", "back", "recents", "drawer true", "shade false", "focus left"]);
+  expect(did).toEqual([
+    "home",
+    "back",
+    "recents",
+    "drawer true",
+    "shade false",
+    "keypad true",
+    "extensions false",
+    "focus left",
+  ]);
 });
 
 test("a wrong word is an error and does nothing", async () => {
