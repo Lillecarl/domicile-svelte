@@ -50,7 +50,8 @@ SHEET: Final = "sheet.png"
 STORM_PER_SECOND: Final = 8
 # A frame later than this many times the median frame time was dropped.
 LATE_FACTOR: Final = 2.5
-# A step this many times a tile's median step, and this many pixels, is a jump.
+# A step this many times both its neighbours, and this many pixels, is a jump.
+# Not against a median: an ease-out curve's early steps are many times its late ones.
 JUMP_FACTOR: Final = 4.0
 JUMP_PX: Final = 24.0
 # Below this a tile is still: a reversal of smaller steps is rounding.
@@ -348,9 +349,11 @@ CHECKS: Final = {
         ORDER BY f""",
     "jumps": f"""
         WITH s AS (SELECT key, f, sqrt(dx * dx + dy * dy) AS step FROM motion WHERE dx IS NOT NULL),
-        typical AS (SELECT key, median(step) AS m FROM s WHERE step > {MOVE_PX} GROUP BY key)
-        SELECT s.key, f, round(step, 1) AS step, round(m, 1) AS median FROM s JOIN typical USING (key)
-        WHERE step > {JUMP_FACTOR} * m AND step > {JUMP_PX} ORDER BY f""",
+        n AS (
+          SELECT key, f, step, lag(step, 1, 0) OVER own AS before, lead(step, 1, 0) OVER own AS after
+          FROM s WINDOW own AS (PARTITION BY key ORDER BY f))
+        SELECT key, f, round(step, 1) AS step, round(before, 1) AS before, round(after, 1) AS after FROM n
+        WHERE step > {JUMP_FACTOR} * greatest(before, after) AND step > {JUMP_PX} ORDER BY f""",
     "client resize storm": f"""
         WITH e AS (SELECT key, t, data FROM events WHERE kind = 'client-size')
         SELECT a.key, a.t AS from_t, count(*) AS sizes FROM e a JOIN e b
