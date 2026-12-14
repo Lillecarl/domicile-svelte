@@ -25,7 +25,9 @@
   import Power from "@domicile-svelte/bar-power";
   import PowerProfile from "@domicile-svelte/bar-power-profile";
   import { actionsFor } from "@domicile-svelte/bar-power/power";
+  import Agents from "@domicile-svelte/bar-agents";
   import Microphone from "@domicile-svelte/bar-privacy";
+  import Capturing from "@domicile-svelte/bar-privacy/capturing";
   import WindowTitle from "@domicile-svelte/bar-window-title";
   import Workspaces from "@domicile-svelte/bar-workspaces";
   import { Files } from "@domicile-svelte/files";
@@ -46,7 +48,7 @@
   } from "@domicile-svelte/launcher";
   import { Lock, sendLockReadouts } from "@domicile-svelte/lock";
   import PictureInPicture from "@domicile-svelte/pip";
-  import { Agents, Capturing, picture, Portals } from "@domicile-svelte/portals";
+  import { picture, Portals } from "@domicile-svelte/portals";
   import {
     deskArea,
     grabGestures,

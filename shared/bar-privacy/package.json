@@ -1,18 +1,24 @@
 {
   "name": "@domicile-svelte/bar-privacy",
-  "description": "A microphone in the bar while any app records from an input, with the apps named in its tooltip.",
+  "description": "Privacy in the bar: a microphone while any app records from an input, and each app that records the screen or controls input.",
   "type": "module",
   "exports": {
     ".": {
       "svelte": "./src/Microphone.svelte",
       "default": "./src/Microphone.svelte"
     },
-    "./recording": "./src/recording.ts"
+    "./recording": "./src/recording.ts",
+    "./capturing": {
+      "svelte": "./src/Capturing.svelte",
+      "default": "./src/Capturing.svelte"
+    },
+    "./captures": "./src/capturing.ts"
   },
   "scripts": {
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
+    "@domicile-svelte/bar": "workspace:*",
     "@domicile-svelte/svelte": "workspace:*",
     "@domicile-svelte/theme": "workspace:*"
   },

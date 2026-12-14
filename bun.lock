@@ -38,6 +38,7 @@
       "name": "@domicile-svelte/shell",
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
+        "@domicile-svelte/bar-agents": "workspace:*",
         "@domicile-svelte/bar-battery": "workspace:*",
         "@domicile-svelte/bar-bluetooth": "workspace:*",
         "@domicile-svelte/bar-cast": "workspace:*",
@@ -133,6 +134,18 @@
         "@domicile-svelte/svelte": "workspace:*",
       },
       "peerDependencies": {
+        "svelte": "^5.59.1",
+      },
+    },
+    "shared/bar-agents": {
+      "name": "@domicile-svelte/bar-agents",
+      "dependencies": {
+        "@domicile-svelte/bar": "workspace:*",
+        "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
+      },
+      "peerDependencies": {
+        "@domicile-desktop/sdk": "^2.2.0",
         "svelte": "^5.59.1",
       },
     },
@@ -335,6 +348,7 @@
     "shared/bar-privacy": {
       "name": "@domicile-svelte/bar-privacy",
       "dependencies": {
+        "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
         "@domicile-svelte/theme": "workspace:*",
       },
@@ -531,7 +545,6 @@
     "shared/portals": {
       "name": "@domicile-svelte/portals",
       "dependencies": {
-        "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
         "@domicile-svelte/theme": "workspace:*",
       },
@@ -605,6 +618,8 @@
     "@domicile-desktop/system-network": ["@domicile-desktop/system-network@1.2.0", "", { "dependencies": { "@cprussin/option-result": "^2.0.1", "@domicile-desktop/react": "0.2.0", "@domicile-desktop/sdk": "3.0.0", "zod": "^4.6.7" }, "peerDependencies": { "react": "^19.3.1" } }, "sha512-Q9ElwKauMlKmt8ZQPdg/rTFMaXVBWakN2zjXIZh1aqZPtpT/Lj4LjZcjsxWKSCpG9RAiOMRV99xq1q9bgLv8GA=="],
 
     "@domicile-svelte/bar": ["@domicile-svelte/bar@workspace:shared/bar"],
+
+    "@domicile-svelte/bar-agents": ["@domicile-svelte/bar-agents@workspace:shared/bar-agents"],
 
     "@domicile-svelte/bar-battery": ["@domicile-svelte/bar-battery@workspace:shared/bar-battery"],
 

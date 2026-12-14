@@ -13,7 +13,6 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@domicile-svelte/bar": "workspace:*",
     "@domicile-svelte/svelte": "workspace:*",
     "@domicile-svelte/theme": "workspace:*"
   },

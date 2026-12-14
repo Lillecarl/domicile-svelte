@@ -2,7 +2,6 @@
   import type { Result } from "@cprussin/option-result";
   import type { Gesture, GestureEdge } from "@domicile-desktop/sdk/desktop/gestures";
   import type { Notification } from "@domicile-desktop/sdk/notification";
-  import { CapturingKind } from "@domicile-desktop/sdk/portal";
   import { watchShellOptions } from "@domicile-desktop/sdk/options";
   import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
   import Battery from "@domicile-svelte/bar-battery";
@@ -10,6 +9,7 @@
   import Network from "@domicile-svelte/bar-network";
   import Bluetooth from "@domicile-svelte/bar-bluetooth";
   import Microphone from "@domicile-svelte/bar-privacy";
+  import { appCaptures, captureName } from "@domicile-svelte/bar-privacy/captures";
   import { unread as unreadOf } from "@domicile-svelte/bar-notifications/toasting";
   import Volume from "@domicile-svelte/bar-volume";
   import { Files } from "@domicile-svelte/files";
@@ -763,9 +763,7 @@
   const listed = watch(domicile.notifications, "change", () => domicile.notifications.list);
   // A recording or a shared screen, which the desktop's bar stops from its
   // Capturing item: the phone has no bar, so the status bar does.
-  const capturing = watch(domicile.portals, "change", () =>
-    (domicile.portals.capturing ?? []).filter(({ kind }) => kind !== CapturingKind.Agent),
-  );
+  const capturing = watch(domicile.portals, "change", () => appCaptures(domicile.portals));
   // Everything kept is unread until the notification center has shown it.
   let seen = $state(0);
   $effect(() => {
@@ -810,7 +808,7 @@
           class="capturing"
           role="button"
           tabindex="-1"
-          aria-label="Stop {CapturingKind[session.kind]} by {session.appId || 'an application'}"
+          aria-label="Stop {captureName(session)}"
           onclick={(event) => {
             event.stopPropagation();
             domicile.portals.stopCapturing(session.id);
