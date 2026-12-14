@@ -244,7 +244,7 @@
   .meter > span {
     display: block;
     height: 100%;
-    background: var(--palette-blue);
+    background: var(--ui-accent-normal);
   }
   .meter.muted > span {
     background: var(--palette-gray);

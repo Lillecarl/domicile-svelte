@@ -229,7 +229,6 @@
 
   .seek input {
     flex: 1;
-    accent-color: var(--palette-blue);
   }
 
   /* Buttons take no font from the page, and the icons are the Nerd Font's. */
@@ -286,7 +285,7 @@
   }
 
   .players button[aria-pressed="true"] {
-    border-color: var(--palette-blue);
-    color: var(--palette-blue);
+    border-color: var(--ui-accent-normal);
+    color: var(--ui-accent-normal);
   }
 </style>

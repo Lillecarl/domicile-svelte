@@ -202,7 +202,7 @@
   }
 
   input:checked + .slider {
-    background: var(--palette-blue);
+    background: var(--ui-accent-normal);
   }
 
   input:checked + .slider::after {

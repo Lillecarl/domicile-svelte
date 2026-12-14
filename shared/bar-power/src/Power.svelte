@@ -143,7 +143,7 @@
 
   .icon {
     width: 1.5em;
-    color: var(--palette-blue);
+    color: var(--ui-accent-normal);
     font-size: 16px;
   }
 

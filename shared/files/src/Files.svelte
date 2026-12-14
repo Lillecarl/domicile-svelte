@@ -687,7 +687,7 @@
   }
 
   .crumbs .here {
-    color: var(--palette-blue);
+    color: var(--ui-accent-normal);
   }
 
   .sep {
@@ -728,7 +728,7 @@
 
   li.at {
     background: var(--ui-global-light-background);
-    box-shadow: inset 2px 0 0 var(--palette-blue);
+    box-shadow: inset 2px 0 0 var(--ui-accent-normal);
   }
 
   .body > ul:focus li.at {
@@ -742,7 +742,7 @@
 
   .icon {
     flex: none;
-    color: var(--palette-blue);
+    color: var(--ui-accent-normal);
   }
 
   .name,

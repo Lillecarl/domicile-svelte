@@ -216,7 +216,7 @@
   }
 
   .icon {
-    color: var(--palette-blue);
+    color: var(--ui-accent-normal);
   }
 
   .text {
@@ -251,8 +251,8 @@
   .action {
     min-width: 10ch;
     padding: 3px 10px;
-    background: var(--palette-blue);
-    color: var(--palette-blue-on);
+    background: var(--ui-accent-normal);
+    color: var(--ui-accent-on);
   }
 
   .action.primary {
@@ -318,7 +318,7 @@
   }
 
   input:checked + .slider {
-    background: var(--palette-blue);
+    background: var(--ui-accent-normal);
   }
 
   input:checked + .slider::after {

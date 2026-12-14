@@ -999,7 +999,7 @@
 
   .suggestions .icon {
     flex: none;
-    color: var(--palette-blue);
+    color: var(--ui-accent-normal);
   }
 
   .suggestions .label,
@@ -1025,7 +1025,7 @@
     bottom: 0;
     left: 0;
     height: 2px;
-    background: var(--palette-blue);
+    background: var(--ui-accent-normal);
     transition: width 0.2s;
     pointer-events: none;
   }

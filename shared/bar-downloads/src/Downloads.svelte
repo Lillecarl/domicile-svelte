@@ -284,7 +284,7 @@
 
   progress::-webkit-progress-value {
     border-radius: 2px;
-    background: var(--palette-blue);
+    background: var(--ui-accent-normal);
   }
 
   button {

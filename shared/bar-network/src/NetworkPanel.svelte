@@ -103,7 +103,7 @@
   }
 
   .icon {
-    color: var(--palette-blue);
+    color: var(--ui-accent-normal);
   }
 
   .text {

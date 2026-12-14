@@ -361,7 +361,7 @@
     height: 6px;
     margin: 0;
     border-radius: 3px;
-    background: linear-gradient(to right, var(--palette-blue) var(--fill), var(--ui-border-normal) var(--fill));
+    background: linear-gradient(to right, var(--ui-accent-normal) var(--fill), var(--ui-border-normal) var(--fill));
     appearance: none;
     cursor: pointer;
   }
