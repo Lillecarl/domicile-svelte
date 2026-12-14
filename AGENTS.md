@@ -16,7 +16,10 @@ Run in `pynix shell --file '<nixpkgs>' bun --command sh -c '…'`.
 Nested desks (`scripts/screens-probe.py SHELL --hold N` prints a socket for `DOMICILE_SOCK`); never the user's.
 
 - `scripts/overview-probe.py`, `scripts/screens-probe.py`: end states.
-- `scripts/trace.py record OUT [--screen NAME] -- STEP...`: motion. Per-frame tile boxes, clips, targets and events into `OUT/trace.duckdb`, timed screenshots and `OUT/sheet.png`. `check` flags spill onto other screens, late frames, reversals, jumps, resize/bounds storms, wrong end boxes; `sql` for the rest. A change to animation or placement gets a recording before and after.
+- `scripts/find-window-probe.py [--traces DIR]`: Meta+Tab into each kind of place; end state plus `trace.py` checks per case. Template for a new interaction probe: wrap each case in `traced()`, fail on any check.
+- `scripts/trace.py record OUT [--screen NAME] -- STEP...`: motion. Per-frame tile boxes, clips, targets and events into `OUT/trace.duckdb`, timed screenshots and `OUT/sheet.png`. `check` flags spill onto other screens, late frames, reversals, visible jumps, active/bounds flaps, resize/bounds storms, wrong end boxes; `sql` for the rest. A change to animation or placement gets a recording before and after.
+- Window-management change: all three probes pass before landing.
+- Window-management invariants live in the core, not in callers: keyboard handoffs go through `strip.owed` (paid via `payable`, last handoff wins); a tile appearing eases along `Settling`'s `along` leaders. Never focus or animate around them.
 
 ## Svelte 5
 
