@@ -57,7 +57,8 @@
     deskRect,
     failed,
     offsetIn,
-    marksMoving,
+    marksMotion,
+    type Motion,
     payOwed,
     pointerAt,
     rectOf,
@@ -1438,6 +1439,9 @@
   // page or client as it is, and the shell never waits for it to draw.
   const isMoving = (key: string): boolean =>
     settling.moving(key) || dragging.drag?.key === key || dragging.sizing === key;
+  // In the overview every motion sweeps: a page it brings into view wakes
+  // when it ends, not while the shell animates.
+  const motionOf = (key: string): Motion => (!isMoving(key) ? "settled" : overview ? "sweeping" : "moving");
 
   const NOWHERE: Box = { x: 0, y: 0, width: 0, height: 0 };
   const translateOf = (key: string, box: Box | undefined, fixed = false) => {
@@ -1501,7 +1505,7 @@
             <app
               app-id={window.appId}
               style:cursor={window.cursorImage ?? window.cursor}
-              {@attach marksMoving(() => isMoving(window.appId))}
+              {@attach marksMotion(() => motionOf(window.appId))}
             ></app>
           </div>
           {#each popups as popup (popup.window.appId)}
@@ -1513,7 +1517,7 @@
               style:width="{popup.window.width}px"
               style:height="{popup.window.height}px"
               style:cursor={popup.window.cursorImage ?? popup.window.cursor}
-              {@attach marksMoving(() => isMoving(window.appId))}
+              {@attach marksMotion(() => motionOf(window.appId))}
             ></app>
           {/each}
         </Tile>
@@ -1534,7 +1538,7 @@
             bind:this={frames[key]}
             window={page}
             {drawn}
-            moving={isMoving(key)}
+            motion={motionOf(key)}
             active={key === active}
             fullscreen={strip.fullscreen.includes(key)}
             onfullscreen={(on) => act(S.setFullscreen, key, on)}

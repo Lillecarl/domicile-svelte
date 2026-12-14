@@ -30,12 +30,12 @@ test("only embed.ts makes a view or writes its resizing attribute", () => {
   expect(raw).toEqual([]);
 });
 
-test("every view in markup is marked while it moves", () => {
+test("every view in markup takes its motion", () => {
   const unmarked = sources().flatMap((path) =>
     path.endsWith(".svelte")
       ? [...readFileSync(join(ROOT, path), "utf8").matchAll(TAG)]
           .map(([tag]) => tag)
-          .filter((tag) => !tag.includes("{@attach marksMoving("))
+          .filter((tag) => !tag.includes("{@attach marksMotion("))
           .map((tag) => `${path}: ${tag}`)
       : [],
   );

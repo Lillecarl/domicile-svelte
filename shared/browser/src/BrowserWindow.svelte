@@ -32,8 +32,9 @@
     atOffset,
     bottomLeftOf,
     makeWebview,
+    type Motion,
     rectOf,
-    setMoving,
+    setMotion,
     useBack,
     useDomicile,
     watch,
@@ -92,7 +93,7 @@
     fullscreen,
     active,
     drawn,
-    moving = false,
+    motion = "settled",
   }: {
     /** The page's icon changed, to this address; empty for none. */
     onfavicon?: (url: string) => void;
@@ -114,8 +115,8 @@
     onfiles: (request: DomicileFileChooserEvent) => void;
     /** Whether to show the page. It runs on while it is not shown, until the engine unloads it. */
     drawn: boolean;
-    /** Whether the window's tile moves, or changes size: the engine shows the page as it is meanwhile. */
-    moving?: boolean;
+    /** How the window's tile moves: the engine shows the page as it is meanwhile, and a sweep may hide it. */
+    motion?: Motion;
     /** Unload was chosen: hide the page and free its memory. None, and it is not offered. */
     onunload: (() => void) | undefined;
     window: BrowserWindow;
@@ -300,7 +301,7 @@
     // A window shows in one view at a time: create it here, once.
     const view = makeWebview<Page>(
       { window: id },
-      untrack(() => moving),
+      untrack(() => motion),
     );
     // An app's views are in the frame too, and its events bubble.
     const stop = new AbortController();
@@ -442,7 +443,7 @@
 
   $effect(() => {
     if (page !== undefined) {
-      setMoving(page, moving);
+      setMotion(page, motion);
     }
   });
 
@@ -822,7 +823,7 @@
   {/if}
   <div class="page" bind:this={frame}>
     {#if drawn}
-      {#each views as view (view.id)}<PageView {view} {moving} />{/each}
+      {#each views as view (view.id)}<PageView {view} {motion} />{/each}
     {/if}
     {#if page !== undefined}<PageHints view={page} />{/if}
     {#if asking.request !== undefined}<Permission request={asking.request} />{/if}
