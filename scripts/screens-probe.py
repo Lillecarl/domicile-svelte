@@ -488,6 +488,32 @@ def probe(desk: Desk) -> list[Check]:
             desk.run("key", "Escape")
             desk.wait_gone(is_dialog)
 
+    # Every bar panel on the main screen: one, inside it, gone on Escape.
+    main_place = places["main"]
+    for opener in sorted(
+        (r for r in desk.rects(is_opener) if r.inside(main_place)),
+        key=lambda r: r.left,
+    ):
+        desk.run("pointer", point(*opener.centre()), "click")
+        panels = desk.wait_for(is_dialog)
+        named = [
+            e.attrs.get("aria-label", "?") for e in desk.elements() if is_dialog(e)
+        ]
+        desk.run("key", "Escape")
+        desk.wait_gone(is_dialog)
+        left = desk.rects(is_dialog)
+        checks.append(
+            Check(
+                f"panel {', '.join(named) or f'at x={round(opener.left)}'} on main",
+                len(panels) == 1 and panels[0].inside(main_place) and not left,
+                {
+                    "item": asdict(opener),
+                    "panels": [asdict(p) for p in panels],
+                    "after escape": [asdict(p) for p in left],
+                },
+            )
+        )
+
     # A keymap switch, clicked on the tall screen: one label, there.
     tall = places["tall"]
     labels: list[Rect] = []
