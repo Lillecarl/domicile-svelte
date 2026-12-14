@@ -54,6 +54,7 @@
     contains,
     deskArea,
     deskRect,
+    Latest,
     offsetIn,
     pointerAt,
     rectOf,
@@ -76,6 +77,7 @@
   import { followed, type Follower, landing } from "./follow";
   import { type Listed, useWindowManager, type WorkspaceTarget } from "./manager";
   import { Dragging, type Target } from "./dragging.svelte";
+  import { type Frame, focusStep } from "./focus-step";
   import { MetaKey } from "./meta-key.svelte";
   import { type FloatRule, openedFloating } from "./floating";
   import { fromPage, fromRoom, lift, type Look, toPage } from "./lens";
@@ -470,7 +472,19 @@
 
   // Each focus the strip owes takes a turn; one put off to the next render
   // gives up if a newer one came meanwhile.
-  let focusTurn = 0;
+  const focusTurns = new Latest();
+  const frameOf = (key: string): Frame | undefined => {
+    const page = pageOf(key);
+    if (page === undefined) {
+      return undefined;
+    }
+    // A page that closed before its frame mounted, as a popup can, has none.
+    const frame = frames[key];
+    if (frame === undefined || frame === null) {
+      return "gone";
+    }
+    return isDrawn(page, isFloatKey(key)) ? "now" : "later";
+  };
   const perform = (owed: S.Owed) => {
     frameTrace.event("owed", { owed });
     if (owed.kind === "open") {
@@ -481,43 +495,35 @@
       }
       return;
     }
-    const turn = ++focusTurn;
-    // The overview has the keyboard, and hands it to the window it closes on.
-    if (overview) {
-      windows.focusShell();
-      layer?.focus();
-      return;
-    }
-    if (owed.kind === "release") {
-      releasePage();
-      return;
-    }
-    if (owed.kind === "shell" || isShellDrawn(owed.key)) {
-      releasePage();
-      windows.focusShell();
-      return;
-    }
-    const page = pageOf(owed.key);
-    if (page === undefined) {
-      releasePage();
-      windows.focus(owed.key);
-      return;
-    }
-    windows.focusShell();
-    // A page that closed before its frame mounted, as a popup can, has none.
-    const frame = frames[owed.key];
-    if (frame === undefined || frame === null) {
-      return;
-    }
-    if (isDrawn(page, isFloatKey(owed.key))) {
-      frame.focus();
-    } else {
-      // Its page is drawn on the next render.
-      void tick().then(() => {
-        if (turn === focusTurn) {
-          frame.focus();
+    const current = focusTurns.take();
+    const step = focusStep(owed, { overview, shellDrawn: isShellDrawn, frameOf });
+    switch (step.kind) {
+      case "overview":
+        windows.focusShell();
+        layer?.focus();
+        return;
+      case "release":
+        releasePage();
+        return;
+      case "shell":
+        releasePage();
+        windows.focusShell();
+        return;
+      case "native":
+        releasePage();
+        windows.focus(step.key);
+        return;
+      case "page": {
+        windows.focusShell();
+        const frame = frames[step.key];
+        if (step.frame === "now") {
+          frame?.focus();
+        } else if (step.frame === "later") {
+          // Its page is drawn on the next render.
+          void tick().then(() => current() && frame?.focus());
         }
-      });
+        return;
+      }
     }
   };
 
