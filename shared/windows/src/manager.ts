@@ -79,6 +79,8 @@ export type WindowLayout = {
   isOverview: () => boolean;
   setOverview: (open: boolean) => void;
   followOverview: (open?: boolean) => Follower | undefined;
+  /** Runs `step` in its turn among the actions, so it reads the state the actions before it leave. */
+  inTurn: (step: () => void) => void;
 };
 
 /** The handle: every call goes to the layout mounted now. */
@@ -187,6 +189,15 @@ export class WindowManager {
   isOverview = (): boolean => this.#ask(false, (l) => l.isOverview());
   setOverview = (open: boolean) => this.#act("setOverview", (l) => l.setOverview(open));
   followOverview = (open?: boolean): Follower | undefined => this.#ask(undefined, (l) => l.followOverview(open));
+  /** With no layout mounted, `step` has no actions to wait behind and runs now. */
+  inTurn = (step: () => void) => {
+    const layout = this.#current();
+    if (layout === undefined) {
+      step();
+    } else {
+      layout.inTurn(step);
+    }
+  };
 }
 
 const KEY = Symbol("window manager");

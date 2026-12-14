@@ -1181,6 +1181,7 @@
       toggleFloating,
       toggleOverview,
       isOverview,
+      inTurn: (step: () => void) => actions.run(step),
       setOverview,
       followOverview,
     }),
@@ -1284,11 +1285,14 @@
     if (event.key === "Escape" || event.key === "Enter") {
       setOverview(false);
     } else if (direction !== undefined) {
-      if ((direction === "up" || direction === "down") && neighbor(columns, active, direction) === undefined) {
-        focusWorkspace(direction);
-      } else {
-        move(direction);
-      }
+      // Decided at its turn, from the strip the moves before it leave.
+      actions.run(() => {
+        if ((direction === "up" || direction === "down") && neighbor(columns, active, direction) === undefined) {
+          focusWorkspace(direction);
+        } else {
+          move(direction);
+        }
+      });
     } else {
       return;
     }

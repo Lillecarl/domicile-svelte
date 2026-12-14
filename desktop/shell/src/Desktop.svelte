@@ -417,7 +417,9 @@
     if (isExplorerOpen && chord !== "Meta+Shift+space") {
       explorer?.heard(chord);
     } else {
-      resolve(keys, chord, openTables())?.run();
+      // Looked up at its turn: a chord pressed while Meta+o waits behind a
+      // rearrange must find the overview's table.
+      layout.inTurn(() => resolve(keys, chord, openTables())?.run());
     }
   };
 
