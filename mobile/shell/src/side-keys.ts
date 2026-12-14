@@ -12,8 +12,8 @@ export type SideEffect =
   | { kind: "volume"; key: "up" | "down" }
   | { kind: "power" }
   | { kind: "chord"; key: "up" | "down" }
-  /** Call `expire()` after this many milliseconds. */
-  | { kind: "wait"; ms: number };
+  /** Call `expire(press)` after this many milliseconds. */
+  | { kind: "wait"; ms: number; press: number };
 
 export const CHORD_MS = 300;
 
@@ -34,7 +34,7 @@ export const sideKeys = () => {
         ];
       }
       power = now;
-      return [{ kind: "wait", ms: CHORD_MS }];
+      return [{ kind: "wait", ms: CHORD_MS, press: now }];
     }
     if (power !== undefined && now - power <= CHORD_MS) {
       power = undefined;
@@ -44,9 +44,12 @@ export const sideKeys = () => {
     return [{ kind: "volume", key }];
   };
 
-  /** Power's wait is over: it acts, unless a chord took it. */
-  const expire = (): SideEffect[] => {
-    if (power === undefined) {
+  /**
+   * The wait of the Power press at `press` is over: it acts, unless a chord
+   * took it or a later press started its own wait.
+   */
+  const expire = (press: number): SideEffect[] => {
+    if (power !== press) {
       return [];
     }
     power = undefined;

@@ -731,7 +731,7 @@
   });
   const sideEffect = (keys: ReturnType<typeof sideKeys>) => (effect: SideEffect) => {
     if (effect.kind === "wait") {
-      timers.after(effect.ms, () => keys.expire().forEach(sideEffect(keys)));
+      timers.after(effect.ms, () => keys.expire(effect.press).forEach(sideEffect(keys)));
     } else if (effect.kind === "volume") {
       volumeKeys?.[effect.key]();
     } else if (effect.kind === "power") {
