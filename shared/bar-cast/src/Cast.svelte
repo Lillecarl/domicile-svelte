@@ -6,8 +6,8 @@
 -->
 <script lang="ts">
   import { casting, CastMode, type Cast, type CastTarget, engineCast } from "@domicile-desktop/sdk/cast";
-  import { BarItem } from "@domicile-svelte/bar";
-  import { holdAwake, listen, useDomicile, useKeyboard, watch } from "@domicile-svelte/svelte";
+  import { BarItem, BarPanel } from "@domicile-svelte/bar";
+  import { holdAwake, listen, useDomicile, watch } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { mdCast, mdCastConnected } from "@domicile-svelte/theme/glyphs";
 
@@ -20,7 +20,6 @@
 
   const domicile = useDomicile();
   const { dbus, googleCast, session } = domicile;
-  const keyboard = useKeyboard();
   const desk = casting(domicile);
   const backend = engineCast(googleCast);
   const casts = listen<readonly Cast[]>((onValue) => desk.watch(onValue));
@@ -96,31 +95,6 @@
   };
 
   let item = $state<HTMLElement>();
-  let panel = $state<HTMLElement | null>();
-  $effect(() => {
-    if (panel === undefined || panel === null) {
-      return;
-    }
-    const box = panel;
-    const outside = (event: Event) => {
-      const target = event.target;
-      if (target instanceof Node && !box.contains(target) && item?.contains(target) !== true) {
-        shut();
-      }
-    };
-    // A press in a webview reaches this page only as its focus.
-    const focused = (event: Event) => {
-      if (event.target instanceof Element && event.target.localName === "webview") {
-        shut();
-      }
-    };
-    document.addEventListener("pointerdown", outside, true);
-    document.addEventListener("focusin", focused);
-    return () => {
-      document.removeEventListener("pointerdown", outside, true);
-      document.removeEventListener("focusin", focused);
-    };
-  });
 </script>
 
 <span class="cast" bind:this={item}>
@@ -130,61 +104,55 @@
 </span>
 
 {#if open}
-  <div
-    class="panel"
-    role="dialog"
-    aria-label="Cast to a TV"
-    tabindex="-1"
-    bind:this={panel}
-    {@attach keyboard.take}
-    onkeydown={(event) => event.key === "Escape" && shut()}
-  >
-    <h2 class="title">Cast to a TV</h2>
-    {#if running.length + idle.length > 0}
-      <ul>
-        {#each running as cast (cast)}
-          <li class="row">
-            <span class="name">
-              {cast.target.name}
-              <span class="detail">
-                {cast.mode === CastMode.Extend ? "Another screen" : "Showing a window or screen"}
+  <BarPanel {item} label="Cast to a TV" width="400px" onclose={shut}>
+    <div class="body">
+      <h2 class="title">Cast to a TV</h2>
+      {#if running.length + idle.length > 0}
+        <ul>
+          {#each running as cast (cast)}
+            <li class="row">
+              <span class="name">
+                {cast.target.name}
+                <span class="detail">
+                  {cast.mode === CastMode.Extend ? "Another screen" : "Showing a window or screen"}
+                </span>
               </span>
-            </span>
-            <button type="button" onclick={cast.stop}>Stop</button>
-          </li>
-        {/each}
-        {#each idle as target (target.id)}
-          <li class="row">
-            <span class="name">
-              {target.name}
-              {#if target.unreachable !== undefined}<span class="detail">{target.unreachable}</span>{/if}
-              {#if failed?.id === target.id}<span class="why">{failed.why}</span>{/if}
-            </span>
-            {#if target.unreachable === undefined}
-              <button
-                type="button"
-                title="Use the TV as another screen"
-                disabled={starting !== undefined}
-                onclick={() => void start(target, CastMode.Extend)}
-              >
-                {starting === target.id ? "Starting…" : "Extend"}
-              </button>
-              <button
-                type="button"
-                title="Pick a window or screen to show on the TV"
-                disabled={starting !== undefined}
-                onclick={() => void start(target, CastMode.Pick)}
-              >
-                Show…
-              </button>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    {:else}
-      <span class="detail">Looking for TVs…</span>
-    {/if}
-  </div>
+              <button type="button" onclick={cast.stop}>Stop</button>
+            </li>
+          {/each}
+          {#each idle as target (target.id)}
+            <li class="row">
+              <span class="name">
+                {target.name}
+                {#if target.unreachable !== undefined}<span class="detail">{target.unreachable}</span>{/if}
+                {#if failed?.id === target.id}<span class="why">{failed.why}</span>{/if}
+              </span>
+              {#if target.unreachable === undefined}
+                <button
+                  type="button"
+                  title="Use the TV as another screen"
+                  disabled={starting !== undefined}
+                  onclick={() => void start(target, CastMode.Extend)}
+                >
+                  {starting === target.id ? "Starting…" : "Extend"}
+                </button>
+                <button
+                  type="button"
+                  title="Pick a window or screen to show on the TV"
+                  disabled={starting !== undefined}
+                  onclick={() => void start(target, CastMode.Pick)}
+                >
+                  Show…
+                </button>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <span class="detail">Looking for TVs…</span>
+      {/if}
+    </div>
+  </BarPanel>
 {/if}
 
 <style>
@@ -196,32 +164,10 @@
     color: var(--palette-green);
   }
 
-  .panel {
-    position: fixed;
-    top: calc(var(--bar-height) + 8px);
-    right: 8px;
-    z-index: var(--layer-panel);
+  .body {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    width: min(400px, calc(100cqw - 16px));
-    max-height: calc(100cqh - var(--bar-height) - 16px);
-    padding: 10px;
-    border: 1px solid var(--ui-border-normal);
-    border-radius: 10px;
-    background: var(--ui-global-dark-background);
-    color: var(--ui-global-normal-foreground);
-    font: 13px var(--ui-font);
-    white-space: normal;
-    box-sizing: border-box;
-    overflow-y: auto;
-    outline: none;
-    filter: drop-shadow(var(--ui-shadow-drop));
-  }
-
-  .panel:focus-visible {
-    outline: 2px solid var(--ui-accent-normal);
-    outline-offset: -2px;
   }
 
   .title {

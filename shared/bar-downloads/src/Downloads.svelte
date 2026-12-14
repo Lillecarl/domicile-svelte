@@ -6,14 +6,13 @@
 -->
 <script lang="ts">
   import { type Download, DownloadState } from "@domicile-desktop/sdk/desktop/downloads";
-  import { BarItem } from "@domicile-svelte/bar";
-  import { useDomicile, useKeyboard, watch } from "@domicile-svelte/svelte";
+  import { BarItem, BarPanel } from "@domicile-svelte/bar";
+  import { useDomicile, watch } from "@domicile-svelte/svelte";
   import { mdDownload } from "@domicile-svelte/theme/glyphs";
 
   import { detail, fileName, folder, fraction, started } from "./progress";
 
   const { downloads, processes, session } = useDomicile();
-  const keyboard = useKeyboard();
   const list = watch(downloads, "change", () => downloads.list ?? []);
   const locked = watch(session, "lockchange", () => session.locked !== false);
 
@@ -93,32 +92,6 @@
   };
 
   let item = $state<HTMLElement>();
-  let panel = $state<HTMLElement | null>();
-  $effect(() => {
-    if (panel === undefined || panel === null) {
-      return;
-    }
-    const box = panel;
-    const quietly = popped;
-    const outside = (event: Event) => {
-      const target = event.target;
-      if (target instanceof Node && !box.contains(target) && item?.contains(target) !== true) {
-        shut();
-      }
-    };
-    // A press in a webview reaches this page only as its focus.
-    const focused = (event: Event) => {
-      if (!quietly && event.target instanceof Element && event.target.localName === "webview") {
-        shut();
-      }
-    };
-    document.addEventListener("pointerdown", outside, true);
-    document.addEventListener("focusin", focused);
-    return () => {
-      document.removeEventListener("pointerdown", outside, true);
-      document.removeEventListener("focusin", focused);
-    };
-  });
 </script>
 
 {#if rows.length > 0}
@@ -131,51 +104,47 @@
 {/if}
 
 {#if open}
-  <div
-    class="panel"
-    role="dialog"
-    aria-label="Downloads"
-    tabindex="-1"
-    bind:this={panel}
-    {@attach !popped && keyboard.take}
-    onkeydown={(event) => event.key === "Escape" && shut()}
-  >
-    <header>
-      <h2 class="title">Downloads</h2>
-      <button type="button" disabled={running.length === rows.length} onclick={() => downloads.clear()}> Clear </button>
-    </header>
-    <ul>
-      {#each rows as download (download.id)}
-        {@const { id, path, receivedBytes, state, totalBytes } = download}
-        <li class="row">
-          <span class="name">
-            {fileName(path)}
-            {#if state === DownloadState.InProgress && totalBytes > 0}
-              <progress value={receivedBytes} max={totalBytes}></progress>
+  <BarPanel {item} label="Downloads" width="460px" quiet={popped} onclose={shut}>
+    <div class="body">
+      <header>
+        <h2 class="title">Downloads</h2>
+        <button type="button" disabled={running.length === rows.length} onclick={() => downloads.clear()}>
+          Clear
+        </button>
+      </header>
+      <ul>
+        {#each rows as download (download.id)}
+          {@const { id, path, receivedBytes, state, totalBytes } = download}
+          <li class="row">
+            <span class="name">
+              {fileName(path)}
+              {#if state === DownloadState.InProgress && totalBytes > 0}
+                <progress value={receivedBytes} max={totalBytes}></progress>
+              {/if}
+              <span class="detail">{detail(download)}</span>
+              {#if unopened?.id === id}<span class="why">{unopened.why}</span>{/if}
+            </span>
+            {#if state === DownloadState.InProgress}
+              <button type="button" onclick={() => downloads.cancel(id)}>Cancel</button>
+            {:else}
+              {#if state === DownloadState.Complete}
+                <button type="button" onclick={() => show(download, path)}>Open</button>
+                <button type="button" onclick={() => show(download, folder(path))}>Folder</button>
+              {/if}
+              <button
+                type="button"
+                title="Take off the list; the file stays"
+                aria-label="Remove {fileName(path)}"
+                onclick={() => downloads.remove(id)}
+              >
+                ✕
+              </button>
             {/if}
-            <span class="detail">{detail(download)}</span>
-            {#if unopened?.id === id}<span class="why">{unopened.why}</span>{/if}
-          </span>
-          {#if state === DownloadState.InProgress}
-            <button type="button" onclick={() => downloads.cancel(id)}>Cancel</button>
-          {:else}
-            {#if state === DownloadState.Complete}
-              <button type="button" onclick={() => show(download, path)}>Open</button>
-              <button type="button" onclick={() => show(download, folder(path))}>Folder</button>
-            {/if}
-            <button
-              type="button"
-              title="Take off the list; the file stays"
-              aria-label="Remove {fileName(path)}"
-              onclick={() => downloads.remove(id)}
-            >
-              ✕
-            </button>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-  </div>
+          </li>
+        {/each}
+      </ul>
+    </div>
+  </BarPanel>
 {/if}
 
 <style>
@@ -183,32 +152,10 @@
     display: inline-flex;
   }
 
-  .panel {
-    position: fixed;
-    top: calc(var(--bar-height) + 8px);
-    right: 8px;
-    z-index: var(--layer-panel);
+  .body {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    width: min(460px, calc(100cqw - 16px));
-    max-height: calc(100cqh - var(--bar-height) - 16px);
-    padding: 10px;
-    border: 1px solid var(--ui-border-normal);
-    border-radius: 10px;
-    background: var(--ui-global-dark-background);
-    color: var(--ui-global-normal-foreground);
-    font: 13px var(--ui-font);
-    white-space: normal;
-    box-sizing: border-box;
-    overflow-y: auto;
-    outline: none;
-    filter: drop-shadow(var(--ui-shadow-drop));
-  }
-
-  .panel:focus-visible {
-    outline: 2px solid var(--ui-accent-normal);
-    outline-offset: -2px;
   }
 
   header {

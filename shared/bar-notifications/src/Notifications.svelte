@@ -5,8 +5,8 @@
 -->
 <script lang="ts">
   import { DEFAULT_NOTIFICATION_ACTION, type Notification } from "@domicile-desktop/sdk/notification";
-  import { BarItem } from "@domicile-svelte/bar";
-  import { after, useDomicile, useKeyboard, watch } from "@domicile-svelte/svelte";
+  import { BarItem, BarPanel } from "@domicile-svelte/bar";
+  import { after, useDomicile, watch } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { mdBell, mdBellOff } from "@domicile-svelte/theme/glyphs";
 
@@ -31,7 +31,6 @@
   } = $props();
 
   const { browser, notifications, session } = useDomicile();
-  const keyboard = useKeyboard();
   const list = watch(notifications, "change", () => notifications.list);
   const locked = watch(session, "lockchange", () => session.locked !== false);
 
@@ -126,31 +125,6 @@
   });
 
   let item = $state<HTMLElement>();
-  let panel = $state<HTMLElement | null>();
-  $effect(() => {
-    if (panel === undefined || panel === null) {
-      return;
-    }
-    const box = panel;
-    const outside = (event: Event) => {
-      const target = event.target;
-      if (target instanceof Node && !box.contains(target) && item?.contains(target) !== true) {
-        close();
-      }
-    };
-    // A press in a webview reaches this page only as its focus.
-    const focused = (event: Event) => {
-      if (event.target instanceof Element && event.target.localName === "webview") {
-        close();
-      }
-    };
-    document.addEventListener("pointerdown", outside, true);
-    document.addEventListener("focusin", focused);
-    return () => {
-      document.removeEventListener("pointerdown", outside, true);
-      document.removeEventListener("focusin", focused);
-    };
-  });
 </script>
 
 <span class="bell" bind:this={item}>
@@ -163,88 +137,82 @@
 </span>
 
 {#if open}
-  <div
-    class="panel history"
-    role="dialog"
-    aria-label="Notifications"
-    tabindex="-1"
-    bind:this={panel}
-    {@attach keyboard.take}
-    onkeydown={(event) => event.key === "Escape" && close()}
-  >
-    <header>
-      <h2 class="title">Notifications</h2>
-      <span class="grouping" role="group" aria-label="List">
-        <button type="button" aria-pressed={grouping === "newest"} onclick={() => group("newest")}>Newest</button>
-        <button type="button" aria-pressed={grouping === "app"} onclick={() => group("app")}>By app</button>
-      </span>
-      {#if pause === undefined}
-        <button type="button" aria-expanded={choosing} onclick={() => (bell = choosingToggled(bell))}>Pause</button>
-      {:else}
-        <button type="button" onclick={() => setPause(undefined)}>Resume</button>
-      {/if}
-      <button
-        type="button"
-        disabled={history.length === 0}
-        onclick={() => notifications.dismiss(history.map(({ id }) => id))}
-      >
-        Clear all
-      </button>
-    </header>
-    {#if pause !== undefined}
-      <p class="paused">{pausedFor(pause, Date.now())}. Critical notifications still show.</p>
-    {:else if choosing}
-      <div class="lengths" role="group" aria-label="Pause notifications">
-        {#each LENGTHS as { length, label } (length)}
-          <button type="button" onclick={() => pauseFor(length)}>{label}</button>
-        {/each}
-      </div>
-    {/if}
-    {#snippet kept(notification: Notification)}
-      <Card
-        {notification}
-        hidden={fromPrivate.has(notification.id)}
-        closeLabel="Clear"
-        onclose={() => notifications.dismiss([notification.id])}
-        onpress={(key) => {
-          close();
-          pressed(notification, key);
-        }}
-      />
-    {/snippet}
-    {#if history.length === 0}
-      <p>Nothing here.</p>
-    {:else if grouping === "app"}
-      {#each groups as { app, notifications: sent } (app)}
-        {@const name = app === "" ? "Other apps" : app}
-        <section
-          class="group"
-          aria-label={name}
-          data-domicile-private={sent.some(({ id }) => fromPrivate.has(id)) ? "" : undefined}
+  <BarPanel {item} label="Notifications" width="400px" onclose={close}>
+    <div class="body">
+      <header>
+        <h2 class="title">Notifications</h2>
+        <span class="grouping" role="group" aria-label="List">
+          <button type="button" aria-pressed={grouping === "newest"} onclick={() => group("newest")}>Newest</button>
+          <button type="button" aria-pressed={grouping === "app"} onclick={() => group("app")}>By app</button>
+        </span>
+        {#if pause === undefined}
+          <button type="button" aria-expanded={choosing} onclick={() => (bell = choosingToggled(bell))}>Pause</button>
+        {:else}
+          <button type="button" onclick={() => setPause(undefined)}>Resume</button>
+        {/if}
+        <button
+          type="button"
+          disabled={history.length === 0}
+          onclick={() => notifications.dismiss(history.map(({ id }) => id))}
         >
-          <div class="group-head">
-            <h3 class="app">{name}</h3>
-            <button
-              type="button"
-              aria-label={`Clear ${name}'s notifications`}
-              onclick={() => notifications.dismiss(sent.map(({ id }) => id))}
-            >
-              Clear
-            </button>
-          </div>
-          {#each sent as notification (keyOf(notification))}
-            {@render kept(notification)}
+          Clear all
+        </button>
+      </header>
+      {#if pause !== undefined}
+        <p class="paused">{pausedFor(pause, Date.now())}. Critical notifications still show.</p>
+      {:else if choosing}
+        <div class="lengths" role="group" aria-label="Pause notifications">
+          {#each LENGTHS as { length, label } (length)}
+            <button type="button" onclick={() => pauseFor(length)}>{label}</button>
           {/each}
-        </section>
-      {/each}
-    {:else}
-      {#each history as notification (keyOf(notification))}
-        {@render kept(notification)}
-      {/each}
-    {/if}
-  </div>
+        </div>
+      {/if}
+      {#snippet kept(notification: Notification)}
+        <Card
+          {notification}
+          hidden={fromPrivate.has(notification.id)}
+          closeLabel="Clear"
+          onclose={() => notifications.dismiss([notification.id])}
+          onpress={(key) => {
+            close();
+            pressed(notification, key);
+          }}
+        />
+      {/snippet}
+      {#if history.length === 0}
+        <p>Nothing here.</p>
+      {:else if grouping === "app"}
+        {#each groups as { app, notifications: sent } (app)}
+          {@const name = app === "" ? "Other apps" : app}
+          <section
+            class="group"
+            aria-label={name}
+            data-domicile-private={sent.some(({ id }) => fromPrivate.has(id)) ? "" : undefined}
+          >
+            <div class="group-head">
+              <h3 class="app">{name}</h3>
+              <button
+                type="button"
+                aria-label={`Clear ${name}'s notifications`}
+                onclick={() => notifications.dismiss(sent.map(({ id }) => id))}
+              >
+                Clear
+              </button>
+            </div>
+            {#each sent as notification (keyOf(notification))}
+              {@render kept(notification)}
+            {/each}
+          </section>
+        {/each}
+      {:else}
+        {#each history as notification (keyOf(notification))}
+          {@render kept(notification)}
+        {/each}
+      {/if}
+    </div>
+  </BarPanel>
 {:else if shown.length > 0}
-  <div class="panel">
+  <div class="toasts">
     <Toasts {shown} {fromPrivate} onhide={hide} onpress={pressed} />
   </div>
 {/if}
@@ -263,7 +231,7 @@
     line-height: 14px;
   }
 
-  .panel {
+  .toasts {
     position: fixed;
     top: calc(var(--bar-height) + 8px);
     right: 8px;
@@ -279,18 +247,11 @@
     filter: drop-shadow(var(--ui-shadow-drop));
   }
 
-  .history {
-    padding: 10px;
-    border: 1px solid var(--ui-border-normal);
-    border-radius: 10px;
-    background: var(--ui-global-dark-background);
-    box-sizing: border-box;
-    outline: none;
-  }
-
-  .history:focus-visible {
-    outline: 2px solid var(--ui-accent-normal);
-    outline-offset: -2px;
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    user-select: text;
   }
 
   header {
