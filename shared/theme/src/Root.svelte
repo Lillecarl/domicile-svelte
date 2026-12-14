@@ -40,4 +40,14 @@
   :global(textarea) {
     font-family: inherit;
   }
+
+  /* Read by a screen reader, drawn nowhere. Not `display: none`, which hides
+     it from the reader too. */
+  :global(.visually-hidden) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 </style>

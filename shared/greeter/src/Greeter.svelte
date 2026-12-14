@@ -210,7 +210,7 @@
     </form>
   {:else if phase?.kind === "asked"}
     <form onsubmit={submitAnswer}>
-      <label class="hidden" for="{id}-answer">{phase.prompt.trim()}</label>
+      <label class="visually-hidden" for="{id}-answer">{phase.prompt.trim()}</label>
       <input
         bind:this={answerField}
         bind:value={answerText}
@@ -223,7 +223,7 @@
     </form>
   {:else}
     <form onsubmit={submit}>
-      <label class="hidden" for="{id}-user">User</label>
+      <label class="visually-hidden" for="{id}-user">User</label>
       <input
         bind:this={userField}
         bind:value={username}
@@ -299,14 +299,6 @@
 
   input:focus-visible {
     border-color: var(--ui-accent-normal);
-  }
-
-  .hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 
   input:read-only {

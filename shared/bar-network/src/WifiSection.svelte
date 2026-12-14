@@ -141,7 +141,7 @@
             onchange={() => requests.run("power", () => setWifiEnabled(domicile, device, !device.enabled))}
           />
           <span class="slider" aria-hidden="true"></span>
-          <span class="hidden">Wi-Fi</span>
+          <span class="visually-hidden">Wi-Fi</span>
         </label>
       </span>
     </header>
@@ -524,13 +524,5 @@
 
   input:focus-visible + .slider {
     outline: 2px solid var(--ui-accent-normal);
-  }
-
-  .hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 </style>

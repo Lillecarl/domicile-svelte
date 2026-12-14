@@ -90,7 +90,7 @@
     <label class="switch">
       <input type="checkbox" checked={on} disabled={requests.pending("power")} onchange={() => setOn(!on)} />
       <span class="slider" aria-hidden="true"></span>
-      <span class="hidden">Bluetooth</span>
+      <span class="visually-hidden">Bluetooth</span>
     </label>
   </header>
   {#if requests.failed("power") !== undefined}
@@ -334,13 +334,5 @@
     .slider::after {
       transition: none;
     }
-  }
-
-  .hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 </style>

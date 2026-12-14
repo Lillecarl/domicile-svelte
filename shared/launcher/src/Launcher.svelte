@@ -117,7 +117,7 @@
 </script>
 
 <div class="launcher" role="dialog" aria-label={nested?.title ?? placeholder} onfocusout={focusout}>
-  <label class="hidden" for="{id}-query">{nested?.title ?? placeholder}</label>
+  <label class="visually-hidden" for="{id}-query">{nested?.title ?? placeholder}</label>
   <input
     bind:this={input}
     {@attach keyboard.take}
@@ -195,14 +195,6 @@
 
   input:focus-visible {
     border-bottom-color: var(--ui-accent-normal);
-  }
-
-  .hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 
   ul {

@@ -140,7 +140,7 @@
         {modifier}
       </button>
     {/each}
-    <label class="hidden" for="{id}-search">Search the keybindings</label>
+    <label class="visually-hidden" for="{id}-search">Search the keybindings</label>
     <input
       bind:this={input}
       {@attach keys.take}
@@ -292,14 +292,6 @@
 
   input:focus-visible {
     border-color: var(--ui-accent-normal);
-  }
-
-  .hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 
   .picked {

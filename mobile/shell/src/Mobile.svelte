@@ -87,7 +87,7 @@
                 onchange={() => void toggle()}
               />
               <span class="slider" aria-hidden="true"></span>
-              <span class="hidden">Mobile data</span>
+              <span class="visually-hidden">Mobile data</span>
             </label>
           </span>
         </div>
@@ -199,13 +199,5 @@
 
   input:checked + .slider::after {
     translate: 16px 0;
-  }
-
-  .hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 </style>

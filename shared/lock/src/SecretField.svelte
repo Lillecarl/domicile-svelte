@@ -79,7 +79,7 @@
   };
 </script>
 
-<label class="hidden" for={id}>{label}</label>
+<label class="visually-hidden" for={id}>{label}</label>
 <input
   bind:this={field}
   bind:value
@@ -119,13 +119,5 @@
 
   input:read-only {
     opacity: 0.6;
-  }
-
-  .hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 </style>
