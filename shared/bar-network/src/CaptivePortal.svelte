@@ -6,12 +6,12 @@
 <script lang="ts">
   import { checkPortal } from "@domicile-desktop/system-network/portal";
   import { watchNetwork } from "@domicile-desktop/system-network/network";
-  import { acrossLocks, useDomicile, useKeyboard } from "@domicile-svelte/svelte";
+  import { acrossLocks, useDomicile } from "@domicile-svelte/svelte";
+  import Modal from "@domicile-svelte/theme/modal";
 
   import { followPortals } from "./portal";
 
   const domicile = useDomicile();
-  const keyboard = useKeyboard();
   let url = $state<string>();
 
   const followed = followPortals({
@@ -34,24 +34,18 @@
     const element = document.createElement("webview");
     element.setAttribute("src", src);
     box.append(element);
-    const release = keyboard.claim(() => element.focus());
-    return () => {
-      element.remove();
-      release();
-    };
-  };
-
-  const keydown = (event: KeyboardEvent) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      dismiss();
-    }
+    return () => element.remove();
   };
 </script>
 
 {#if url !== undefined}
-  <div class="scrim">
-    <div class="dialog" role="dialog" aria-label="Sign in to the network" tabindex="-1" onkeydown={keydown}>
+  <Modal
+    label="Sign in to the network"
+    width="960px"
+    focus={(card) => card.querySelector<HTMLElement>("webview")?.focus()}
+    oncancel={dismiss}
+  >
+    <div class="body">
       <header>
         <h2>Sign in to the network</h2>
         <button type="button" onclick={dismiss}>Close</button>
@@ -60,31 +54,15 @@
         <div class="page" {@attach page(url)}></div>
       {/key}
     </div>
-  </div>
+  </Modal>
 {/if}
 
 <style>
-  .scrim {
-    position: fixed;
-    inset: 0;
-    z-index: var(--layer-dialog);
-    display: grid;
-    place-items: center;
-    background: var(--ui-scrim);
-  }
-
-  .dialog {
+  .body {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    width: min(960px, calc(100cqw - 32px));
     padding: 12px;
-    border: 2px solid var(--ui-accent-normal);
-    border-radius: 10px;
-    background: var(--ui-global-normal-background);
-    box-shadow: var(--ui-shadow-xl);
-    color: var(--ui-global-normal-foreground);
-    font: 14px var(--ui-font);
   }
 
   header {

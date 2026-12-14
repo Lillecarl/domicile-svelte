@@ -5,14 +5,18 @@ import { join } from "node:path";
 const ROOT = join(import.meta.dir, "../../..");
 const OWNER = "shared/theme/src/Root.svelte";
 const SWITCH = "shared/theme/src/Switch.svelte";
+const MODAL = "shared/theme/src/Modal.svelte";
 
-const RULES = [
+const RULES: { what: string; marker: string; owner: string; also?: string[] }[] = [
   // A copy named `.hidden` also collides with Tile's and TabStrip's.
   { what: "text for a screen reader alone", marker: "clip-path: inset(50%)", owner: OWNER },
   // An element with role="tooltip" takes the look; its owner only places it.
   { what: "a tooltip's look", marker: "--ui-tooltip-", owner: OWNER },
   { what: "an on/off switch", marker: 'role="switch"', owner: SWITCH },
   { what: "an on/off switch", marker: "input:checked + ", owner: SWITCH },
+  // A card's own claim would sit under Modal's and lose the keys to it.
+  // Frozen covers the screen with no card: a screenshot, not a question.
+  { what: "a dialog over the desk", marker: "aria-modal", owner: MODAL, also: ["shared/portals/src/Frozen.svelte"] },
 ];
 
 const sources = async (): Promise<Map<string, string>> => {
@@ -24,11 +28,13 @@ const sources = async (): Promise<Map<string, string>> => {
   return found;
 };
 
-for (const { what, marker, owner } of RULES) {
+for (const { what, marker, owner, also = [] } of RULES) {
   test(`only ${owner} draws ${what}, marked ${marker}`, async () => {
     const all = await sources();
     expect(all.get(owner)).toContain(marker);
-    const copies = [...all].filter(([path, text]) => path !== owner && text.includes(marker)).map(([path]) => path);
+    const copies = [...all]
+      .filter(([path, text]) => path !== owner && !also.includes(path) && text.includes(marker))
+      .map(([path]) => path);
     expect(copies).toEqual([]);
   });
 }

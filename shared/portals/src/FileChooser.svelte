@@ -6,7 +6,8 @@
 <script lang="ts">
   import { type FileChooserBody, FileChooserMode, PortalAnswer } from "@domicile-desktop/sdk/portal";
   import { FileType } from "@domicile-desktop/sdk/system";
-  import { useDomicile, useKeyboard } from "@domicile-svelte/svelte";
+  import { useDomicile } from "@domicile-svelte/svelte";
+  import Modal from "@domicile-svelte/theme/modal";
   import { untrack } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
 
@@ -15,7 +16,6 @@
   const { body, answer }: { body: FileChooserBody; answer: (answer: PortalAnswer) => void } = $props();
 
   const { files } = useDomicile();
-  const keyboard = useKeyboard();
   const focusSelected = (field: HTMLElement) => {
     field.focus();
     (field as HTMLInputElement).select();
@@ -182,9 +182,6 @@
   const keydown = (event: KeyboardEvent) => {
     const ctrl = event.ctrlKey && !event.altKey && !event.metaKey;
     switch (true) {
-      case event.key === "Escape":
-        cancel();
-        break;
       case event.key === "Enter" && event.target === input:
         enter();
         break;
@@ -216,123 +213,96 @@
   };
 </script>
 
-<div class="cover">
-  <div
-    class="chooser"
-    role="dialog"
-    aria-modal="true"
-    aria-label={asked.title || accept}
-    tabindex="-1"
-    onkeydown={keydown}
-  >
-    <header>
-      <strong>{asked.title || accept}</strong>
-      <span class="path" title={folder}>{folder}</span>
-    </header>
-    <div class="field">
-      <button type="button" title="Up" aria-label="Up" onclick={() => go(parentOf(folder))}>↑</button>
-      <button type="button" title="Home" aria-label="Home" onclick={() => go(asked.home)}>~</button>
-      <input
-        bind:this={input}
-        {@attach keyboard.focusing(focusSelected)}
-        bind:value={text}
-        oninput={() => {
-          selected = undefined;
-          replacing = undefined;
-        }}
-        placeholder={saving ? "File name, or a path" : "Search this folder, or type a path"}
-        aria-label={saving ? "File name, or a path" : "Search this folder, or type a path"}
-        spellcheck="false"
-      />
-      {#if asked.filters.length > 0}
-        <select bind:value={filterAt} aria-label="File type">
-          {#each asked.filters as each, index (each)}<option value={index}>{each.name}</option>{/each}
-        </select>
-      {/if}
-    </div>
-    {#if problem !== undefined}<p class="problem">{problem}</p>{/if}
-    <ul bind:this={list}>
-      {#each rows as entry, index (entry.name)}
-        <li>
-          <button
-            type="button"
-            tabindex="-1"
-            class="row"
-            class:chosen={index === at && !saving}
-            class:marked={marked.has(joined(folder, entry.name))}
-            class:dim={saving && !entry.folder && !accepts(filter, entry.name)}
-            onclick={() => click(entry, index)}
-          >
-            {#if marked.has(joined(folder, entry.name))}
-              <span class="icon" role="img" aria-label="Marked">✓</span>
-            {:else}
-              <span class="icon" role="img" aria-label={entry.folder ? "Folder" : "File"}>
-                {entry.folder ? "📁" : "📄"}
-              </span>
-            {/if}
-            <span class="name">{entry.name}</span>
-          </button>
-        </li>
-      {:else}
-        <li class="empty">Nothing here</li>
-      {/each}
-    </ul>
-    <footer>
-      {#each asked.choices as choice (choice.id)}
-        <label>
-          {choice.label}
-          {#if choice.options.length === 0}
-            <input
-              type="checkbox"
-              checked={choices.get(choice.id) === "true"}
-              onchange={(event) => choices.set(choice.id, String(event.currentTarget.checked))}
-            />
-          {:else}
-            <select
-              value={choices.get(choice.id)}
-              onchange={(event) => choices.set(choice.id, event.currentTarget.value)}
-            >
-              {#each choice.options as option (option.id)}<option value={option.id}>{option.label}</option>{/each}
-            </select>
-          {/if}
-        </label>
-      {/each}
-      <span class="note">
-        {#if replacing !== undefined}That file exists. {accept} again to replace it.
-        {:else if asked.mode === FileChooserMode.SaveFiles}Saves {asked.files.join(", ")}
-        {:else if marked.size > 0}{marked.size} marked{/if}
-      </span>
-      <button type="button" onclick={cancel}>Cancel</button>
-      <button type="button" class="accept" class:replace={replacing !== undefined} onclick={confirm}>{accept}</button>
-    </footer>
+<Modal
+  label={asked.title || accept}
+  width="760px"
+  height="560px"
+  focus={() => input && focusSelected(input)}
+  oncancel={cancel}
+  onkeydown={keydown}
+>
+  <header>
+    <strong>{asked.title || accept}</strong>
+    <span class="path" title={folder}>{folder}</span>
+  </header>
+  <div class="field">
+    <button type="button" title="Up" aria-label="Up" onclick={() => go(parentOf(folder))}>↑</button>
+    <button type="button" title="Home" aria-label="Home" onclick={() => go(asked.home)}>~</button>
+    <input
+      bind:this={input}
+      bind:value={text}
+      oninput={() => {
+        selected = undefined;
+        replacing = undefined;
+      }}
+      placeholder={saving ? "File name, or a path" : "Search this folder, or type a path"}
+      aria-label={saving ? "File name, or a path" : "Search this folder, or type a path"}
+      spellcheck="false"
+    />
+    {#if asked.filters.length > 0}
+      <select bind:value={filterAt} aria-label="File type">
+        {#each asked.filters as each, index (each)}<option value={index}>{each.name}</option>{/each}
+      </select>
+    {/if}
   </div>
-</div>
+  {#if problem !== undefined}<p class="problem">{problem}</p>{/if}
+  <ul bind:this={list}>
+    {#each rows as entry, index (entry.name)}
+      <li>
+        <button
+          type="button"
+          tabindex="-1"
+          class="row"
+          class:chosen={index === at && !saving}
+          class:marked={marked.has(joined(folder, entry.name))}
+          class:dim={saving && !entry.folder && !accepts(filter, entry.name)}
+          onclick={() => click(entry, index)}
+        >
+          {#if marked.has(joined(folder, entry.name))}
+            <span class="icon" role="img" aria-label="Marked">✓</span>
+          {:else}
+            <span class="icon" role="img" aria-label={entry.folder ? "Folder" : "File"}>
+              {entry.folder ? "📁" : "📄"}
+            </span>
+          {/if}
+          <span class="name">{entry.name}</span>
+        </button>
+      </li>
+    {:else}
+      <li class="empty">Nothing here</li>
+    {/each}
+  </ul>
+  <footer>
+    {#each asked.choices as choice (choice.id)}
+      <label>
+        {choice.label}
+        {#if choice.options.length === 0}
+          <input
+            type="checkbox"
+            checked={choices.get(choice.id) === "true"}
+            onchange={(event) => choices.set(choice.id, String(event.currentTarget.checked))}
+          />
+        {:else}
+          <select
+            value={choices.get(choice.id)}
+            onchange={(event) => choices.set(choice.id, event.currentTarget.value)}
+          >
+            {#each choice.options as option (option.id)}<option value={option.id}>{option.label}</option>{/each}
+          </select>
+        {/if}
+      </label>
+    {/each}
+    <span class="note">
+      {#if replacing !== undefined}That file exists. {accept} again to replace it.
+      {:else if asked.mode === FileChooserMode.SaveFiles}Saves {asked.files.join(", ")}
+      {:else if marked.size > 0}{marked.size} marked{/if}
+    </span>
+    <button type="button" onclick={cancel}>Cancel</button>
+    <button type="button" class="accept" class:replace={replacing !== undefined} onclick={confirm}>{accept}</button>
+  </footer>
+</Modal>
 
 <style>
-  .cover {
-    position: fixed;
-    inset: 0;
-    z-index: var(--layer-dialog);
-    display: grid;
-    place-items: center;
-    background: var(--ui-scrim);
-  }
-
-  .chooser {
-    display: flex;
-    flex-direction: column;
-    width: min(760px, calc(100cqw - 32px));
-    height: min(560px, calc(100cqh - 64px));
-    border: 2px solid var(--ui-accent-normal);
-    border-radius: 10px;
-    background: var(--ui-global-normal-background);
-    box-shadow: var(--ui-shadow-xl);
-    overflow: hidden;
-    outline: none;
-    font: 14px var(--ui-font);
-    color: var(--ui-global-normal-foreground);
-  }
-
   header,
   .field,
   footer {

@@ -4,7 +4,7 @@
   `eager`, and its own field or the accept button has it.
 -->
 <script lang="ts">
-  import { useKeyboard } from "@domicile-svelte/svelte";
+  import Modal from "@domicile-svelte/theme/modal";
   import type { Snippet } from "svelte";
 
   const {
@@ -32,12 +32,10 @@
     extra?: Snippet;
   } = $props();
 
-  const keyboard = useKeyboard();
-
   // Eager: its first field; otherwise the button that answers no.
-  const focusFirst = (form: HTMLElement) => {
-    const field = form.querySelector<HTMLElement>("main input, main select");
-    const button = form.querySelector<HTMLElement>(eager ? ".accept" : ".deny");
+  const focusFirst = (card: HTMLElement) => {
+    const field = card.querySelector<HTMLElement>("main input, main select");
+    const button = card.querySelector<HTMLElement>(eager ? ".accept" : ".deny");
     ((eager ? field : undefined) ?? button)?.focus();
   };
 
@@ -47,16 +45,10 @@
       onaccept();
     }
   };
-  const keydown = (event: KeyboardEvent) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      oncancel();
-    }
-  };
 </script>
 
-<div class="cover" role="dialog" aria-modal="true" aria-label={title} tabindex="-1" onkeydown={keydown}>
-  <form {@attach keyboard.focusing(focusFirst)} class:danger onsubmit={submit}>
+<Modal label={title} width="560px" {danger} focus={focusFirst} {oncancel}>
+  <form class:danger onsubmit={submit}>
     <header>{title}</header>
     {#if children !== undefined}<main>{@render children()}</main>{/if}
     <footer>
@@ -66,32 +58,15 @@
       <button type="submit" class="accept" {disabled}>{accept}</button>
     </footer>
   </form>
-</div>
+</Modal>
 
 <style>
-  .cover {
-    position: fixed;
-    inset: 0;
-    z-index: var(--layer-dialog);
-    display: grid;
-    place-items: center;
-    background: var(--ui-scrim);
-  }
-
   form {
     --accent: var(--ui-accent-normal);
     --accent-on: var(--ui-accent-on);
     display: flex;
     flex-direction: column;
-    width: min(560px, calc(100cqw - 32px));
-    max-height: calc(100cqh - 64px);
-    border: 2px solid var(--accent);
-    border-radius: 10px;
-    background: var(--ui-global-normal-background);
-    box-shadow: var(--ui-shadow-xl);
-    overflow: hidden;
-    font: 14px var(--ui-font);
-    color: var(--ui-global-normal-foreground);
+    min-height: 0;
   }
 
   form.danger {

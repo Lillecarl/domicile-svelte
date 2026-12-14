@@ -4,7 +4,8 @@
 -->
 <script lang="ts">
   import { CastSource, CastSourceKind, PortalAnswer, type ScreenCastBody } from "@domicile-desktop/sdk/portal";
-  import { useDomicile, useKeyboard } from "@domicile-svelte/svelte";
+  import { useDomicile } from "@domicile-svelte/svelte";
+  import Modal from "@domicile-svelte/theme/modal";
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
 
@@ -22,7 +23,6 @@
   } = $props();
 
   const { browser } = useDomicile();
-  const keyboard = useKeyboard();
   // A new request gets a new component, so its body never changes here. The
   // browser windows are read once too: a pick is an index into the list.
   const asked = untrack(() => body);
@@ -57,7 +57,6 @@
     .toSorted((a, b) => Number(a.icon !== "🖥") - Number(b.icon !== "🖥"));
 
   const picked = new SvelteSet<number>();
-  let dialog = $state<HTMLElement | null>();
   let at = $state(0);
 
   const pick = (index: number) => {
@@ -81,9 +80,6 @@
 
   const keydown = (event: KeyboardEvent) => {
     switch (event.key) {
-      case "Escape":
-        answer(PortalAnswer.Canceled());
-        break;
       case "Enter":
         share();
         break;
@@ -103,76 +99,48 @@
   };
 </script>
 
-<div class="cover">
-  <div
-    bind:this={dialog}
-    {@attach keyboard.take}
-    class="cast"
-    role="dialog"
-    aria-modal="true"
-    aria-label="Share your screen"
-    tabindex="-1"
-    onkeydown={keydown}
-  >
-    <header>
-      {#if to === undefined}
-        <strong>Share your screen</strong> <span>{appId || "An application"} asks to see it</span>
-      {:else}
-        <strong>Cast to {to}</strong>
-      {/if}
-    </header>
-    <ul>
-      {#each offers as { icon, label, detail, source }, index (source)}
-        <li>
-          <button
-            type="button"
-            tabindex="-1"
-            class="row"
-            class:chosen={index === at}
-            class:picked={picked.has(index)}
-            aria-pressed={picked.has(index)}
-            onclick={() => pick(index)}
-          >
-            <span class="icon" aria-hidden="true">{picked.has(index) ? "✓" : icon}</span>
-            <span class="name">{label}</span>
-            <span class="detail">{detail}</span>
-          </button>
-        </li>
-      {/each}
-    </ul>
-    <footer>
-      <span class="note">Arrows move, Space picks</span>
-      <button type="button" tabindex="-1" onclick={() => answer(PortalAnswer.Canceled())}>Cancel</button>
-      <button type="button" tabindex="-1" class="accept" disabled={picked.size === 0} onclick={share}>Share</button>
-    </footer>
-  </div>
-</div>
+<Modal
+  label="Share your screen"
+  width="680px"
+  maxHeight="560px"
+  danger
+  oncancel={() => answer(PortalAnswer.Canceled())}
+  onkeydown={keydown}
+>
+  <header>
+    {#if to === undefined}
+      <strong>Share your screen</strong> <span>{appId || "An application"} asks to see it</span>
+    {:else}
+      <strong>Cast to {to}</strong>
+    {/if}
+  </header>
+  <ul>
+    {#each offers as { icon, label, detail, source }, index (source)}
+      <li>
+        <button
+          type="button"
+          tabindex="-1"
+          class="row"
+          class:chosen={index === at}
+          class:picked={picked.has(index)}
+          aria-pressed={picked.has(index)}
+          onclick={() => pick(index)}
+        >
+          <span class="icon" aria-hidden="true">{picked.has(index) ? "✓" : icon}</span>
+          <span class="name">{label}</span>
+          <span class="detail">{detail}</span>
+        </button>
+      </li>
+    {/each}
+  </ul>
+  <footer>
+    <span class="note">Arrows move, Space picks</span>
+    <button type="button" tabindex="-1" onclick={() => answer(PortalAnswer.Canceled())}>Cancel</button>
+    <button type="button" tabindex="-1" class="accept" disabled={picked.size === 0} onclick={share}>Share</button>
+  </footer>
+</Modal>
 
 <style>
-  .cover {
-    position: fixed;
-    inset: 0;
-    z-index: var(--layer-dialog);
-    display: grid;
-    place-items: center;
-    background: var(--ui-scrim);
-  }
-
-  .cast {
-    display: flex;
-    flex-direction: column;
-    width: min(680px, calc(100cqw - 32px));
-    max-height: min(560px, calc(100cqh - 64px));
-    border: 2px solid var(--ui-status-error);
-    border-radius: 10px;
-    background: var(--ui-global-normal-background);
-    box-shadow: var(--ui-shadow-xl);
-    overflow: hidden;
-    outline: none;
-    font: 14px var(--ui-font);
-    color: var(--ui-global-normal-foreground);
-  }
-
   header,
   footer {
     display: flex;
