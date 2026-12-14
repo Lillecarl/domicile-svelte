@@ -328,11 +328,4 @@
   input:focus-visible + .slider {
     outline: 2px solid var(--ui-accent-normal);
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    .slider,
-    .slider::after {
-      transition: none;
-    }
-  }
 </style>

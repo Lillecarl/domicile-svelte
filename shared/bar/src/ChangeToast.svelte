@@ -5,9 +5,7 @@
   value is unknown and keeps the baseline.
 -->
 <script lang="ts" generics="T">
-  import { prefersReducedMotion } from "svelte/motion";
-  import { fade } from "svelte/transition";
-  import { useTimers } from "@domicile-svelte/svelte";
+  import { quickFade, useTimers } from "@domicile-svelte/svelte";
 
   import { changeOf } from "./change";
 
@@ -38,7 +36,7 @@
 </script>
 
 {#if shown !== undefined}
-  <div class="toast" role="status" transition:fade={{ duration: prefersReducedMotion.current ? 0 : 150 }}>
+  <div class="toast" role="status" transition:quickFade>
     <span class="icon" aria-hidden="true">{icon(shown.value)}</span>
     <span>{text(shown.value)}</span>
   </div>

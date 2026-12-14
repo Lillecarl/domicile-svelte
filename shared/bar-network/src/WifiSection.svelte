@@ -361,11 +361,6 @@
     .spinning {
       animation: none;
     }
-
-    .slider,
-    .slider::after {
-      transition: none;
-    }
   }
 
   .row {

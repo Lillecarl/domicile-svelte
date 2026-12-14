@@ -350,12 +350,6 @@
     transition: width 80ms linear;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .meter {
-      transition: none;
-    }
-  }
-
   input[type="range"] {
     width: 100%;
     height: 6px;

@@ -12,14 +12,13 @@
     deskPoint,
     fromListening,
     listen,
+    quickFade,
     screenOf,
     toScreen,
     useDomicile,
     useTimers,
   } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
-  import { MediaQuery } from "svelte/reactivity";
-  import { fade } from "svelte/transition";
 
   import { near, type Point } from "./near";
   import { nextKeymap } from "./switch";
@@ -39,7 +38,6 @@
   const listed = $derived(keymaps.current?.keymaps ?? []);
   const active = $derived(listed.find((keymap) => keymap.name === keymaps.current?.active));
 
-  const reducedMotion = new MediaQuery("prefers-reduced-motion: reduce");
   let switched = $state<{ name: string; at: ScreenPoint; screen: Screen } | undefined>();
   let anchor = $state<HTMLElement>();
   let labelWidth = $state(0);
@@ -137,7 +135,7 @@
     style:top="{place.y}px"
     bind:clientWidth={labelWidth}
     bind:clientHeight={labelHeight}
-    transition:fade={{ duration: reducedMotion.current ? 0 : 150 }}
+    transition:quickFade
   >
     ⌨ {switched.name}
   </div>

@@ -9,7 +9,16 @@
   nearly every spot is covered, and draws one still frame for reduced motion.
 -->
 <script lang="ts">
-  import { type DeskPoint, type DeskRect, clipped, offsetIn, pointerAt, rectOf, Timers } from "@domicile-svelte/svelte";
+  import {
+    type DeskPoint,
+    type DeskRect,
+    clipped,
+    offsetIn,
+    pointerAt,
+    rectOf,
+    reducedMotion,
+    Timers,
+  } from "@domicile-svelte/svelte";
   import { mdLightningBolt, mdMushroom, mdShield, mdStar, mdWeatherTornado } from "@domicile-svelte/theme/glyphs";
 
   import chromiumUrl from "./assets/chromium.svg?url";
@@ -296,7 +305,7 @@
     if (target === undefined || context === undefined || context === null || !running) {
       return;
     }
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = reducedMotion();
     tints = tintsNow();
     let handle = 0;
     const timers = new Timers();

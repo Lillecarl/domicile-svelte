@@ -152,12 +152,6 @@
     transition: none;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .shade {
-      transition: none;
-    }
-  }
-
   header {
     display: flex;
     align-items: baseline;

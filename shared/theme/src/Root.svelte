@@ -44,6 +44,16 @@
     scrollbar-color: var(--ui-border-normal) transparent;
   }
 
+  /* Every CSS transition jumps when the user asks for less motion. Code that
+     moves things asks @domicile-svelte/svelte's reducedMotion instead. */
+  @media (prefers-reduced-motion: reduce) {
+    :global(*),
+    :global(*::before),
+    :global(*::after) {
+      transition-duration: 0s !important;
+    }
+  }
+
   /* Not inherited, unlike the colour. */
   :global(*) {
     scrollbar-width: thin;

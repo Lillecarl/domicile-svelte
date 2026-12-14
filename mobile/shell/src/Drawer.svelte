@@ -158,12 +158,6 @@
     transition: none;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .drawer {
-      transition: none;
-    }
-  }
-
   .handle {
     align-self: center;
     width: 48px;

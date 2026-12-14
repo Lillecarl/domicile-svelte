@@ -36,6 +36,7 @@
     useDomicile,
     useTimers,
     payOwed,
+    reducedMotion,
     watch,
   } from "@domicile-svelte/svelte";
   import { grabChords } from "@domicile-svelte/keybinds";
@@ -708,7 +709,9 @@
       openT9();
     },
     recents: () => recents(),
-    explode: () => screenBox?.animate(EXPLODE_FRAMES, EXPLODE_MS),
+    explode: () => {
+      if (!reducedMotion()) screenBox?.animate(EXPLODE_FRAMES, EXPLODE_MS);
+    },
   };
   // The screen bursts into shards and falls back together, over home or an
   // app alike. The phone has no motion sensor in Linux yet, so a chord

@@ -11,9 +11,7 @@
 <script lang="ts">
   import { soundServer } from "@domicile-desktop/system-audio/sound-server";
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
-  import { listen, useDomicile, useTimers } from "@domicile-svelte/svelte";
-  import { prefersReducedMotion } from "svelte/motion";
-  import { fade } from "svelte/transition";
+  import { listen, quickFade, useDomicile, useTimers } from "@domicile-svelte/svelte";
   import { faMicrophone, faMicrophoneSlash } from "@domicile-svelte/theme/glyphs";
 
   import { ask, keyRole, keyStep, ROLE_LABELS, roleSinks } from "./mixer";
@@ -179,7 +177,7 @@
 {/if}
 
 {#if level !== undefined}
-  <div class="level" role="status" transition:fade={{ duration: prefersReducedMotion.current ? 0 : 150 }}>
+  <div class="level" role="status" transition:quickFade>
     <span class="icon" aria-hidden="true">
       {#if !level.microphone}{level.muted ? "🔇" : "🔊"}{:else}{level.muted ? faMicrophoneSlash : faMicrophone}{/if}
     </span>

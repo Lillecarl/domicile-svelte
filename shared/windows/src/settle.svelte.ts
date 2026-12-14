@@ -15,8 +15,8 @@
  * it shows only as the scale nears 1.
  */
 
-import { type DeskRect, rectOf, sleep } from "@domicile-svelte/svelte";
-import { MediaQuery, SvelteMap } from "svelte/reactivity";
+import { type DeskRect, rectOf, reducedMotion, sleep } from "@domicile-svelte/svelte";
+import { SvelteMap } from "svelte/reactivity";
 
 export const SETTLE_CURVE = "cubic-bezier(0.2, 0, 0, 1)";
 
@@ -31,7 +31,6 @@ export class Settling {
   readonly stillImages: Record<string, HTMLImageElement | null> = {};
   /** The still covering each resizing window, as a URL. */
   readonly stills = new SvelteMap<string, string>();
-  readonly #reducedMotion = new MediaQuery("prefers-reduced-motion: reduce");
   readonly #duration: () => number;
   readonly #along: (key: string) => readonly string[];
   #drawnBefore = new Map<string, DeskRect>();
@@ -55,7 +54,7 @@ export class Settling {
 
   /** Whether things jump to where they go, as the user asked. */
   get still(): boolean {
-    return this.#reducedMotion.current;
+    return reducedMotion();
   }
 
   /** A CSS `transition` of `property` as a settle eases; none while a gesture moves things. */

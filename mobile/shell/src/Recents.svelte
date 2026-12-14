@@ -188,12 +188,6 @@
     transition: none;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .card {
-      transition: none;
-    }
-  }
-
   .head {
     display: flex;
     align-items: center;
