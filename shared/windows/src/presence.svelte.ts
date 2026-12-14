@@ -10,9 +10,10 @@ import type { BrowserWindow as Page } from "@domicile-desktop/sdk/desktop/browse
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import type { Cancel, Motion, Timers } from "@domicile-svelte/svelte";
 import { tick, untrack } from "svelte";
-import { SvelteMap, SvelteSet } from "svelte/reactivity";
+import { SvelteSet } from "svelte/reactivity";
 
 import { isDrawnIn, motionIn, nextToWake, type PresenceState, presenceOf } from "./presence";
+import type { Stills } from "./stills.svelte";
 
 export type PresenceHost = {
   pages: () => readonly Page[] | undefined;
@@ -31,8 +32,8 @@ export type PresenceHost = {
   covered: () => boolean;
   /** How long a page is out of view before it is let go, in milliseconds. */
   after: () => number;
-  /** A still of `key` as it draws now, if one can be taken. */
-  preview: (key: string) => Promise<string | undefined> | undefined;
+  /** Every window's stills. */
+  stills: Stills;
   /** Whether `key`'s tile moves. */
   moving: (key: string) => boolean;
   /** The window with the keyboard. */
@@ -53,10 +54,9 @@ export class Presence {
   // Each page out of view, with its timer. An entry stays after its timer
   // fires: no new timer starts until the page is in view again or closes.
   readonly #leaving = new Map<string, Cancel>();
-  // Pages in view at the last run outside the overview, and a still of each
-  // page as it left view: it is awake then, and a still taken later wakes it.
+  // Pages in view at the last run outside the overview. Each leaves a still
+  // as it leaves view: it is awake then, and a still taken later wakes it.
   readonly #shown = new Set<string>();
-  readonly #stills = new SvelteMap<string, string>();
   readonly #asleep = new SvelteSet<string>();
   #waking: Cancel | undefined;
 
@@ -77,7 +77,7 @@ export class Presence {
           if (this.#shown.has(key)) {
             continue;
           }
-          if (this.#stills.has(key)) {
+          if (host.stills.latest(key) !== undefined) {
             this.#asleep.add(key);
           } else {
             this.#shown.add(key);
@@ -115,7 +115,6 @@ export class Presence {
           this.#leaving.delete(key);
           this.#letGo.delete(key);
           this.#shown.delete(key);
-          this.#stills.delete(key);
           this.#asleep.delete(key);
         }
       }
@@ -136,7 +135,7 @@ export class Presence {
 
   #follow(key: string, shown: boolean) {
     if (shown) {
-      if (!this.#shown.has(key) && this.#stills.has(key) && key !== this.#host.active()) {
+      if (!this.#shown.has(key) && this.#host.stills.latest(key) !== undefined && key !== this.#host.active()) {
         this.#asleep.add(key);
       }
       this.#shown.add(key);
@@ -145,11 +144,21 @@ export class Presence {
     if (!this.#shown.delete(key)) {
       return;
     }
-    void this.#host.preview(key)?.then((still) => {
-      if (still !== undefined && !this.#shown.has(key)) {
-        this.#stills.set(key, still);
-      }
-    });
+    void this.#host.stills.take(key);
+  }
+
+  /**
+   * A still of `key` for whoever asks, as a phone's Recents card: a new one
+   * of a window that draws anyway or has just left view, and of a page out
+   * of view the one it left, unless it has none.
+   */
+  stillFor(key: string): Promise<string | undefined> | undefined {
+    const stills = this.#host.stills;
+    const page = this.#host.pages()?.find((each) => this.#host.keyOf(each) === key);
+    if (page === undefined || this.#shown.has(key) || this.stateOf(page) === "shown") {
+      return stills.take(key);
+    }
+    return stills.newest(key) ?? stills.take(key);
   }
 
   // Sleeping pages in view whose tiles have settled, outside the overview.
@@ -209,6 +218,8 @@ export class Presence {
   stillOf(page: Page): string | undefined {
     const state = this.stateOf(page);
     const key = this.#host.keyOf(page);
-    return state === "asleep" || (state === "released" && this.#asleep.has(key)) ? this.#stills.get(key) : undefined;
+    return state === "asleep" || (state === "released" && this.#asleep.has(key))
+      ? this.#host.stills.latest(key)
+      : undefined;
   }
 }

@@ -96,6 +96,7 @@
   import Tile from "./Tile.svelte";
   import { LastSession, WAKE_LIMIT_MS } from "./last-session.svelte";
   import { Presence } from "./presence.svelte";
+  import { Stills } from "./stills.svelte";
   import * as S from "./strip";
   import { type FrameSample, frameTrace, quad, tileSamples } from "./frame-trace";
   import { isEmpty, placeAll, rowAt, rowsOf, screenOf, widest, windowsOf, workspaceOf } from "./workspaces";
@@ -554,6 +555,11 @@
     const id = workspaceOf(workspaces, key);
     return id !== undefined && strip.shownOn.get(screenOf(workspaces, id) ?? "") === id;
   };
+  const stills = new Stills((key) => previewOf(key));
+  $effect(() => {
+    const open = new Set([...apps.map((window) => window.appId), ...(pages.current ?? []).map(keyOf)]);
+    untrack(() => stills.keepOnly(open));
+  });
   const presence = new Presence(
     {
       pages: () => pages.current,
@@ -564,7 +570,7 @@
       overview: () => overview,
       covered: () => covered,
       after: () => letGoAfter,
-      preview: (key) => previewOf(key),
+      stills,
       moving: (key) => isMoving(key),
       active: () => active,
     },
@@ -590,7 +596,8 @@
   // settle.svelte.ts), so it waits for the stills, and the actions after it wait too.
   const rearrange = <A extends unknown[]>(action: Action<A>, ...args: A): Promise<void> =>
     actions.after(
-      () => settling.coverResized(S.resized(strip, S.acted(strip, env, action, ...args), env), previewOf),
+      () =>
+        settling.coverResized(S.resized(strip, S.acted(strip, env, action, ...args), env), (key) => stills.take(key)),
       () => {
         traced("rearrange", action, args);
         commit(S.acted(strip, env, action, ...args));
@@ -1193,7 +1200,7 @@
       show,
       listing,
       recent,
-      previewOf,
+      previewOf: (key) => presence.stillFor(key),
       toggleFloating,
       toggleOverview,
       isOverview,
