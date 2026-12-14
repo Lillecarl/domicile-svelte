@@ -7,7 +7,9 @@
  */
 import { Err, Ok, type Result } from "@cprussin/option-result";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
-import { Bus, ListenedKind, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
+import { Bus, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
+
+import { watchService } from "@domicile-svelte/svelte";
 
 import { type Drive, drivesOf, objectsOf, type Volume } from "./drives";
 
@@ -39,41 +41,17 @@ const read = async (domicile: DrivesDesktop): Promise<Result<Drive[], SystemErro
 export const watchDrives = (
   domicile: DrivesDesktop,
   onDrives: (drives: Result<Drive[], SystemError>) => void,
-): (() => void) => {
-  let stopped = false;
-  let stop = () => undefined as void;
-  const report = (drives: Result<Drive[], SystemError>) => {
-    if (!stopped) {
-      onDrives(drives);
-    }
-  };
-  void (async () => {
-    const matched = await domicile.dbus.match({ bus: Bus.System, sender: SERVICE });
-    await matched.match({
-      Err: async (error) => report(Err(error)),
-      Ok: async (listening) => {
-        stop = listening.stop;
-        if (stopped) {
-          listening.stop();
-          return;
-        }
-        const reader = listening.items.getReader();
-        report(await read(domicile));
-        for (let next = await reader.read(); !next.done && !stopped; next = await reader.read()) {
-          // Every UDisks2 signal can change a drive: objects come and go, and
-          // properties change as volumes mount. They come in bursts.
-          if (next.value.kind === ListenedKind.Missed || next.value.kind === ListenedKind.Heard) {
-            report(await read(domicile));
-          }
-        }
-      },
-    });
-  })().catch((error: unknown) => console.error("[drives] watching UDisks2", error));
-  return () => {
-    stopped = true;
-    stop();
-  };
-};
+): (() => void) =>
+  watchService({
+    dbus: domicile.dbus,
+    sender: SERVICE,
+    // Every UDisks2 signal can change a drive: objects come and go, and
+    // properties change as volumes mount.
+    read: () => read(domicile),
+    onValue: onDrives,
+    onRefused: (error) => onDrives(Err(error)),
+    tag: "drives",
+  });
 
 type Answer = Promise<Result<"done", SystemError>>;
 

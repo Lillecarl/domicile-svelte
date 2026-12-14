@@ -1,0 +1,129 @@
+import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
+import { Bus, ListenedKind, type SystemError } from "@domicile-desktop/sdk/system";
+
+import { Timers } from "./timers";
+
+/**
+ * `run` behind a call that never overlaps it: a call while it runs asks for
+ * one more run after it, however many calls came meanwhile. A run that
+ * throws goes to `failed` and does not stop later runs.
+ */
+export const rerun = (run: () => Promise<void>, failed: (error: unknown) => void): (() => void) => {
+  let running = false;
+  let again = false;
+  const go = async () => {
+    running = true;
+    try {
+      do {
+        again = false;
+        try {
+          await run();
+        } catch (error) {
+          failed(error);
+        }
+      } while (again);
+    } finally {
+      running = false;
+    }
+  };
+  return () => {
+    if (running) {
+      again = true;
+    } else {
+      void go();
+    }
+  };
+};
+
+export interface ServiceWatch<V> {
+  readonly dbus: Pick<Dbus, "match">;
+  /** The well-known name whose every signal can change the value. */
+  readonly sender: string;
+  readonly bus?: Bus;
+  /** Reads the whole value. Signals come in bursts; reads never overlap. */
+  readonly read: () => Promise<V>;
+  readonly onValue: (value: V) => void;
+  /** The match was refused, as on a locked desk, or the service is gone. */
+  readonly onRefused?: (error: SystemError) => void;
+  /** Whether a value is a failed read worth reading again in `retryMs`. */
+  readonly failed?: (value: V) => boolean;
+  /** Owner tag for logs. */
+  readonly tag: string;
+  readonly retryMs?: number;
+}
+
+export const RETRY_MS = 3000;
+
+/**
+ * Reads a D-Bus service's value now and after each of its signals, and
+ * returns a function that stops. A refused or ended watch listens again
+ * after `retryMs`: a watcher that gave up would show nothing until the
+ * shell restarts.
+ */
+export const watchService = <V>({
+  dbus,
+  sender,
+  bus = Bus.System,
+  read,
+  onValue,
+  onRefused,
+  failed,
+  tag,
+  retryMs = RETRY_MS,
+}: ServiceWatch<V>): (() => void) => {
+  let stopped = false;
+  let stopMatch = () => undefined as void;
+  const timers = new Timers();
+  const retry = timers.slot();
+  const report = (error: unknown) => console.error(`[${tag}]`, error);
+  const reread: () => void = rerun(async () => {
+    if (stopped) {
+      return;
+    }
+    const value = await read();
+    if (stopped) {
+      return;
+    }
+    onValue(value);
+    if (failed?.(value) === true && !retry.pending) {
+      retry.start(retryMs, reread);
+    }
+  }, report);
+  const listen = async (): Promise<void> => {
+    const matched = await dbus.match({ bus, sender });
+    await matched.match({
+      Err: async (error) => {
+        if (!stopped) {
+          onRefused?.(error);
+        }
+      },
+      Ok: async (listening) => {
+        stopMatch = listening.stop;
+        if (stopped) {
+          listening.stop();
+          return;
+        }
+        const reader = listening.items.getReader();
+        reread();
+        for (let next = await reader.read(); !next.done && !stopped; next = await reader.read()) {
+          if (next.value.kind === ListenedKind.Missed || next.value.kind === ListenedKind.Heard) {
+            reread();
+          }
+        }
+      },
+    });
+  };
+  void (async () => {
+    while (!stopped) {
+      await listen().catch(report);
+      if (!stopped) {
+        await timers.sleep(retryMs);
+      }
+    }
+  })();
+  return () => {
+    stopped = true;
+    timers.end();
+    stopMatch();
+  };
+};

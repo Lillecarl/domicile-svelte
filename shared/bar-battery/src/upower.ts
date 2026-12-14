@@ -3,7 +3,8 @@
  * leaves out: the other devices with a charge, and the time to full.
  */
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
-import { Bus, ListenedKind } from "@domicile-desktop/sdk/system";
+import { Bus } from "@domicile-desktop/sdk/system";
+import { watchService } from "@domicile-svelte/svelte";
 
 import { type Device, deviceOf, sortedDevices, timeToFullOf } from "./devices";
 
@@ -58,39 +59,14 @@ const read = async (domicile: UpowerDesktop): Promise<Power | undefined> => {
  * Calls `onPower` now and after each UPower signal, and returns a function
  * that stops. Nothing is called while UPower does not answer.
  */
-export const watchPower = (domicile: UpowerDesktop, onPower: (power: Power) => void): (() => void) => {
-  let stopped = false;
-  let stop = () => undefined as void;
-  const report = async () => {
-    const power = await read(domicile);
-    if (!stopped && power !== undefined) {
-      onPower(power);
-    }
-  };
-  void (async () => {
-    const matched = await domicile.dbus.match({ bus: Bus.System, sender: SERVICE });
-    await matched.match({
-      Err: async (error) => console.error("[battery] watching UPower", error),
-      Ok: async (listening) => {
-        stop = listening.stop;
-        if (stopped) {
-          listening.stop();
-          return;
-        }
-        const reader = listening.items.getReader();
-        await report();
-        for (let next = await reader.read(); !next.done && !stopped; next = await reader.read()) {
-          // Devices come and go with DeviceAdded and DeviceRemoved, and
-          // charges move with PropertiesChanged on each device.
-          if (next.value.kind === ListenedKind.Missed || next.value.kind === ListenedKind.Heard) {
-            await report();
-          }
-        }
-      },
-    });
-  })().catch((error: unknown) => console.error("[battery] watching UPower", error));
-  return () => {
-    stopped = true;
-    stop();
-  };
-};
+export const watchPower = (domicile: UpowerDesktop, onPower: (power: Power) => void): (() => void) =>
+  watchService({
+    dbus: domicile.dbus,
+    sender: SERVICE,
+    // Devices come and go with DeviceAdded and DeviceRemoved, and charges
+    // move with PropertiesChanged on each device.
+    read: () => read(domicile),
+    onValue: (power) => power !== undefined && onPower(power),
+    onRefused: (error) => console.error("[battery] watching UPower", error),
+    tag: "battery",
+  });

@@ -7,6 +7,8 @@ import { Err, Ok, type Result } from "@cprussin/option-result";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import { Bus, type DbusMatch, ListenedKind, type SystemError } from "@domicile-desktop/sdk/system";
 
+import { rerun } from "@domicile-svelte/svelte";
+
 import { MPRIS_PREFIX, type Player, playerOf, propertiesOf } from "./mpris";
 
 const PATH = "/org/mpris/MediaPlayer2";
@@ -98,27 +100,18 @@ export const watchPlayers = (
   onPlayers: (players: Result<Player[], SystemError>) => void,
 ): (() => void) => {
   let stopped = false;
-  let reading = false;
-  let again = false;
-  const reread = async () => {
-    if (reading) {
-      again = true;
-      return;
-    }
-    reading = true;
-    try {
-      do {
-        again = false;
-        const players = await readPlayers(domicile);
-        if (!stopped) {
-          onPlayers(players);
-        }
-      } while (again && !stopped);
-    } finally {
-      // A read that throws must not stop every later one.
-      reading = false;
-    }
-  };
+  const reread = rerun(
+    async () => {
+      if (stopped) {
+        return;
+      }
+      const players = await readPlayers(domicile);
+      if (!stopped) {
+        onPlayers(players);
+      }
+    },
+    (error) => console.error("[media] players", error),
+  );
   const stops = [
     listen(
       domicile,
@@ -130,16 +123,14 @@ export const watchPlayers = (
       },
       ([name]) => {
         if (typeof name !== "string" || name.startsWith(MPRIS_PREFIX)) {
-          reread().catch((error: unknown) => console.error("[media] players", error));
+          reread();
         }
       },
     ),
     // PropertiesChanged and Seeked, from whichever player.
-    listen(domicile, { bus: Bus.Session, path: PATH }, () => {
-      reread().catch((error: unknown) => console.error("[media] players", error));
-    }),
+    listen(domicile, { bus: Bus.Session, path: PATH }, reread),
   ];
-  reread().catch((error: unknown) => console.error("[media] players", error));
+  reread();
   return () => {
     stopped = true;
     for (const stop of stops) {

@@ -7,8 +7,8 @@
  */
 import { Err, Ok, type Result } from "@cprussin/option-result";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
-import { Bus, ListenedKind, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
-import { Timers } from "@domicile-svelte/svelte";
+import { Bus, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
+import { watchService } from "@domicile-svelte/svelte";
 
 import {
   CALL,
@@ -112,75 +112,19 @@ export const watchModem = (
   bus: ModemBus,
   onModem: (snapshot: Result<ModemSnapshot, SystemError>) => void,
   retryMs = RETRY_MS,
-): (() => void) => {
-  let stopped = false;
-  let stop = () => undefined as void;
-  const timers = new Timers();
-  const retry = timers.slot();
-  // Signals come in bursts, as a call changes state and properties together:
-  // one read at a time, and one more after it for whatever came meanwhile.
-  let reading = false;
-  let again = false;
-  const read = async () => {
-    if (reading) {
-      again = true;
-      return;
-    }
-    reading = true;
-    do {
-      again = false;
-      const snapshot = await readModem(bus);
-      if (!stopped) {
-        onModem(snapshot);
-        // A read refused now, as while the desk is locked, is read again:
-        // nothing may signal for a long while after.
-        if (snapshot.isErr() && !retry.pending) {
-          retry.start(retryMs, () => void read());
-        }
-      }
-    } while (again && !stopped);
-    reading = false;
-  };
-  const listen = async (): Promise<void> => {
-    const matched = await bus.match({ bus: Bus.System, sender: SERVICE });
-    await matched.match({
-      Err: async (error) => {
-        if (!stopped) {
-          onModem(Err(error));
-        }
-      },
-      Ok: async (listening) => {
-        stop = listening.stop;
-        if (stopped) {
-          listening.stop();
-          return;
-        }
-        const reader = listening.items.getReader();
-        void read();
-        for (let next = await reader.read(); !next.done && !stopped; next = await reader.read()) {
-          if (next.value.kind === ListenedKind.Missed || next.value.kind === ListenedKind.Heard) {
-            void read();
-          }
-        }
-      },
-    });
-  };
-  // A refused or ended watch, as one asked for while the desk is locked,
-  // listens again: an app that gave up would show no modem until reopened.
-  void (async () => {
-    while (!stopped) {
-      await listen().catch((error: unknown) => console.error("[modem] watching ModemManager", error));
-      if (!stopped) {
-        await timers.sleep(retryMs);
-      }
-    }
-  })();
-  return () => {
-    stopped = true;
-    timers.end();
-    stop();
-  };
-};
+): (() => void) =>
+  watchService({
+    dbus: bus,
+    sender: SERVICE,
+    read: () => readModem(bus),
+    onValue: onModem,
+    onRefused: (error) => onModem(Err(error)),
+    // A read refused now, as while the desk is locked, is read again:
+    // nothing may signal for a long while after.
+    failed: (snapshot) => snapshot.isErr(),
+    tag: "modem",
+    retryMs,
+  });
 
 type Done = Promise<Result<"done", SystemError>>;
 const done = <T extends NonNullable<unknown>>(answer: Result<T, SystemError>) => answer.map(() => "done" as const);
