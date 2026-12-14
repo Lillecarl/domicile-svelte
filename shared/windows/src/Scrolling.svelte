@@ -314,14 +314,25 @@
 
   // svelte-ignore state_referenced_locally
   let strip = $state.raw(S.initial(env));
+  // Counts each time the overview opens or closes, so a step that waits can
+  // tell a newer one came first. Every write of `strip` goes through `commit`.
+  let overviewFlips = 0;
+  const commit = (next: S.Strip) => {
+    if (next.overview !== untrack(() => strip.overview)) {
+      overviewFlips += 1;
+    }
+    strip = next;
+  };
   // Before the DOM update, so a window that opens is drawn in its place at once.
   $effect.pre(() => {
     const now = env;
     const key = focused.current;
-    strip = S.stepped(
-      untrack(() => strip),
-      now,
-      key,
+    commit(
+      S.stepped(
+        untrack(() => strip),
+        now,
+        key,
+      ),
     );
   });
 
@@ -330,16 +341,16 @@
   const actions = new Serial((error: unknown) => console.error("[windows] action", error));
   const act = <A extends unknown[]>(action: Action<A>, ...args: A) =>
     actions.run(() => {
-      strip = S.acted(strip, env, action, ...args);
+      commit(S.acted(strip, env, action, ...args));
     });
   // A window focused from the keyboard: the pointer follows it, where `warps`.
   const warping = <A extends unknown[]>(action: Action<A>, ...args: A) =>
     actions.run(() => {
-      strip = S.warped(strip, S.acted(strip, env, action, ...args));
+      commit(S.warped(strip, S.acted(strip, env, action, ...args)));
     });
   // A change that moves no keyboard, as a renamed window.
   const quietly = <A extends unknown[]>(action: Action<A>, ...args: A) => {
-    strip = S.normalized(action(strip, env, ...args), env);
+    commit(S.normalized(action(strip, env, ...args), env));
   };
   const focus = (key: string) => act(S.focus, key);
 
@@ -488,7 +499,7 @@
       return;
     }
     untrack(() => {
-      strip = S.told(strip, owed);
+      commit(S.told(strip, owed));
       for (const each of owed) {
         perform(each);
       }
@@ -537,7 +548,7 @@
     actions.after(
       () => settling.coverResized(S.resized(strip, S.acted(strip, env, action, ...args), env), previewOf),
       () => {
-        strip = S.acted(strip, env, action, ...args);
+        commit(S.acted(strip, env, action, ...args));
       },
     );
 
@@ -1066,7 +1077,13 @@
       return undefined;
     }
     settling.hold();
-    setOverview(opening);
+    // The flips once this gesture's own change applied: its take-back must not
+    // undo a later open or close.
+    let flips: number | undefined;
+    actions.run(() => {
+      commit(S.acted(strip, env, S.setOverview, opening));
+      flips = overviewFlips;
+    });
     let progress = 0;
     return {
       update: (now) => {
@@ -1079,7 +1096,11 @@
           // Taken back while the tiles still hold where they began, so
           // nothing eases from where the overview had them.
           if (!lands) {
-            setOverview(!opening);
+            actions.run(() => {
+              if (flips === overviewFlips) {
+                commit(S.acted(strip, env, S.setOverview, !opening));
+              }
+            });
           }
           await tick();
           settling.stop();
