@@ -33,3 +33,4 @@ export { minutes, now } from "./now.svelte";
 export { Requests } from "./requests.svelte";
 export { type Command, helpOf, runWords, serveCommands } from "./commands";
 export { grabGestures } from "./grab";
+export { after, type Cancel, every, type Slot, sleep, Timers, useTimers } from "./timers";
