@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { ACTIONS, actionsFor } from "./power";
+import { ACTIONS, actionsFor, actionsOf } from "./power";
 
 const ids = (query: string) => actionsFor(query).map(({ id }) => id);
 
@@ -24,5 +24,11 @@ describe("actionsFor", () => {
 describe("ACTIONS", () => {
   test("only the session-ending ones count down", () => {
     expect(ACTIONS.filter(({ countdown }) => countdown).map(({ id }) => id)).toEqual(["logout", "restart", "poweroff"]);
+  });
+});
+
+describe("actionsOf", () => {
+  test("keeps the menu's order, whatever order the ids come in", () => {
+    expect(actionsOf(["poweroff", "lock"]).map(({ id }) => id)).toEqual(["lock", "poweroff"]);
   });
 });

@@ -1,3 +1,4 @@
+import type { Domicile } from "@domicile-desktop/sdk/shell";
 import { mdLock, mdLogout, mdPower, mdPowerSleep, mdRestart } from "@domicile-svelte/theme/glyphs";
 
 /** One choice of the power menu. */
@@ -59,6 +60,27 @@ export const ACTIONS: readonly Action[] = [
     countdown: true,
   },
 ];
+
+/** Do `action` now: lock asks the compositor, the rest run their command. Failures go to the log. */
+export const perform = ({ session, processes }: Pick<Domicile, "session" | "processes">, action: Action): void => {
+  if (action.argv === undefined) {
+    session.lock();
+    return;
+  }
+  const failed = (error: unknown) => console.error(`[power] ${action.label}`, error);
+  processes
+    .run(action.argv)
+    .then((result) =>
+      result.match({
+        Ok: ({ code, stderr }) => (code === 0 ? undefined : failed(stderr)),
+        Err: failed,
+      }),
+    )
+    .catch(failed);
+};
+
+/** The actions with these ids, in the menu's order. */
+export const actionsOf = (ids: readonly Action["id"][]): Action[] => ACTIONS.filter(({ id }) => ids.includes(id));
 
 /**
  * The actions whose label or an alias starts a word with each word of

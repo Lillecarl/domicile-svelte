@@ -9,7 +9,7 @@
   import { type Cancel, useDomicile, useTimers } from "@domicile-svelte/svelte";
   import { mdPower } from "@domicile-svelte/theme/glyphs";
 
-  import { type Action, ACTIONS, COUNTDOWN_S } from "./power";
+  import { type Action, ACTIONS, COUNTDOWN_S, perform } from "./power";
 
   const domicile = useDomicile();
   let open = $state(false);
@@ -28,22 +28,9 @@
     open = false;
   };
 
-  const failed = (what: string) => (error: unknown) => console.error(`[power] ${what}`, error);
   const act = (action: Action) => {
     shut();
-    if (action.argv === undefined) {
-      domicile.session.lock();
-      return;
-    }
-    domicile.processes
-      .run(action.argv)
-      .then((result) =>
-        result.match({
-          Ok: ({ code, stderr }) => (code === 0 ? undefined : failed(action.label)(stderr)),
-          Err: failed(action.label),
-        }),
-      )
-      .catch(failed(action.label));
+    perform(domicile, action);
   };
 
   /** Choose the action `id`: count down first when it ends the session. */

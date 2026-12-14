@@ -2,45 +2,22 @@
      out, restart, power off. A tap on one is the choice; the sheet is the
      question, as Android's power menu is. -->
 <script lang="ts">
+  import { type Action, actionsOf, perform } from "@domicile-svelte/bar-power/power";
   import { useDomicile } from "@domicile-svelte/svelte";
-  import { mdLock, mdLogout, mdPower, mdRestart } from "@domicile-svelte/theme/glyphs";
+  import { mdPower } from "@domicile-svelte/theme/glyphs";
 
   const { onchosen }: { /** The sheet closed on a choice: close what opened it. */ onchosen: () => void } = $props();
 
   const domicile = useDomicile();
   let open = $state(false);
 
-  const failed = (what: string) => (error: unknown) => console.error(`[power] ${what}`, error);
-  const run = (what: string, argv: readonly string[]) => {
-    domicile.processes
-      .run(argv)
-      .then((result) =>
-        result.match({
-          Ok: ({ code, stderr }) => (code === 0 ? undefined : failed(what)(stderr)),
-          Err: failed(what),
-        }),
-      )
-      .catch(failed(what));
-  };
+  // As Android's power menu: no Suspend.
+  const CHOICES = actionsOf(["lock", "logout", "restart", "poweroff"]);
 
-  // `-i`: the person just chose it, so an inhibitor must not refuse it, as
-  // `domicile power-off` does after its dialog. Log out ends this login
-  // session, which returns to the greeter.
-  const CHOICES = [
-    { label: "Lock", icon: mdLock, run: () => domicile.session.lock() },
-    {
-      label: "Log out",
-      icon: mdLogout,
-      run: () => run("log out", ["sh", "-c", 'exec loginctl terminate-session "$XDG_SESSION_ID"']),
-    },
-    { label: "Restart", icon: mdRestart, run: () => run("restart", ["systemctl", "-i", "reboot"]) },
-    { label: "Power off", icon: mdPower, run: () => run("power off", ["systemctl", "-i", "poweroff"]) },
-  ];
-
-  const choose = (choice: (typeof CHOICES)[number]) => {
+  const choose = (choice: Action) => {
     open = false;
     onchosen();
-    choice.run();
+    perform(domicile, choice);
   };
 </script>
 
@@ -51,7 +28,7 @@
 {#if open}
   <div class="scrim" role="presentation" onclick={() => (open = false)}></div>
   <div class="sheet" role="menu" aria-label="Power">
-    {#each CHOICES as choice (choice.label)}
+    {#each CHOICES as choice (choice.id)}
       <button type="button" role="menuitem" onclick={() => choose(choice)}>
         <span class="icon" aria-hidden="true">{choice.icon}</span>
         {choice.label}

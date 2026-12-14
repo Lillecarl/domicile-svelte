@@ -112,6 +112,7 @@
         "@domicile-svelte/bar-extensions": "workspace:*",
         "@domicile-svelte/bar-network": "workspace:*",
         "@domicile-svelte/bar-notifications": "workspace:*",
+        "@domicile-svelte/bar-power": "workspace:*",
         "@domicile-svelte/bar-privacy": "workspace:*",
         "@domicile-svelte/bar-volume": "workspace:*",
         "@domicile-svelte/files": "workspace:*",
