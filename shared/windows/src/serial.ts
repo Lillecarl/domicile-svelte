@@ -30,11 +30,17 @@ export class Serial {
     void this.after(() => undefined, step);
   }
 
-  /** Runs `step` once `prepare` has finished, after the steps that wait; resolves once `step` ran. */
+  /**
+   * Runs `step` once `prepare` has finished, after the steps that wait;
+   * resolves once `step` ran. `prepare` only helps, as a still eases a
+   * rearrangement: one that fails is reported and `step` runs anyway, or the
+   * key that asked would do nothing.
+   */
   after(prepare: () => Promise<void> | void, step: () => void): Promise<void> {
     this.#waiting += 1;
     const turn = this.#tail
       .then(prepare)
+      .catch(this.#failed)
       .then(step)
       .catch(this.#failed)
       .finally(() => {

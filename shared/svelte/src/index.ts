@@ -37,5 +37,7 @@ export { HOLD_MS, tapOrHold } from "./tap-or-hold";
 export { type Owing, owe, paid } from "./owing";
 export { payOwed } from "./owing.svelte";
 export { KeyboardStandIns, provideKeyboardStandIns, useKeyboardStandIns } from "./stand-in.svelte";
+export { InOrder } from "./in-order";
+export { rerun, RETRY_MS, type ServiceWatch, watchService } from "./watch-service";
 export { motionMs, QUICK_MS, quickFade, reducedMotion } from "./motion";
 export { after, type Cancel, every, type Slot, sleep, Timers, useTimers } from "./timers";

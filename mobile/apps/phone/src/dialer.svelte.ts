@@ -30,7 +30,7 @@ import {
   sendTones,
   watchModem,
 } from "@domicile-svelte/modem";
-import { Timers } from "@domicile-svelte/svelte";
+import { InOrder, Timers } from "@domicile-svelte/svelte";
 
 export type DialerDesktop = {
   bus: ModemBus;
@@ -75,7 +75,9 @@ export class Dialer {
   #desktop: DialerDesktop;
   #ready: Promise<boolean>;
   #followed = new Map<string, Followed>();
-  #writes: Promise<unknown> = Promise.resolve();
+  readonly #writes = new InOrder();
+  // Snapshots apart from writes: a snapshot waits on its own writes.
+  readonly #snapshots = new InOrder();
   #audio = false;
   // The page makes one Dialer and keeps it until it closes, so its timers never end before it.
   readonly #timers = new Timers();
@@ -110,7 +112,9 @@ export class Dialer {
           if (this.problem?.startsWith("ModemManager:") === true) {
             this.problem = undefined;
           }
-          void this.#take(read);
+          this.#snapshots
+            .run(() => this.#take(read))
+            .catch((error: unknown) => console.error("[call] snapshot", error));
         },
         Err: (error) => {
           this.heard = true;
@@ -187,17 +191,20 @@ export class Dialer {
   }
 
   #save(): Promise<boolean> {
-    const write = this.#writes.then(async () =>
-      (await saveCalls(this.#desktop.files, $state.snapshot(this.log))).match({
-        Ok: () => true,
-        Err: (error) => {
-          this.problem = `The call log can't be written: ${error.message}`;
-          return false;
-        },
-      }),
-    );
-    this.#writes = write;
-    return write;
+    return this.#writes
+      .run(async () =>
+        (await saveCalls(this.#desktop.files, $state.snapshot(this.log))).match({
+          Ok: () => true,
+          Err: (error) => {
+            this.problem = `The call log can't be written: ${error.message}`;
+            return false;
+          },
+        }),
+      )
+      .catch((error: unknown) => {
+        this.problem = `The call log can't be written: ${String(error)}`;
+        return false;
+      });
   }
 
   /** The contact's name for `number`, or undefined. */

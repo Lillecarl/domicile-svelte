@@ -26,6 +26,7 @@ import {
   watchModem,
   withReceived,
 } from "@domicile-svelte/modem";
+import { InOrder } from "@domicile-svelte/svelte";
 
 export type InboxDesktop = {
   bus: ModemBus;
@@ -52,7 +53,9 @@ export class Inbox {
 
   #desktop: InboxDesktop;
   #ready: Promise<boolean>;
-  #writes: Promise<unknown> = Promise.resolve();
+  readonly #writes = new InOrder();
+  // Snapshots apart from writes: a snapshot waits on its own writes.
+  readonly #snapshots = new InOrder();
 
   constructor(desktop: InboxDesktop) {
     this.#desktop = desktop;
@@ -84,7 +87,9 @@ export class Inbox {
           if (this.problem?.startsWith("ModemManager:") === true) {
             this.problem = undefined;
           }
-          void this.#take(read);
+          this.#snapshots
+            .run(() => this.#take(read))
+            .catch((error: unknown) => console.error("[message] snapshot", error));
         },
         Err: (error) => {
           this.heard = true;
@@ -114,17 +119,20 @@ export class Inbox {
   }
 
   #save(): Promise<boolean> {
-    const write = this.#writes.then(async () =>
-      (await saveMessages(this.#desktop.files, $state.snapshot(this.log))).match({
-        Ok: () => true,
-        Err: (error) => {
-          this.problem = `The message log can't be written: ${error.message}`;
-          return false;
-        },
-      }),
-    );
-    this.#writes = write;
-    return write;
+    return this.#writes
+      .run(async () =>
+        (await saveMessages(this.#desktop.files, $state.snapshot(this.log))).match({
+          Ok: () => true,
+          Err: (error) => {
+            this.problem = `The message log can't be written: ${error.message}`;
+            return false;
+          },
+        }),
+      )
+      .catch((error: unknown) => {
+        this.problem = `The message log can't be written: ${String(error)}`;
+        return false;
+      });
   }
 
   /** The contact's name for `number`, or the number. */

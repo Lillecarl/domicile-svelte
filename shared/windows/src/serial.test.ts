@@ -36,19 +36,19 @@ describe("Serial", () => {
     expect(serial.busy).toBe(false);
   });
 
-  test("a failed step is reported and the next one still runs", async () => {
+  test("a failed preparation is reported and its step still runs", async () => {
     const { serial, errors } = failing();
     const ran: string[] = [];
     void serial.after(
       () => Promise.reject(new Error("no still")),
-      () => ran.push("skipped"),
+      () => ran.push("unprepared"),
     );
     const next = serial.after(
       () => undefined,
       () => ran.push("next"),
     );
     await next;
-    expect(ran).toEqual(["next"]);
+    expect(ran).toEqual(["unprepared", "next"]);
     expect(errors).toHaveLength(1);
   });
 
