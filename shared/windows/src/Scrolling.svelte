@@ -88,6 +88,7 @@
   import { type FloatRule, openedFloating } from "./floating";
   import { Floats } from "./floats.svelte";
   import { popupsOf } from "./popups";
+  import { Serial } from "./serial";
   import { Settling } from "./settle.svelte";
   import PageAsks from "./PageAsks.svelte";
   import Sleeper from "./Sleeper.svelte";
@@ -325,13 +326,17 @@
   });
 
   type Action<A extends unknown[]> = (strip: S.Strip, env: S.Env, ...args: A) => S.Strip;
-  const act = <A extends unknown[]>(action: Action<A>, ...args: A) => {
-    strip = S.acted(strip, env, action, ...args);
-  };
+  // Every action, in the order it came: one that waits for stills holds the rest.
+  const actions = new Serial((error: unknown) => console.error("[windows] action", error));
+  const act = <A extends unknown[]>(action: Action<A>, ...args: A) =>
+    actions.run(() => {
+      strip = S.acted(strip, env, action, ...args);
+    });
   // A window focused from the keyboard: the pointer follows it, where `warps`.
-  const warping = <A extends unknown[]>(action: Action<A>, ...args: A) => {
-    strip = S.warped(strip, S.acted(strip, env, action, ...args));
-  };
+  const warping = <A extends unknown[]>(action: Action<A>, ...args: A) =>
+    actions.run(() => {
+      strip = S.warped(strip, S.acted(strip, env, action, ...args));
+    });
   // A change that moves no keyboard, as a renamed window.
   const quietly = <A extends unknown[]>(action: Action<A>, ...args: A) => {
     strip = S.normalized(action(strip, env, ...args), env);
@@ -522,18 +527,14 @@
   export const reopenClosed = () => act(S.reopen);
 
   // A rearrangement that resizes a window draws a still of it first (see
-  // settle.svelte.ts), so it waits for the stills; rearrangements queue behind
-  // each other in order.
-  let rearranging = Promise.resolve();
-  const rearrange = <A extends unknown[]>(action: Action<A>, ...args: A): Promise<void> => {
-    rearranging = rearranging
-      .then(async () => {
-        await settling.coverResized(S.resized(strip, S.acted(strip, env, action, ...args), env), previewOf);
-        act(action, ...args);
-      })
-      .catch((error: unknown) => console.error("[windows] rearranging", error));
-    return rearranging;
-  };
+  // settle.svelte.ts), so it waits for the stills, and the actions after it wait too.
+  const rearrange = <A extends unknown[]>(action: Action<A>, ...args: A): Promise<void> =>
+    actions.after(
+      () => settling.coverResized(S.resized(strip, S.acted(strip, env, action, ...args), env), previewOf),
+      () => {
+        strip = S.acted(strip, env, action, ...args);
+      },
+    );
 
   const exists = (key: string) =>
     apps.some((window) => window.appId === key) || pageOf(key) !== undefined || isShellDrawn(key);
