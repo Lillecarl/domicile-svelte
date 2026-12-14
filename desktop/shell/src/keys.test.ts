@@ -2,11 +2,13 @@ import { expect, test } from "bun:test";
 
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 
+import { WindowManager } from "@domicile-svelte/windows/manager";
+
 import { keysOf } from "./keys";
 
 const keys = keysOf({
   domicile: {} as Domicile,
-  layout: () => undefined,
+  layout: new WindowManager(() => undefined),
   openApps: () => undefined,
   findWindow: () => undefined,
   clipboard: () => undefined,

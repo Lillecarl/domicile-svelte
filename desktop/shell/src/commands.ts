@@ -9,8 +9,8 @@ import type { CommandRan } from "@domicile-desktop/sdk/shell-command";
 import type { Command as ShellCommand } from "@domicile-svelte/svelte/commands";
 import { schemeNamed, SCHEMES } from "@domicile-svelte/theme/schemes";
 import type { Follower, FrameTrace } from "@domicile-svelte/windows";
+import type { WindowManager } from "@domicile-svelte/windows/manager";
 
-import type { Layout } from "./keys";
 import { parseSize, virtualMonitors } from "./virtual-monitors";
 
 /** A bar panel a command opens or closes. */
@@ -19,7 +19,7 @@ export type Panel = "notifications" | "cast" | "downloads" | "nightLight" | "mon
 /** What the commands act on. */
 export type CommandDesk = {
   domicile: Domicile;
-  layout: () => Layout | undefined;
+  layout: WindowManager;
   screens: () => readonly { name: string }[];
   toggleLauncher: () => void;
   panel: (name: Panel) => { toggle: () => void } | undefined;
@@ -75,7 +75,7 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
         const target = screenWord(word);
         return target === undefined
           ? Err(`focus-screen takes left, right or one of: ${screenNames()}`)
-          : ran(() => layout()?.focusScreen(target));
+          : ran(() => layout.focusScreen(target));
       },
     },
     "move-to-screen": {
@@ -85,7 +85,7 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
         const target = screenWord(word);
         return target === undefined
           ? Err(`move-to-screen takes left, right or one of: ${screenNames()}`)
-          : ran(() => layout()?.moveToScreen(target));
+          : ran(() => layout.moveToScreen(target));
       },
     },
     "virtual-monitor": {
@@ -113,13 +113,13 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
         const target = word === "previous" ? word : workspace(word);
         return target === undefined
           ? Err("workspace takes a number, up, down or previous")
-          : ran(() => layout()?.focusWorkspace(target));
+          : ran(() => layout.focusWorkspace(target));
       },
-      follow: ([word]) => (word === "up" || word === "down" ? layout()?.followWorkspace(word) : undefined),
+      follow: ([word]) => (word === "up" || word === "down" ? layout.followWorkspace(word) : undefined),
       forAgent: ([word], agent) => {
         const target = Number(word);
         return Number.isInteger(target) && target >= 1
-          ? ran(() => layout()?.chooseAgentWorkspace(agent, target))
+          ? ran(() => layout.chooseAgentWorkspace(agent, target))
           : Err("an agent's workspace takes a number");
       },
     },
@@ -130,7 +130,7 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
         const target = workspace(word);
         return target === undefined
           ? Err("move-to-workspace takes a number, up or down")
-          : ran(() => layout()?.moveToWorkspace(target));
+          : ran(() => layout.moveToWorkspace(target));
       },
     },
     focus: {
@@ -138,50 +138,50 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
       description: "Focus the neighbor of the active window.",
       run: ([direction]) =>
         direction === "left" || direction === "right" || direction === "up" || direction === "down"
-          ? ran(() => layout()?.move(direction))
+          ? ran(() => layout.move(direction))
           : Err("focus takes left, right, up or down"),
     },
     floating: {
       usage: "floating",
       description: "Float the active window over the strip, or tile it again.",
-      run: () => ran(() => layout()?.toggleFloating()),
+      run: () => ran(() => layout.toggleFloating()),
     },
     maximize: {
       usage: "maximize",
       description: "Maximize the active column, or give it back its width.",
-      run: () => ran(() => layout()?.maximize()),
+      run: () => ran(() => layout.maximize()),
     },
     fullscreen: {
       usage: "fullscreen",
       description: "Fill the screen with the active window, or put it back.",
-      run: () => ran(() => layout()?.toggleFullscreen()),
+      run: () => ran(() => layout.toggleFullscreen()),
     },
     "cycle-width": {
       usage: "cycle-width",
       description: "Step the active column through the preset widths.",
-      run: () => ran(() => layout()?.cycleWidth()),
+      run: () => ran(() => layout.cycleWidth()),
     },
     center: {
       usage: "center",
       description: "Scroll the active column to the middle of the view.",
-      run: () => ran(() => layout()?.center()),
+      run: () => ran(() => layout.center()),
     },
     consume: {
       usage: "consume",
       description: "Take the next column's top window into the active column.",
-      run: () => ran(() => layout()?.consume()),
+      run: () => ran(() => layout.consume()),
     },
     expel: {
       usage: "expel",
       description: "Move the active window to a column of its own.",
-      run: () => ran(() => layout()?.expel()),
+      run: () => ran(() => layout.expel()),
     },
     "consume-or-expel": {
       usage: "consume-or-expel left|right",
       description: "niri's consume-or-expel-window-left and -right.",
       run: ([side]) =>
         side === "left" || side === "right"
-          ? ran(() => layout()?.consumeOrExpel(side))
+          ? ran(() => layout.consumeOrExpel(side))
           : Err("consume-or-expel takes left or right"),
     },
     "stack-or-unstack": {
@@ -189,38 +189,38 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
       description: "Join the stack beside the active window, or leave its own for a column on that side.",
       run: ([side]) =>
         side === "left" || side === "right"
-          ? ran(() => layout()?.stackOrUnstack(side))
+          ? ran(() => layout.stackOrUnstack(side))
           : Err("stack-or-unstack takes left or right"),
     },
     "pull-into-stack": {
       usage: "pull-into-stack",
       description: "Take the next column's top window into the active window's stack.",
-      run: () => ran(() => layout()?.pullIntoStack()),
+      run: () => ran(() => layout.pullIntoStack()),
     },
     unstack: {
       usage: "unstack",
       description: "Move the active tab to a cell of its own under its stack.",
-      run: () => ran(() => layout()?.unstack()),
+      run: () => ran(() => layout.unstack()),
     },
     tab: {
       usage: "tab previous|next|<number>",
       description: "Focus a tab of the active window's stack.",
       run: ([which]) =>
         which === "previous" || which === "next"
-          ? ran(() => layout()?.focusTab(which))
+          ? ran(() => layout.focusTab(which))
           : Number(which) >= 1
-            ? ran(() => layout()?.focusNthTab(Number(which)))
+            ? ran(() => layout.focusNthTab(Number(which)))
             : Err("tab takes previous, next or a number"),
     },
     "new-tab": {
       usage: "new-tab",
       description: "Open a blank browser page as a tab of the active window's stack.",
-      run: () => ran(() => layout()?.newTab()),
+      run: () => ran(() => layout.newTab()),
     },
     files: {
       usage: "files [folder]",
       description: "Open a file browser, in the home or in a folder (~ for the home).",
-      run: ([folder]) => ran(() => layout()?.openOwn("files", folder ?? "", "Files")),
+      run: ([folder]) => ran(() => layout.openOwn("files", folder ?? "", "Files")),
     },
     theme: {
       usage: "theme [pick|reset|list|<scheme>]",
@@ -250,14 +250,14 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
     patchbay: {
       usage: "patchbay",
       description: "Open the PipeWire graph: sources, sinks, streams and the links between them.",
-      run: () => ran(() => layout()?.openOwn("patchbay", "", "Patchbay")),
+      run: () => ran(() => layout.openOwn("patchbay", "", "Patchbay")),
     },
     "move-tab": {
       usage: "move-tab previous|next",
       description: "Move the active tab one place in its stack.",
       run: ([side]) =>
         side === "previous" || side === "next"
-          ? ran(() => layout()?.moveTab(side))
+          ? ran(() => layout.moveTab(side))
           : Err("move-tab takes previous or next"),
     },
     overview: {
@@ -265,13 +265,13 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
       description: "Open the overview of every window, or close it on the active one.",
       run: ([how]) =>
         how === undefined
-          ? ran(() => layout()?.toggleOverview())
+          ? ran(() => layout.toggleOverview())
           : how === "open" || how === "close"
-            ? ran(() => layout()?.setOverview(how === "open"))
+            ? ran(() => layout.setOverview(how === "open"))
             : Err("overview takes open, close or nothing"),
       follow: ([how]) =>
         how === undefined || how === "open" || how === "close"
-          ? layout()?.followOverview(how === undefined ? undefined : how === "open")
+          ? layout.followOverview(how === undefined ? undefined : how === "open")
           : undefined,
     },
     launcher: {
@@ -282,17 +282,17 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
     park: {
       usage: "park",
       description: "Take the active window off the strip.",
-      run: () => ran(() => layout()?.park()),
+      run: () => ran(() => layout.park()),
     },
     close: {
       usage: "close",
       description: "Ask the active window to close.",
-      run: () => ran(() => layout()?.close()),
+      run: () => ran(() => layout.close()),
     },
     unload: {
       usage: "unload",
       description: "Park the active page, and free its memory until it is shown.",
-      run: () => ran(() => layout()?.unload()),
+      run: () => ran(() => layout.unload()),
     },
     media: {
       usage: "media play-pause|next|previous",

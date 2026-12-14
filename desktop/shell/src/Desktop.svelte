@@ -65,6 +65,7 @@
     provideBookmarks,
     providePageBar,
     provideSearch,
+    provideWindowManager,
     Scrolling,
     stateWriter,
   } from "@domicile-svelte/windows";
@@ -175,7 +176,7 @@
       }
     }),
   );
-  let layout = $state<ReturnType<typeof Scrolling>>();
+  const layout = provideWindowManager();
 
   const displays = watch(domicile.displays, "change", () => domicile.displays.list);
   const screens = $derived(screensOf(displays.current, screenRules, deskArea()));
@@ -219,7 +220,7 @@
   );
 
   const apps = installedSource(domicile);
-  const homeFiles = filesSource(domicile, apps, (path) => layout?.openOwn("files", path, "Files"));
+  const homeFiles = filesSource(domicile, apps, (path) => layout.openOwn("files", path, "Files"));
 
   // What applications set through the Wallpaper portal.
   const wallpaper = watch(domicile.portals, "change", () => domicile.portals.wallpaper);
@@ -249,13 +250,13 @@
 
   const windowList: Source = {
     search: (query) =>
-      matching(layout?.listing() ?? [], query, (window) => [window.title, window.app]).map((window) => ({
+      matching(layout.listing(), query, (window) => [window.title, window.app]).map((window) => ({
         key: `window:${window.key}`,
         label: window.title,
         detail: window.parked ? `${window.app} · parked` : window.app,
         private: window.private,
         icon: window.app === "browser" ? apps.icon("web-browser") : apps.appIcon(window.app),
-        run: () => layout?.show(window.key),
+        run: () => layout.show(window.key),
       })),
   };
 
@@ -295,7 +296,7 @@
         icon: entry.thumbnail,
         run: () => {
           domicile.clipboard.copy(entry.id);
-          layout?.refocus();
+          layout.refocus();
         },
       })),
   };
@@ -329,13 +330,13 @@
   const closeLauncher = () => {
     if (isLauncherOpen) {
       isLauncherOpen = false;
-      layout?.refocus();
+      layout.refocus();
     }
   };
 
   const keys = keysOf({
     domicile,
-    layout: () => layout,
+    layout,
     openApps,
     findWindow: () => {
       // Window rows take their app's icon from the entries.
@@ -355,7 +356,7 @@
   const inhibited = new Set(keys.filter(({ whileInhibited }) => whileInhibited === true).map(({ chord }) => chord));
   // The key tables open now, the last opened last. See resolve in
   // @domicile-svelte/keybinds.
-  const openTables = (): Table[] => (layout?.isOverview() === true ? [{ name: "overview" }] : []);
+  const openTables = (): Table[] => (layout.isOverview() ? [{ name: "overview" }] : []);
 
   // The keybinding explorer. While it is open, a grabbed chord is shown in it
   // rather than run, except its own, which closes it.
@@ -364,13 +365,13 @@
   const toggleExplorer = () => {
     isExplorerOpen = !isExplorerOpen;
     if (!isExplorerOpen) {
-      layout?.refocus();
+      layout.refocus();
     }
   };
   const closeExplorer = () => {
     if (isExplorerOpen) {
       isExplorerOpen = false;
-      layout?.refocus();
+      layout.refocus();
     }
   };
   const pressed = (chord: string) => {
@@ -415,7 +416,7 @@
 
   const commands = commandsOf({
     domicile,
-    layout: () => layout,
+    layout,
     screens: () => screens,
     toggleLauncher: () => (isLauncherOpen ? closeLauncher() : openApps()),
     panel: (name) => ({ notifications, cast, downloads, nightLight, monitor })[name],
@@ -438,64 +439,64 @@
 <!-- One bar item, on screen `screen`. The main screen's are the ones keys and
      commands act through, such as the volume keys, so only they bind. -->
 {#snippet item(name: string, screen: string, isMain: boolean)}
-  {#if name === "settings"}<Settings theme={deskTheme} onclose={() => layout?.refocus()} />
-  {:else if name === "idle"}<Idle onclicked={() => layout?.refocus()} />
+  {#if name === "settings"}<Settings theme={deskTheme} onclose={() => layout.refocus()} />
+  {:else if name === "idle"}<Idle onclicked={() => layout.refocus()} />
   {:else if name === "workspaces"}<Workspaces
-      workspaces={layout?.listWorkspaces(screen) ?? []}
-      onpick={(number) => layout?.focusWorkspace(number, screen)}
+      workspaces={layout.listWorkspaces(screen)}
+      onpick={(number) => layout.focusWorkspace(number, screen)}
     />
   {:else if name === "keymap"}<Keymap
       bind:this={() => keymap, (bound) => isMain && (keymap = bound)}
-      onclicked={() => layout?.refocus()}
+      onclicked={() => layout.refocus()}
     />
   {:else if name === "navigate"}<Navigate onstep={step} />
-  {:else if name === "agents"}<Agents onclose={() => layout?.refocus()} />
+  {:else if name === "agents"}<Agents onclose={() => layout.refocus()} />
   {:else if name === "capturing"}<Capturing />
   {:else if name === "microphone"}<Microphone />
   {:else if name === "power-profile"}<PowerProfile toasts={isMain} />
   {:else if name === "monitor"}<Monitor
       bind:this={() => monitor, (bound) => isMain && (monitor = bound)}
-      onclose={() => layout?.refocus()}
+      onclose={() => layout.refocus()}
     />
   {:else if name === "media"}<Media
       bind:this={() => media, (bound) => isMain && (media = bound)}
-      onclose={() => layout?.refocus()}
+      onclose={() => layout.refocus()}
       toasts={isMain}
     />
   {:else if name === "volume"}<Volume
       bind:this={() => volume, (bound) => isMain && (volume = bound)}
-      onclose={() => layout?.refocus()}
+      onclose={() => layout.refocus()}
     />
-  {:else if name === "drives"}<Drives onclose={() => layout?.refocus()} />
-  {:else if name === "network"}<Network toasts={isMain} onclose={() => layout?.refocus()} />
-  {:else if name === "bluetooth"}<Bluetooth toasts={isMain} onclose={() => layout?.refocus()} />
+  {:else if name === "drives"}<Drives onclose={() => layout.refocus()} />
+  {:else if name === "network"}<Network toasts={isMain} onclose={() => layout.refocus()} />
+  {:else if name === "bluetooth"}<Bluetooth toasts={isMain} onclose={() => layout.refocus()} />
   {:else if name === "battery"}<Battery warn={isMain} />
   {:else if name === "night-light"}<NightLight
       bind:this={() => nightLight, (bound) => isMain && (nightLight = bound)}
       options={nightLightOptions}
-      onclicked={() => layout?.refocus()}
+      onclicked={() => layout.refocus()}
     />
   {:else if name === "downloads"}<Downloads
       bind:this={() => downloads, (bound) => isMain && (downloads = bound)}
-      onclose={() => layout?.refocus()}
+      onclose={() => layout.refocus()}
     />
-  {:else if name === "extensions"}<Extensions onclose={() => layout?.refocus()} />
-  {:else if name === "tray"}<Tray icon={apps.icon} onclose={() => layout?.refocus()} />
+  {:else if name === "extensions"}<Extensions onclose={() => layout.refocus()} />
+  {:else if name === "tray"}<Tray icon={apps.icon} onclose={() => layout.refocus()} />
   {:else if name === "cast"}<Cast
       bind:this={() => cast, (bound) => isMain && (cast = bound)}
       oncasting={(casting) => isMain && (isCasting = casting)}
-      onclose={() => layout?.refocus()}
+      onclose={() => layout.refocus()}
     />
   {:else if name === "notifications"}<!-- Toasts once, from the main screen's. --><Notifications
       bind:this={() => notifications, (bound) => isMain && (notifications = bound)}
       quiet={!isMain || isCasting}
-      onclose={() => layout?.refocus()}
-      onshow={(id) => void layout?.show(`browser:${id}`)}
+      onclose={() => layout.refocus()}
+      onshow={(id) => void layout.show(`browser:${id}`)}
     />
-  {:else if name === "clock"}<Clock onclose={() => layout?.refocus()} />
+  {:else if name === "clock"}<Clock onclose={() => layout.refocus()} />
   {:else if name === "power"}<Power
       bind:this={() => power, (bound) => isMain && (power = bound)}
-      onclose={() => layout?.refocus()}
+      onclose={() => layout.refocus()}
     />
   {/if}
 {/snippet}
@@ -521,7 +522,7 @@
   <Bar>
     {#snippet left()}{@render items(sideOrder(LEFT, listed), screen, shown)}{/snippet}
     {#snippet center()}
-      {#if pageBar.controls !== undefined && layout?.focusedScreen() === screen.name}{@render pageBar.controls()}
+      {#if pageBar.controls !== undefined && layout.focusedScreen() === screen.name}{@render pageBar.controls()}
       {:else if shown.has("title")}<WindowTitle />{/if}
     {/snippet}
     {#snippet right()}{@render items(sideOrder(RIGHT, listed), screen, shown)}{/snippet}
@@ -562,7 +563,6 @@
       <!-- From the page's corner: every screen's windows are drawn here. -->
       <div class="windows" style:left="{-main.x}px" style:top="{-main.y}px">
         <Scrolling
-          bind:this={layout}
           screens={places}
           {settle}
           {letGoAfter}
@@ -586,8 +586,8 @@
           {/snippet}
         </Scrolling>
       </div>
-      <PictureInPicture onclose={() => layout?.refocus()} />
-      <CaptivePortal onclose={() => layout?.refocus()} />
+      <PictureInPicture onclose={() => layout.refocus()} />
+      <CaptivePortal onclose={() => layout.refocus()} />
 
       {#if isLauncherOpen}
         <!-- Opened again, it starts from an empty query. -->
@@ -598,10 +598,10 @@
       {#if isExplorerOpen}
         <Explorer bind:this={explorer} bindings={keys} onclose={closeExplorer} />
       {/if}
-      <Portals onclose={() => layout?.refocus()} icon={apps.appIcon} {chords} />
+      <Portals onclose={() => layout.refocus()} icon={apps.appIcon} {chords} />
       <Lock
         background={lockPicture.url ?? lockscreen}
-        onunlock={() => layout?.refocus()}
+        onunlock={() => layout.refocus()}
         onrefused={() => lockChase?.startle()}
       >
         {#if chase}<Chase scope="parent" bind:this={lockChase} />{/if}
@@ -620,7 +620,7 @@
       style:height="{screen.height}px"
     >
       <!-- A fullscreen window there covers it. -->
-      {#if layout?.coveredScreen() !== screen.name}
+      {#if layout.coveredScreen() !== screen.name}
         {@render bar(screen)}
       {/if}
       {#if locked.current !== false}

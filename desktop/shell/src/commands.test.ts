@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import { runWords } from "@domicile-svelte/svelte/commands";
+import { WindowManager } from "@domicile-svelte/windows/manager";
 
 import { commandsOf } from "./commands";
 
@@ -9,7 +10,7 @@ const toggled: string[] = [];
 const theme = { worn: "catppuccin-mocha", configured: "catppuccin-mocha", chosen: undefined as string | undefined };
 const commands = commandsOf({
   domicile: { displays: {} } as Domicile,
-  layout: () => undefined,
+  layout: new WindowManager(() => undefined),
   screens: () => [{ name: "DP-1" }],
   toggleLauncher: () => toggled.push("launcher"),
   panel: (name) => ({ toggle: () => toggled.push(name) }),

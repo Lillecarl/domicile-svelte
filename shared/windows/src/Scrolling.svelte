@@ -10,7 +10,9 @@
   A parked window keeps running off the strip, as a background tab does, until
   `show` brings it back beside the active window.
 
-  Bind keys to `move`, `close`, `park`, `refocus` and niri's column actions
+  The shell acts on it through the WindowManager it provides (manager.ts),
+  which this attaches to while mounted. Bind keys to `move`, `close`, `park`,
+  `refocus` and niri's column actions
   (`consumeOrExpel`, `maximize`, `cycleWidth` and the rest); `listing` and
   `show` serve a window switcher. A cell of a column can stack windows as
   tabs under a strip of their titles: `stackOrUnstack`, `pullIntoStack`,
@@ -25,20 +27,6 @@
 -->
 <script lang="ts" module>
   import type { Box } from "./columns";
-
-  /** A window as a switcher lists it. */
-  export type Listed = {
-    key: string;
-    title: string;
-    /** The desktop file ID; an app window's app id; "browser" for another browser window. */
-    app: string;
-    parked: boolean;
-    /** A private browser window: its title is not for agents. */
-    private: boolean;
-  };
-
-  /** A workspace by its number from 1, the one above or below, or the one shown before. */
-  export type WorkspaceTarget = number | "up" | "down" | "previous";
 
   /** A screen by name: its box on the page, and the room in it the windows have. The first is home. */
   export type ScreenPlace = { name: string; box: Box; room: Box };
@@ -72,7 +60,7 @@
     useDomicile,
     watch,
   } from "@domicile-svelte/svelte";
-  import { type Snippet, tick, untrack } from "svelte";
+  import { onDestroy, type Snippet, tick, untrack } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
 
   import BrowserWindow from "./BrowserWindow.svelte";
@@ -83,6 +71,7 @@
   import { Camera } from "./camera.svelte";
   import { followConfinement } from "./confinement.svelte";
   import { followed, type Follower, landing } from "./follow";
+  import { type Listed, useWindowManager, type WorkspaceTarget } from "./manager";
   import { Dragging, type Target } from "./dragging.svelte";
   import { MetaKey } from "./meta-key.svelte";
   import { type FloatRule, openedFloating } from "./floating";
@@ -451,7 +440,7 @@
   );
 
   /** Open a window the shell draws, of `kind`, at `start`; it takes the keyboard once placed. */
-  export const openOwn = (kind: string, start = "", title = kind) => {
+  const openOwn = (kind: string, start = "", title = kind) => {
     ownOpened += 1;
     const key = `own:${kind}:${ownOpened}`;
     own = [...own, { key, kind, start, title }];
@@ -573,7 +562,7 @@
   });
 
   /** Open the browser window closed last again, in the stack it was in. */
-  export const reopenClosed = () => act(S.reopen);
+  const reopenClosed = () => act(S.reopen);
 
   // A rearrangement that resizes a window draws a still of it first (see
   // settle.svelte.ts), so it waits for the stills, and the actions after it wait too.
@@ -590,36 +579,36 @@
     apps.some((window) => window.appId === key) || pageOf(key) !== undefined || isShellDrawn(key);
 
   /** Give the keyboard back to the window that last held it, or to the overview. */
-  export const refocus = () => act(S.refocus);
+  const refocus = () => act(S.refocus);
 
   /** Focus the neighbor of the active window in `direction`; past the strip's end, the screen beside. */
-  export const move = (direction: Direction) => warping(S.move, direction);
+  const move = (direction: Direction) => warping(S.move, direction);
 
   /** Give the keyboard to the screen left or right, or by name: its shown workspace's window that held it last. */
-  export const focusScreen = (target: string) => warping(S.focusScreen, target);
+  const focusScreen = (target: string) => warping(S.focusScreen, target);
 
   /** Move the active window's column to the screen left or right, or by name, onto the workspace it shows. */
-  export const moveToScreen = (target: string) => void rearrange(S.moveToScreen, target);
+  const moveToScreen = (target: string) => void rearrange(S.moveToScreen, target);
 
   /** The screen the window with the keyboard is on, by name. */
-  export const focusedScreen = (): string => here;
+  const focusedScreen = (): string => here;
 
   /** The screen a fullscreen window fills, if one does. */
-  export const coveredScreen = (): string | undefined => (covering === undefined ? undefined : screenOfKey(covering));
+  const coveredScreen = (): string | undefined => (covering === undefined ? undefined : screenOfKey(covering));
 
   /** Every workspace of `screen` from the top, and whether it is the one it shows. */
-  export const listWorkspaces = (screen = here): { id: number; shown: boolean; empty: boolean }[] =>
+  const listWorkspaces = (screen = here): { id: number; shown: boolean; empty: boolean }[] =>
     S.listWorkspaces(strip, env, screen);
 
   /** Show a workspace of `screen`, and focus its window that held the keyboard last. */
-  export const focusWorkspace = (target: WorkspaceTarget, screen = here) => warping(S.focusWorkspace, target, screen);
+  const focusWorkspace = (target: WorkspaceTarget, screen = here) => warping(S.focusWorkspace, target, screen);
 
   /**
    * Show the workspace above or below as a gesture goes: the strips move
    * with it, either way, and the one it ends nearer to, or flicks toward,
    * is shown.
    */
-  export const followWorkspace = (toward: "up" | "down"): Follower | undefined => {
+  const followWorkspace = (toward: "up" | "down"): Follower | undefined => {
     if (overview || settling.gesturing) {
       return undefined;
     }
@@ -653,19 +642,19 @@
    * Make workspace `target` agent seat `agent`'s own: the windows it opens
    * from now on open there. Shows nothing; the user stays where they are.
    */
-  export const chooseAgentWorkspace = (agent: string, target: number) => act(S.chooseAgentWorkspace, agent, target);
+  const chooseAgentWorkspace = (agent: string, target: number) => act(S.chooseAgentWorkspace, agent, target);
 
   /**
    * Move the active window's column to a workspace, and show it there. Up
    * from the first, it gets a new first workspace of its own.
    */
-  export const moveToWorkspace = (target: WorkspaceTarget) => void rearrange(S.moveToWorkspace, target);
+  const moveToWorkspace = (target: WorkspaceTarget) => void rearrange(S.moveToWorkspace, target);
 
   /**
    * Go `direction`: focus the window that way. Past the strip's end, the
    * screen beside; past the column's end, the workspace below or above.
    */
-  export const go = (direction: Direction) => warping(S.go, direction);
+  const go = (direction: Direction) => warping(S.go, direction);
 
   /**
    * Carry the active window `direction`, out of what it shares on the way
@@ -673,14 +662,13 @@
    * screen beside; past the column's end it goes to the workspace below or
    * above.
    */
-  export const carry = (direction: Direction) => void rearrange(S.carry, direction);
+  const carry = (direction: Direction) => void rearrange(S.carry, direction);
 
   /** Join the active window to its neighbor `direction` (see `joined` in columns.ts). */
-  export const join = (direction: Direction) => void rearrange(S.join, direction);
+  const join = (direction: Direction) => void rearrange(S.join, direction);
 
   /** Move the active window up or down in its column, or from its end to the next workspace. */
-  export const moveWindowOrToWorkspace = (direction: "up" | "down") =>
-    void rearrange(S.moveWindowOrToWorkspace, direction);
+  const moveWindowOrToWorkspace = (direction: "up" | "down") => void rearrange(S.moveWindowOrToWorkspace, direction);
 
   const closeKey = (key: string) => {
     const page = pageOf(key);
@@ -698,70 +686,70 @@
   };
 
   /** Ask the active window to close. */
-  export const close = () => {
+  const close = () => {
     if (active !== undefined) {
       closeKey(active);
     }
   };
   /** Close the window `key`, as `close` does the active one. */
-  export const closeWindow = (key: string) => closeKey(key);
+  const closeWindow = (key: string) => closeKey(key);
 
   /** Focus the first or last column, in the active window's row. */
-  export const moveToEdge = (end: "first" | "last") => warping(S.moveToEdge, end);
+  const moveToEdge = (end: "first" | "last") => warping(S.moveToEdge, end);
 
   /** niri's consume-or-expel-window-left and -right on the active window. */
-  export const consumeOrExpel = (side: "left" | "right") => void rearrange(S.consumeOrExpel, side);
+  const consumeOrExpel = (side: "left" | "right") => void rearrange(S.consumeOrExpel, side);
 
   /** The next column's top window joins the active window's column. */
-  export const consume = () => void rearrange(S.consume);
+  const consume = () => void rearrange(S.consume);
 
   /** The active window leaves its column for a column of its own on the right. */
-  export const expel = () => void rearrange(S.expel);
+  const expel = () => void rearrange(S.expel);
 
   /** Move the active window's column one place, or to an end of the strip. */
-  export const moveColumn = (to: "left" | "right" | "first" | "last") => void rearrange(S.moveColumn, to);
+  const moveColumn = (to: "left" | "right" | "first" | "last") => void rearrange(S.moveColumn, to);
 
   /** Move the active window up or down in its column. */
-  export const moveWindow = (direction: "up" | "down") => void rearrange(S.moveWindow, direction);
+  const moveWindow = (direction: "up" | "down") => void rearrange(S.moveWindow, direction);
 
   /**
    * The mirror of `consumeOrExpel` for stacks: the active window joins the
    * stack beside it, or leaves its own for a column on that side.
    */
-  export const stackOrUnstack = (side: "left" | "right") => void rearrange(S.stackOrUnstack, side);
+  const stackOrUnstack = (side: "left" | "right") => void rearrange(S.stackOrUnstack, side);
 
   /** The next column's top window joins the active window's stack. */
-  export const pullIntoStack = () => void rearrange(S.pullIntoStack);
+  const pullIntoStack = () => void rearrange(S.pullIntoStack);
 
   /** The active window leaves its stack for a cell of its own under it. */
-  export const unstack = () => void rearrange(S.unstack);
+  const unstack = () => void rearrange(S.unstack);
 
   /** Focus the tab before or after the active window in its stack. */
-  export const focusTab = (side: "previous" | "next") => warping(S.focusTab, side);
+  const focusTab = (side: "previous" | "next") => warping(S.focusTab, side);
 
   /** Focus the `n`th tab, from 1, of the active window's stack; past the last, the last. */
-  export const focusNthTab = (n: number) => warping(S.focusNthTab, n);
+  const focusNthTab = (n: number) => warping(S.focusNthTab, n);
 
   /** Open a blank page as a tab of `key`'s stack, right after it, in its profile. */
-  export const newTab = (key = active) => act(S.askTab, key);
+  const newTab = (key = active) => act(S.askTab, key);
 
   /** Move the active window one place in its stack. */
-  export const moveTab = (side: "previous" | "next") => void rearrange(S.moveTab, side);
+  const moveTab = (side: "previous" | "next") => void rearrange(S.moveTab, side);
 
   /** Maximize the active window's column, or give it back its width. */
-  export const maximize = () => void rearrange(S.maximize);
+  const maximize = () => void rearrange(S.maximize);
 
   /** Fill the screen with the active window, or put it back on the strip. */
-  export const toggleFullscreen = () => act(S.toggleFullscreen);
+  const toggleFullscreen = () => act(S.toggleFullscreen);
 
   /** Step the active window's column through `presets`. */
-  export const cycleWidth = () => void rearrange(S.cycleWidth);
+  const cycleWidth = () => void rearrange(S.cycleWidth);
 
   /** Scroll the active window's column to the middle of the view. */
-  export const center = () => act(S.center);
+  const center = () => act(S.center);
 
   /** Take the active window off the strip, and focus its neighbor. */
-  export const park = () => act(S.park);
+  const park = () => act(S.park);
 
   const isMaximized = (key: string) =>
     workspaces.some((each) => each.columns[columnOf(each.columns, key)]?.full === true);
@@ -793,7 +781,7 @@
   const HIDDEN_MS = 1000;
 
   /** Park the active window, and free its page's memory until it is shown. */
-  export const unload = (key = active) => {
+  const unload = (key = active) => {
     const page = key === undefined ? undefined : pageOf(key);
     if (key === undefined || page === undefined || !unloads) {
       return;
@@ -808,10 +796,10 @@
   };
 
   /** Bring `key` back, parked or not, and give it the keyboard. */
-  export const show = (key: string) => act(S.show, key);
+  const show = (key: string) => act(S.show, key);
 
   /** Every open window, the strip's first and then the parked. */
-  export const listing = (): Listed[] => {
+  const listing = (): Listed[] => {
     const native = apps.map((window) => ({
       key: window.appId,
       title: window.title,
@@ -841,7 +829,7 @@
   };
 
   /** Every open window, the one that held the keyboard last first, as a phone's Recents lists them. */
-  export const recent = (): Listed[] => S.recentFirst(listing(), strip);
+  const recent = (): Listed[] => S.recentFirst(listing(), strip);
 
   // A window that comes to show where nothing was drawn, as a hidden tab or
   // an unparked window, moves in with what shows near it.
@@ -855,7 +843,7 @@
   );
   // Pictures of windows a change resizes, to cover them while they settle,
   // and for a phone's Recents cards.
-  export const previewOf = (key: string): Promise<string | undefined> | undefined => {
+  const previewOf = (key: string): Promise<string | undefined> | undefined => {
     if (isShellDrawn(key)) {
       return undefined;
     }
@@ -876,7 +864,7 @@
   const isFloating = (key: string) => !parked.includes(key) && isFloatKey(key);
 
   /** Float the active window at its tile's size, or tile it again. */
-  export const toggleFloating = () => {
+  const toggleFloating = () => {
     const key = active;
     if (key === undefined || parked.includes(key) || overview) {
       return;
@@ -1078,20 +1066,20 @@
   });
 
   /** Open the overview, or close it on the active window. */
-  export const toggleOverview = () => act(S.toggleOverview);
+  const toggleOverview = () => act(S.toggleOverview);
 
   /** Whether the overview is open. */
-  export const isOverview = (): boolean => overview;
+  const isOverview = (): boolean => overview;
 
   /** Open or close the overview. */
-  export const setOverview = (open: boolean) => act(S.setOverview, open);
+  const setOverview = (open: boolean) => act(S.setOverview, open);
 
   /**
    * Open the overview, or close it, `open` saying which or neither for
    * whichever it is not, as a gesture goes: it opens as far as the gesture
    * has, and stays open if it goes far or fast enough.
    */
-  export const followOverview = (open?: boolean): Follower | undefined => {
+  const followOverview = (open?: boolean): Follower | undefined => {
     const opening = open ?? !overview;
     if (opening === overview || settling.gesturing || settling.still) {
       return undefined;
@@ -1128,6 +1116,59 @@
       },
     };
   };
+
+  // At once, not in an effect: the shell's own effects run first and may act.
+  onDestroy(
+    useWindowManager().attach({
+      openOwn,
+      reopenClosed,
+      refocus,
+      move,
+      focusScreen,
+      moveToScreen,
+      focusedScreen,
+      coveredScreen,
+      listWorkspaces,
+      focusWorkspace,
+      followWorkspace,
+      chooseAgentWorkspace,
+      moveToWorkspace,
+      go,
+      carry,
+      join,
+      moveWindowOrToWorkspace,
+      close,
+      closeWindow,
+      moveToEdge,
+      consumeOrExpel,
+      consume,
+      expel,
+      moveColumn,
+      moveWindow,
+      stackOrUnstack,
+      pullIntoStack,
+      unstack,
+      focusTab,
+      focusNthTab,
+      newTab,
+      moveTab,
+      maximize,
+      toggleFullscreen,
+      cycleWidth,
+      center,
+      park,
+      unload,
+      show,
+      listing,
+      recent,
+      previewOf,
+      toggleFloating,
+      toggleOverview,
+      isOverview,
+      setOverview,
+      followOverview,
+    }),
+  );
 
   // The screen the pointer was last over in the overview.
   let pointed = $state("");

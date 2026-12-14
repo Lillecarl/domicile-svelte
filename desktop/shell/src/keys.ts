@@ -8,14 +8,12 @@ import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import { InhibitorAction } from "@domicile-desktop/sdk/inhibitor-action";
 import { type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
 import type { Binding } from "@domicile-svelte/keybinds";
-import type { Scrolling } from "@domicile-svelte/windows";
-
-export type Layout = ReturnType<typeof Scrolling>;
+import type { WindowManager } from "@domicile-svelte/windows/manager";
 
 /** What the bindings act on. */
 export type KeyDesk = {
   domicile: Domicile;
-  layout: () => Layout | undefined;
+  layout: WindowManager;
   openApps: () => void;
   findWindow: () => void;
   clipboard: () => void;
@@ -47,7 +45,7 @@ export const keysOf = (desk: KeyDesk): Binding[] => {
   return [
     { chord: "Meta+Return", group: "Apps", label: "Terminal", run: launch(["kitty"]) },
     { chord: "Meta+b", group: "Apps", label: "New browser window", run: () => domicile.browser.open("about:blank") },
-    { chord: "Meta+e", group: "Apps", label: "Files", run: () => layout()?.openOwn("files", "", "Files") },
+    { chord: "Meta+e", group: "Apps", label: "Files", run: () => layout.openOwn("files", "", "Files") },
     {
       chord: "Meta+Shift+b",
       group: "Apps",
@@ -67,62 +65,62 @@ export const keysOf = (desk: KeyDesk): Binding[] => {
       run: desk.findWindow,
     },
     { chord: "Meta+v", group: "Apps", label: "Clipboard history", run: desk.clipboard },
-    { chord: "Meta+q", group: "Windows", label: "Close the window", run: () => layout()?.close() },
-    { chord: "Meta+p", group: "Windows", label: "Park the window", run: () => layout()?.park() },
-    { chord: "Meta+r", group: "Windows", label: "Cycle the column's width", run: () => layout()?.cycleWidth() },
-    { chord: "Meta+f", group: "Windows", label: "Maximize", run: () => layout()?.maximize() },
-    { chord: "Meta+Shift+F", group: "Windows", label: "Fullscreen", run: () => layout()?.toggleFullscreen() },
-    { chord: "Meta+Shift+Tab", group: "Windows", label: "Float or tile", run: () => layout()?.toggleFloating() },
-    { chord: "Meta+c", group: "Windows", label: "Center the column", run: () => layout()?.center() },
+    { chord: "Meta+q", group: "Windows", label: "Close the window", run: () => layout.close() },
+    { chord: "Meta+p", group: "Windows", label: "Park the window", run: () => layout.park() },
+    { chord: "Meta+r", group: "Windows", label: "Cycle the column's width", run: () => layout.cycleWidth() },
+    { chord: "Meta+f", group: "Windows", label: "Maximize", run: () => layout.maximize() },
+    { chord: "Meta+Shift+F", group: "Windows", label: "Fullscreen", run: () => layout.toggleFullscreen() },
+    { chord: "Meta+Shift+Tab", group: "Windows", label: "Float or tile", run: () => layout.toggleFloating() },
+    { chord: "Meta+c", group: "Windows", label: "Center the column", run: () => layout.center() },
     {
       chord: "Meta+comma",
       group: "Windows",
       label: "Take the next window into the column",
-      run: () => layout()?.consume(),
+      run: () => layout.consume(),
     },
     {
       chord: "Meta+period",
       group: "Windows",
       label: "Put the window in a column of its own",
-      run: () => layout()?.expel(),
+      run: () => layout.expel(),
     },
     {
       chord: "Meta+bracketleft",
       group: "Windows",
       label: "Into or out of the column on the left",
-      run: () => layout()?.consumeOrExpel("left"),
+      run: () => layout.consumeOrExpel("left"),
     },
     {
       chord: "Meta+bracketright",
       group: "Windows",
       label: "Into or out of the column on the right",
-      run: () => layout()?.consumeOrExpel("right"),
+      run: () => layout.consumeOrExpel("right"),
     },
-    { chord: "Meta+t", group: "Stacks", label: "New browser tab in the stack", run: () => layout()?.newTab() },
+    { chord: "Meta+t", group: "Stacks", label: "New browser tab in the stack", run: () => layout.newTab() },
     // The column keys above with Shift, for stacks.
     {
       chord: "Meta+Shift+comma",
       group: "Stacks",
       label: "Take the next window into the stack",
-      run: () => layout()?.pullIntoStack(),
+      run: () => layout.pullIntoStack(),
     },
     {
       chord: "Meta+Shift+period",
       group: "Stacks",
       label: "Put the tab in a cell of its own",
-      run: () => layout()?.unstack(),
+      run: () => layout.unstack(),
     },
     {
       chord: "Meta+Shift+bracketleft",
       group: "Stacks",
       label: "Into or out of the stack on the left",
-      run: () => layout()?.stackOrUnstack("left"),
+      run: () => layout.stackOrUnstack("left"),
     },
     {
       chord: "Meta+Shift+bracketright",
       group: "Stacks",
       label: "Into or out of the stack on the right",
-      run: () => layout()?.stackOrUnstack("right"),
+      run: () => layout.stackOrUnstack("right"),
     },
     ...(
       [
@@ -134,26 +132,26 @@ export const keysOf = (desk: KeyDesk): Binding[] => {
         chord: `Meta+Ctrl+${letter}`,
         group: "Stacks",
         label: `Focus the ${side} tab`,
-        run: () => layout()?.focusTab(side),
+        run: () => layout.focusTab(side),
       },
       {
         chord: `Meta+Ctrl+${arrow}`,
         group: "Stacks",
         label: `Focus the ${side} tab`,
-        run: () => layout()?.focusTab(side),
+        run: () => layout.focusTab(side),
       },
       {
         chord: `Meta+Ctrl+Shift+${letter.toUpperCase()}`,
         group: "Stacks",
         label: `Move the tab to the ${side} place`,
-        run: () => layout()?.moveTab(side),
+        run: () => layout.moveTab(side),
       },
     ]),
     ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((number): Binding => ({
       chord: `Meta+Alt+${number}`,
       group: "Stacks",
       label: number === 9 ? "Focus the last tab" : `Focus tab ${number}`,
-      run: () => layout()?.focusNthTab(number === 9 ? Infinity : number),
+      run: () => layout.focusNthTab(number === 9 ? Infinity : number),
     })),
     // Go, carry and join, on hjkl and the arrows. See
     // shared/windows/README.md for what each does at an edge, and why.
@@ -166,24 +164,24 @@ export const keysOf = (desk: KeyDesk): Binding[] => {
       ] as const
     ).flatMap(([letter, arrow, way]): Binding[] =>
       [letter, arrow].flatMap((key): Binding[] => [
-        { chord: `Meta+${key}`, group: "Focus", label: `Go ${way}`, run: () => layout()?.go(way) },
+        { chord: `Meta+${key}`, group: "Focus", label: `Go ${way}`, run: () => layout.go(way) },
         {
           chord: `Meta+Shift+${key.length === 1 ? key.toUpperCase() : key}`,
           group: "Move",
           label: `Carry the window ${way}`,
-          run: () => layout()?.carry(way),
+          run: () => layout.carry(way),
         },
         {
           chord: `Meta+Alt+${key}`,
           group: "Move",
           label: `Join the window to the one ${way}`,
-          run: () => layout()?.join(way),
+          run: () => layout.join(way),
         },
       ]),
     ),
-    { chord: "Meta+Home", group: "Focus", label: "Focus the first column", run: () => layout()?.moveToEdge("first") },
-    { chord: "Meta+End", group: "Focus", label: "Focus the last column", run: () => layout()?.moveToEdge("last") },
-    { chord: "Meta+o", group: "Focus", label: "Overview", run: () => layout()?.toggleOverview() },
+    { chord: "Meta+Home", group: "Focus", label: "Focus the first column", run: () => layout.moveToEdge("first") },
+    { chord: "Meta+End", group: "Focus", label: "Focus the last column", run: () => layout.moveToEdge("last") },
+    { chord: "Meta+o", group: "Focus", label: "Overview", run: () => layout.toggleOverview() },
     // In the overview, Meta+Return is Return: a hand still on Meta as it
     // presses Return to choose a window must not open a terminal.
     {
@@ -191,47 +189,47 @@ export const keysOf = (desk: KeyDesk): Binding[] => {
       table: "overview",
       group: "Focus",
       label: "Choose the window (in the overview)",
-      run: () => layout()?.setOverview(false),
+      run: () => layout.setOverview(false),
     },
     {
       chord: "Meta+Ctrl+Home",
       group: "Move",
       label: "Move the column first",
-      run: () => layout()?.moveColumn("first"),
+      run: () => layout.moveColumn("first"),
     },
-    { chord: "Meta+Ctrl+End", group: "Move", label: "Move the column last", run: () => layout()?.moveColumn("last") },
-    { chord: "Meta+u", group: "Workspaces", label: "Workspace below", run: () => layout()?.focusWorkspace("down") },
-    { chord: "Meta+i", group: "Workspaces", label: "Workspace above", run: () => layout()?.focusWorkspace("up") },
+    { chord: "Meta+Ctrl+End", group: "Move", label: "Move the column last", run: () => layout.moveColumn("last") },
+    { chord: "Meta+u", group: "Workspaces", label: "Workspace below", run: () => layout.focusWorkspace("down") },
+    { chord: "Meta+i", group: "Workspaces", label: "Workspace above", run: () => layout.focusWorkspace("up") },
     {
       chord: "Meta+Shift+U",
       group: "Workspaces",
       label: "Move the column to the workspace below",
-      run: () => layout()?.moveToWorkspace("down"),
+      run: () => layout.moveToWorkspace("down"),
     },
     {
       chord: "Meta+Shift+I",
       group: "Workspaces",
       label: "Move the column to the workspace above, or a new first one",
-      run: () => layout()?.moveToWorkspace("up"),
+      run: () => layout.moveToWorkspace("up"),
     },
     {
       chord: "Alt+Tab",
       group: "Workspaces",
       label: "The workspace before",
-      run: () => layout()?.focusWorkspace("previous"),
+      run: () => layout.focusWorkspace("previous"),
     },
     ...[1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((number): Binding[] => [
       {
         chord: `Meta+${number}`,
         group: "Workspaces",
         label: `Workspace ${number}`,
-        run: () => layout()?.focusWorkspace(number),
+        run: () => layout.focusWorkspace(number),
       },
       {
         chord: `Meta+Ctrl+${number}`,
         group: "Workspaces",
         label: `Move the window to workspace ${number}`,
-        run: () => layout()?.moveToWorkspace(number),
+        run: () => layout.moveToWorkspace(number),
       },
     ]),
     { chord: "Meta+space", group: "Desktop", label: "Next keyboard layout", run: () => desk.keymap()?.next() },

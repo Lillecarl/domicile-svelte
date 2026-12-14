@@ -37,6 +37,7 @@
     providePageBar,
     provideGrants,
     provideSearch,
+    provideWindowManager,
     Scrolling,
   } from "@domicile-svelte/windows";
   import { untrack } from "svelte";
@@ -152,7 +153,7 @@
     up: options.volumeUpPower.default,
     down: options.volumeDownPower.default,
   });
-  let layout = $state<ReturnType<typeof Scrolling>>();
+  const layout = provideWindowManager();
   let keyboardHeight = $state(0);
   const locked = watch(domicile.session, "lockchange", () => domicile.session.locked);
   const idle = watch(domicile.session, "idlechange", () => domicile.session.idle);
@@ -252,7 +253,7 @@
   // draws no frame to take a new one from.
   const stills = new Map<string, string>();
   const stillOf = async (key: string): Promise<string | undefined> => {
-    const fresh = await layout?.previewOf(key);
+    const fresh = await layout.previewOf(key);
     if (fresh !== undefined) {
       stills.set(key, fresh);
     }
@@ -266,7 +267,7 @@
       return;
     }
     untrack(() => {
-      const listed = layout?.listing().map(({ key }) => key) ?? [];
+      const listed = layout.listing().map(({ key }) => key);
       for (const key of stills.keys()) {
         if (!listed.includes(key)) {
           stills.delete(key);
@@ -322,7 +323,7 @@
     get icon() {
       return filesIcon();
     },
-    run: () => layout?.openOwn("files", "", "Files"),
+    run: () => layout.openOwn("files", "", "Files"),
   };
   const allApps = $derived(
     [...apps.search(""), browser, files].sort((one, other) => one.label.localeCompare(other.label)),
@@ -391,7 +392,7 @@
       layers = L.waitedOut(layers, launch);
       // Home took the keyboard; the app it uncovers gets it back.
       if (layers !== before) {
-        layout?.refocus();
+        layout.refocus();
       }
     }, waitMs);
     launching.add(timer);
@@ -425,13 +426,13 @@
       launches = launched(launches, item.key);
       localStorage.setItem(LAUNCHES, JSON.stringify(launches));
     }
-    const open = openWindowOf(layout?.listing() ?? [], item.key);
+    const open = openWindowOf(layout.listing(), item.key);
     if (open === undefined) {
       layers = L.ran(layers);
       waitForLaunch(isAndroid(item.key) ? ANDROID_LAUNCH_WAIT_MS : LAUNCH_WAIT_MS);
     } else {
       layers = L.appShown(L.ran(layers));
-      layout?.show(open);
+      layout.show(open);
     }
     Promise.resolve(item.run()).catch((error: unknown) => console.error("[phone] run", item.label, error));
   };
@@ -441,7 +442,7 @@
   // effect also runs on renders that change neither: see homeTakesKeys.
   let keysBefore: HomeKeys = { count: 0, shown: false };
   $effect(() => {
-    const now = { count: layout?.listing().length ?? 0, shown: showingHome || showingRecents };
+    const now = { count: layout.listing().length, shown: showingHome || showingRecents };
     const takes = homeTakesKeys(
       keysBefore,
       now,
@@ -458,7 +459,7 @@
   const nativeFocus = watch(domicile.windows, "focuschange", () => domicile.windows.focused);
 
   $effect(() => {
-    const report = { windows: layout?.listing().length, focus: nativeFocus.current };
+    const report = { windows: layout.listing().length, focus: nativeFocus.current };
     layers = L.reported(
       untrack(() => layers),
       report,
@@ -476,12 +477,12 @@
   };
   const closeShade = () => {
     layers = L.shadeShut(layers);
-    layout?.refocus();
+    layout.refocus();
   };
   const pushShade = (swipe: L.Swipe) => {
     layers = L.shadeFollowed(layers, swipe, SHADE_PULL);
     if (swipe.phase === "end" && layers.shade.pull === 0) {
-      layout?.refocus();
+      layout.refocus();
     }
   };
 
@@ -492,7 +493,7 @@
     // Recents held the keyboard; the app it uncovers gets it back, as Home
     // keeps it while it shows.
     if (closed === "shade" || (closed === "recents" && !after.home)) {
-      layout?.refocus();
+      layout.refocus();
     } else if (closed === "keyboard") {
       keyboard?.hide();
     } else if (closed === "app") {
@@ -549,7 +550,7 @@
     }
   };
   const showPhone = () => {
-    const open = layout?.listing().find(({ title }) => title === "Phone");
+    const open = layout.listing().find(({ title }) => title === "Phone");
     if (open !== undefined) {
       showApp(open.key);
     } else {
@@ -604,7 +605,7 @@
           if (newRing(ringing, now)) {
             wake();
             layers = L.rang(layers);
-            layout?.refocus();
+            layout.refocus();
             showPhone();
             if (ring === undefined) {
               void startRinging();
@@ -631,23 +632,23 @@
     homeHold = setTimeout(() => {
       heldHome = true;
       layers = L.extensionsShown(layers);
-      layout?.refocus();
+      layout.refocus();
       keyboard?.hide();
     }, HOLD_MS);
   };
   const homeUp = () => clearTimeout(homeHold);
   const recents = () => {
     layers = L.recentsToggled(layers);
-    layout?.refocus();
+    layout.refocus();
     keyboard?.hide();
   };
   const showApp = (key: string) => {
     layers = L.appShown(layers);
-    void layout?.show(key);
+    void layout.show(key);
   };
   const closeAll = () => {
-    for (const { key } of layout?.listing() ?? []) {
-      layout?.closeWindow(key);
+    for (const { key } of layout.listing()) {
+      layout.closeWindow(key);
     }
     layers = L.allClosed(layers);
   };
@@ -660,7 +661,7 @@
     shade: (open) => (open ? openShade() : closeShade()),
     power: () => powerKey(),
     closeAll,
-    focus: (side) => layout?.move(side),
+    focus: (side) => layout.move(side),
     state: () => ({
       home: layers.home,
       recents: layers.recents,
@@ -668,7 +669,7 @@
       extensions: layers.extensions,
       shade: layers.shade.pull,
       drawer: layers.drawer.pull,
-      windows: layout?.listing().map(({ key }) => key) ?? [],
+      windows: layout.listing().map(({ key }) => key),
       focused: domicile.windows.focused,
       slept: power.slept,
     }),
@@ -678,8 +679,8 @@
   // A finger in from an edge: the sides step between apps, the top pulls the
   // notification center down with it, and the bottom pulls the apps up.
   const EDGES: Record<GestureEdge, () => void> = {
-    left: () => layout?.move("left"),
-    right: () => layout?.move("right"),
+    left: () => layout.move("left"),
+    right: () => layout.move("right"),
     bottom: () => undefined,
     top: () => undefined,
   };
@@ -854,7 +855,7 @@
   </button>
 
   <div class="windows">
-    <Scrolling bind:this={layout} screens={places} width={1} presets={[1]} gap={0} framed={false} {iconOf}>
+    <Scrolling screens={places} width={1} presets={[1]} gap={0} framed={false} {iconOf}>
       {#snippet drawOwn(window, hooks)}
         {#if window.kind === "files"}
           <Files start={window.start} touch {...hooks} />
@@ -865,13 +866,13 @@
 
   {#if showingRecents}
     <Recents
-      cards={layout?.recent() ?? []}
+      cards={layout.recent()}
       {iconOf}
       preview={stillOf}
       top={statusHeight}
       bottom={NAV_HEIGHT}
       onshow={showApp}
-      onclose={(key) => layout?.closeWindow(key)}
+      onclose={(key) => layout.closeWindow(key)}
       oncloseall={closeAll}
     />
   {:else if showingHome}
@@ -957,7 +958,7 @@
       bottom={NAV_HEIGHT}
       onclose={() => {
         layers = L.extensionsShut(layers);
-        layout?.refocus();
+        layout.refocus();
       }}
     />
   {/if}
@@ -972,10 +973,10 @@
   >
     {#snippet quick()}
       <!-- Named under each, as a phone's are: a bare icon does not say it opens a panel. -->
-      <span class="tile"><Network onclose={() => layout?.refocus()} /><span class="caption">Wi-Fi</span></span>
-      <span class="tile"><Mobile onclose={() => layout?.refocus()} /><span class="caption">Mobile</span></span>
-      <span class="tile"><Bluetooth onclose={() => layout?.refocus()} /><span class="caption">Bluetooth</span></span>
-      <span class="tile"><Volume onclose={() => layout?.refocus()} /><span class="caption">Sound</span></span>
+      <span class="tile"><Network onclose={() => layout.refocus()} /><span class="caption">Wi-Fi</span></span>
+      <span class="tile"><Mobile onclose={() => layout.refocus()} /><span class="caption">Mobile</span></span>
+      <span class="tile"><Bluetooth onclose={() => layout.refocus()} /><span class="caption">Bluetooth</span></span>
+      <span class="tile"><Volume onclose={() => layout.refocus()} /><span class="caption">Sound</span></span>
       <span class="tile"><Flashlight /><span class="caption">Torch</span></span>
       <span class="tile"><Battery /><span class="caption">Battery</span></span>
       <span class="tile"><Power onchosen={closeShade} /><span class="caption">Power</span></span>
@@ -989,9 +990,9 @@
   </div>
 
   <!-- An app's portal dialogs: file choosers, screenshots, access questions. -->
-  <Portals onclose={() => layout?.refocus()} icon={apps.appIcon} wholeScreenshots />
+  <Portals onclose={() => layout.refocus()} icon={apps.appIcon} wholeScreenshots />
 
-  <Lock onunlock={() => layout?.refocus()} {pinPad} {pinLength}>
+  <Lock onunlock={() => layout.refocus()} {pinPad} {pinLength}>
     <LockBattery />
   </Lock>
 
