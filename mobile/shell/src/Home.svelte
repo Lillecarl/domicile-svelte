@@ -88,7 +88,7 @@
     position: absolute;
     inset: 0;
     /* Over the apps, under the drawer and the bars. */
-    z-index: 8;
+    z-index: var(--layer-home);
     display: flex;
     flex-direction: column;
     padding-inline: 20px;

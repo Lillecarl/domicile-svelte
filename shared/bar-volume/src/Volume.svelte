@@ -201,7 +201,7 @@
   }
   .level {
     position: fixed;
-    z-index: 30;
+    z-index: var(--layer-dialog);
     bottom: var(--volume-level-bottom, 48px);
     left: 50%;
     display: grid;

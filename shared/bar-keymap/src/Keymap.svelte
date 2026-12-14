@@ -150,7 +150,7 @@
 
   .switched {
     position: fixed;
-    z-index: 30;
+    z-index: var(--layer-dialog);
     padding: 4px 10px;
     border: 1px solid var(--ui-border-normal);
     border-radius: 8px;

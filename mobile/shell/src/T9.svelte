@@ -119,7 +119,7 @@
     position: absolute;
     inset: 0;
     /* Over home, under the drawer and the bars. */
-    z-index: 9;
+    z-index: var(--layer-drawer);
     display: flex;
     flex-direction: column;
     padding-inline: 16px;

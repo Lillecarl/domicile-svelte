@@ -15,7 +15,7 @@
   .shot {
     position: fixed;
     pointer-events: none;
-    z-index: 100;
+    z-index: var(--layer-flash);
   }
   .flash {
     inset: 0;

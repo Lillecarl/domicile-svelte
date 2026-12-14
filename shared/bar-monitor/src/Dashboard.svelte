@@ -169,7 +169,7 @@
   header {
     position: sticky;
     top: -12px;
-    z-index: 110;
+    z-index: 1;
     display: flex;
     gap: 6px;
     align-items: center;

@@ -144,7 +144,7 @@
   .panel {
     position: fixed;
     top: calc(var(--bar-height) + 4px);
-    z-index: 10;
+    z-index: var(--layer-bar);
     border-radius: 8px;
     overflow: hidden;
     box-shadow: var(--ui-shadow-md);

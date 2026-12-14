@@ -157,7 +157,7 @@
   .lock {
     position: fixed;
     inset: 0;
-    z-index: 1000;
+    z-index: var(--layer-lock);
     display: flex;
     flex-direction: column;
     align-items: center;

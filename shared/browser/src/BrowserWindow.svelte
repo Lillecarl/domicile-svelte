@@ -974,7 +974,8 @@
     top: 100%;
     right: 0;
     left: 0;
-    z-index: 10;
+    /* Over the page's own hints and asks, which take 1. */
+    z-index: 2;
     display: flex;
     flex-direction: column;
     padding: 4px;

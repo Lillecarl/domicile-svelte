@@ -130,7 +130,7 @@
   .cover {
     position: fixed;
     inset: 0;
-    z-index: 40;
+    z-index: var(--layer-popup);
     outline: none;
     background: #000;
     cursor: crosshair;

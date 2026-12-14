@@ -89,7 +89,7 @@
        it would pass the screen's left edge: the phone's quick settings sit
        on the left, and a sliver of panel is all that fits left of them. */
     right: min(var(--right), calc(100cqw - var(--fitted) - 8px));
-    z-index: 20;
+    z-index: var(--layer-panel);
     width: var(--fitted);
     max-height: calc(100cqh - max(calc(var(--bar-height) + 8px), var(--top)) - 8px);
     padding: 12px;

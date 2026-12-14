@@ -187,7 +187,7 @@
     position: fixed;
     top: calc(var(--bar-height) + 8px);
     right: 8px;
-    z-index: 20;
+    z-index: var(--layer-panel);
     display: flex;
     flex-direction: column;
     gap: 8px;

@@ -127,14 +127,14 @@
   .scrim {
     position: absolute;
     inset: 0;
-    z-index: 20;
+    z-index: var(--layer-panel);
     background: var(--palette-black);
   }
 
   .shade {
     position: absolute;
     inset: 0 0 auto;
-    z-index: 21;
+    z-index: var(--layer-panel);
     display: flex;
     flex-direction: column;
     gap: 12px;

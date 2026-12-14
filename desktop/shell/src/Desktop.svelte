@@ -705,7 +705,7 @@
   .blank {
     position: absolute;
     inset: 0;
-    z-index: 1000;
+    z-index: var(--layer-lock);
     background: #000 center / contain no-repeat;
   }
 </style>

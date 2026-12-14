@@ -192,7 +192,7 @@
     position: fixed;
     top: 0;
     left: 0;
-    z-index: 6;
+    z-index: var(--layer-float);
     border-radius: 8px;
     overflow: hidden;
     box-shadow: var(--ui-shadow-lg);

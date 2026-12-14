@@ -36,6 +36,6 @@
   .keyboard {
     position: fixed;
     inset: auto 0 0;
-    z-index: 10;
+    z-index: var(--layer-bar);
   }
 </style>

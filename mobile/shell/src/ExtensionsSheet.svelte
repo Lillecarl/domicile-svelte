@@ -75,14 +75,14 @@
   .scrim {
     position: absolute;
     inset: 0;
-    z-index: 18;
+    z-index: var(--layer-sheet);
     background: color-mix(in srgb, var(--palette-black) 53%, transparent);
   }
   .sheet {
     position: absolute;
     left: 8px;
     right: 8px;
-    z-index: 19;
+    z-index: var(--layer-sheet);
     padding: 16px;
     border-radius: 24px;
     background: var(--ui-global-dark-background);

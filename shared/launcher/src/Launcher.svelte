@@ -167,7 +167,7 @@
     position: fixed;
     top: 18cqh;
     left: 50%;
-    z-index: 20;
+    z-index: var(--layer-panel);
     display: flex;
     flex-direction: column;
     width: min(640px, calc(100cqw - 32px));

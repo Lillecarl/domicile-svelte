@@ -49,7 +49,7 @@
   .touches {
     position: absolute;
     inset: 0;
-    z-index: 200000;
+    z-index: var(--layer-touches);
     pointer-events: none;
   }
 

@@ -51,14 +51,14 @@
   .scrim {
     position: fixed;
     inset: 0;
-    z-index: 20;
+    z-index: var(--layer-panel);
     background: color-mix(in srgb, var(--palette-black) 45%, transparent);
   }
 
   .sheet {
     position: fixed;
     inset: auto 16px 50%;
-    z-index: 21;
+    z-index: var(--layer-panel);
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;

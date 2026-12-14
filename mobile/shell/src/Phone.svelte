@@ -1055,14 +1055,14 @@
   .toasts {
     position: absolute;
     inset-inline: 8px;
-    z-index: 17;
+    z-index: var(--layer-toast);
     filter: drop-shadow(var(--ui-shadow-drop));
   }
 
   .status {
     position: absolute;
     inset: 0 0 auto;
-    z-index: 10;
+    z-index: var(--layer-bar);
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1107,14 +1107,13 @@
   .bottom {
     position: absolute;
     inset: auto 0 0;
-    z-index: 10;
+    z-index: var(--layer-bar);
   }
 
-  /* Above the lock (1000) and every other layer. */
   .input {
     position: absolute;
     inset-inline: 0;
-    z-index: 100000;
+    z-index: var(--layer-input);
   }
 
   /* The address bar is at the bottom, so its suggestions open upward, the

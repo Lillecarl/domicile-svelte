@@ -141,7 +141,7 @@
     inset: 0 0 auto;
     top: 12%;
     /* Under the navigation bar, which hides it as it slides in from below. */
-    z-index: 9;
+    z-index: var(--layer-drawer);
     display: flex;
     flex-direction: column;
     gap: 12px;

@@ -239,7 +239,7 @@
     position: fixed;
     top: 50%;
     left: 50%;
-    z-index: 20;
+    z-index: var(--layer-panel);
     display: flex;
     flex-direction: column;
     gap: 10px;

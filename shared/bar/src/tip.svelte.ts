@@ -9,7 +9,7 @@ const DELAY_MS = 600;
 /** Placement only: the theme's `[role="tooltip"]` rule draws it. */
 const STYLE: Partial<CSSStyleDeclaration> = {
   position: "fixed",
-  zIndex: "40",
+  zIndex: "var(--layer-popup)",
   maxWidth: "352px",
 };
 

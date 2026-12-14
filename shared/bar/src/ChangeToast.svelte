@@ -47,7 +47,7 @@
 <style>
   .toast {
     position: fixed;
-    z-index: 30;
+    z-index: var(--layer-dialog);
     bottom: 48px;
     left: 50%;
     display: flex;

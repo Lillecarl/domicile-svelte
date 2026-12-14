@@ -209,7 +209,7 @@
 
   .list {
     position: fixed;
-    z-index: 40;
+    z-index: var(--layer-popup);
     display: flex;
     flex-direction: column;
     min-width: 160px;
