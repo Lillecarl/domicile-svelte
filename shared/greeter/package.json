@@ -15,7 +15,8 @@
   "dependencies": {
     "@domicile-svelte/bar-keymap": "workspace:*",
     "@domicile-svelte/greetd": "workspace:*",
-    "@domicile-svelte/svelte": "workspace:*"
+    "@domicile-svelte/svelte": "workspace:*",
+    "@domicile-svelte/theme": "workspace:*"
   },
   "peerDependencies": {
     "@domicile-desktop/sdk": "^2.2.0",

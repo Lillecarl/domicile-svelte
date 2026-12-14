@@ -17,6 +17,7 @@
   } from "@domicile-svelte/greetd";
   import FieldKeymap from "@domicile-svelte/bar-keymap/field";
   import { now, useDomicile, watch } from "@domicile-svelte/svelte";
+  import Root from "@domicile-svelte/theme/root";
   import { onDestroy, untrack } from "svelte";
 
   import { CONFIG_PATH, type GreeterConfig, parseConfig } from "./config";
@@ -168,6 +169,8 @@
   );
 </script>
 
+<Root />
+
 <div class="backdrop"></div>
 <div
   class="greeter"
@@ -251,8 +254,6 @@
     align-items: center;
     justify-content: center;
     gap: 12px;
-    color: var(--ui-global-normal-foreground);
-    font-family: var(--ui-font);
   }
 
   time {

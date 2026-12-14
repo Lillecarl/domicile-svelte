@@ -48,6 +48,7 @@
   import { Agents, Capturing, picture, Portals } from "@domicile-svelte/portals";
   import { deskArea, useDomicile, watch } from "@domicile-svelte/svelte";
   import { DeskTheme, fontOf, paint, propertiesOf, schemeNamed } from "@domicile-svelte/theme";
+  import Root from "@domicile-svelte/theme/root";
   import {
     addressOf,
     Bookmarks,
@@ -531,6 +532,8 @@
   });
 </script>
 
+<Root />
+
 <!-- One bar item, on screen `screen`. The main screen's are the ones keys and
      commands act through, such as the volume keys, so only they bind. -->
 {#snippet item(name: string, screen: string, isMain: boolean)}
@@ -728,15 +731,6 @@
 </div>
 
 <style>
-  :global(:root) {
-    scrollbar-color: var(--ui-border-normal) transparent;
-  }
-
-  /* Not inherited, unlike the color. */
-  :global(*) {
-    scrollbar-width: thin;
-  }
-
   .desk {
     position: relative;
     width: 100vw;

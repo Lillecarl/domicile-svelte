@@ -19,6 +19,7 @@
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
   import { deskArea, minutes, provideBack, useDomicile, watch } from "@domicile-svelte/svelte";
   import { DeskTheme, fontOf, paint } from "@domicile-svelte/theme";
+  import Root from "@domicile-svelte/theme/root";
   import {
     addressOf,
     Bookmarks,
@@ -809,6 +810,8 @@
           ((title === undefined ? undefined : apps.iconNamed(title)) ?? apps.appIcon(app));
 </script>
 
+<Root />
+
 <div class="phone" bind:this={screenBox}>
   <!-- A press anywhere on it pulls the notification center down. -->
   <button
@@ -1009,11 +1012,6 @@
 </div>
 
 <style>
-  /* The engine's default face is a serif, and a page that names none gets it. */
-  :global(html) {
-    font-family: var(--ui-font);
-  }
-
   .tile {
     display: inline-flex;
     flex-direction: column;
@@ -1025,12 +1023,6 @@
     font-size: 11px;
     color: var(--ui-global-normal-foreground);
     opacity: 0.8;
-  }
-
-  /* A button takes the engine's own face, not the page's, so its icon glyph
-     would have no font. */
-  :global(button) {
-    font-family: inherit;
   }
 
   .phone {
@@ -1149,7 +1141,6 @@
     position: absolute;
     right: 0;
     width: 48px;
-    font-family: var(--ui-font);
   }
 
   .nav .keys[aria-pressed="true"] {

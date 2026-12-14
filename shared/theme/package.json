@@ -8,11 +8,15 @@
       "default": "./src/index.ts"
     },
     "./css": "./src/css.ts",
+    "./root": {
+      "svelte": "./src/Root.svelte",
+      "default": "./src/Root.svelte"
+    },
     "./schemes": "./src/schemes.ts",
     "./glyphs": "./src/glyphs.ts"
   },
   "scripts": {
-    "check": "tsc -p tsconfig.json",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
     "schemes": "bun scripts/schemes.ts",
     "test": "bun test"
   },
