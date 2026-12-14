@@ -30,6 +30,16 @@ test("only embed.ts makes a view or writes its resizing attribute", () => {
   expect(raw).toEqual([]);
 });
 
+// A view sleeps only as presence.ts decides: hidden by hand, it would show
+// nothing in its tile, or wake where the shell meant it to sleep.
+const HIDES = /\.style\.visibility\b|(?<!class=)["']asleep["']/;
+const DECIDES = new Set(["shared/windows/src/presence.ts", "shared/windows/src/presence.svelte.ts"]);
+
+test("only presence.ts puts a view to sleep, and only embed.ts hides it", () => {
+  const raw = sources().filter((path) => !DECIDES.has(path) && HIDES.test(readFileSync(join(ROOT, path), "utf8")));
+  expect(raw).toEqual([]);
+});
+
 test("every view in markup takes its motion", () => {
   const unmarked = sources().flatMap((path) =>
     path.endsWith(".svelte")

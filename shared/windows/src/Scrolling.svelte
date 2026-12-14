@@ -95,7 +95,7 @@
   import TabStrip from "./TabStrip.svelte";
   import Tile from "./Tile.svelte";
   import { LastSession, WAKE_LIMIT_MS } from "./last-session.svelte";
-  import { LettingGo } from "./let-go.svelte";
+  import { Presence } from "./presence.svelte";
   import * as S from "./strip";
   import { type FrameSample, frameTrace, quad, tileSamples } from "./frame-trace";
   import { isEmpty, placeAll, rowAt, rowsOf, screenOf, widest, windowsOf, workspaceOf } from "./workspaces";
@@ -490,7 +490,7 @@
     if (frame === undefined || frame === null) {
       return "gone";
     }
-    return isDrawn(page, isFloatKey(key)) ? "now" : "later";
+    return isDrawn(page) ? "now" : "later";
   };
   const perform = (owed: S.Owed) => {
     frameTrace.event("owed", { owed });
@@ -554,7 +554,7 @@
     const id = workspaceOf(workspaces, key);
     return id !== undefined && strip.shownOn.get(screenOf(workspaces, id) ?? "") === id;
   };
-  const lettingGo = new LettingGo(
+  const presence = new Presence(
     {
       pages: () => pages.current,
       keyOf,
@@ -565,12 +565,14 @@
       covered: () => covered,
       after: () => letGoAfter,
       preview: (key) => previewOf(key),
+      moving: (key) => isMoving(key),
+      active: () => active,
     },
     domicile,
     timers,
   );
-  const { unloads } = lettingGo;
-  const isDrawn = (page: Page, floating: boolean) => lettingGo.isDrawn(page, floating);
+  const { unloads } = presence;
+  const isDrawn = (page: Page) => presence.isDrawn(page);
 
   // The bar shows, and keys run, the extensions of the profile of the page last
   // focused. An Electron app's page is in none.
@@ -815,7 +817,7 @@
         return;
       }
       act(S.park, key);
-      lettingGo.letGo(key);
+      presence.letGo(key);
       timers.after(HIDDEN_MS, () => {
         if (strip.parked.includes(key)) {
           browser.discard(page.id);
@@ -1440,7 +1442,7 @@
   // page or client as it is, and the shell never waits for it to draw.
   const isMoving = (key: string): boolean =>
     settling.moving(key) || dragging.drag?.key === key || dragging.sizing === key;
-  const motionOf = (key: string): Motion => (lettingGo.isAsleep(key) ? "asleep" : isMoving(key) ? "moving" : "settled");
+  const motionOf = (key: string): Motion => presence.motionOf(key, pageOf(key));
 
   const NOWHERE: Box = { x: 0, y: 0, width: 0, height: 0 };
   const translateOf = (key: string, box: Box | undefined, fixed = false) => {
@@ -1525,13 +1527,13 @@
     {#each pages.current ?? [] as page (page.id)}
       {@const key = keyOf(page)}
       {@const tile = tileOf(key)}
-      {@const drawn = isDrawn(page, tile.floating)}
+      {@const drawn = isDrawn(page)}
       <Room room={roomFor(key)}>
         <Tile
           {...tile}
           bind:element={settling.tiles[key]}
           bind:stillImage={settling.stillImages[key]}
-          still={settling.stills.get(key) ?? lettingGo.stillOf(key)}
+          still={settling.stills.get(key) ?? presence.stillOf(page)}
         >
           <BrowserWindow
             bind:this={frames[key]}
