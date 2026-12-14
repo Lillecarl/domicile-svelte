@@ -8,6 +8,7 @@ import type { Result } from "@cprussin/option-result";
 import type { Asked } from "@domicile-desktop/system-audio/asked";
 import type { AudioError } from "@domicile-desktop/system-audio/audio-error";
 import type { AudioChoice, AudioDevice, AudioStream } from "@domicile-desktop/system-audio/audio";
+import { failed } from "@domicile-svelte/svelte";
 
 /**
  * The device the sliders control: the default, else the first. The server
@@ -179,7 +180,7 @@ export const ask = (asking: Promise<Result<Asked, AudioError>>): void => {
   asking.then(
     (asked) =>
       asked.match({
-        Err: (error) => console.error("[mixer] the sound server refused", error),
+        Err: failed("[mixer] the sound server refused"),
         Ok: () => undefined,
       }),
     (error: unknown) => console.error("[mixer] could not ask the sound server", error),

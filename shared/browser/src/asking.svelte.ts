@@ -32,6 +32,7 @@ import type { Request } from "./Permission.svelte";
 import { asksTo } from "./permissions";
 import { promptAsk } from "./prompt";
 import { identityAsk, signInAsk } from "./sign-in";
+import { failed } from "@domicile-svelte/svelte";
 
 /** What an ask is answered to: one of the window's pages, through the event it asked with, or its app. */
 export type Asker = { readonly target: EventTarget | null };
@@ -161,10 +162,7 @@ export class Asking {
         .then((ran) =>
           ran.match({
             Ok: appIn,
-            Err: (error) => {
-              console.error("[windows] what opens", event.url, error);
-              return undefined;
-            },
+            Err: failed("[windows] what opens", event.url),
           }),
         )
         .then((app) => {

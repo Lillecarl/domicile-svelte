@@ -7,7 +7,7 @@
 <script lang="ts">
   import { type Download, DownloadState } from "@domicile-desktop/sdk/desktop/downloads";
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
-  import { useDomicile, watch } from "@domicile-svelte/svelte";
+  import { useDomicile, watch, failed } from "@domicile-svelte/svelte";
   import { mdDownload } from "@domicile-svelte/theme/glyphs";
 
   import { detail, fileName, folder, fraction, started } from "./progress";
@@ -82,7 +82,7 @@
         }
       },
       Err: (error) => {
-        console.error("[downloads] what opens", path, error);
+        failed("[downloads] what opens", path)(error);
         unopened = { id, why: "Could not open this file." };
       },
     });

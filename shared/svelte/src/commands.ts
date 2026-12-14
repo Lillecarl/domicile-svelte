@@ -6,6 +6,7 @@
 import { Err, type Result } from "@cprussin/option-result";
 import type { Domicile } from "@domicile-desktop/sdk/shell";
 import type { CommandRan, ShellBinding, ShellCommand, ShellCommandHelp } from "@domicile-desktop/sdk/shell-command";
+import { failed } from "./failure";
 
 /** One command a shell serves. */
 export type Command = {
@@ -60,9 +61,7 @@ export const serveCommands = (
   const answer = ({ words, agent, sent }: ShellCommand) =>
     runWords(commands, words, agent)
       .then((result) => shell.answer(sent, result))
-      .then((answered) =>
-        answered.match({ Ok: () => undefined, Err: (error) => console.error("[shell] answer", error) }),
-      )
+      .then((answered) => answered.match({ Ok: () => undefined, Err: failed("[shell] answer") }))
       .catch((error: unknown) => console.error("[shell] answer", error));
   const hear = async (items: ReadableStream<ShellCommand>) => {
     const reader = items.getReader();
@@ -85,7 +84,7 @@ export const serveCommands = (
           stop = end;
           hear(items).catch((error: unknown) => console.error("[shell] commands", error));
         },
-        Err: (error) => console.error("[shell] commands", error),
+        Err: failed("[shell] commands"),
       }),
     )
     .catch((error: unknown) => console.error("[shell] commands", error));

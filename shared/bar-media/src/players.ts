@@ -7,7 +7,7 @@ import { Err, Ok, type Result } from "@cprussin/option-result";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import { Bus, type DbusMatch, ListenedKind, type SystemError } from "@domicile-desktop/sdk/system";
 
-import { rerun } from "@domicile-svelte/svelte";
+import { rerun, failed } from "@domicile-svelte/svelte";
 
 import { MPRIS_PREFIX, type Player, playerOf, propertiesOf } from "./mpris";
 
@@ -156,7 +156,7 @@ export const ask = async (
     signature,
     body,
   });
-  asked.match({ Ok: () => undefined, Err: (error) => console.error("[media]", member, name, error) });
+  asked.match({ Ok: () => undefined, Err: failed("[media]", member, name) });
 };
 
 /** Moves `player` to `position` microseconds into its track. */

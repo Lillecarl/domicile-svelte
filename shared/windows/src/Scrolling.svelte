@@ -62,6 +62,7 @@
     useDomicile,
     useTimers,
     watch,
+    failed,
   } from "@domicile-svelte/svelte";
   import { onDestroy, type Snippet, tick, untrack } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
@@ -872,10 +873,7 @@
       .then((taken) =>
         taken.match({
           Ok: (still): string | undefined => still,
-          Err: (error) => {
-            console.error("[windows] no still of", key, error);
-            return undefined;
-          },
+          Err: failed("[windows] no still of", key),
         }),
       );
   };

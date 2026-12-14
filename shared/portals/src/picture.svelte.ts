@@ -1,4 +1,4 @@
-import { useDomicile } from "@domicile-svelte/svelte";
+import { useDomicile, failed } from "@domicile-svelte/svelte";
 
 const TYPES: Readonly<Record<string, string>> = { svg: "image/svg+xml", png: "image/png", webp: "image/webp" };
 
@@ -15,7 +15,7 @@ export const picture = (read: () => string | undefined): { readonly url: string 
         .read(path)
         .then((found) =>
           found.match({
-            Err: (error) => console.error("[portals]", path, error),
+            Err: failed("[portals]", path),
             Ok: (bytes) => {
               if (current) {
                 const type = TYPES[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? "image/jpeg";

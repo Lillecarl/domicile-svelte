@@ -7,7 +7,7 @@ import { findApps } from "@domicile-desktop/system-apps/find-apps";
 import { installedApps } from "@domicile-desktop/system-apps/installed";
 import { omitting } from "@domicile-desktop/system-apps/omit";
 
-import { rerun } from "@domicile-svelte/svelte";
+import { rerun, failed } from "@domicile-svelte/svelte";
 
 import type { Item, Source } from "./item";
 
@@ -58,10 +58,7 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
     const [dirs, theme] = await Promise.all([dataDirs(domicile), readIconTheme(domicile)]);
     const themeName = theme.match({
       Ok: (found) => found.match({ Some: (name) => name, None: () => undefined }),
-      Err: (error) => {
-        console.error("[launcher] reading the icon theme:", error);
-        return undefined;
-      },
+      Err: failed("[launcher] reading the icon theme:"),
     });
     dirs.match({
       Ok: (found) => {
@@ -79,7 +76,7 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
       Ok: (found) => {
         entries = found.sort((a, b) => a.name.localeCompare(b.name));
       },
-      Err: (error) => console.error("[launcher] reading desktop entries:", error),
+      Err: failed("[launcher] reading desktop entries:"),
     });
   };
 
@@ -98,7 +95,7 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
                 icons[name] = url.match({ Some: (data) => data, None: () => null });
               }
             },
-            Err: (error) => console.error("[launcher] icon", name, error),
+            Err: failed("[launcher] icon", name),
           }),
         )
         .catch((error: unknown) => console.error("[launcher] icon", name, error));

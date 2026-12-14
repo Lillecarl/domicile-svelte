@@ -8,7 +8,7 @@ import type { BrowserWindow as Page } from "@domicile-desktop/sdk/desktop/browse
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import type { ClientWindow } from "@domicile-desktop/sdk/desktop/windows";
 import { readSession, sessionWriter } from "@domicile-svelte/browser/session-file";
-import { after, type Cancel, type Timers } from "@domicile-svelte/svelte";
+import { after, type Cancel, type Timers, failed } from "@domicile-svelte/svelte";
 import { tick, untrack } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 
@@ -100,9 +100,7 @@ export class LastSession {
             Ok: (bytes) => {
               this.#argvs.set(process, argvOf(bytes));
             },
-            Err: (error) => {
-              console.error("[windows] command line of", window.appId, error);
-            },
+            Err: failed("[windows] command line of", window.appId),
           }),
         );
       }

@@ -9,7 +9,7 @@
   import type { Result } from "@cprussin/option-result";
   import { Bus, ListenedKind, type SystemError } from "@domicile-desktop/sdk/system";
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { useDomicile, failed } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { mdHarddisk } from "@domicile-svelte/theme/glyphs";
 
@@ -37,10 +37,7 @@
         volume.mountPoints[0] ??
         (await mount(domicile, volume)).match({
           Ok: (point) => point,
-          Err: (error) => {
-            console.error("[drives] mount", volume.device, error);
-            return undefined;
-          },
+          Err: failed("[drives] mount", volume.device),
         });
       first ??= where;
     }
@@ -70,7 +67,7 @@
           lastNotice.set(drive.path, id);
         }
       },
-      Err: (error) => console.error("[drives] notify", error),
+      Err: failed("[drives] notify"),
     });
   };
 
@@ -98,7 +95,7 @@
           }
           before = found;
         },
-        Err: (error) => console.error("[drives] UDisks2", error),
+        Err: failed("[drives] UDisks2"),
       });
     }),
   );

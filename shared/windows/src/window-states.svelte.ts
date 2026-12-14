@@ -9,7 +9,7 @@ import type { BrowserWindow as Page } from "@domicile-desktop/sdk/desktop/browse
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import type { ClientWindow } from "@domicile-desktop/sdk/desktop/windows";
 import { WindowRequestKind, WindowState } from "@domicile-desktop/sdk/window-state";
-import { fromListening } from "@domicile-svelte/svelte";
+import { fromListening, failed } from "@domicile-svelte/svelte";
 import { untrack } from "svelte";
 
 export type WindowStatesHost = {
@@ -68,9 +68,7 @@ export const followWindowStates = (host: WindowStatesHost, { browser, windows }:
         told.set(appId, said);
         windows
           .setStates(appId, states)
-          .then((set) =>
-            set.match({ Ok: () => undefined, Err: (error) => console.error("[windows] states of", appId, error) }),
-          )
+          .then((set) => set.match({ Ok: () => undefined, Err: failed("[windows] states of", appId) }))
           .catch((error: unknown) => console.error("[windows] states of", appId, error));
       }
     }

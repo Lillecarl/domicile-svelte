@@ -10,7 +10,7 @@
   import { Bus } from "@domicile-desktop/sdk/system";
   import { type Battery, watchBattery } from "@domicile-desktop/system-battery/battery";
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
-  import { acrossLocks, fromListening, listen, useDomicile } from "@domicile-svelte/svelte";
+  import { acrossLocks, fromListening, listen, useDomicile, failed } from "@domicile-svelte/svelte";
   import { mdDevices } from "@domicile-svelte/theme/glyphs";
 
   import { iconOf, isCritical, isLow, labelOf, percentOf, warningOf } from "./battery";
@@ -61,7 +61,7 @@
           notice = id;
         }
       },
-      Err: (error) => console.error("[battery] notify", error),
+      Err: failed("[battery] notify"),
     });
   };
   let before: Battery | undefined;

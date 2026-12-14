@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { BarItem, BarPanel, ChangeToast } from "@domicile-svelte/bar";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { useDomicile, failed } from "@domicile-svelte/svelte";
   import { mdMusic, mdPause, mdPlay } from "@domicile-svelte/theme/glyphs";
 
   import MediaPanel from "./MediaPanel.svelte";
@@ -34,7 +34,7 @@
           chosen = following(chosen, players, now);
           players = now;
         },
-        Err: (error) => console.error("[media] players", error),
+        Err: failed("[media] players"),
       }),
     ),
   );

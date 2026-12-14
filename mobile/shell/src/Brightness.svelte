@@ -3,7 +3,7 @@
      finger, the newest position going out once the one before is done. -->
 <script lang="ts">
   import { Bus } from "@domicile-desktop/sdk/system";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { useDomicile, failed } from "@domicile-svelte/svelte";
   import { mdBrightness5, mdBrightness7 } from "@domicile-svelte/theme/glyphs";
 
   import { levelAt, positionOf } from "./brightness";
@@ -63,7 +63,7 @@
         signature: "ssu",
         body: ["backlight", device, level],
       });
-      set.match({ Ok: () => undefined, Err: (error) => console.error("[brightness]", error) });
+      set.match({ Ok: () => undefined, Err: failed("[brightness]") });
     } catch (error) {
       console.error("[brightness]", error);
     } finally {

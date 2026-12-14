@@ -7,7 +7,7 @@
   import { watchProperties } from "@domicile-desktop/sdk/desktop/dbus-properties";
   import { Bus } from "@domicile-desktop/sdk/system";
   import { BarItem, ChangeToast } from "@domicile-svelte/bar";
-  import { fromListening, listen, useDomicile } from "@domicile-svelte/svelte";
+  import { fromListening, listen, useDomicile, failed } from "@domicile-svelte/svelte";
 
   import { DAEMON, iconOf, labelOf, nextOf, profilesOf } from "./profile";
 
@@ -32,7 +32,7 @@
       signature: "ssv",
       body: [DAEMON.interface, "ActiveProfile", { signature: "s", value: next }],
     });
-    set.match({ Ok: () => undefined, Err: (error) => console.error("[power-profile] setting", next, error) });
+    set.match({ Ok: () => undefined, Err: failed("[power-profile] setting", next) });
   };
 </script>
 

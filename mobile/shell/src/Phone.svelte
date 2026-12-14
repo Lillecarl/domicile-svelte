@@ -39,6 +39,7 @@
     payOwed,
     reducedMotion,
     watch,
+    failed,
   } from "@domicile-svelte/svelte";
   import { grabChords } from "@domicile-svelte/keybinds";
   import { followDeskTheme } from "@domicile-svelte/theme";
@@ -201,7 +202,7 @@
       .then((ran) =>
         ran.match({
           Ok: ({ code, stderr }) => (code === 0 ? undefined : console.error("[phone] display size", stderr)),
-          Err: (error) => console.error("[phone] display size", error),
+          Err: failed("[phone] display size"),
         }),
       )
       .catch((error: unknown) => console.error("[phone] display size", error));
@@ -474,7 +475,7 @@
       if (went === undefined) {
         domicile.keyboard
           .tapOnScreen("XF86Back")
-          .then((result) => result.match({ Ok: () => undefined, Err: (error) => console.error("[phone] back", error) }))
+          .then((result) => result.match({ Ok: () => undefined, Err: failed("[phone] back") }))
           .catch((error: unknown) => console.error("[phone] back", error));
       } else if (!went) {
         home();
@@ -542,7 +543,7 @@
           textedBy.set(id, text.number);
         }
       },
-      Err: (error) => console.error("[phone] text notification", error),
+      Err: failed("[phone] text notification"),
     });
     void triggerFeedback(domicile.dbus, "org.domicile.Phone", "message-new-instant", -1);
   };
@@ -688,7 +689,7 @@
   };
   const logged = <T extends NonNullable<unknown>>(what: string, done: Promise<Result<T, SystemError>>) =>
     done
-      .then((result) => result.match({ Ok: () => undefined, Err: (error) => console.error(`[phone] ${what}`, error) }))
+      .then((result) => result.match({ Ok: () => undefined, Err: failed(`[phone] ${what}`) }))
       .catch((error: unknown) => console.error(`[phone] ${what}`, error));
   const CHORDS: Readonly<Record<ChordAction, () => void>> = {
     none: () => undefined,
@@ -711,9 +712,7 @@
   $effect(() => {
     void domicile.effects
       .register(EXPLODE, explode)
-      .then((registered) =>
-        registered.match({ Ok: () => undefined, Err: (why) => console.error("[phone] explode effect:", why) }),
-      );
+      .then((registered) => registered.match({ Ok: () => undefined, Err: failed("[phone] explode effect:") }));
   });
   const sideEffect = (keys: ReturnType<typeof sideKeys>) => (effect: SideEffect) => {
     if (effect.kind === "wait") {

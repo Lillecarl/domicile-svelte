@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { BarItem } from "@domicile-svelte/bar";
-  import { every, useDomicile } from "@domicile-svelte/svelte";
+  import { every, useDomicile, failed } from "@domicile-svelte/svelte";
   import { mdWeatherNight } from "@domicile-svelte/theme/glyphs";
 
   import { nightLight, type Override, parseOverride } from "./light";
@@ -42,7 +42,7 @@
     tint: (kelvin) => {
       displays
         .setColorTemperature(kelvin)
-        .then((done) => done.match({ Ok: () => undefined, Err: (error) => console.error("[night-light]", error) }))
+        .then((done) => done.match({ Ok: () => undefined, Err: failed("[night-light]") }))
         .catch((error: unknown) => console.error("[night-light]", error));
     },
     now: () => new Date(),
