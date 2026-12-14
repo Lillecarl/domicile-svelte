@@ -330,17 +330,19 @@
     }
     strip = next;
   };
-  // Before the DOM update, so a window that opens is drawn in its place at once.
+  // Before the DOM update, so a window that opens is drawn in its place at
+  // once. The desktop's focus report is input like a key, so it waits its
+  // turn: a click during a waiting rearrange must not change what that
+  // rearrange acts on. Its turn reads the report then, not now.
   $effect.pre(() => {
     const now = env;
     const key = focused.current;
-    commit(
-      S.stepped(
-        untrack(() => strip),
-        now,
-        key,
-      ),
-    );
+    untrack(() => {
+      commit(S.stepped(strip, now, strip.reported));
+      if (key !== strip.reported) {
+        actions.run(() => commit(S.stepped(strip, env, focused.current)));
+      }
+    });
   });
 
   type Action<A extends unknown[]> = (strip: S.Strip, env: S.Env, ...args: A) => S.Strip;
@@ -688,11 +690,13 @@
     }
   };
 
-  /** Ask the active window to close. */
+  /** Ask the active window to close: the one active at its turn, after the steps that wait. */
   const close = () => {
-    if (active !== undefined) {
-      closeKey(active);
-    }
+    actions.run(() => {
+      if (strip.active !== undefined) {
+        closeKey(strip.active);
+      }
+    });
   };
   /** Close the window `key`, as `close` does the active one. */
   const closeWindow = (key: string) => closeKey(key);
@@ -784,19 +788,21 @@
   const HIDDEN_MS = 1000;
 
   /** Park the active window, and free its page's memory until it is shown. */
-  const unload = (key = active) => {
-    const page = key === undefined ? undefined : pageOf(key);
-    if (key === undefined || page === undefined || !unloads) {
-      return;
-    }
-    act(S.park, key);
-    lettingGo.letGo(key);
-    timers.after(HIDDEN_MS, () => {
-      if (strip.parked.includes(key)) {
-        browser.discard(page.id);
+  const unload = (asked?: string) =>
+    actions.run(() => {
+      const key = asked ?? strip.active;
+      const page = key === undefined ? undefined : pageOf(key);
+      if (key === undefined || page === undefined || !unloads) {
+        return;
       }
+      act(S.park, key);
+      lettingGo.letGo(key);
+      timers.after(HIDDEN_MS, () => {
+        if (strip.parked.includes(key)) {
+          browser.discard(page.id);
+        }
+      });
     });
-  };
 
   /** Bring `key` back, parked or not, and give it the keyboard. */
   const show = (key: string) => act(S.show, key);
@@ -866,16 +872,17 @@
 
   const isFloating = (key: string) => tilePlace(key).fixed;
 
-  /** Float the active window at its tile's size, or tile it again. */
-  const toggleFloating = () => {
-    const key = active;
-    if (key === undefined || parked.includes(key) || overview) {
-      return;
-    }
-    const box = boxes.get(key);
-    afloat.choose(key, !isFloatKey(key), box === undefined ? undefined : { width: box.width, height: box.height });
-    focus(key);
-  };
+  /** Float the active window at its tile's size, or tile it again: the one active at its turn. */
+  const toggleFloating = () =>
+    actions.run(() => {
+      const key = strip.active;
+      if (key === undefined || strip.parked.includes(key) || strip.overview) {
+        return;
+      }
+      const box = boxes.get(key);
+      afloat.choose(key, !isFloatKey(key), box === undefined ? undefined : { width: box.width, height: box.height });
+      focus(key);
+    });
 
   let stripElement = $state<HTMLElement>();
   // Where a screen's last workspace ends, down from its room's top.
