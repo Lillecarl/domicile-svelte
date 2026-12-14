@@ -23,6 +23,7 @@
     minutes,
     provideBack,
     provideKeyboard,
+    provideKeyboardStandIns,
     windowsHome,
     serveCommands,
     useDomicile,
@@ -136,6 +137,7 @@
   const layout = provideWindowManager();
   // The shell's surfaces claim the keys from the windows, and give them back as they close.
   provideKeyboard(windowsHome(domicile.windows, () => layout.refocus()));
+  provideKeyboardStandIns();
   let keyboardHeight = $state(0);
   const locked = watch(domicile.session, "lockchange", () => domicile.session.locked);
   const idle = watch(domicile.session, "idlechange", () => domicile.session.idle);
@@ -974,8 +976,8 @@
 
   <!-- The on-screen keyboard is drawn over everything: no window, popup,
        suggestion list, shade, dialog or toast may cover the keys being typed
-       on. Keep it the last layer and the highest. While locked it hides
-       instead: the lock screen has its own PIN pad. -->
+       on. Keep it the last layer and the highest. While locked it hides:
+       the lock makes the rest of the page inert, so only its PIN pad takes taps. -->
   <div class="input" style:bottom="{NAV_HEIGHT}px">
     <ScreenKeyboard
       bind:this={keyboard}

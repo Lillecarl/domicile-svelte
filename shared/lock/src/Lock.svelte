@@ -8,8 +8,9 @@
   import type { Snippet } from "svelte";
 
   import { holdApart } from "./inert";
-  import PinPad, { type PadKey } from "./PinPad.svelte";
+  import ClockFace from "./ClockFace.svelte";
   import { refusalText } from "./refusal";
+  import SecretField from "./SecretField.svelte";
 
   const {
     background,
@@ -118,33 +119,6 @@
     send();
   };
 
-  const padKey = (key: PadKey) => {
-    if (pending) {
-      return;
-    }
-    if (key === "erase") {
-      passphrase = passphrase.slice(0, -1);
-    } else if (key === "enter") {
-      send();
-    } else {
-      passphrase += key;
-      if (pinLength > 0 && passphrase.length === pinLength) {
-        send();
-      }
-    }
-  };
-
-  // As in swaylock and a terminal's password prompt.
-  const clear = (event: KeyboardEvent) => {
-    const { ctrlKey, altKey, shiftKey, metaKey, key } = event;
-    if (ctrlKey && !altKey && !shiftKey && !metaKey && key.toLowerCase() === "u") {
-      event.preventDefault();
-      if (!pending) {
-        passphrase = "";
-      }
-    }
-  };
-
   const message = $derived(
     refused.current === undefined || refusedAt === 0
       ? undefined
@@ -158,31 +132,20 @@
       <div class="picture" style:background-image={`url("${background}")`}></div>
     {/if}
     {#if locked.current === true}
-      <!-- 24-hour, as the bar's clock: the engine's locale comes from LANG
-           (en_US, AM/PM), and it does not read LC_TIME. -->
-      <time data-solid>
-        {clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
-      </time>
-      <p class="date" data-solid>
-        {clock.current.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}
-      </p>
+      <ClockFace small={background !== undefined} />
       <form onsubmit={submit} data-solid>
-        <label class="hidden" for="{id}-passphrase">Passphrase</label>
-        <input
-          bind:this={input}
+        <SecretField
+          bind:field={input}
           bind:value={passphrase}
-          onkeydown={clear}
-          id="{id}-passphrase"
-          type="password"
-          autocomplete="current-password"
-          placeholder={pending ? "Checking…" : "Passphrase"}
-          readonly={pending}
-          aria-describedby="{id}-message"
+          label="Passphrase"
+          {pending}
+          {pinPad}
+          {pinLength}
+          enterLabel="Unlock"
+          describedby="{id}-message"
+          onenter={send}
         />
       </form>
-      {#if pinPad}
-        <PinPad onkey={padKey} />
-      {/if}
       <p class="message" id="{id}-message" aria-live="polite">{message ?? ""}</p>
       {@render children?.()}
     {/if}
@@ -221,57 +184,11 @@
     background-size: contain;
   }
 
-  time {
-    font-size: 96px;
-    font-weight: 300;
-    line-height: 1;
-  }
-
-  /* Small and low, out of the picture's way. */
-  .pictured time {
-    font-size: 32px;
-  }
-
-  .pictured .date {
-    margin-bottom: 8px;
-    font-size: 14px;
-  }
-
-  .date {
-    margin: 0 0 32px;
-    color: var(--ui-global-dark-foreground);
-    font-size: 18px;
-  }
-
-  input {
-    width: 320px;
-    padding: 10px 14px;
-    border: 2px solid var(--ui-global-light-background);
-    border-radius: 10px;
-    background: var(--ui-global-normal-background);
-    color: inherit;
-    font: inherit;
-    font-size: 16px;
-    text-align: center;
-    outline: none;
-  }
-
-  input:focus-visible {
-    border-color: var(--ui-accent-normal);
-  }
-
-  .hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  /* Read-only, not disabled, while the passphrase is checked: disabled, it
-     would lose the focus. */
-  input:read-only {
-    opacity: 0.6;
+  form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
   }
 
   .message {

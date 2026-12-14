@@ -16,7 +16,8 @@
     type Step,
   } from "@domicile-svelte/greetd";
   import FieldKeymap from "@domicile-svelte/bar-keymap/field";
-  import { now, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { ClockFace, SecretField } from "@domicile-svelte/lock";
+  import { useDomicile, watch } from "@domicile-svelte/svelte";
   import Root from "@domicile-svelte/theme/root";
   import { onDestroy, untrack } from "svelte";
 
@@ -25,9 +26,15 @@
 
   const {
     bottom = 0,
+    pinPad = false,
+    pinLength = 0,
   }: {
     /** Pixels at the screen's bottom left free, such as for an on-screen keyboard. */
     bottom?: number;
+    /** Digit keys under a passphrase field, for a touchscreen. */
+    pinPad?: boolean;
+    /** Log in as soon as the passphrase is this long; 0 waits for Enter. */
+    pinLength?: number;
   } = $props();
 
   const id = $props.id();
@@ -35,7 +42,6 @@
   const { files, processes, windows } = domicile;
   const displays = watch(domicile.displays, "change", () => domicile.displays.list);
   const box = $derived(formBoxOf(displays.current));
-  const clock = now();
 
   let config = $state<GreeterConfig>();
   let problem = $state<string>();
@@ -128,8 +134,7 @@
     }
   };
 
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
+  const logIn = () => {
     if (busy || config === undefined) {
       return;
     }
@@ -145,14 +150,21 @@
     login = { username, passphrase, command: config.command, env: config.env };
     void run(begin(login));
   };
-
-  const submitAnswer = (event: SubmitEvent) => {
+  const submit = (event: SubmitEvent) => {
     event.preventDefault();
+    logIn();
+  };
+
+  const sendAnswer = () => {
     if (!busy && phase?.kind === "asked") {
       const text = answerText;
       answerText = "";
       void run(reply(text));
     }
+  };
+  const submitAnswer = (event: SubmitEvent) => {
+    event.preventDefault();
+    sendAnswer();
   };
 
   onDestroy(() => greetd?.close());
@@ -181,20 +193,29 @@
   style:width={box === undefined ? "100%" : `${box.width}px`}
   style:height={box === undefined ? `calc(100% - ${bottom}px)` : `${box.height - bottom}px`}
 >
-  <time>
-    {clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
-  </time>
-  <p class="date">
-    {clock.current.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}
-  </p>
-  {#if phase?.kind === "asked"}
+  <ClockFace />
+  {#if phase?.kind === "asked" && phase.secret}
+    <form onsubmit={submitAnswer}>
+      <SecretField
+        bind:field={answerField}
+        bind:value={answerText}
+        label={phase.prompt.trim()}
+        pending={busy}
+        {pinPad}
+        enterLabel="Log in"
+        autocomplete="one-time-code"
+        describedby="{id}-message"
+        onenter={sendAnswer}
+      />
+    </form>
+  {:else if phase?.kind === "asked"}
     <form onsubmit={submitAnswer}>
       <label class="hidden" for="{id}-answer">{phase.prompt.trim()}</label>
       <input
         bind:this={answerField}
         bind:value={answerText}
         id="{id}-answer"
-        type={phase.secret ? "password" : "text"}
+        type="text"
         placeholder={phase.prompt.trim()}
         readonly={busy}
         aria-describedby="{id}-message"
@@ -213,16 +234,16 @@
         readonly={busy}
         aria-describedby="{id}-message"
       />
-      <label class="hidden" for="{id}-passphrase">Passphrase</label>
-      <input
-        bind:this={passField}
+      <SecretField
+        bind:field={passField}
         bind:value={passphrase}
-        id="{id}-passphrase"
-        type="password"
-        autocomplete="current-password"
-        placeholder="Passphrase"
-        readonly={busy}
-        aria-describedby="{id}-message"
+        label="Passphrase"
+        pending={busy}
+        {pinPad}
+        {pinLength}
+        enterLabel="Log in"
+        describedby="{id}-message"
+        onenter={logIn}
       />
       <!-- Enter in either field submits. -->
       <button type="submit" hidden>Log in</button>
@@ -256,21 +277,10 @@
     gap: 12px;
   }
 
-  time {
-    font-size: 96px;
-    font-weight: 300;
-    line-height: 1;
-  }
-
-  .date {
-    margin: 0 0 32px;
-    color: var(--ui-global-dark-foreground);
-    font-size: 18px;
-  }
-
   form {
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 10px;
   }
 

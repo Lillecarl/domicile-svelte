@@ -12,7 +12,7 @@ export const options = defineOptions({
     { min: 100, max: 2000 },
   ),
   pinPad: option.toggle(
-    "Whether the keyboard opens on the number pad for a passphrase; its ABC key goes to the letters",
+    "Whether a passphrase field draws a number pad, for a PIN, in place of the on-screen keyboard",
     false,
   ),
   pinLength: option.number(
