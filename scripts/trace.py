@@ -54,6 +54,8 @@ LATE_FACTOR: Final = 2.5
 # Not against a median: an ease-out curve's early steps are many times its late ones.
 JUMP_FACTOR: Final = 4.0
 JUMP_PX: Final = 24.0
+# A state that changes and changes back within this was never meant.
+FLAP_MS: Final = 300.0
 # Below this a tile is still: a reversal of smaller steps is rounding.
 MOVE_PX: Final = 1.0
 
@@ -305,8 +307,14 @@ CREATE VIEW motion AS
 SELECT *,
   x - lag(x) OVER own AS dx, y - lag(y) OVER own AS dy,
   w - lag(w) OVER own AS dw, h - lag(h) OVER own AS dh,
-  t - lag(t) OVER own AS dt
+  t - lag(t) OVER own AS dt,
+  visible_w * visible_h AS seen, lag(visible_w * visible_h) OVER own AS seen_before
 FROM tiles WINDOW own AS (PARTITION BY key ORDER BY f);
+CREATE VIEW actives AS
+SELECT f, t, json_extract_string(data, '$.active') AS active FROM events WHERE kind = 'strip';
+CREATE VIEW placed AS
+SELECT f, t, key, json_extract(data, '$.box[2]')::DOUBLE * json_extract(data, '$.box[3]')::DOUBLE > 0 AS shown
+FROM events WHERE kind = 'bounds';
 CREATE VIEW spill AS
 SELECT tiles.f, tiles.t, tiles.key, tiles.screen, screens.name AS onto,
   greatest(0, least(visible_x + visible_w, screens.x + screens.w) - greatest(visible_x, screens.x))
@@ -347,13 +355,31 @@ CHECKS: Final = {
         WHERE (abs(dx) > {MOVE_PX} AND abs(pdx) > {MOVE_PX} AND sign(dx) != sign(pdx))
            OR (abs(dy) > {MOVE_PX} AND abs(pdy) > {MOVE_PX} AND sign(dy) != sign(pdy))
         ORDER BY f""",
+    # Only where it shows: a hidden tab takes its new place at once, unseen.
     "jumps": f"""
-        WITH s AS (SELECT key, f, sqrt(dx * dx + dy * dy) AS step FROM motion WHERE dx IS NOT NULL),
+        WITH s AS (
+          SELECT key, f, sqrt(dx * dx + dy * dy) AS step FROM motion
+          WHERE dx IS NOT NULL AND (seen > 0 OR seen_before > 0)),
         n AS (
           SELECT key, f, step, lag(step, 1, 0) OVER own AS before, lead(step, 1, 0) OVER own AS after
           FROM s WINDOW own AS (PARTITION BY key ORDER BY f))
         SELECT key, f, round(step, 1) AS step, round(before, 1) AS before, round(after, 1) AS after FROM n
         WHERE step > {JUMP_FACTOR} * greatest(before, after) AND step > {JUMP_PX} ORDER BY f""",
+    # The active window going to another and back within one change: the
+    # view and the keyboard visit a window nobody chose.
+    "active flaps": f"""
+        WITH a AS (
+          SELECT f, t, active, lag(active) OVER w AS was, lead(active) OVER w AS next, lead(t) OVER w AS next_t
+          FROM actives WINDOW w AS (ORDER BY t))
+        SELECT f, was, active AS visited, next FROM a
+        WHERE active IS DISTINCT FROM was AND next = was AND next_t - t < {FLAP_MS} ORDER BY f""",
+    # A native window shown or hidden for a moment, then put back.
+    "bounds flaps": f"""
+        WITH p AS (
+          SELECT key, f, t, shown, lag(shown) OVER w AS was, lead(shown) OVER w AS next, lead(t) OVER w AS next_t
+          FROM placed WINDOW w AS (PARTITION BY key ORDER BY t))
+        SELECT key, f, was, shown, next FROM p
+        WHERE shown != was AND next = was AND next_t - t < {FLAP_MS} ORDER BY f""",
     "client resize storm": f"""
         WITH e AS (SELECT key, t, data FROM events WHERE kind = 'client-size')
         SELECT a.key, a.t AS from_t, count(*) AS sizes FROM e a JOIN e b
