@@ -258,11 +258,11 @@
       isNew: (key) => S.isNew(strip, key),
       restore: (all, show, lastParked) => act(S.restored, all, show, lastParked),
       rename: (from, to) => {
-        quietly(S.renamed, from, to);
+        retagged(S.renamed, from, to);
         afloat.rename(from, to);
       },
       focus: (key) => focus(key),
-      quiet: (key) => quietly(S.quieted, key),
+      quiet: (key) => retagged(S.quieted, key),
     },
     domicile,
   );
@@ -367,9 +367,17 @@
       traced("warping", action, args);
       commit(S.warped(strip, S.acted(strip, env, action, ...args)));
     });
-  // A change that moves no keyboard, as a renamed window.
-  const quietly = <A extends unknown[]>(action: Action<A>, ...args: A) => {
-    traced("quietly", action, args);
+  // A change that moves no keyboard, in order with the actions: a click
+  // during a waiting rearrange must not change what that rearrange acts on.
+  const quietly = <A extends unknown[]>(action: Action<A>, ...args: A) =>
+    actions.run(() => {
+      traced("quietly", action, args);
+      commit(S.normalized(action(strip, env, ...args), env));
+    });
+  // A window's identity, which belongs with the desktop's input, not the
+  // actions: the next input fold must see a renamed key already renamed.
+  const retagged = <A extends unknown[]>(action: Action<A>, ...args: A) => {
+    traced("retagged", action, args);
     commit(S.normalized(action(strip, env, ...args), env));
   };
   const focus = (key: string) => act(S.focus, key);
