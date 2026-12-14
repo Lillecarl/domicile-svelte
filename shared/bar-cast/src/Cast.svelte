@@ -7,7 +7,7 @@
 <script lang="ts">
   import { casting, CastMode, type Cast, type CastTarget, engineCast } from "@domicile-desktop/sdk/cast";
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
-  import { holdAwake, listen, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { holdAwake, Latest, listen, useDomicile, watch } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { mdCast, mdCastConnected } from "@domicile-svelte/theme/glyphs";
 
@@ -52,7 +52,9 @@
 
   let starting = $state<string>();
   let failed = $state<{ id: string; why: string }>();
+  const starts = new Latest();
   const start = async (target: CastTarget, mode: CastMode) => {
+    const current = starts.take();
     starting = target.id;
     failed = undefined;
     if (mode === CastMode.Pick) {
@@ -61,8 +63,10 @@
     }
     // Shown again with the reason, which also takes the keyboard back up.
     const refused = (why: string) => {
-      failed = { id: target.id, why };
-      open = !locked.current;
+      if (current()) {
+        failed = { id: target.id, why };
+        open = !locked.current;
+      }
     };
     try {
       const started = await desk.start(backend, target, mode);
@@ -71,7 +75,9 @@
       console.error("could not cast to", target.name, error);
       refused(String(error));
     } finally {
-      starting = undefined;
+      if (current()) {
+        starting = undefined;
+      }
     }
   };
 

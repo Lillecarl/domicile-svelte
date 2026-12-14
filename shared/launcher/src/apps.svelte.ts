@@ -7,10 +7,13 @@ import { findApps } from "@domicile-desktop/system-apps/find-apps";
 import { installedApps } from "@domicile-desktop/system-apps/installed";
 import { omitting } from "@domicile-desktop/system-apps/omit";
 
+import { rerun } from "@domicile-svelte/svelte";
+
 import type { Item, Source } from "./item";
 
 export type InstalledSource = Source & {
-  reload: () => Promise<void>;
+  /** Reads again; calls while a read runs fold into one more read. */
+  reload: () => void;
   /** A theme icon's URL by name, once looked up; asks for it on first use. */
   icon: (name: string | undefined) => string | undefined;
   /** The icon of the app whose desktop file ID is `id`, such as a window's. */
@@ -51,7 +54,7 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
   let icons = $state<Record<string, string | null>>({});
   let asked = new Set<string>();
 
-  const reload = async () => {
+  const read = async () => {
     const [dirs, theme] = await Promise.all([dataDirs(domicile), readIconTheme(domicile)]);
     const themeName = theme.match({
       Ok: (found) => found.match({ Some: (name) => name, None: () => undefined }),
@@ -129,7 +132,7 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
   });
 
   return {
-    reload,
+    reload: rerun(read, (error) => console.error("[launcher] apps:", error)),
     icon,
     appIcon,
     runAt,

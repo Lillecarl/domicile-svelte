@@ -2,7 +2,7 @@
      Hidden on a device without them. -->
 <script lang="ts">
   import { sysfsLine } from "@domicile-desktop/sdk/sysfs";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { Latest, useDomicile } from "@domicile-svelte/svelte";
   import { mdFlashlight, mdFlashlightOff } from "@domicile-svelte/theme/glyphs";
 
   const {
@@ -22,7 +22,10 @@
   // A file's line; empty for a missing file or one it could not read.
   const line = async (path: string) => (await sysfsLine(domicile, path)).mapOr("", (read) => read.unwrapOr(""));
 
+  // A toggle before the read answers wins over what the read found.
+  const reads = new Latest();
   $effect(() => {
+    const current = reads.take();
     void Promise.all(
       leds.map(async (led) => {
         const max = await line(`${led}/max_brightness`);
@@ -33,12 +36,15 @@
       .then((found) => {
         const present = found.filter((each) => each !== undefined);
         full = present.map(({ led, max }) => ({ led, max }));
-        on = present.some(({ lit }) => lit);
+        if (current()) {
+          on = present.some(({ lit }) => lit);
+        }
       })
       .catch(failed("read"));
   });
 
   const toggle = () => {
+    reads.take();
     const next = !on;
     on = next;
     for (const { led, max } of full) {

@@ -53,17 +53,23 @@
     sending = true;
     const level = next;
     next = undefined;
-    const set = await domicile.dbus.call({
-      bus: Bus.System,
-      destination: "org.freedesktop.login1",
-      path: session,
-      interface: "org.freedesktop.login1.Session",
-      member: "SetBrightness",
-      signature: "ssu",
-      body: ["backlight", device, level],
-    });
-    set.match({ Ok: () => undefined, Err: (error) => console.error("[brightness]", error) });
-    sending = false;
+    try {
+      const set = await domicile.dbus.call({
+        bus: Bus.System,
+        destination: "org.freedesktop.login1",
+        path: session,
+        interface: "org.freedesktop.login1.Session",
+        member: "SetBrightness",
+        signature: "ssu",
+        body: ["backlight", device, level],
+      });
+      set.match({ Ok: () => undefined, Err: (error) => console.error("[brightness]", error) });
+    } catch (error) {
+      console.error("[brightness]", error);
+    } finally {
+      // A throw must not freeze the slider until the shade opens again.
+      sending = false;
+    }
     void send();
   };
 </script>

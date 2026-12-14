@@ -104,7 +104,7 @@
       }
     }
   });
-  const landOn = (name: string, rename = false) => (landing = { folder, name, rename });
+  const landOn = (name: string, rename = false, at = folder) => (landing = { folder: at, name, rename });
 
   const rows = $derived(listed(entries, hidden, filter));
   const current = $derived(rows[at]);
@@ -330,11 +330,12 @@
 
   const newFolder = async () => {
     const name = freeName("New folder", new Set(entries.map((entry) => entry.name)));
-    const made = await files.createDir(joined(folder, name));
+    const here = folder;
+    const made = await files.createDir(joined(here, name));
     made.match({
       Ok: () => {
         reread += 1;
-        landOn(name, true);
+        landOn(name, true, here);
       },
       Err: (error) => (problem = error.message),
     });
@@ -355,8 +356,9 @@
     renaming = undefined;
     const to = renameText.trim();
     if (from !== undefined && to !== from && isName(to)) {
-      if (await run(renameArgv(joined(folder, from), to))) {
-        landOn(to);
+      const here = folder;
+      if (await run(renameArgv(joined(here, from), to))) {
+        landOn(to, false, here);
       }
     }
     list?.focus();

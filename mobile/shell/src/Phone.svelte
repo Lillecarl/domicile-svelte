@@ -283,7 +283,7 @@
     apps.icon("web-browser") ??
     apps.icon("chromium") ??
     apps.appIcon("chromium-browser");
-  const reloadApps = () => apps.reload().catch((error: unknown) => console.error("[phone] apps:", error));
+  const reloadApps = () => apps.reload();
   reloadApps();
 
   const browser: Item = {

@@ -364,7 +364,7 @@
     isLauncherOpen = true;
   };
   const openApps = () => {
-    apps.reload().catch((error: unknown) => console.error("[launcher] apps:", error));
+    apps.reload();
     openLauncher(
       [calculator, usedApps, powerActions, bookmarked, homeFiles, web],
       "Run an app, or open a file or an address",
@@ -380,7 +380,7 @@
     openApps,
     findWindow: () => {
       // Window rows take their app's icon from the entries.
-      apps.reload().catch((error: unknown) => console.error("[launcher] apps:", error));
+      apps.reload();
       openLauncher([windowList], "Windows");
     },
     clipboard: () => openLauncher([copies], "History"),
