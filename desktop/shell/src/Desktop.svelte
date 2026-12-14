@@ -64,16 +64,18 @@
   import {
     addressOf,
     Bookmarks,
+    provideBookmarks,
+    providePageBar,
+    provideSearch,
+    stateWriter,
+  } from "@domicile-svelte/browser";
+  import {
     type FloatRule,
     focusNewWindows,
     frameTrace,
     parseRules,
-    provideBookmarks,
-    providePageBar,
-    provideSearch,
     provideWindowManager,
     Scrolling,
-    stateWriter,
   } from "@domicile-svelte/windows";
 
   // Inlined, so the bundle needs no asset served beside it. Traced with

@@ -1,0 +1,29 @@
+{
+  "name": "@domicile-svelte/browser",
+  "description": "A web page in a domicile shell, and its chrome: address bar, history, bookmarks, permissions, find, zoom and the page's asks.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "svelte": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./address": "./src/address.ts",
+    "./session-file": "./src/session-file.ts",
+    "./visits": "./src/visits.ts"
+  },
+  "scripts": {
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@domicile-svelte/calendar": "workspace:*",
+    "@domicile-svelte/extensions": "workspace:*",
+    "@domicile-svelte/menu": "workspace:*",
+    "@domicile-svelte/svelte": "workspace:*",
+    "@domicile-svelte/theme": "workspace:*"
+  },
+  "peerDependencies": {
+    "@domicile-desktop/sdk": "^2.2.0",
+    "svelte": "^5.59.1"
+  }
+}

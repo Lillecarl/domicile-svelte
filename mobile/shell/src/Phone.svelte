@@ -44,14 +44,12 @@
   import {
     addressOf,
     Bookmarks,
-    focusNewWindows,
     provideBookmarks,
     providePageBar,
     provideGrants,
     provideSearch,
-    provideWindowManager,
-    Scrolling,
-  } from "@domicile-svelte/windows";
+  } from "@domicile-svelte/browser";
+  import { focusNewWindows, provideWindowManager, Scrolling } from "@domicile-svelte/windows";
   import { untrack } from "svelte";
   import { picture, Portals } from "@domicile-svelte/portals";
   import { devicePixelRatio } from "svelte/reactivity/window";

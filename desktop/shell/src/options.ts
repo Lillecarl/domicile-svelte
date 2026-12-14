@@ -2,7 +2,7 @@ import { defineOptions, option } from "@domicile-desktop/sdk/options";
 // Not the package index: the build reads this module, and Vite's config loader
 // cannot load the index's Svelte components.
 import { DEFAULT_SCHEME } from "@domicile-svelte/theme/schemes";
-import { DEFAULT_SEARCH } from "@domicile-svelte/windows/address";
+import { DEFAULT_SEARCH } from "@domicile-svelte/browser/address";
 
 import { DEFAULT_GESTURES } from "./gestures";
 

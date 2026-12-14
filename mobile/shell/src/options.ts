@@ -4,7 +4,7 @@ import { LANGUAGES } from "@domicile-svelte/screen-keyboard/layouts";
 // cannot load the index's Svelte components.
 import { PHONE_FAMILY } from "@domicile-svelte/theme/css";
 import { DEFAULT_SCHEME } from "@domicile-svelte/theme/schemes";
-import { DEFAULT_SEARCH } from "@domicile-svelte/windows/address";
+import { DEFAULT_SEARCH } from "@domicile-svelte/browser/address";
 
 import { CHORD_ACTIONS } from "./side-keys";
 

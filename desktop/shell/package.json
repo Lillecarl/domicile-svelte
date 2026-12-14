@@ -31,6 +31,7 @@
     "@domicile-svelte/bar-volume": "workspace:*",
     "@domicile-svelte/bar-window-title": "workspace:*",
     "@domicile-svelte/bar-workspaces": "workspace:*",
+    "@domicile-svelte/browser": "workspace:*",
     "@domicile-svelte/chase": "workspace:*",
     "@domicile-svelte/files": "workspace:*",
     "@domicile-svelte/keybinds": "workspace:*",

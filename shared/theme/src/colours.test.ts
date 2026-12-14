@@ -13,7 +13,7 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   "shared/pip/src/Video.svelte": ["#fff", "#000", "#0006"],
   "mobile/apps/camera/src/Camera.svelte": ["#000", "#fff"],
   // The colour picker draws the colour space, and a thumb that shows on any colour.
-  "shared/windows/src/PagePicker.svelte": ["#000000", "#000", "#fff"],
+  "shared/browser/src/PagePicker.svelte": ["#000000", "#000", "#fff"],
   // Each critter's logo colour, and the black of a mouth.
   "shared/chase/src/Chase.svelte": ["#7ebae4", "#ffd43b", "#4285f4", "#000"],
   // An extension picks its badge's fill, and Chromium writes white on it.

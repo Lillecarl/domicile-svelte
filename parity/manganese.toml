@@ -187,7 +187,7 @@ package = "address"
 feature = "Typed line: address or search, bang tags"
 status = "done"
 issue = 29
-ours = "shared/windows/src/address.ts"
+ours = "shared/browser/src/address.ts"
 notes = "!p opens a private window; !gh with one name opens it on GitHub. Other tags go to the search engine, as Kagi and DuckDuckGo know them."
 
 [[feature]]
@@ -195,27 +195,27 @@ package = "address"
 feature = "Address-bar suggestions from history"
 status = "done"
 issue = 28
-ours = "shared/windows/src/visits.ts"
+ours = "shared/browser/src/visits.ts"
 notes = "Ours records links followed in a page too; manganese's only addresses the shell sent a window to. Ours also offers Switch to tab (#37)."
 
 [[feature]]
 package = "browser"
 feature = "Address bar, site permissions, find bar, zoom, page menu"
 status = "done"
-ours = "shared/windows"
+ours = "shared/browser"
 
 [[feature]]
 package = "browser"
 feature = "Site shield: privacy protections with per-site off switches"
 status = "done"
-ours = "shared/windows/src/BrowserWindow.svelte"
+ours = "shared/browser/src/BrowserWindow.svelte"
 notes = "Blocked count, and a menu that sets the mode for the site."
 
 [[feature]]
 package = "browser"
 feature = "Electron app menu bar"
 status = "done"
-ours = "shared/windows/src/AppMenuBar.svelte"
+ours = "shared/browser/src/AppMenuBar.svelte"
 
 [[feature]]
 package = "clipboard"
@@ -277,7 +277,7 @@ ours = "shared/bar-notifications/src/pause.ts"
 package = "page-requests"
 feature = "Permission, device, dialog, picker, external-app, sign-in prompts"
 status = "done"
-ours = "shared/windows"
+ours = "shared/browser"
 
 [[feature]]
 package = "portal-dialogs"

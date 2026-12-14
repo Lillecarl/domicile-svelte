@@ -61,6 +61,7 @@
         "@domicile-svelte/bar-volume": "workspace:*",
         "@domicile-svelte/bar-window-title": "workspace:*",
         "@domicile-svelte/bar-workspaces": "workspace:*",
+        "@domicile-svelte/browser": "workspace:*",
         "@domicile-svelte/chase": "workspace:*",
         "@domicile-svelte/files": "workspace:*",
         "@domicile-svelte/keybinds": "workspace:*",
@@ -116,6 +117,7 @@
         "@domicile-svelte/bar-power": "workspace:*",
         "@domicile-svelte/bar-privacy": "workspace:*",
         "@domicile-svelte/bar-volume": "workspace:*",
+        "@domicile-svelte/browser": "workspace:*",
         "@domicile-svelte/files": "workspace:*",
         "@domicile-svelte/keybinds": "workspace:*",
         "@domicile-svelte/launcher": "workspace:*",
@@ -414,6 +416,20 @@
         "svelte": "^5.59.1",
       },
     },
+    "shared/browser": {
+      "name": "@domicile-svelte/browser",
+      "dependencies": {
+        "@domicile-svelte/calendar": "workspace:*",
+        "@domicile-svelte/extensions": "workspace:*",
+        "@domicile-svelte/menu": "workspace:*",
+        "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
+      },
+      "peerDependencies": {
+        "@domicile-desktop/sdk": "^2.2.0",
+        "svelte": "^5.59.1",
+      },
+    },
     "shared/calendar": {
       "name": "@domicile-svelte/calendar",
     },
@@ -584,8 +600,7 @@
     "shared/windows": {
       "name": "@domicile-svelte/windows",
       "dependencies": {
-        "@domicile-svelte/calendar": "workspace:*",
-        "@domicile-svelte/extensions": "workspace:*",
+        "@domicile-svelte/browser": "workspace:*",
         "@domicile-svelte/menu": "workspace:*",
         "@domicile-svelte/portals": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
@@ -664,6 +679,8 @@
     "@domicile-svelte/bar-window-title": ["@domicile-svelte/bar-window-title@workspace:shared/bar-window-title"],
 
     "@domicile-svelte/bar-workspaces": ["@domicile-svelte/bar-workspaces@workspace:shared/bar-workspaces"],
+
+    "@domicile-svelte/browser": ["@domicile-svelte/browser@workspace:shared/browser"],
 
     "@domicile-svelte/calendar": ["@domicile-svelte/calendar@workspace:shared/calendar"],
 

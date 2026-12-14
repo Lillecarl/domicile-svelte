@@ -7,6 +7,7 @@
 import type { BrowserWindow as Page } from "@domicile-desktop/sdk/desktop/browser";
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import type { ClientWindow } from "@domicile-desktop/sdk/desktop/windows";
+import { readSession, sessionWriter } from "@domicile-svelte/browser/session-file";
 import { after, type Cancel, type Timers } from "@domicile-svelte/svelte";
 import { tick, untrack } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
@@ -14,7 +15,6 @@ import { SvelteMap } from "svelte/reactivity";
 import type { Columns } from "./columns";
 import { argvOf, claimed, type Starting } from "./native";
 import { type Asleep, parseSession, restored, savedOf, sessionOf, sleeperOf } from "./session";
-import { readSession, sessionWriter } from "./session-file";
 import { emptyWorkspace, workspaceOf, type Workspaces } from "./workspaces";
 
 /** What the session reads of the windows, and what it asks of them. */

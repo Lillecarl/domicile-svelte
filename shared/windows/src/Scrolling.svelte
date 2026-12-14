@@ -64,8 +64,9 @@
   } from "@domicile-svelte/svelte";
   import { onDestroy, type Snippet, tick, untrack } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
+  import { BrowserWindow, BrowsingHistory, provideHistory } from "@domicile-svelte/browser";
+  import { type OpenPage, recordable, sightings, tabShowing } from "@domicile-svelte/browser/visits";
 
-  import BrowserWindow from "./BrowserWindow.svelte";
   import { followAppBounds, overlaps } from "./app-bounds.svelte";
   import { followWindowStates } from "./window-states.svelte";
   import { columnOf, type Direction, neighbor, shownNear, type Stack, stacksIn, stripHeight } from "./columns";
@@ -92,8 +93,6 @@
   import { LettingGo } from "./let-go.svelte";
   import * as S from "./strip";
   import { type FrameSample, frameTrace, quad, tileSamples } from "./frame-trace";
-  import { type OpenPage, recordable, sightings, tabShowing } from "./visits";
-  import { BrowsingHistory, provideHistory } from "./visits.svelte";
   import { isEmpty, placeAll, rowAt, rowsOf, screenOf, widest, windowsOf, workspaceOf } from "./workspaces";
 
   const {

@@ -5,6 +5,8 @@
  * `normalized` then restores what the Svelte component kept true with effects.
  * What the desktop must be told (focus, open a page) is in `owed`.
  */
+import { samePage } from "@domicile-svelte/browser/visits";
+
 import {
   type Box,
   carried,
@@ -39,7 +41,6 @@ import {
 } from "./columns";
 import type { Drop, Size } from "./overview";
 import { renamed as renamedIn } from "./session";
-import { samePage } from "./visits";
 import {
   droppedIn,
   emptyWorkspace,

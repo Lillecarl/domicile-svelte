@@ -122,7 +122,7 @@ tags: storage, localStorage, state file, session
 
 - State that must survive a crash or restart (sessions, history, bookmarks):
   a file under `~/.local/state/domicile-svelte/` through `readState` and
-  `stateWriter` (`shared/windows/src/session-file.ts`). The engine flushes
+  `stateWriter` (`shared/browser/src/session-file.ts`). The engine flushes
   `localStorage` about once a minute, so a crash loses its last changes.
   Writers wait for unlock and debounce (`SAVE_MS`).
 - Small UI preferences: `localStorage`, read once into the start value, written
