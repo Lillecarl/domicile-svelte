@@ -1180,7 +1180,7 @@
   const keydown = (event: KeyboardEvent) => {
     const direction = ARROWS[event.key];
     if (event.key === "Escape" || event.key === "Enter") {
-      toggleOverview();
+      setOverview(false);
     } else if (direction !== undefined) {
       if ((direction === "up" || direction === "down") && neighbor(columns, active, direction) === undefined) {
         focusWorkspace(direction);
