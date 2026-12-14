@@ -13,7 +13,7 @@
   import { unread as unreadOf } from "@domicile-svelte/bar-notifications/toasting";
   import Volume from "@domicile-svelte/bar-volume";
   import { Files } from "@domicile-svelte/files";
-  import { installedSource, type Item } from "@domicile-svelte/launcher";
+  import { byUse, installedSource, type Item, readUses, used } from "@domicile-svelte/launcher";
   import { Lock, sendLockReadouts } from "@domicile-svelte/lock";
   import { type Contact, dialable, loadContacts, type Sms, watchModem } from "@domicile-svelte/modem";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
@@ -57,18 +57,7 @@
   import Power from "./Power.svelte";
   import Touches from "./Touches.svelte";
   import Recents from "./Recents.svelte";
-  import {
-    browserHome,
-    type HomeKeys,
-    homeTakesKeys,
-    isAndroid,
-    keepSlots,
-    launched,
-    mostUsed,
-    openWindowOf,
-    readLaunches,
-    readSlots,
-  } from "./home";
+  import { browserHome, type HomeKeys, homeTakesKeys, isAndroid, keepSlots, openWindowOf, readSlots } from "./home";
   import { atScale, readScale } from "./display-size";
   import Brightness from "./Brightness.svelte";
   import DisplaySize from "./DisplaySize.svelte";
@@ -313,14 +302,16 @@
   // How often each app was launched, which fills the dock and the drawer's
   // most used row.
   const LAUNCHES = "phone.launches";
-  let launches = $state(readLaunches(localStorage.getItem(LAUNCHES)));
+  let launches = $state(readUses(localStorage.getItem(LAUNCHES)));
   // Which apps fill the dock follows use; where each sits does not (keepSlots).
   const DOCK = "phone.dock";
   let slots = $state(readSlots(localStorage.getItem(DOCK)));
   const dockKeys = $derived(
     keepSlots(
       slots,
-      mostUsed(allApps, launches, 5, ["browser"]).map(({ key }) => key),
+      byUse(allApps, launches, ["browser"])
+        .slice(0, 5)
+        .map(({ key }) => key),
     ),
   );
   $effect(() => {
@@ -334,7 +325,7 @@
     }
   });
   const dock = $derived(dockKeys.flatMap((key) => allApps.filter((item) => item.key === key)));
-  const frequent = $derived(mostUsed(allApps, launches, 4, ["browser"]));
+  const frequent = $derived(byUse(allApps, launches, ["browser"]).slice(0, 4));
 
   const web = (query: string): Item | undefined => {
     const address = addressOf(query, search.engine);
@@ -400,7 +391,7 @@
 
   const run = (item: Item) => {
     if (item.key !== "web") {
-      launches = launched(launches, item.key);
+      launches = used(launches, item.key);
       localStorage.setItem(LAUNCHES, JSON.stringify(launches));
     }
     const open = openWindowOf(layout.listing(), item.key);

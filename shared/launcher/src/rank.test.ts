@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 import type { Item, Source } from "./item";
-import { byUse, rankedByUse, readUses, type Uses } from "./rank";
+import { byUse, rankedByUse, readUses, used, type Uses } from "./rank";
 
 const row = (key: string): Item => ({ key, label: key, run: () => undefined });
 
@@ -29,4 +29,14 @@ test("running a row counts it and still runs it", () => {
   expect(ran).toEqual(["b"]);
   expect(uses).toEqual({ b: 1 });
   expect(ranked.search("").map(({ key }) => key)).toEqual(["b", "a"]);
+});
+
+test("ties and rows never used follow `first`", () => {
+  const rows = [row("a"), row("b"), row("browser"), row("c")];
+  expect(byUse(rows, {}, ["browser"]).map(({ key }) => key)).toEqual(["browser", "a", "b", "c"]);
+  expect(byUse(rows, { c: 3, b: 1 }, ["browser"]).map(({ key }) => key)).toEqual(["c", "b", "browser", "a"]);
+});
+
+test("counts survive a reload", () => {
+  expect(readUses(JSON.stringify(used(used({}, "a"), "a")))).toEqual({ a: 2 });
 });

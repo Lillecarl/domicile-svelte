@@ -14,16 +14,33 @@ export const readUses = (text: string | null): Uses => {
       Object.entries(parsed).filter((entry): entry is [string, number] => typeof entry[1] === "number" && entry[1] > 0),
     );
   } catch {
+    // Text that is no JSON is a count that starts over, not a fault.
     return {};
   }
 };
 
-/** `items` with the most used first; equal counts keep their order. */
-export const byUse = <T extends { readonly key: string }>(items: readonly T[], uses: Uses): T[] =>
-  items
-    .map((item, index) => ({ item, index, count: uses[item.key] ?? 0 }))
-    .sort((a, b) => b.count - a.count || a.index - b.index)
+/** `uses` with one more for `key`. */
+export const used = (uses: Uses, key: string): Uses => ({ ...uses, [key]: (uses[key] ?? 0) + 1 });
+
+/**
+ * `items` with the most used first. Equal counts, and items never used, go in
+ * the order of `first`, then in their own order: a new phone's dock is
+ * `first` and fills itself from use.
+ */
+export const byUse = <T extends { readonly key: string }>(
+  items: readonly T[],
+  uses: Uses,
+  first: readonly string[] = [],
+): T[] => {
+  const place = (key: string) => {
+    const at = first.indexOf(key);
+    return at === -1 ? first.length : at;
+  };
+  return items
+    .map((item, index) => ({ item, index, count: uses[item.key] ?? 0, place: place(item.key) }))
+    .sort((a, b) => b.count - a.count || a.place - b.place || a.index - b.index)
     .map(({ item }) => item);
+};
 
 /**
  * `source` with its rows in order of use. Each run adds one to the row's
@@ -38,8 +55,7 @@ export const rankedByUse = <S extends Source>(
     byUse(source.search(query), store.read()).map((item): Item => ({
       ...item,
       run: () => {
-        const uses = store.read();
-        store.write({ ...uses, [item.key]: (uses[item.key] ?? 0) + 1 });
+        store.write(used(store.read(), item.key));
         return item.run();
       },
     })),

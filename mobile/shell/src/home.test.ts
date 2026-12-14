@@ -7,11 +7,8 @@ import {
   upLifted,
   isAndroid,
   keepSlots,
-  launched,
-  mostUsed,
   openWindowOf,
   PULL_SLOP,
-  readLaunches,
   readSlots,
 } from "./home";
 
@@ -46,27 +43,7 @@ test("a Waydroid entry is an Android app; the phone's own apps are not", () => {
   expect(isAndroid("browser")).toBe(false);
 });
 
-const apps = ["app:a", "app:b", "app:c", "browser"].map((key) => ({ key }));
-
-describe("launch counts", () => {
-  test("survive a reload, and anything unreadable starts over", () => {
-    expect(readLaunches(JSON.stringify(launched(launched({}, "app:a"), "app:a")))).toEqual({ "app:a": 2 });
-    expect(readLaunches("not json")).toEqual({});
-    expect(readLaunches('{"app:a": "many", "app:b": 3}')).toEqual({ "app:b": 3 });
-    expect(readLaunches(null)).toEqual({});
-  });
-});
-
 describe("the dock", () => {
-  test("a new phone's dock starts with the browser", () => {
-    expect(mostUsed(apps, {}, 2, ["browser"]).map(({ key }) => key)).toEqual(["browser", "app:a"]);
-  });
-
-  test("fills itself from use", () => {
-    const keys = mostUsed(apps, { "app:c": 3, "app:b": 1 }, 3, ["browser"]).map(({ key }) => key);
-    expect(keys).toEqual(["app:c", "app:b", "browser"]);
-  });
-
   test("an app keeps its slot when the ranking moves", () => {
     expect(keepSlots(["browser", "app:a", "app:b"], ["app:b", "browser", "app:a"])).toEqual([
       "browser",
