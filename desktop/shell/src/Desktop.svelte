@@ -53,6 +53,7 @@
     Bookmarks,
     type FloatRule,
     focusNewWindows,
+    frameTrace,
     parseRules,
     provideBookmarks,
     providePageBar,
@@ -483,6 +484,7 @@
     media: () => media,
     setLetGoAfter: (ms) => (letGoAfter = ms),
     setSettle: (ms) => (settle = ms),
+    trace: frameTrace,
     theme: deskTheme,
     pickTheme: () => openLauncher([themeSource(deskTheme)], "Colour scheme"),
   });

@@ -19,6 +19,13 @@ const commands = commandsOf({
   }),
   setLetGoAfter: () => undefined,
   setSettle: () => undefined,
+  trace: {
+    on: false,
+    start: () => undefined,
+    mark: () => undefined,
+    still: () => Promise.resolve(0),
+    stop: () => ({ text: "", frames: 0, lines: 0, ms: 0 }),
+  },
   theme,
   pickTheme: () => toggled.push("theme picker"),
 });
