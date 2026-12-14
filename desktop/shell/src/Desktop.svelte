@@ -162,6 +162,8 @@
       nightLightOptions = values.nightLight;
       gio = values.gio;
       chase = values.chase;
+      wallpaperPath = values.wallpaper;
+      wallpaperFit = values.wallpaperFit;
       const { rules, bad } = parseRules(values.floating);
       floatRules = rules;
       for (const line of bad) {
@@ -253,7 +255,13 @@
 
   // What applications set through the Wallpaper portal.
   const wallpaper = watch(domicile.portals, "change", () => domicile.portals.wallpaper);
-  const background = picture(() => wallpaper.current?.background);
+  let wallpaperPath = $state(options.wallpaper.default);
+  let wallpaperFit = $state(options.wallpaperFit.default);
+  const background = picture(() => wallpaper.current?.background ?? (wallpaperPath === "" ? undefined : wallpaperPath));
+  // A centred picture's width, as a part of the screen's shorter side: a tall screen draws it as small as a wide one.
+  const CENTRED = 0.6;
+  // A portal's picture is an app's choice of photo: it fills the screen.
+  const centred = $derived(wallpaper.current?.background === undefined && wallpaperFit === "centred");
   const lockPicture = picture(() => wallpaper.current?.lockscreen);
 
   const web: Source = {
@@ -573,6 +581,9 @@
       style:width="{screen.width}px"
       style:height="{screen.height}px"
       style:background-image={background.url === undefined ? undefined : `url("${background.url}")`}
+      style:background-size={centred
+        ? `${Math.round(Math.min(screen.width, screen.height) * CENTRED)}px auto`
+        : undefined}
     >
       {#if chase}<Chase running={locked.current !== true} />{/if}
     </div>

@@ -29,6 +29,15 @@ export const options = defineOptions({
     "The gio program the file browser trashes, renames, copies and moves with: a path, or a name on PATH",
     "gio",
   ),
+  wallpaper: option.text(
+    "A picture behind the windows, by its absolute path; one an app sets through the Wallpaper portal wins. Empty for none",
+    "",
+  ),
+  wallpaperFit: option.choice(
+    "How `wallpaper` fills a screen: cover crops it to fill the screen, as a photo wants; centred draws it whole in the middle, 60% of the screen's shorter side wide, on the theme's background, as a logo wants",
+    ["cover", "centred"],
+    "cover",
+  ),
   chase: option.toggle(
     "Nix, Python and Chromium icons chase and eat each other on the wallpaper and the lock screen, around the windows",
     true,
