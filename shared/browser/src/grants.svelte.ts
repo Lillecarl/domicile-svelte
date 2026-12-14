@@ -32,6 +32,22 @@ export const granted = (grants: Grants, origin: string, permissions: readonly st
   return known !== undefined && permissions.length > 0 && permissions.every((each) => known.has(each));
 };
 
+/**
+ * Whether the browser keeps an answer for `origin` itself. It does for a
+ * site, and never for an app's `domicile://` page, which would then ask again
+ * on each request, such as each switch of camera.
+ */
+export const keepsAnswers = (origin: string): boolean => /^(https?|chrome-extension):\/\//u.test(origin);
+
+/** `grants` with `permissions` added for `origin`. */
+export const remember = (grants: Grants, origin: string, permissions: readonly string[]): Grants => {
+  const known = new Set(grants.get(bare(origin)));
+  for (const permission of permissions) {
+    known.add(permission);
+  }
+  return new Map(grants).set(bare(origin), known);
+};
+
 /** What a shell allows its pages with no prompt. */
 export class PermissionGrants {
   lines = $state.raw<readonly string[]>([]);

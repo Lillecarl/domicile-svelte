@@ -27,6 +27,7 @@ import {
 
 import { type Ask, dialogAsk } from "./ask";
 import { deviceAsk } from "./device";
+import { type Grants, granted, keepsAnswers, remember } from "./grants.svelte";
 import { appIn, externalAppAsk } from "./external-app";
 import type { Request } from "./Permission.svelte";
 import { asksTo } from "./permissions";
@@ -57,6 +58,8 @@ export class Asking {
   readonly #host: AskingHost;
   readonly #processes: Domicile["processes"];
   readonly #allows: (origin: string, permissions: readonly string[]) => boolean;
+  // What the user allowed pages the browser keeps no answer for, while the window lives.
+  #allowed: Grants = new Map();
 
   constructor(
     host: AskingHost,
@@ -198,7 +201,7 @@ export class Asking {
         return;
       }
       event.preventDefault();
-      if (this.#allows(event.origin, event.permissions)) {
+      if (this.#allows(event.origin, event.permissions) || granted(this.#allowed, event.origin, event.permissions)) {
         event.allow();
         return;
       }
@@ -210,7 +213,12 @@ export class Asking {
       this.request = {
         site: event.origin.replace(/^https:\/\//u, ""),
         asks,
-        allow: answering(() => event.allow()),
+        allow: answering(() => {
+          if (!keepsAnswers(event.origin)) {
+            this.#allowed = remember(this.#allowed, event.origin, event.permissions);
+          }
+          event.allow();
+        }),
         deny: answering(() => event.deny()),
         dismiss: answering(() => event.dismiss()),
       };

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { granted, parseGrants } from "./grants.svelte";
+import { granted, keepsAnswers, parseGrants, remember } from "./grants.svelte";
 
 const CAMERA = "domicile://app-e85772abb3a1b5603f072008c5ab9c39";
 
@@ -33,5 +33,22 @@ describe("granted", () => {
   test("a trailing slash and spaces do not matter", () => {
     expect(granted(grants, `${CAMERA}/`, ["microphone"])).toBe(true);
     expect(granted(grants, "https://meet.example/", ["notifications"])).toBe(true);
+  });
+});
+
+describe("remember", () => {
+  test("adds to what an origin had, and leaves the old grants alone", () => {
+    const before = parseGrants([`${CAMERA} microphone`]);
+    const after = remember(before, `${CAMERA}/`, ["camera"]);
+    expect(granted(after, CAMERA, ["camera", "microphone"])).toBe(true);
+    expect(granted(before, CAMERA, ["camera"])).toBe(false);
+  });
+});
+
+describe("keepsAnswers", () => {
+  test("for sites, not for app pages", () => {
+    expect(keepsAnswers("https://meet.example")).toBe(true);
+    expect(keepsAnswers("chrome-extension://abc")).toBe(true);
+    expect(keepsAnswers(CAMERA)).toBe(false);
   });
 });
