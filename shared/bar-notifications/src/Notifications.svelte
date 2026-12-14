@@ -14,7 +14,8 @@
   import Card from "./Card.svelte";
   import { byApp, type Grouping } from "./grouping";
   import { type Pause, pausedFor, pauseEnd, type PauseLength, readPause, writePause } from "./pause";
-  import { keyOf, toastMs, unread } from "./toasting";
+  import Toasts from "./Toasts.svelte";
+  import { keyOf, unread, upOf } from "./toasting";
 
   const {
     quiet = false,
@@ -47,7 +48,7 @@
       seen: Number(localStorage.getItem(SEEN) ?? 0),
     }),
   );
-  const { choosing, fromPrivate, grouping, open, pause, seen, up } = $derived(bell);
+  const { choosing, fromPrivate, grouping, open, pause, seen } = $derived(bell);
   const paused = $derived(pause !== undefined);
 
   $effect(() => {
@@ -75,7 +76,7 @@
 
   const history = $derived((list.current ?? []).toReversed());
   const groups = $derived(byApp(history));
-  const shown = $derived(history.filter((each) => up.includes(keyOf(each))).slice(0, MOST));
+  const shown = $derived(upOf(bell, MOST));
   const count = $derived(unread(list.current ?? [], seen));
   const label = $derived(
     ["Notifications", ...(count === 0 ? [] : [`${count} unread`]), ...(paused ? ["paused"] : [])].join(", "),
@@ -243,24 +244,8 @@
     {/if}
   </div>
 {:else if shown.length > 0}
-  <div class="panel" role="status">
-    {#each shown as notification (keyOf(notification))}
-      {@const key = keyOf(notification)}
-      <Card
-        {notification}
-        hidden={fromPrivate.has(notification.id)}
-        lifetime={toastMs(notification)}
-        closeLabel="Hide"
-        onexpire={() => hide(key)}
-        onclose={() => {
-          hide(key);
-        }}
-        onpress={(action) => {
-          hide(key);
-          pressed(notification, action);
-        }}
-      />
-    {/each}
+  <div class="panel">
+    <Toasts {shown} {fromPrivate} onhide={hide} onpress={pressed} />
   </div>
 {/if}
 

@@ -27,6 +27,65 @@ export const toasts = ({ urgency }: Pick<Notification, "urgency">, paused: boole
 
 export const unread = (list: readonly Stamp[], seen: number): number => list.filter(({ time }) => time > seen).length;
 
+/** The toasts: what the desktop reported last, which toasts are up, and what came from private windows. */
+export type Heads = {
+  /** The last list the desktop reported, to tell arrivals from a repeat. */
+  before: readonly Notification[] | undefined;
+  /** The toasts up, by {@link keyOf}. */
+  up: readonly string[];
+  /**
+   * The ids of what a private window's page sent, marked so agents never see
+   * them. Told on arrival: once the window closes, nothing says it was private.
+   */
+  fromPrivate: ReadonlySet<number>;
+};
+
+export const initialHeads: Heads = { before: undefined, up: [], fromPrivate: new Set() };
+
+/** A desktop report, and what the shell decides about its arrivals. */
+export type HeadsReport = {
+  list: readonly Notification[] | undefined;
+  /** Arrivals toast now; otherwise they are only in the history. */
+  toasting: boolean;
+  /** Take every toast down, as the lock does. */
+  down: boolean;
+  /** Only critical arrivals toast. */
+  paused: boolean;
+  /** Whether browser window `id` is private. */
+  isPrivate: (id: string) => boolean;
+};
+
+/** `heads` once the desktop reported `list`: the same list again changes nothing. */
+export const heardHeads = <H extends Heads>(heads: H, { list, toasting, down, paused, isPrivate }: HeadsReport): H => {
+  let next = heads;
+  if (list !== undefined && list !== heads.before) {
+    const fresh = arrivals(heads.before, list);
+    const privateIds = fresh
+      .filter(({ browserWindow }) => browserWindow !== undefined && isPrivate(browserWindow))
+      .map(({ id }) => id);
+    next = {
+      ...heads,
+      before: list,
+      fromPrivate: privateIds.length === 0 ? heads.fromPrivate : new Set([...heads.fromPrivate, ...privateIds]),
+      up: toasting ? [...heads.up, ...fresh.filter((each) => toasts(each, paused)).map(keyOf)] : heads.up,
+    };
+  }
+  return down && next.up.length > 0 ? { ...next, up: [] } : next;
+};
+
+/** The toast `key` went: it expired, or was hidden or pressed. */
+export const headHidden = <H extends Heads>(heads: H, key: string): H => ({
+  ...heads,
+  up: heads.up.filter((each) => each !== key),
+});
+
+/** The notifications whose toasts are up, newest first, at most `most`. */
+export const upOf = (heads: Heads, most: number): Notification[] =>
+  (heads.before ?? [])
+    .toReversed()
+    .filter((each) => heads.up.includes(keyOf(each)))
+    .slice(0, most);
+
 const clockOf = (at: Date): string =>
   at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 

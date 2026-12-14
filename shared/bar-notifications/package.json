@@ -14,6 +14,10 @@
     "./toasting": {
       "svelte": "./src/toasting.ts",
       "default": "./src/toasting.ts"
+    },
+    "./toasts": {
+      "svelte": "./src/Toasts.svelte",
+      "default": "./src/Toasts.svelte"
     }
   },
   "scripts": {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Result } from "@cprussin/option-result";
   import type { Gesture, GestureEdge } from "@domicile-desktop/sdk/desktop/gestures";
-  import type { Notification } from "@domicile-desktop/sdk/notification";
+  import { DEFAULT_NOTIFICATION_ACTION, type Notification } from "@domicile-desktop/sdk/notification";
   import { watchShellOptions } from "@domicile-desktop/sdk/options";
   import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
   import Battery from "@domicile-svelte/bar-battery";
@@ -10,7 +10,14 @@
   import Bluetooth from "@domicile-svelte/bar-bluetooth";
   import Microphone from "@domicile-svelte/bar-privacy";
   import { appCaptures, captureName } from "@domicile-svelte/bar-privacy/captures";
-  import { unread as unreadOf } from "@domicile-svelte/bar-notifications/toasting";
+  import {
+    headHidden,
+    heardHeads,
+    initialHeads,
+    unread as unreadOf,
+    upOf,
+  } from "@domicile-svelte/bar-notifications/toasting";
+  import Toasts from "@domicile-svelte/bar-notifications/toasts";
   import Volume from "@domicile-svelte/bar-volume";
   import { Files } from "@domicile-svelte/files";
   import { byUse, installedSource, type Item, readUses, used } from "@domicile-svelte/launcher";
@@ -761,6 +768,34 @@
 
   const clock = minutes();
   const listed = watch(domicile.notifications, "change", () => domicile.notifications.list);
+  // Heads-up toasts while the shade is shut: opening it, or the lock, takes them down.
+  let heads = $state.raw(initialHeads);
+  $effect(() => {
+    const showing = shade.pull === 0 && locked.current !== true;
+    const report = {
+      list: listed.current,
+      toasting: showing,
+      down: !showing,
+      paused: false,
+      isPrivate: (id: string) => (domicile.browser.windows ?? []).some((each) => each.id === id && each.isPrivate),
+    };
+    heads = heardHeads(
+      untrack(() => heads),
+      report,
+    );
+  });
+  const TOASTS = 3;
+  const toasting = $derived(upOf(heads, TOASTS));
+  const pressedToast = (notification: Notification, action: string) => {
+    if (action !== DEFAULT_NOTIFICATION_ACTION) {
+      return;
+    }
+    if (notification.browserWindow !== undefined) {
+      showApp(`browser:${notification.browserWindow}`);
+    } else {
+      pressedNotification(notification);
+    }
+  };
   // A recording or a shared screen, which the desktop's bar stops from its
   // Capturing item: the phone has no bar, so the status bar does.
   const capturing = watch(domicile.portals, "change", () => appCaptures(domicile.portals));
@@ -820,6 +855,15 @@
     </span>
     <span class="side icons"><Microphone /><StatusIcons /><Battery warn /></span>
   </button>
+
+  <div class="toasts" style:top="{statusHeight + 8}px">
+    <Toasts
+      shown={toasting}
+      fromPrivate={heads.fromPrivate}
+      onhide={(key) => (heads = headHidden(heads, key))}
+      onpress={pressedToast}
+    />
+  </div>
 
   <div class="windows">
     <Scrolling screens={places} width={1} presets={[1]} gap={0} framed={false} {iconOf}>
@@ -1007,6 +1051,14 @@
     background: var(--ui-global-normal-background);
     container-type: size;
     contain: layout;
+  }
+
+  /* Over home, the drawer and the apps; under the shade and the sheets. */
+  .toasts {
+    position: absolute;
+    inset-inline: 8px;
+    z-index: 17;
+    filter: drop-shadow(var(--ui-shadow-drop));
   }
 
   .status {

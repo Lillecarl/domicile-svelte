@@ -1,6 +1,18 @@
 import { describe, expect, test } from "bun:test";
+import type { Notification } from "@domicile-desktop/sdk/notification";
 
-import { ago, arrivals, toastMs, toasts, unread } from "./toasting";
+import {
+  ago,
+  arrivals,
+  headHidden,
+  heardHeads,
+  type HeadsReport,
+  initialHeads,
+  toastMs,
+  toasts,
+  unread,
+  upOf,
+} from "./toasting";
 
 const at = (id: number, time: number) => ({ id, time });
 
@@ -61,4 +73,45 @@ test("ago past a day names the day and the time", () => {
   expect(ago(november.getTime(), now)).toBe(
     `${november.toLocaleDateString([], { day: "numeric", month: "short" })} ${clock(november)}`,
   );
+});
+
+const note = (id: number, time: number): Notification => ({
+  id,
+  appName: "app",
+  summary: `n${id}`,
+  body: "",
+  icon: undefined,
+  urgency: "normal",
+  actions: [],
+  clickable: false,
+  timeoutMs: undefined,
+  time,
+  browserWindow: undefined,
+});
+const told = (list: readonly Notification[], fields: Partial<HeadsReport> = {}): HeadsReport => ({
+  list,
+  toasting: true,
+  down: false,
+  paused: false,
+  isPrivate: () => false,
+  ...fields,
+});
+
+describe("heads", () => {
+  test("an arrival toasts while toasting, and only goes to the history otherwise", () => {
+    const base = heardHeads(initialHeads, told([]));
+    expect(heardHeads(base, told([note(1, 10)])).up).toEqual(["1:10"]);
+    expect(heardHeads(base, told([note(1, 10)], { toasting: false })).up).toEqual([]);
+  });
+
+  test("down takes every toast down, with or without a new list", () => {
+    const up = heardHeads(heardHeads(initialHeads, told([])), told([note(1, 10)]));
+    expect(heardHeads(up, told(up.before ?? [], { down: true })).up).toEqual([]);
+  });
+
+  test("the toasts up, newest first, hidden ones gone", () => {
+    const up = heardHeads(heardHeads(initialHeads, told([])), told([note(1, 10), note(2, 20), note(3, 30)]));
+    expect(upOf(headHidden(up, "2:20"), 5).map(({ id }) => id)).toEqual([3, 1]);
+    expect(upOf(up, 1).map(({ id }) => id)).toEqual([3]);
+  });
 });
