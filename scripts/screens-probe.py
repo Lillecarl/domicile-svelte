@@ -356,6 +356,21 @@ class Desk:
         while time.monotonic() < deadline and self.rects(match):
             time.sleep(POLL_S)
 
+    def wait_still(self, match: Callable[[Element], bool]) -> list[Rect]:
+        """The matching rects once three snapshots in a row agree.
+
+        The bar lays out as its items load: an item measured too early has
+        moved by the time the pointer gets there.
+        """
+        deadline = time.monotonic() + WAIT_S
+        seen = [self.rects(match)]
+        while time.monotonic() < deadline:
+            time.sleep(POLL_S)
+            seen = [*seen[-2:], self.rects(match)]
+            if len(seen) == 3 and seen[0] == seen[1] == seen[2]:
+                break
+        return seen[-1]
+
     def add_monitors(self) -> None:
         # Each lives while its stdin is open, which `self.monitors` holds.
         for number, display in enumerate(DISPLAYS, start=1):
@@ -432,7 +447,7 @@ def probe(desk: Desk) -> list[Check]:
 
     for name, place in places.items():
         # A bar item with a tip: the right-most on this screen, nearest its edge.
-        items = [r for r in desk.rects(is_tipped) if r.inside(place)]
+        items = [r for r in desk.wait_still(is_tipped) if r.inside(place)]
         if not items:
             checks.append(
                 Check(
@@ -446,17 +461,23 @@ def probe(desk: Desk) -> list[Check]:
             desk.run("pointer", point(*item.centre()))
             time.sleep(TIP_MS / 1000 + 0.4)
             tips = desk.wait_for(is_tooltip)
-            checks.append(
-                Check(
-                    f"tip on {name}",
-                    len(tips) == 1 and tips[0].inside(place),
-                    {
-                        "item": asdict(item),
-                        "tips": [asdict(t) for t in tips],
-                        "screen": asdict(place),
-                    },
-                )
-            )
+            ok = len(tips) == 1 and tips[0].inside(place)
+            detail: dict[str, Any] = {
+                "item": asdict(item),
+                "tips": [asdict(t) for t in tips],
+                "screen": asdict(place),
+            }
+            if not ok:
+                # What stands under the pointer, for a tip that never shows.
+                x, y = item.centre()
+                detail["under"] = [
+                    {"tag": e.tag, **e.attrs}
+                    for e in desk.elements()
+                    if e.rect is not None
+                    and e.rect.left <= x <= e.rect.left + e.rect.width
+                    and e.rect.top <= y <= e.rect.top + e.rect.height
+                ]
+            checks.append(Check(f"tip on {name}", ok, detail))
             desk.run("pointer", point(*place.centre()))
             desk.wait_gone(is_tooltip)
 
