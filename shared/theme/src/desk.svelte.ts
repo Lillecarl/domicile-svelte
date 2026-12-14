@@ -1,3 +1,8 @@
+import type { Domicile } from "@domicile-desktop/sdk/shell";
+import { watch } from "@domicile-svelte/svelte";
+import { untrack } from "svelte";
+
+import { fontOf, paint } from "./css";
 import { DEFAULT_SCHEME, schemeNamed } from "./schemes";
 import { type Scheme, type Theme, themeOf } from "./tinted8";
 
@@ -17,15 +22,54 @@ export class DeskTheme {
   configured = $state(DEFAULT_SCHEME);
   /** A scheme the shell chose over the config's, until it restarts. */
   chosen = $state<string>();
-  /** The config's `accent_color`, if any. */
-  accent = $state<string>();
+  readonly #accent: () => string | undefined = () => undefined;
 
   readonly scheme: Scheme = $derived(
     (this.chosen === undefined ? undefined : schemeNamed(this.chosen)) ?? schemeNamed(this.configured) ?? fallback,
   );
-  readonly theme: Theme = $derived(themeOf(this.scheme, this.chosen === undefined ? this.accent : undefined));
+  readonly theme: Theme = $derived(themeOf(this.scheme, this.chosen === undefined ? this.#accent() : undefined));
+
+  /** `accent` reads the config's `accent_color`, if any. */
+  constructor(accent?: () => string | undefined) {
+    if (accent !== undefined) this.#accent = accent;
+  }
 
   get worn(): string {
     return this.scheme.slug;
   }
 }
+
+/**
+ * The desk's theme, worn for as long as the calling component lives: it paints
+ * the shell's page in `font`, turns the desk light or dark for pages and apps,
+ * and follows the config's `accent_color`. Call it while a component
+ * initialises.
+ */
+export const followDeskTheme = (domicile: Pick<Domicile, "theme" | "appearance">, font: () => string): DeskTheme => {
+  const accent = watch(domicile.appearance, "change", () => {
+    try {
+      return domicile.appearance.accentColor;
+    } catch (error) {
+      console.error("[theme] the config's accent_color:", error);
+      return undefined;
+    }
+  });
+  const desk = new DeskTheme(() => accent.current);
+  $effect(() => paint(document.documentElement, desk.theme, fontOf(font())));
+  $effect(() => {
+    const { variant } = desk.theme;
+    untrack(() => {
+      if (domicile.theme.current !== variant) domicile.theme.set(variant);
+    });
+  });
+  // Windows turn once the shell has captured its old frame, for a wipe. No
+  // shell here draws one, so windows turn at once rather than after domicile's
+  // one-second wait.
+  $effect(() =>
+    domicile.theme.on("change", () => {
+      const turned = domicile.theme.current;
+      if (turned !== undefined) domicile.theme.captured(turned);
+    }),
+  );
+  return desk;
+};

@@ -18,7 +18,7 @@
   import { type Contact, dialable, loadContacts, type Sms, watchModem } from "@domicile-svelte/modem";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
   import { deskArea, minutes, provideBack, useDomicile, watch } from "@domicile-svelte/svelte";
-  import { DeskTheme, fontOf, paint } from "@domicile-svelte/theme";
+  import { followDeskTheme } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import {
     addressOf,
@@ -72,22 +72,8 @@
   sendLockReadouts(domicile.session);
   $effect(() => focusNewWindows(domicile.windows));
 
-  const deskTheme = new DeskTheme();
   let font = $state(options.font.default);
-  $effect(() => paint(document.documentElement, deskTheme.theme, fontOf(font)));
-  $effect(() => {
-    const { variant } = deskTheme.theme;
-    untrack(() => {
-      if (domicile.theme.current !== variant) domicile.theme.set(variant);
-    });
-  });
-  // This shell draws no wipe, so windows turn at once.
-  $effect(() =>
-    domicile.theme.on("change", () => {
-      const turned = domicile.theme.current;
-      if (turned !== undefined) domicile.theme.captured(turned);
-    }),
-  );
+  const deskTheme = followDeskTheme(domicile, () => font);
 
   const pageBar = providePageBar();
   const backButton = provideBack();

@@ -47,7 +47,7 @@
   import PictureInPicture from "@domicile-svelte/pip";
   import { Agents, Capturing, picture, Portals } from "@domicile-svelte/portals";
   import { deskArea, useDomicile, watch } from "@domicile-svelte/svelte";
-  import { DeskTheme, fontOf, paint, propertiesOf, schemeNamed } from "@domicile-svelte/theme";
+  import { followDeskTheme, propertiesOf, schemeNamed } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import {
     addressOf,
@@ -62,7 +62,6 @@
     Scrolling,
     stateWriter,
   } from "@domicile-svelte/windows";
-  import { untrack } from "svelte";
 
   // Inlined, so the bundle needs no asset served beside it. Traced with
   // potrace, a layer per color, from swaylock's picture in croshome
@@ -81,11 +80,8 @@
   sendLockReadouts(domicile.session);
   $effect(() => focusNewWindows(domicile.windows));
 
-  // The scheme paints the shell, and its light or dark turns the desk, which
-  // tells pages (prefers-color-scheme) and apps (the settings portal).
-  const deskTheme = new DeskTheme();
   let font = $state(options.font.default);
-  $effect(() => paint(document.documentElement, deskTheme.theme, fontOf(font)));
+  const deskTheme = followDeskTheme(domicile, () => font);
   // ~/.local/state/domicile-svelte/theme.json, for programs that paint in the
   // desk's colours, such as a browser extension's native messaging host.
   const saveTheme = stateWriter(domicile.files, domicile.session, "theme.json", (error) =>
@@ -94,32 +90,6 @@
   $effect(() => {
     const { slug, variant } = deskTheme.theme;
     saveTheme(JSON.stringify({ slug, variant, properties: propertiesOf(deskTheme.theme) }));
-  });
-  $effect(() => {
-    const { variant } = deskTheme.theme;
-    untrack(() => {
-      if (domicile.theme.current !== variant) domicile.theme.set(variant);
-    });
-  });
-  // Windows turn once the shell has captured its old frame, for a wipe. This
-  // shell draws none, so it lets them turn at once rather than after domicile's
-  // one-second wait.
-  $effect(() =>
-    domicile.theme.on("change", () => {
-      const turned = domicile.theme.current;
-      if (turned !== undefined) domicile.theme.captured(turned);
-    }),
-  );
-  const accent = watch(domicile.appearance, "change", () => {
-    try {
-      return domicile.appearance.accentColor;
-    } catch (error) {
-      console.error("[theme] the config's accent_color:", error);
-      return undefined;
-    }
-  });
-  $effect(() => {
-    deskTheme.accent = accent.current;
   });
 
   // Readline's line keys in every text field the shell draws. Captured, so a
