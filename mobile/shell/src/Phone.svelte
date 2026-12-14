@@ -24,6 +24,7 @@
   import { Lock, sendLockReadouts } from "@domicile-svelte/lock";
   import { type Contact, dialable, loadContacts, type Sms, watchModem } from "@domicile-svelte/modem";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
+  import { endFeedback, triggerFeedback } from "@domicile-svelte/screen-keyboard/feedback";
   import {
     deskArea,
     grabGestures,
@@ -73,6 +74,7 @@
   import { inCall, newRing, newTexts, ringingIn, senderOf } from "./incoming";
   import * as L from "./layers";
   import * as P from "./power";
+  import * as R from "./ringer";
   import { options } from "./options";
   import { type ChordAction, sideKeys, type SideEffect, type SideKey } from "./side-keys";
   import Shade from "./Shade.svelte";
@@ -496,33 +498,23 @@
   // call stops ringing. While locked, Phone waits behind the lock screen.
   let ringing = new Set<string>();
   let calling = $state(false);
-  let ring: number | undefined;
-  const feedback = (member: string, signature: string, body: unknown[]) =>
-    domicile.dbus.call({
-      bus: Bus.Session,
-      destination: "org.sigxcpu.Feedback",
-      path: "/org/sigxcpu/Feedback",
-      interface: "org.sigxcpu.Feedback",
-      member,
-      signature,
-      body,
-    });
-  const startRinging = async () => {
-    // Timeout 0: the event repeats until EndFeedback.
-    const started = await feedback("TriggerFeedback", "ssa{sv}i", ["org.domicile.Phone", "phone-incoming-call", {}, 0]);
-    started.match({
-      Ok: ({ body: [id] }) => {
-        ring = typeof id === "number" ? id : undefined;
-      },
-      Err: (error) => console.error("[phone] ring", error),
-    });
-  };
-  const stopRinging = () => {
-    if (ring !== undefined) {
-      void feedback("EndFeedback", "u", [ring]);
-      ring = undefined;
-    }
-  };
+  let ringer = $state.raw(R.initialRinger);
+  payOwed(
+    () => ringer,
+    (paid) => (ringer = paid),
+    (owed) => {
+      for (const each of owed) {
+        if (each.kind === "end") {
+          endFeedback(domicile.dbus, each.id);
+        } else {
+          // Timeout 0: the event repeats until its end.
+          void triggerFeedback(domicile.dbus, "org.domicile.Phone", "phone-incoming-call", 0).then((id) => {
+            ringer = R.started(ringer, each.token, id);
+          });
+        }
+      }
+    },
+  );
   const showPhone = () => {
     const open = layout.listing().find(({ title }) => title === "Phone");
     if (open !== undefined) {
@@ -557,7 +549,7 @@
       },
       Err: (error) => console.error("[phone] text notification", error),
     });
-    void feedback("TriggerFeedback", "ssa{sv}i", ["org.domicile.Phone", "message-new-instant", {}, -1]);
+    void triggerFeedback(domicile.dbus, "org.domicile.Phone", "message-new-instant", -1);
   };
   const pressedNotification = (notification: Notification) => {
     const number = textedBy.get(notification.id);
@@ -584,11 +576,9 @@
             layers = L.rang(layers);
             layout.refocus();
             showPhone();
-            if (ring === undefined) {
-              void startRinging();
-            }
+            ringer = R.rang(ringer);
           } else if (now.size === 0) {
-            stopRinging();
+            ringer = R.hushed(ringer);
           }
           ringing = now;
         },

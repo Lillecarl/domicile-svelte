@@ -28,7 +28,7 @@
     shiftTapped,
     typed,
   } from "./board";
-  import { tapFeedback } from "./haptics";
+  import { tapFeedback } from "./feedback";
   import { type Key, type Language, layoutOf, type Page, pickAt } from "./layouts";
 
   let {
