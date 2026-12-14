@@ -1,6 +1,16 @@
 import { describe, expect, test } from "bun:test";
 
-import { type Binding, type Group, matching, onKeys, partsOf, resolve, shownChord } from "./binding";
+import {
+  type Binding,
+  grabs,
+  type Group,
+  matching,
+  onKeys,
+  partsOf,
+  partsOfEvent,
+  resolve,
+  shownChord,
+} from "./binding";
 
 const binding = (chord: string, label: string, group: Group = "Windows"): Binding => ({
   chord,
@@ -114,5 +124,54 @@ describe("resolve", () => {
     const both = [...tabled, inTable("Meta+Return", "Run it", "explorer")];
     expect(label(resolve(both, "Meta+Return", [{ name: "overview" }, { name: "explorer" }]))).toBe("Run it");
     expect(label(resolve(both, "Meta+Return", [{ name: "explorer" }, { name: "overview" }]))).toBe("Choose the window");
+  });
+});
+
+const press = (
+  key: string,
+  code: string,
+  held: { meta?: boolean; ctrl?: boolean; alt?: boolean; shift?: boolean } = {},
+) => ({
+  key,
+  code,
+  metaKey: held.meta ?? false,
+  ctrlKey: held.ctrl ?? false,
+  altKey: held.alt ?? false,
+  shiftKey: held.shift ?? false,
+});
+
+describe("partsOfEvent", () => {
+  test("names keys as keysyms", () => {
+    expect(partsOfEvent(press("Enter", "Enter", { meta: true }))).toEqual({
+      key: "Return",
+      modifiers: new Set(["Meta"]),
+    });
+    expect(partsOfEvent(press("ArrowLeft", "ArrowLeft"))).toEqual({ key: "Left", modifiers: new Set() });
+    expect(partsOfEvent(press(" ", "Space", { meta: true, shift: true }))).toEqual({
+      key: "space",
+      modifiers: new Set(["Meta", "Shift"]),
+    });
+  });
+
+  test("puts a shifted character on its key", () => {
+    expect(partsOfEvent(press("H", "KeyH", { meta: true, shift: true })).key).toBe("h");
+    expect(partsOfEvent(press("<", "Comma", { meta: true, shift: true })).key).toBe("comma");
+    expect(partsOfEvent(press("!", "Digit1", { meta: true, shift: true })).key).toBe("1");
+  });
+});
+
+describe("grabs", () => {
+  const chords = bindings.map(({ chord }) => chord);
+
+  test("matches the chord a press is, modifiers exactly", () => {
+    expect(grabs(chords, press("Enter", "Enter", { meta: true }))).toBe(true);
+    expect(grabs(chords, press("H", "KeyH", { meta: true, shift: true }))).toBe(true);
+    expect(grabs(chords, press("PrintScreen", "PrintScreen"))).toBe(true);
+  });
+
+  test("leaves a press no chord grabs", () => {
+    expect(grabs(chords, press("Enter", "Enter"))).toBe(false);
+    expect(grabs(chords, press("Enter", "Enter", { meta: true, shift: true }))).toBe(false);
+    expect(grabs(chords, press("h", "KeyH"))).toBe(false);
   });
 });

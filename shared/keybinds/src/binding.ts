@@ -59,6 +59,68 @@ export const partsOf = (chord: string): Parts => {
 const same = (a: ReadonlySet<Modifier>, b: ReadonlySet<Modifier>) =>
   a.size === b.size && [...a].every((each) => b.has(each));
 
+/** A KeyboardEvent's `key` where the keysym name differs. */
+const KEYSYMS: Readonly<Record<string, string>> = {
+  Enter: "Return",
+  " ": "space",
+  ArrowLeft: "Left",
+  ArrowRight: "Right",
+  ArrowUp: "Up",
+  ArrowDown: "Down",
+  AudioVolumeUp: "XF86AudioRaiseVolume",
+  AudioVolumeDown: "XF86AudioLowerVolume",
+  AudioVolumeMute: "XF86AudioMute",
+  MediaPlayPause: "XF86AudioPlay",
+  MediaTrackNext: "XF86AudioNext",
+  MediaTrackPrevious: "XF86AudioPrev",
+  MicrophoneVolumeMute: "XF86AudioMicMute",
+  PrintScreen: "Print",
+};
+
+/** The unshifted keysym of a key Shift changes the character of, by its `code`. */
+const BY_CODE: Readonly<Record<string, string>> = {
+  Comma: "comma",
+  Period: "period",
+  BracketLeft: "bracketleft",
+  BracketRight: "bracketright",
+  ...Object.fromEntries([...Array(10).keys()].map((n) => [`Digit${n}`, `${n}`])),
+};
+
+/** What a key event presses, as `partsOf` takes a chord apart. */
+export const partsOfEvent = (
+  event: Pick<KeyboardEvent, "key" | "code" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey">,
+): Parts => {
+  const modifiers = new Set<Modifier>();
+  for (const [held, name] of [
+    [event.metaKey, "Meta"],
+    [event.ctrlKey, "Ctrl"],
+    [event.altKey, "Alt"],
+    [event.shiftKey, "Shift"],
+  ] as const) {
+    if (held) {
+      modifiers.add(name);
+    }
+  }
+  const named =
+    KEYSYMS[event.key] ??
+    (BY_CODE[event.code] !== undefined && event.key.length === 1 ? BY_CODE[event.code] : undefined);
+  const key = named ?? event.key;
+  return { key: /^[A-Za-z]$/u.test(key) ? key.toLowerCase() : key, modifiers };
+};
+
+/**
+ * Whether one of `chords` is the key `event` presses. The desktop runs a
+ * grabbed chord as a shortcut and still hands the shell page its keydown, so a
+ * page handler that also acts on it runs one press twice.
+ */
+export const grabs = (chords: readonly string[], event: Parameters<typeof partsOfEvent>[0]): boolean => {
+  const pressed = partsOfEvent(event);
+  return chords.some((chord) => {
+    const { key, modifiers } = partsOf(chord);
+    return key === pressed.key && same(modifiers, pressed.modifiers);
+  });
+};
+
 /** Whether `binding` fires with exactly `held`, as the engine matches modifiers. */
 export const firesWith = (binding: Binding, held: ReadonlySet<Modifier>): boolean =>
   same(partsOf(binding.chord).modifiers, held);

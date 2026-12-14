@@ -1,2 +1,2 @@
-export { type Binding, type Group, GROUPS, resolve, type Table } from "./binding";
+export { type Binding, grabs, type Group, GROUPS, resolve, type Table } from "./binding";
 export { default as Explorer } from "./Explorer.svelte";

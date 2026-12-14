@@ -31,7 +31,7 @@
   import Workspaces from "@domicile-svelte/bar-workspaces";
   import { Files } from "@domicile-svelte/files";
   import { Patchbay } from "@domicile-svelte/patchbay";
-  import { Explorer, resolve, type Table } from "@domicile-svelte/keybinds";
+  import { Explorer, grabs, resolve, type Table } from "@domicile-svelte/keybinds";
   import {
     calcSource,
     filesSource,
@@ -413,8 +413,18 @@
       }
     }
     const unlisten = domicile.keyboard.on("shortcut", ({ chord }) => pressed(chord));
+    // The shortcut is the one way a grabbed chord acts: its keydown, which the
+    // shell page still gets while it has the keyboard, reaches no handler.
+    const swallow = (event: KeyboardEvent) => {
+      if (grabs(chords, event)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    };
+    window.addEventListener("keydown", swallow, { capture: true });
     return () => {
       unlisten();
+      window.removeEventListener("keydown", swallow, { capture: true });
       for (const chord of chords) {
         domicile.keyboard.ungrab(chord);
       }
