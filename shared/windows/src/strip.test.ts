@@ -65,6 +65,25 @@ describe("restored", () => {
       ["side", 3],
     ]);
   });
+
+  test("a tab stack comes back as tabs", () => {
+    // `k` opens last, so it holds the keyboard and no tab is the front for having it.
+    const keys = ["a", "b", "c", "k"];
+    let { strip, env } = opened(keys);
+    const stack = { tabs: ["a", "b", "c"], front: "b" };
+    const all = [
+      { id: 1, screen: "main", columns: [{ windows: ["k"], width: 1 / 2, full: true }], floating: [] },
+      {
+        id: 2,
+        screen: "main",
+        columns: [{ windows: ["a", "b", "c"], width: 1 / 2, full: true, stacks: [stack] }],
+        floating: [],
+      },
+    ];
+    strip = act(strip, env, S.restored, all, 1, [], []);
+    strip = step(strip, env, "k");
+    expect(strip.workspaces[1]?.columns[0]?.stacks).toEqual([stack]);
+  });
 });
 
 describe("rename", () => {

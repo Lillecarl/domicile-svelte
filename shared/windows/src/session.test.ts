@@ -170,6 +170,27 @@ test("a stack is saved, restored, and keeps a woken page in it", () => {
   expect(woken[0]?.stacks).toEqual([{ tabs: ["kitty", "browser:5"], front: "browser:5" }]);
 });
 
+test("a stack whose front is not saved keeps its other tabs as tabs", () => {
+  const stack = { tabs: ["browser:1", "browser:2", "browser:3"], front: "browser:2" };
+  const stacked = sessionOf(
+    [
+      { ...saved(A), key: "browser:1" },
+      { ...saved(B), key: "browser:3" },
+    ],
+    [],
+    {
+      workspaces: [[{ ...columnOfWidth(stack.tabs, 0.5), stacks: [stack] }]],
+      at: 0,
+      screens: ["DP-1"],
+      shown: [],
+    },
+    [],
+  );
+  expect(stacked.workspaces[0]?.[0]?.stacks).toEqual([{ tabs: [0, 1], front: 0 }]);
+  const [column] = restored(stacked, []).workspaces[0] ?? [];
+  expect(column?.stacks).toEqual([{ tabs: ["asleep:0", "asleep:1"], front: "asleep:0" }]);
+});
+
 test("a woken page takes its sleeper's place", () => {
   const columns = [columnOfWidth(["x", "asleep:0"], 0.5), columnOfWidth(["browser:1"], 0.3)];
   expect(renamed(columns, "asleep:0", "browser:1")).toEqual([columnOfWidth(["x", "browser:1"], 0.5)]);

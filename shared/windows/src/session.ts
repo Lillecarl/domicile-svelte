@@ -77,6 +77,20 @@ export const savedOf = (page: Page): SavedPage | undefined => {
   return kept && profile !== undefined ? { url, title, profile, isApp, appId } : undefined;
 };
 
+/**
+ * A stack of the `tabs` that are kept, at least two, showing `front` or, when
+ * that one is not kept, the first tab. Not dropped for an unsaved front, as a
+ * blank or loading page: its windows would stay in the column as plain
+ * cells, and a reload would untab them.
+ */
+const keptStack = <Tab>(tabs: readonly Tab[], front: Tab | undefined): { tabs: Tab[]; front: Tab }[] => {
+  const first = tabs[0];
+  if (tabs.length < 2 || first === undefined) {
+    return [];
+  }
+  return [{ tabs: [...tabs], front: front !== undefined && tabs.includes(front) ? front : first }];
+};
+
 export const sessionOf = (
   pages: readonly Asleep[],
   native: readonly SavedNative[],
@@ -102,10 +116,7 @@ export const sessionOf = (
     workspaces: strips.workspaces.map((columns) =>
       columns
         .map((column) => {
-          const stacks = stacksIn([column]).flatMap(({ tabs, front }) => {
-            const [savedFront] = saved([front]);
-            return savedFront === undefined ? [] : [{ tabs: saved(tabs), front: savedFront }];
-          });
+          const stacks = stacksIn([column]).flatMap(({ tabs, front }) => keptStack(saved(tabs), saved([front])[0]));
           return {
             windows: saved(column.windows),
             width: column.width,
@@ -240,10 +251,7 @@ export const restored = (
               const key = nativeKey(each);
               return key === undefined ? [] : [key];
             });
-          const kept = stacks.flatMap(({ tabs, front }): Stack[] => {
-            const [key] = keysOf([front]);
-            return key === undefined ? [] : [{ tabs: keysOf(tabs), front: key }];
-          });
+          const kept = stacks.flatMap(({ tabs, front }): Stack[] => keptStack(keysOf(tabs), keysOf([front])[0]));
           return { windows: keysOf(windows), width, full, ...(kept.length > 0 ? { stacks: kept } : {}) };
         })
         .filter(({ windows }) => windows.length > 0),
