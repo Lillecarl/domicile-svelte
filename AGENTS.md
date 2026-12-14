@@ -24,7 +24,8 @@ Nested desks (`scripts/screens-probe.py SHELL --hold N` prints a socket for `DOM
 - A shell surface (panel, menu, dialog, launcher) takes the keys with `useKeyboard()`: `{@attach keyboard.take}` / `keyboard.focusing(fn)` / `keyboard.claim(focus)`; unmounting gives them back. Elements inside a shell-drawn window use `keyboard.inWindow`. No `focusShell`/`windows.focus` elsewhere and no `onclose={() => layout.refocus()}` wiring: `keyboard-owners.test.ts` holds the allowlist.
 - A tile's box comes from `placementOf`/`tileOf` in Scrolling; never pick between `boxes`, `parkedBoxes` and `afloat.box` by hand.
 - Timers come from `shared/svelte/src/timers.ts`: `useTimers()` in a component (`.after`, `.every`, `.sleep`, `.slot()` for a restartable one), a `Timers` passed into a store, `$effect(() => after(ms, fn))` for an effect. No raw `setTimeout`/`setInterval`: `timer-owners.test.ts`.
-- A swallowed error needs a reason: an expected failure (parse fallback) says why in a line; anything else logs `console.error("[pkg] what failed", error)`.
+- A swallowed error needs a reason: an expected failure (parse fallback) says why in a line; anything else logs through `failed("[pkg] what failed")` or `describe(error)` from @domicile-svelte/svelte; failure-owners.test.ts refuses a raw `console.*(…, error)` handler.
+- Every `<webview>`/`<app>` is made by `makeWebview` or marked with `{@attach marksMoving(…)}` (shared/svelte/src/embed.ts): while a view moves it carries `resizing`, or the engine holds the shell's frame for the page; embed-owners.test.ts enforces it.
 
 ## Svelte 5
 
