@@ -41,7 +41,7 @@
     Scrolling,
   } from "@domicile-svelte/windows";
   import { untrack } from "svelte";
-  import { Portals } from "@domicile-svelte/portals";
+  import { picture, Portals } from "@domicile-svelte/portals";
   import { devicePixelRatio } from "svelte/reactivity/window";
   import { mdBell, mdKeyboard } from "@domicile-svelte/theme/glyphs";
 
@@ -122,33 +122,8 @@
   let keyboardLanguage = $state(options.keyboardLanguage.default);
   let keyboardLongPress = $state(options.keyboardLongPressMs.default);
   let showTouches = $state(options.showTouches.default);
-  // The wallpaper's file, read into a blob: the shell page reaches files only
-  // through the desk.
   let wallpaperPath = $state(options.wallpaper.default);
-  let wallpaper = $state<string>();
-  $effect(() => {
-    const path = wallpaperPath;
-    if (path === "") {
-      wallpaper = undefined;
-      return;
-    }
-    let url: string | undefined;
-    let live = true;
-    void domicile.files.read(path).then((read) =>
-      read.match({
-        Ok: (bytes) => {
-          if (!live) return;
-          url = URL.createObjectURL(new Blob([new Uint8Array(bytes)]));
-          wallpaper = url;
-        },
-        Err: (error) => console.error("[phone] wallpaper", path, error),
-      }),
-    );
-    return () => {
-      live = false;
-      if (url !== undefined) URL.revokeObjectURL(url);
-    };
-  });
+  const wallpaperPicture = picture(() => (wallpaperPath === "" ? undefined : wallpaperPath));
   let chords = $state<Record<"up" | "down", ChordAction>>({
     up: options.volumeUpPower.default,
     down: options.volumeDownPower.default,
@@ -885,7 +860,7 @@
       onkeypad={openT9}
       onapps={openDrawer}
       onswipe={drawerWith}
-      {wallpaper}
+      wallpaper={wallpaperPicture.url}
     />
     {#if showingT9}
       <T9
