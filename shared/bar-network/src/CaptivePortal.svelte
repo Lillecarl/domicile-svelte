@@ -78,7 +78,7 @@
     z-index: 30;
     display: grid;
     place-items: center;
-    background: #11111b99;
+    background: var(--ui-scrim);
   }
 
   .dialog {

@@ -901,10 +901,9 @@
     color: var(--ui-status-error);
   }
 
-  /* The private profile's colour in croshome. */
   form.private {
     border-radius: 8px;
-    box-shadow: inset 0 0 0 1px #a78bfa;
+    box-shadow: inset 0 0 0 1px var(--palette-magenta);
   }
 
   .private-badge {
@@ -914,7 +913,7 @@
     align-items: center;
     padding: 0 8px;
     border-radius: 6px;
-    background: #a78bfa33;
+    background: color-mix(in srgb, var(--palette-magenta) 20%, transparent);
     color: var(--palette-magenta);
     font: 13px var(--ui-font);
     white-space: nowrap;
