@@ -41,6 +41,23 @@
     font-family: inherit;
   }
 
+  /* Every tooltip the shell draws, a page's or its own, looks the same. Its
+     owner places it and sets nothing else here. */
+  :global([role="tooltip"]) {
+    box-sizing: border-box;
+    width: max-content;
+    padding: 5px 9px;
+    border: 1px solid var(--ui-border-normal);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--ui-tooltip-background) 85%, transparent);
+    color: var(--ui-tooltip-foreground);
+    font: 12px var(--ui-font);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    box-shadow: var(--ui-shadow-md);
+    pointer-events: none;
+  }
+
   /* Read by a screen reader, drawn nowhere. Not `display: none`, which hides
      it from the reader too. */
   :global(.visually-hidden) {

@@ -47,15 +47,15 @@
   div {
     position: absolute;
     z-index: 1;
+  }
+
+  output {
     box-sizing: border-box;
     border: 1px solid var(--ui-border-normal);
     background: var(--ui-global-normal-background);
     color: var(--ui-global-normal-foreground);
     font: 12px var(--ui-font);
     pointer-events: none;
-  }
-
-  output {
     bottom: 0;
     left: 0;
     max-width: 50%;
@@ -69,14 +69,7 @@
 
   div {
     top: 0;
-    background: color-mix(in srgb, var(--ui-global-normal-background) 85%, transparent);
     left: 0;
-    width: max-content;
     max-width: min(352px, 90%);
-    padding: 5px 9px;
-    border-radius: 6px;
-    box-shadow: var(--ui-shadow-md);
-    overflow-wrap: anywhere;
-    white-space: pre-line;
   }
 </style>
