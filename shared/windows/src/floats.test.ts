@@ -57,6 +57,15 @@ test("a floating window keeps the size it first asked for", () => {
   expect(afloat.sizeOf("a")).toEqual({ width: 410, height: 230 });
 });
 
+test("a renamed window keeps its float", () => {
+  const afloat = floats();
+  afloat.choose("a", true, { width: 500, height: 300 });
+  afloat.rename("a", "b");
+  expect(afloat.isFloating("b")).toBe(true);
+  expect(afloat.sizeOf("b")).toEqual({ width: 500, height: 300 });
+  expect(afloat.isFloating("a")).toBe(false);
+});
+
 test("it forgets closed windows", () => {
   const afloat = floats();
   afloat.choose("a", true, { width: 500, height: 300 });

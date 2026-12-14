@@ -255,7 +255,10 @@
       firstScreen: () => names[0] ?? "page",
       isNew: (key) => S.isNew(strip, key),
       restore: (all, show, lastParked) => act(S.restored, all, show, lastParked),
-      rename: (from, to) => quietly(S.renamed, from, to),
+      rename: (from, to) => {
+        quietly(S.renamed, from, to);
+        afloat.rename(from, to);
+      },
       focus: (key) => focus(key),
       quiet: (key) => quietly(S.quieted, key),
     },

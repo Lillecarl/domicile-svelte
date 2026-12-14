@@ -105,6 +105,17 @@ export class Floats {
     });
   }
 
+  /** What it holds of `from` is now `to`'s, unless `to` holds its own. */
+  rename(from: string, to: string) {
+    for (const map of [this.#chosen, this.#sizes, this.#moves, this.#asked] as Map<string, unknown>[]) {
+      const value = map.get(from);
+      map.delete(from);
+      if (value !== undefined && !map.has(to)) {
+        map.set(to, value);
+      }
+    }
+  }
+
   /** Forgets what it holds of windows not in `open`. */
   keepOnly(open: ReadonlySet<string>) {
     for (const map of [this.#chosen, this.#sizes, this.#moves, this.#asked]) {
