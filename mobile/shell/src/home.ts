@@ -1,3 +1,5 @@
+import type { KeysTo } from "./layers";
+
 /**
  * The dock's keys in slot order: `wanted` (which apps, by use) laid into the
  * slots of `previous`. An app still wanted keeps its slot, and a newcomer
@@ -85,15 +87,23 @@ export const upDragged = (drag: UpDrag, y: number): [UpDrag, UpSwipe[]] => {
 export const upLifted = (drag: UpDrag, canceled: boolean): UpSwipe[] =>
   drag.pulling ? [{ phase: "end", dy: 0, canceled }] : [];
 
-/** What decides whether home takes the keyboard: the windows and whether home or Recents shows. */
-export type HomeKeys = { readonly count: number; readonly shown: boolean };
+/** What decides where the keys go: the windows, and who the layers give them to. */
+export type HomeKeys = { readonly count: number; readonly to: KeysTo };
 
 /**
- * Whether home takes the keyboard on the step from `before` to `now`: when it
- * opens, when a window closes under it (the compositor focuses the next), and
- * when a window a login restores opens behind it. Never on a step that changes
- * neither: a window that opens takes the keyboard and hides home, and the
- * shell's ask, sent before home hides, lands after the compositor's focus.
+ * Where the keys move on the step from `before` to `now`, if anywhere. The
+ * shell takes them when it starts to show, when a window closes under it (the
+ * compositor focuses the next), and when a window a login restores opens
+ * behind it; the app gets them back when the shell stops showing. Never on a
+ * step that changes neither: a window that opens takes the keyboard and hides
+ * home, and the shell's ask, sent before home hides, lands after the
+ * compositor's focus.
  */
-export const homeTakesKeys = (before: HomeKeys, now: HomeKeys, restoring: boolean): boolean =>
-  now.shown && (!before.shown || now.count < before.count || (restoring && now.count > before.count));
+export const keysMove = (before: HomeKeys, now: HomeKeys, restoring: boolean): KeysTo | undefined => {
+  if (now.to === "app") {
+    return before.to === "shell" ? "app" : undefined;
+  }
+  return before.to === "app" || now.count < before.count || (restoring && now.count > before.count)
+    ? "shell"
+    : undefined;
+};

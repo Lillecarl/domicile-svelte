@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  homeTakesKeys,
+  keysMove,
   browserHome,
   upDragged,
   upLifted,
@@ -100,22 +100,27 @@ describe("an app that runs already", () => {
   });
 });
 
-describe("home takes the keyboard", () => {
-  test("when it opens, and only while it shows", () => {
-    expect(homeTakesKeys({ count: 2, shown: false }, { count: 2, shown: true }, false)).toBe(true);
-    expect(homeTakesKeys({ count: 2, shown: true }, { count: 2, shown: false }, false)).toBe(false);
+describe("the keys move", () => {
+  const shell = (count: number) => ({ count, to: "shell" as const });
+  const app = (count: number) => ({ count, to: "app" as const });
+
+  test("to the shell when it shows, and back to the app when it stops", () => {
+    expect(keysMove(app(2), shell(2), false)).toBe("shell");
+    expect(keysMove(shell(2), app(2), false)).toBe("app");
   });
 
   test("not again on a step that changes nothing it watches", () => {
-    expect(homeTakesKeys({ count: 2, shown: true }, { count: 2, shown: true }, false)).toBe(false);
+    expect(keysMove(shell(2), shell(2), false)).toBeUndefined();
+    expect(keysMove(app(2), app(3), false)).toBeUndefined();
+    expect(keysMove(app(3), app(2), false)).toBeUndefined();
   });
 
-  test("when a window closes under it, not when one opens", () => {
-    expect(homeTakesKeys({ count: 3, shown: true }, { count: 2, shown: true }, false)).toBe(true);
-    expect(homeTakesKeys({ count: 2, shown: true }, { count: 3, shown: true }, false)).toBe(false);
+  test("to the shell when a window closes under it, not when one opens", () => {
+    expect(keysMove(shell(3), shell(2), false)).toBe("shell");
+    expect(keysMove(shell(2), shell(3), false)).toBeUndefined();
   });
 
-  test("when a login restores a window behind it", () => {
-    expect(homeTakesKeys({ count: 2, shown: true }, { count: 3, shown: true }, true)).toBe(true);
+  test("to the shell when a login restores a window behind it", () => {
+    expect(keysMove(shell(2), shell(3), true)).toBe("shell");
   });
 });

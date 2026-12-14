@@ -70,6 +70,14 @@ export const viewOf = (layers: Layers) => ({
   extensions: layers.over === "extensions",
 });
 
+/** Who has the phone's keys: the shell while anything of its own shows over the apps, else the app. */
+export type KeysTo = "shell" | "app";
+
+export const keysOf = (layers: Layers): KeysTo =>
+  layers.base === "app" && layers.over === "none" && layers.shade.pull === 0 && layers.drawer.pull === 0
+    ? "app"
+    : "shell";
+
 /** Broken rules, empty for a sound value. Tests check every reducer keeps it sound. */
 export const problemsOf = (layers: Layers): string[] => [
   ...(layers.over === "t9" && layers.base !== "home" ? ["the keypad shows without home"] : []),

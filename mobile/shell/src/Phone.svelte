@@ -64,7 +64,7 @@
   import Power from "./Power.svelte";
   import Touches from "./Touches.svelte";
   import Recents from "./Recents.svelte";
-  import { browserHome, type HomeKeys, homeTakesKeys, isAndroid, keepSlots, openWindowOf, readSlots } from "./home";
+  import { browserHome, type HomeKeys, isAndroid, keysMove, keepSlots, openWindowOf, readSlots } from "./home";
   import { atScale, readScale } from "./display-size";
   import Brightness from "./Brightness.svelte";
   import DisplaySize from "./DisplaySize.svelte";
@@ -133,7 +133,12 @@
   });
   const layout = provideWindowManager();
   // The shell's surfaces claim the keys from the windows, and give them back as they close.
-  provideKeyboard(windowsHome(domicile.windows, () => layout.refocus()));
+  // With no claim left, the keys go where the layers give them.
+  provideKeyboard(
+    windowsHome(domicile.windows, () =>
+      L.keysOf(layers) === "app" ? layout.refocus() : domicile.windows.focusShell(),
+    ),
+  );
   provideKeyboardStandIns();
   let keyboardHeight = $state(0);
   const locked = watch(domicile.session, "lockchange", () => domicile.session.locked);
@@ -363,12 +368,7 @@
   const waitForLaunch = (waitMs = LAUNCH_WAIT_MS) => {
     const { launch } = layers;
     timers.after(waitMs, () => {
-      const before = layers;
       layers = L.waitedOut(layers, launch);
-      // Home took the keyboard; the app it uncovers gets it back.
-      if (layers !== before) {
-        layout.refocus();
-      }
     });
   };
   const runAt = (app: string, fragment: string) => {
@@ -389,10 +389,6 @@
   };
   const closeDrawer = () => {
     layers = L.drawerShut(layers);
-    // The drawer's search held the keyboard; the app it uncovers gets it back.
-    if (layers.base === "app") {
-      layout.refocus();
-    }
   };
   const searchApps = () => {
     openDrawer();
@@ -415,21 +411,26 @@
     Promise.resolve(item.run()).catch((error: unknown) => console.error("[phone] run", item.label, error));
   };
 
-  // Home and Recents take the keyboard from the app behind them, so its
-  // keyboard goes too; again when an app closes, which focuses the next. The
-  // effect also runs on renders that change neither: see homeTakesKeys.
-  let keysBefore: HomeKeys = { count: 0, shown: false };
+  // The one place the keys move as the layers change: the shell takes them
+  // while anything of its own shows over the apps, and the app gets them back
+  // when nothing does. No transition moves them itself. The effect also runs
+  // on renders that change neither: see keysMove.
+  let keysBefore: HomeKeys = { count: 0, to: "app" };
   $effect(() => {
-    const now = { count: layout.listing().length, shown: showingHome || showingRecents };
-    const takes = homeTakesKeys(
+    const now = { count: layout.listing().length, to: L.keysOf(layers) };
+    const moves = keysMove(
       keysBefore,
       now,
       untrack(() => layers.restoring),
     );
     keysBefore = now;
-    if (takes) {
-      untrack(() => domicile.windows.focusShell());
-    }
+    untrack(() => {
+      if (moves === "shell") {
+        domicile.windows.focusShell();
+      } else if (moves === "app") {
+        layout.refocus();
+      }
+    });
   });
 
   // A native window with the keyboard, such as an Android app, tells the
@@ -455,28 +456,16 @@
   };
   const closeShade = () => {
     layers = L.shadeShut(layers);
-    layout.refocus();
   };
   const pushShade = (swipe: L.Swipe) => {
     layers = L.shadeFollowed(layers, swipe, SHADE_PULL, "touch");
-    if (swipe.phase === "end" && layers.shade.pull === 0) {
-      layout.refocus();
-    }
   };
 
   let keyboard = $state<ReturnType<typeof ScreenKeyboard>>();
   const back = () => {
     const [closed, after] = L.backed(layers, keyboardHeight > 0);
     layers = after;
-    // What closed held the keyboard; the app it uncovers gets it back, as
-    // Home keeps it while it shows.
-    if (
-      closed === "shade" ||
-      closed === "extensions" ||
-      ((closed === "recents" || closed === "drawer") && after.base === "app")
-    ) {
-      layout.refocus();
-    } else if (closed === "keyboard") {
+    if (closed === "keyboard") {
       keyboard?.hide();
     } else if (closed === "app") {
       // A window that keeps no history of its own, such as an Android app,
@@ -603,14 +592,12 @@
     homeHold.start(HOLD_MS, () => {
       heldHome = true;
       layers = L.extensionsShown(layers);
-      layout.refocus();
       keyboard?.hide();
     });
   };
   const homeUp = () => homeHold.cancel();
   const recents = () => {
     layers = L.recentsToggled(layers);
-    layout.refocus();
     keyboard?.hide();
   };
   const showApp = (key: string) => {
@@ -633,7 +620,6 @@
     keypad: (open) => (open ? openT9() : (layers = L.keypadShut(layers))),
     extensions: (open) => {
       layers = open ? L.extensionsShown(layers) : L.extensionsShut(layers);
-      layout.refocus();
     },
     power: () => powerKey(),
     closeAll,
@@ -975,7 +961,6 @@
       bottom={NAV_HEIGHT}
       onclose={() => {
         layers = L.extensionsShut(layers);
-        layout.refocus();
       }}
     />
   {/if}

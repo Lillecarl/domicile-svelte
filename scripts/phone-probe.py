@@ -10,6 +10,8 @@ reads `send-shell state` after each step:
 - a window that opens while the keypad shows comes to the front and closes
   the keypad with home, so the next Back reaches the app, not a hidden keypad;
 - Back closes the extensions sheet before the app behind it;
+- the extensions sheet and the shade hold the keys over an app, and give
+  them back to it when they close;
 - Home closes whatever covers it.
 
 Prints JSON on stdout: each case, whether it passed, and the states it read.
@@ -63,6 +65,19 @@ def window_opened(desk: Any, title: str) -> dict[str, Any]:
     return state(desk)
 
 
+def focused(desk: Any) -> str | None:  # Any: as above
+    """The title of the native window with the keys; None while the shell has them."""
+    rows = json.loads(desk.run("list-windows", "--json"))
+    return next(
+        (
+            row.get("title")
+            for row in rows
+            if row.get("focused") and row.get("kind") == "native"
+        ),
+        None,
+    )
+
+
 def shows(read: dict[str, Any], **wanted: Any) -> bool:
     return all(read.get(key) == value for key, value in wanted.items())
 
@@ -98,12 +113,36 @@ def cases(desk: Any) -> list[dict[str, Any]]:
     )
 
     sheet = send(desk, "extensions", "open")
+    keys_on_sheet = focused(desk)
     backed = send(desk, "back")
+    keys_after = focused(desk)
     case(
         "Back closes the extensions before the app",
         shows(sheet, extensions=True) and shows(backed, extensions=False, home=False),
         sheet=sheet,
         backed=backed,
+    )
+    shade = send(desk, "shade", "open")
+    keys_on_shade = focused(desk)
+    send(desk, "shade", "close")
+    keys_after_shade = focused(desk)
+    keys = {
+        "extensions": keys_on_sheet,
+        "after extensions": keys_after,
+        "shade": keys_on_shade,
+        "after shade": keys_after_shade,
+    }
+    case(
+        "a sheet over the app holds the keys and gives them back",
+        keys
+        == {
+            "extensions": None,
+            "after extensions": "alpha",
+            "shade": None,
+            "after shade": "alpha",
+        },
+        keys=keys,
+        shade=shade,
     )
 
     send(desk, "recents")

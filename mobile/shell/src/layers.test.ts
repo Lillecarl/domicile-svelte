@@ -202,3 +202,16 @@ describe("soundness", () => {
     }
   });
 });
+
+describe("keysOf", () => {
+  test("the app has the keys only with nothing of the shell's over it", () => {
+    const app = L.appShown(L.initialLayers);
+    expect(L.keysOf(app)).toBe("app");
+    expect(L.keysOf(L.homed(app))).toBe("shell");
+    expect(L.keysOf(L.recentsToggled(app))).toBe("shell");
+    expect(L.keysOf(L.extensionsShown(app))).toBe("shell");
+    expect(L.keysOf(L.shadeShown(app))).toBe("shell");
+    expect(L.keysOf(L.drawerShown(app))).toBe("shell");
+    expect(L.keysOf(L.shadeShut(L.shadeShown(app)))).toBe("app");
+  });
+});
