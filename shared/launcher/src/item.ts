@@ -23,6 +23,42 @@ export type Source = {
   cancel?: () => void;
 };
 
+/** Every row of `sources`, in their order, as one source: one list to rank. */
+export const joined = (...sources: readonly Source[]): Source => ({
+  search: (query) => sources.flatMap((source) => source.search(query)),
+  cancel: () => {
+    for (const source of sources) {
+      source.cancel?.();
+    }
+  },
+});
+
+/** An app with no desktop entry: one the shell draws itself, or a way to open a browser window. */
+export type LauncherApp = {
+  /** Unique across every source, and kept: use counts are stored by it. */
+  key: string;
+  name: string;
+  comment?: string;
+  icon?: string | undefined;
+  /** Other words it is found by, as a desktop entry's Keywords. */
+  keywords?: readonly string[];
+  run: () => void;
+};
+
+/** The rows of `apps`, found by name, comment and keywords. */
+export const appsSource = (apps: () => readonly LauncherApp[]): Source => ({
+  search: (query) =>
+    matching(apps(), query, (app) => [app.name, app.comment ?? "", ...(app.keywords ?? [])]).map(
+      ({ key, name, comment, icon, run }) => ({
+        key,
+        label: name,
+        ...(comment === undefined ? {} : { detail: comment }),
+        icon,
+        run,
+      }),
+    ),
+});
+
 /**
  * `items` whose texts hold every word of `query`, case-insensitively, best
  * first: those whose first text starts with the query, then the rest, each in
