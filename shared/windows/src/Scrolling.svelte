@@ -358,11 +358,11 @@
       commit(S.acted(strip, env, action, ...args));
     });
   // A window focused from the keyboard: the pointer follows it, where `warps`.
-  const warping = <A extends unknown[]>(action: Action<A>, ...args: A) =>
-    actions.run(() => {
-      traced("warping", action, args);
-      commit(S.warped(strip, S.acted(strip, env, action, ...args)));
-    });
+  const warpNow = <A extends unknown[]>(action: Action<A>, ...args: A) => {
+    traced("warping", action, args);
+    commit(S.warped(strip, S.acted(strip, env, action, ...args)));
+  };
+  const warping = <A extends unknown[]>(action: Action<A>, ...args: A) => actions.run(() => warpNow(action, ...args));
   // A change that moves no keyboard, in order with the actions: a click
   // during a waiting rearrange must not change what that rearrange acts on.
   const quietly = <A extends unknown[]>(action: Action<A>, ...args: A) =>
@@ -634,11 +634,15 @@
       },
       end: (velocity, canceled) => {
         const step = canceled ? 0 : landing(moved, velocity * sign, allowed);
-        settling.stop();
-        pull = undefined;
-        if (step !== 0) {
-          focusWorkspace(step === 1 ? "down" : "up", screen);
-        }
+        // One turn lets go and lands, so a queued rearrange never shows the
+        // strip back where it began before the workspace it lands on.
+        actions.run(() => {
+          settling.stop();
+          pull = undefined;
+          if (step !== 0) {
+            warpNow(S.focusWorkspace, step === 1 ? "down" : "up", screen);
+          }
+        });
       },
     };
   };
@@ -1116,18 +1120,16 @@
       },
       end: (velocity, canceled) => {
         const lands = !canceled && landing(progress, velocity, { back: false, ahead: true }) === 1;
-        void settling.finish(!lands).then(async () => {
+        void settling.finish(!lands).then(() => {
           // Taken back while the tiles still hold where they began, so
-          // nothing eases from where the overview had them.
-          if (!lands) {
-            actions.run(() => {
-              if (flips === overviewFlips) {
-                commit(S.acted(strip, env, S.setOverview, !opening));
-              }
-            });
-          }
-          await tick();
-          settling.stop();
+          // nothing eases from where the overview had them; the tiles let go
+          // in the same turn, after the open this gesture queued.
+          actions.run(() => {
+            if (!lands && flips === overviewFlips) {
+              commit(S.acted(strip, env, S.setOverview, !opening));
+            }
+            void tick().then(() => settling.stop());
+          });
         });
       },
     };
