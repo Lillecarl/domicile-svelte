@@ -15,6 +15,8 @@
   let camera = $state<string>();
   // The open camera's name, as the system gives it, such as "Built-in Front Camera".
   let label = $state("");
+  // The two back cameras share a name: the place in the list tells them apart.
+  const place = $derived(camera === undefined ? -1 : cameras.indexOf(camera));
   let problem = $state<string>();
   let flash = $state(false);
   let last = $state<string>();
@@ -80,14 +82,15 @@
         video.srcObject = stream;
       }
       const track = opened.getVideoTracks()[0];
-      camera = track?.getSettings().deviceId ?? deviceId;
+      // The id asked for, not the track's: nextCamera steps from it, and the
+      // track's id need not be one enumerateDevices() lists.
+      camera = deviceId === undefined || deviceId === "" ? track?.getSettings().deviceId : deviceId;
       label = track?.label ?? "";
       // The list comes after the first permission.
       await list();
     } catch (error) {
-      // The engine hides cameras' ids from an app page, so the id the last
-      // stream gave can name no camera when the page shows again: look by
-      // which way it faces.
+      // An id from an earlier list names no camera once PipeWire renumbers
+      // them, as a WirePlumber restart does: look by which way it faces.
       const missing = error instanceof Error && error.name === "NotFoundError";
       if (mine === attempt && missing && deviceId !== undefined) {
         camera = undefined;
@@ -189,7 +192,9 @@
   <video bind:this={video} autoplay playsinline muted></video>
   {#if flash}<div class="flash"></div>{/if}
   {#if problem !== undefined}<p class="problem">{problem}</p>{/if}
-  {#if label !== ""}<p class="label">{label}{cameras.length > 1 ? ` · ${cameras.length} cameras` : ""}</p>{/if}
+  {#if label !== ""}<p class="label">
+      {label}{place >= 0 && cameras.length > 1 ? ` · ${place + 1} of ${cameras.length}` : ""}
+    </p>{/if}
   <div class="controls">
     <div class="last">
       {#if last !== undefined}<img src={last} alt="Last taken" />{/if}
