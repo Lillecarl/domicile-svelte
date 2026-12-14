@@ -12,6 +12,8 @@ import { WindowRequestKind, WindowState } from "@domicile-desktop/sdk/window-sta
 import { failed, fromListening } from "@domicile-svelte/svelte";
 import { untrack } from "svelte";
 
+import { askedOf, NO_WANTS, type Wants } from "./wishes";
+
 export type WindowStatesHost = {
   apps: () => readonly ClientWindow[];
   pages: () => readonly Page[] | undefined;
@@ -28,8 +30,6 @@ export type WindowStatesHost = {
 
 // A tiling shell's windows are tiled on every side.
 const TILED = [WindowState.TiledLeft, WindowState.TiledRight, WindowState.TiledTop, WindowState.TiledBottom];
-
-type Wants = { fullscreen: boolean; maximized: boolean; minimized: boolean };
 
 /** Call while a component starts: it follows the windows with effects. */
 export const followWindowStates = (host: WindowStatesHost, { browser, windows }: Domicile) => {
@@ -84,19 +84,25 @@ export const followWindowStates = (host: WindowStatesHost, { browser, windows }:
   $effect(() => {
     for (const page of host.pages() ?? []) {
       const key = host.keyOf(page);
-      const was = wishes.get(key) ?? { fullscreen: false, maximized: false, minimized: false };
+      const was = wishes.get(key) ?? NO_WANTS;
       const now = { fullscreen: page.wantsFullscreen, maximized: page.wantsMaximized, minimized: page.wantsMinimized };
       wishes.set(key, now);
       untrack(() => {
-        if (now.fullscreen !== was.fullscreen) {
-          host.setFullscreen(key, now.fullscreen);
+        const is = {
+          fullscreen: host.isFullscreen(key),
+          maximized: host.isMaximized(key),
+          minimized: host.isParked(key),
+        };
+        const asked = askedOf(was, now, is);
+        if (asked.fullscreen !== undefined) {
+          host.setFullscreen(key, asked.fullscreen);
         }
-        if (now.maximized !== was.maximized) {
-          host.setMaximized(key, now.maximized);
+        if (asked.maximized !== undefined) {
+          host.setMaximized(key, asked.maximized);
         }
-        if (now.minimized && !was.minimized) {
+        if (asked.minimized === true) {
           host.minimize(key);
-        } else if (was.minimized && !now.minimized && host.isParked(key)) {
+        } else if (asked.minimized === false) {
           host.show(key);
         }
       });
