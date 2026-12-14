@@ -14,6 +14,7 @@ import {
   type SystemError,
   SystemErrorKind,
 } from "@domicile-desktop/sdk/system";
+import { after } from "@domicile-svelte/svelte";
 
 import {
   CALL,
@@ -216,8 +217,8 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
           return new Error("org.freedesktop.ModemManager1.Error.Core.Unauthorized: emergency calls only");
         }
         this.#set(path, CallState.Dialing, CallStateReason.OutgoingStarted);
-        setTimeout(() => this.#set(path, CallState.RingingOut, CallStateReason.OutgoingStarted), this.#step);
-        setTimeout(() => this.#set(path, CallState.Active, CallStateReason.Accepted), this.#step * 3);
+        after(this.#step, () => this.#set(path, CallState.RingingOut, CallStateReason.OutgoingStarted));
+        after(this.#step * 3, () => this.#set(path, CallState.Active, CallStateReason.Accepted));
         return [];
       }
       case `${CALL}.Accept`:

@@ -58,6 +58,7 @@
     pointerAt,
     rectOf,
     useDomicile,
+    useTimers,
     watch,
   } from "@domicile-svelte/svelte";
   import { onDestroy, type Snippet, tick, untrack } from "svelte";
@@ -134,6 +135,7 @@
   } = $props();
 
   const domicile = useDomicile();
+  const timers = useTimers();
   const { browser, capture, extensions, files, pointer, session: lock, windows } = domicile;
   const list = watch(windows, "change", () => windows.list);
   const focused = watch(windows, "focuschange", () => windows.focused);
@@ -148,7 +150,7 @@
 
   // Every address a browser window reaches, links followed in its page too,
   // for the address bar to suggest.
-  const browsing = provideHistory(new BrowsingHistory(files, lock));
+  const browsing = provideHistory(new BrowsingHistory(files, lock, timers));
   let sighted: { id: string; url: string; title: string; isPrivate: boolean; isApp: boolean }[] | undefined;
   $effect(() => {
     const now = listed.current?.map(({ id, url, title, isPrivate, isApp }) => ({ id, url, title, isPrivate, isApp }));
@@ -256,6 +258,7 @@
       quiet: (key) => retagged(S.quieted, key),
     },
     domicile,
+    timers,
   );
   // The windows the shell draws itself, oldest first.
   let own = $state.raw<OwnWindow[]>([]);
@@ -472,7 +475,7 @@
       browser.open(owed.url, owed.profile === undefined ? {} : { profile: owed.profile });
       const ask = owed.ask;
       if (ask !== undefined) {
-        setTimeout(() => act(S.askLapsed, ask), WAKE_LIMIT_MS);
+        timers.after(WAKE_LIMIT_MS, () => act(S.askLapsed, ask));
       }
       return;
     }
@@ -550,6 +553,7 @@
       after: () => letGoAfter,
     },
     domicile,
+    timers,
   );
   const { unloads } = lettingGo;
   const isDrawn = (page: Page, floating: boolean) => lettingGo.isDrawn(page, floating);
@@ -790,11 +794,11 @@
     }
     act(S.park, key);
     lettingGo.letGo(key);
-    setTimeout(() => {
+    timers.after(HIDDEN_MS, () => {
       if (strip.parked.includes(key)) {
         browser.discard(page.id);
       }
-    }, HIDDEN_MS);
+    });
   };
 
   /** Bring `key` back, parked or not, and give it the keyboard. */

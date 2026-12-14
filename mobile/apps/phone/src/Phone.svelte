@@ -32,10 +32,12 @@
     isRegistered,
     when,
   } from "@domicile-svelte/modem";
+  import { every, useTimers } from "@domicile-svelte/svelte";
 
   import type { Dialer } from "./dialer.svelte";
 
   const { dialer }: { dialer: Dialer } = $props();
+  const timers = useTimers();
 
   $effect(() => dialer.start());
 
@@ -45,10 +47,7 @@
   let tones = $state(false);
 
   let now = $state(new Date());
-  $effect(() => {
-    const timer = setInterval(() => (now = new Date()), 1000);
-    return () => clearInterval(timer);
-  });
+  $effect(() => every(1000, () => (now = new Date())));
 
   const online = $derived(dialer.modem !== undefined && isRegistered(dialer.modem));
   const network = $derived(
@@ -79,19 +78,19 @@
   ];
 
   // Holding 0 types "+", as on any phone.
-  let held: ReturnType<typeof setTimeout> | undefined;
+  const held = timers.slot();
   let plussed = false;
   const press = (key: string) => {
     plussed = false;
     if (key === "0") {
-      held = setTimeout(() => {
+      held.start(500, () => {
         plussed = true;
         number += "+";
-      }, 500);
+      });
     }
   };
   const release = (key: string) => {
-    clearTimeout(held);
+    held.cancel();
     if (!plussed) {
       type(key);
     }
@@ -264,7 +263,7 @@
                 class="key"
                 onpointerdown={() => press(key)}
                 onpointerup={() => release(key)}
-                onpointerleave={() => clearTimeout(held)}
+                onpointerleave={() => held.cancel()}
                 onclick={(event) => {
                   // The keyboard's press (detail 0): a finger's already typed on release.
                   if (event.detail === 0) type(key);

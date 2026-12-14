@@ -2,11 +2,13 @@
      ~/Pictures/Camera, and the switch steps through the cameras. -->
 <script lang="ts">
   import type { AppDomicile } from "@domicile-desktop/sdk/desktop/app-desktop";
+  import { useTimers } from "@domicile-svelte/svelte";
   import { mdCameraSwitch } from "@domicile-svelte/theme/glyphs";
 
   import { nextCamera, PHOTOS, photoName } from "./photos";
 
   const { files }: { files: AppDomicile["files"] } = $props();
+  const timers = useTimers();
 
   let video = $state<HTMLVideoElement>();
   let cameras = $state<readonly string[]>([]);
@@ -93,7 +95,10 @@
         return;
       }
       if (mine === attempt && missing && tries < RETRIES) {
-        await new Promise((done) => setTimeout(done, RETRY_MS));
+        await timers.sleep(RETRY_MS);
+        if (timers.ended) {
+          return;
+        }
         await openNow(undefined, mine, tries + 1);
         return;
       }
@@ -124,13 +129,14 @@
 
   // PipeWire's cameras arrive one by one, after the first is open.
   $effect(() => {
-    const changed = () => void list().catch(() => undefined);
+    const changed = () =>
+      void list().catch((error: unknown) => console.error("[camera] could not list cameras", error));
     navigator.mediaDevices.addEventListener("devicechange", changed);
     return () => navigator.mediaDevices.removeEventListener("devicechange", changed);
   });
 
   const switchCamera = async () => {
-    await list().catch(() => undefined);
+    await list().catch((error: unknown) => console.error("[camera] could not list cameras", error));
     // An engine that hides the ids lists each camera with an empty one.
     if (cameras.every((id) => id === "")) {
       facing = facing === "environment" ? "user" : "environment";
@@ -146,7 +152,7 @@
     }
     saving = true;
     flash = true;
-    setTimeout(() => (flash = false), 120);
+    timers.after(120, () => (flash = false));
     const canvas = document.createElement("canvas");
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;

@@ -5,6 +5,7 @@
 import type { Option, Result } from "@cprussin/option-result";
 import type { SystemError } from "@domicile-desktop/sdk/system";
 import { type Link, LinkKind, type Network } from "@domicile-desktop/system-network/network";
+import { after } from "@domicile-svelte/svelte";
 
 /** How long to wait between checks while the sign-in page shows. */
 const RECHECK_MS = 3000;
@@ -38,7 +39,7 @@ export type PortalWatch = {
  * desk leaves. A check that gets no answer repeats too, each wait twice the
  * last, up to a minute.
  */
-export const followPortals = ({ watch, check, show, report, wait = waitToRecheck }: FollowOptions): PortalWatch => {
+export const followPortals = ({ watch, check, show, report, wait = after }: FollowOptions): PortalWatch => {
   let cancel: (() => void) | undefined;
   let name: string | undefined;
   // Counts networks joined, so a check for one left behind is ignored.
@@ -113,11 +114,6 @@ export const followPortals = ({ watch, check, show, report, wait = waitToRecheck
       unwatch();
     },
   };
-};
-
-const waitToRecheck = (ms: number, then: () => void) => {
-  const timer = setTimeout(then, ms);
-  return () => clearTimeout(timer);
 };
 
 /** Which network `link` is, or `undefined` for none. */

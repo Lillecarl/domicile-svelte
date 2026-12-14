@@ -8,6 +8,7 @@
 import { Err, Ok, type Result } from "@cprussin/option-result";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import { Bus, ListenedKind, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
+import { Timers } from "@domicile-svelte/svelte";
 
 import {
   CALL,
@@ -114,7 +115,8 @@ export const watchModem = (
 ): (() => void) => {
   let stopped = false;
   let stop = () => undefined as void;
-  let retry: ReturnType<typeof setTimeout> | undefined;
+  const timers = new Timers();
+  const retry = timers.slot();
   // Signals come in bursts, as a call changes state and properties together:
   // one read at a time, and one more after it for whatever came meanwhile.
   let reading = false;
@@ -132,11 +134,8 @@ export const watchModem = (
         onModem(snapshot);
         // A read refused now, as while the desk is locked, is read again:
         // nothing may signal for a long while after.
-        if (snapshot.isErr() && retry === undefined) {
-          retry = setTimeout(() => {
-            retry = undefined;
-            void read();
-          }, retryMs);
+        if (snapshot.isErr() && !retry.pending) {
+          retry.start(retryMs, () => void read());
         }
       }
     } while (again && !stopped);
@@ -172,13 +171,13 @@ export const watchModem = (
     while (!stopped) {
       await listen().catch((error: unknown) => console.error("[modem] watching ModemManager", error));
       if (!stopped) {
-        await new Promise((resolve) => setTimeout(resolve, retryMs));
+        await timers.sleep(retryMs);
       }
     }
   })();
   return () => {
     stopped = true;
-    clearTimeout(retry);
+    timers.end();
     stop();
   };
 };

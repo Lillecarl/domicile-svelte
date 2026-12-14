@@ -1,5 +1,6 @@
 import type { Processes } from "@domicile-desktop/sdk/desktop/processes";
 import type { Subprocess } from "@domicile-desktop/sdk/system";
+import { Timers } from "@domicile-svelte/svelte";
 
 import { nothingPending, split } from "./batches";
 import { applied, type Graph, graphOf, type Objects } from "./graph";
@@ -19,13 +20,13 @@ export type Seen = { graph: Graph } | { problem: string };
 export const watchGraph = (processes: Pick<Processes, "spawn">, report: (seen: Seen) => void): (() => void) => {
   let stopped = false;
   let child: Subprocess | undefined;
-  let retry: ReturnType<typeof setTimeout> | undefined;
+  const timers = new Timers();
 
   const again = (problem: string) => {
     child = undefined;
     if (stopped) return;
     report({ problem });
-    retry = setTimeout(() => void start(), RETRY_MS);
+    timers.after(RETRY_MS, () => void start());
   };
 
   const start = async () => {
@@ -68,7 +69,7 @@ export const watchGraph = (processes: Pick<Processes, "spawn">, report: (seen: S
   void start();
   return () => {
     stopped = true;
-    clearTimeout(retry);
+    timers.end();
     child?.kill();
   };
 };

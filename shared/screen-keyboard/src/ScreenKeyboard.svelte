@@ -3,7 +3,17 @@
      domicile's docs/architecture/TEXT-INPUT.md#on-screen-keyboard. -->
 <script lang="ts">
   import type { KeyboardField } from "@domicile-desktop/sdk/screen-keyboard";
-  import { fromListening, listen, offsetIn, pointerAt, rectOf, rightOf, useDomicile } from "@domicile-svelte/svelte";
+  import {
+    type Cancel,
+    fromListening,
+    listen,
+    offsetIn,
+    pointerAt,
+    rectOf,
+    rightOf,
+    useDomicile,
+    useTimers,
+  } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
 
   import {
@@ -121,11 +131,9 @@
   };
 
   // A held repeating key presses again after a pause, then quickly.
-  let repeat: ReturnType<typeof setTimeout> | undefined;
-  const stopRepeat = () => {
-    clearTimeout(repeat);
-    repeat = undefined;
-  };
+  const timers = useTimers();
+  const repeat = timers.slot();
+  const stopRepeat = () => repeat.cancel();
 
   /**
    * A text key types when it is let go, not when it is touched: held for
@@ -137,7 +145,7 @@
     pointer: number;
     /** Where the key is, in the keyboard. */
     box: { x: number; y: number; width: number; height: number };
-    timer: ReturnType<typeof setTimeout> | undefined;
+    timer: Cancel | undefined;
     popup: { choices: readonly string[]; selected: number } | undefined;
   };
   // Raw: the timer compares the key it was set for, which a proxy would not equal.
@@ -147,7 +155,7 @@
   const cells = $state<HTMLElement[]>([]);
 
   const commit = (holding: Held) => {
-    clearTimeout(holding.timer);
+    holding.timer?.();
     held = undefined;
     typeText(
       holding.popup === undefined
@@ -157,7 +165,7 @@
   };
   const drop = () => {
     if (held !== undefined) {
-      clearTimeout(held.timer);
+      held.timer?.();
       held = undefined;
     }
   };
@@ -182,12 +190,12 @@
         timer:
           more === undefined
             ? undefined
-            : setTimeout(() => {
+            : timers.after(longPress, () => {
                 if (held?.key === key && held.popup === undefined) {
                   held = { ...held, popup: { choices: more, selected: 0 } };
                   tapFeedback(dbus);
                 }
-              }, longPress),
+              }),
         popup: undefined,
       };
       return;
@@ -196,9 +204,9 @@
     if (key.kind === "tap" && key.repeats === true) {
       const again = () => {
         press(key);
-        repeat = setTimeout(again, 60);
+        repeat.start(60, again);
       };
-      repeat = setTimeout(again, 400);
+      repeat.start(400, again);
     }
   };
   const move = (event: PointerEvent) => {

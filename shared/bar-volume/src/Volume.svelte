@@ -11,7 +11,7 @@
 <script lang="ts">
   import { soundServer } from "@domicile-desktop/system-audio/sound-server";
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
-  import { listen, useDomicile } from "@domicile-svelte/svelte";
+  import { listen, useDomicile, useTimers } from "@domicile-svelte/svelte";
   import { prefersReducedMotion } from "svelte/motion";
   import { fade } from "svelte/transition";
   import { faMicrophone, faMicrophoneSlash } from "@domicile-svelte/theme/glyphs";
@@ -81,13 +81,11 @@
   /** How long the toast stays after the last press. */
   const SHOWN_MS = 1500;
   let level = $state<Level>();
-  let hide: ReturnType<typeof setTimeout> | undefined;
+  const hide = useTimers().slot();
   const showLevel = (shown: Level) => {
     level = shown;
-    clearTimeout(hide);
-    hide = setTimeout(() => (level = undefined), SHOWN_MS);
+    hide.start(SHOWN_MS, () => (level = undefined));
   };
-  $effect(() => () => clearTimeout(hide));
 
   // The role sink a key steps, and its volume asked for until the server
   // reports it, as `target` is for the output.

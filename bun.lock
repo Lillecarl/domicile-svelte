@@ -76,6 +76,7 @@
     "mobile/apps/camera": {
       "name": "@domicile-svelte/camera",
       "dependencies": {
+        "@domicile-svelte/svelte": "workspace:*",
         "@domicile-svelte/theme": "workspace:*",
       },
     },
@@ -83,12 +84,14 @@
       "name": "@domicile-svelte/messages",
       "dependencies": {
         "@domicile-svelte/modem": "workspace:*",
+        "@domicile-svelte/svelte": "workspace:*",
       },
     },
     "mobile/apps/phone": {
       "name": "@domicile-svelte/phone",
       "dependencies": {
         "@domicile-svelte/modem": "workspace:*",
+        "@domicile-svelte/svelte": "workspace:*",
       },
     },
     "mobile/greeter": {
@@ -494,9 +497,13 @@
     },
     "shared/modem": {
       "name": "@domicile-svelte/modem",
+      "dependencies": {
+        "@domicile-svelte/svelte": "workspace:*",
+      },
       "peerDependencies": {
         "@cprussin/option-result": "^2.0.1",
         "@domicile-desktop/sdk": "^2.2.0",
+        "svelte": "^5.59.1",
       },
     },
     "shared/patchbay": {

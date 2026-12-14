@@ -26,6 +26,7 @@
     windowsHome,
     serveCommands,
     useDomicile,
+    useTimers,
     watch,
   } from "@domicile-svelte/svelte";
   import { grabChords } from "@domicile-svelte/keybinds";
@@ -82,6 +83,7 @@
   import T9 from "./T9.svelte";
 
   const domicile = useDomicile();
+  const timers = useTimers();
   sendLockReadouts(domicile.session);
   $effect(() => focusNewWindows(domicile.windows));
 
@@ -361,20 +363,16 @@
   // the keyboard the Android window then never got (seen on the FP4).
   const LAUNCH_WAIT_MS = 2500;
   const ANDROID_LAUNCH_WAIT_MS = 15000;
-  const launching = new Set<ReturnType<typeof setTimeout>>();
-  $effect(() => () => launching.forEach(clearTimeout));
   const waitForLaunch = (waitMs = LAUNCH_WAIT_MS) => {
     const { launch } = layers;
-    const timer = setTimeout(() => {
-      launching.delete(timer);
+    timers.after(waitMs, () => {
       const before = layers;
       layers = L.waitedOut(layers, launch);
       // Home took the keyboard; the app it uncovers gets it back.
       if (layers !== before) {
         layout.refocus();
       }
-    }, waitMs);
-    launching.add(timer);
+    });
   };
   const runAt = (app: string, fragment: string) => {
     layers = L.ranAt(layers);
@@ -444,10 +442,10 @@
       report,
     );
   });
-  // The windows a login restores arrive in the first second, and home shows
-  // over them.
-  const restoring = setTimeout(() => (layers = L.restored(layers)), 1500);
-  $effect(() => () => clearTimeout(restoring));
+  // How long the windows a login restores take to arrive: they come in the first second.
+  const RESTORE_MS = 1500;
+  // Home shows over the restored windows; a window after this is one the user opened.
+  timers.after(RESTORE_MS, () => (layers = L.restored(layers)));
 
   // The notification center's height, for a finger's pixels.
   const SHADE_PULL = 400;
@@ -541,7 +539,10 @@
   let textsSeen: Set<string> | undefined;
   const textedBy = new Map<number, string>();
   const notifyText = async (text: Sms) => {
-    const known = await loadContacts(domicile.files).catch(() => []);
+    const known = await loadContacts(domicile.files).catch((error: unknown) => {
+      console.error("[phone] could not load contacts", error);
+      return [];
+    });
     const sent = await domicile.dbus.call({
       bus: Bus.Session,
       destination: "org.freedesktop.Notifications",
@@ -602,20 +603,18 @@
   // Holding Home opens the browser extensions, as a phone's Home held opens
   // its assistant.
   const HOLD_MS = 500;
-  let homeHold: ReturnType<typeof setTimeout> | undefined;
-  $effect(() => () => clearTimeout(homeHold));
+  const homeHold = timers.slot();
   let heldHome = false;
   const homeDown = () => {
     heldHome = false;
-    clearTimeout(homeHold);
-    homeHold = setTimeout(() => {
+    homeHold.start(HOLD_MS, () => {
       heldHome = true;
       layers = L.extensionsShown(layers);
       layout.refocus();
       keyboard?.hide();
-    }, HOLD_MS);
+    });
   };
-  const homeUp = () => clearTimeout(homeHold);
+  const homeUp = () => homeHold.cancel();
   const recents = () => {
     layers = L.recentsToggled(layers);
     layout.refocus();
@@ -728,7 +727,7 @@
   });
   const sideEffect = (keys: ReturnType<typeof sideKeys>) => (effect: SideEffect) => {
     if (effect.kind === "wait") {
-      setTimeout(() => keys.expire().forEach(sideEffect(keys)), effect.ms);
+      timers.after(effect.ms, () => keys.expire().forEach(sideEffect(keys)));
     } else if (effect.kind === "volume") {
       volumeKeys?.[effect.key]();
     } else if (effect.kind === "power") {

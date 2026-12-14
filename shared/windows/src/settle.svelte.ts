@@ -15,7 +15,7 @@
  * it shows only as the scale nears 1.
  */
 
-import { type DeskRect, rectOf } from "@domicile-svelte/svelte";
+import { type DeskRect, rectOf, sleep } from "@domicile-svelte/svelte";
 import { MediaQuery, SvelteMap } from "svelte/reactivity";
 
 export const SETTLE_CURVE = "cubic-bezier(0.2, 0, 0, 1)";
@@ -149,7 +149,7 @@ export class Settling {
       }
       return still;
     });
-    const late = new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), STILL_WAIT_MS));
+    const late = sleep(STILL_WAIT_MS).then(() => undefined);
     return Promise.race([decoded, late]);
   }
 

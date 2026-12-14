@@ -7,6 +7,7 @@
 import type { BrowserWindow as Page } from "@domicile-desktop/sdk/desktop/browser";
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import type { ClientWindow } from "@domicile-desktop/sdk/desktop/windows";
+import { after, type Cancel, type Timers } from "@domicile-svelte/svelte";
 import { tick, untrack } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 
@@ -66,7 +67,8 @@ export class LastSession {
   readonly #browser: Domicile["browser"];
   readonly #processes: Domicile["processes"];
   // Asked to open, and not listed yet.
-  readonly #waking = new Map<string, ReturnType<typeof setTimeout>>();
+  readonly #waking = new Map<string, Cancel>();
+  readonly #timers: Timers;
   // Each native window's command line, by process. Read once: a process's
   // command line does not change.
   readonly #argvs = new SvelteMap<string, readonly string[]>();
@@ -76,8 +78,9 @@ export class LastSession {
   #claimedApps = new Set<string>();
 
   /** Call while a component starts: it follows the windows with effects of its own. */
-  constructor(host: SessionHost, { browser, files, processes, session: lock }: Domicile) {
+  constructor(host: SessionHost, { browser, files, processes, session: lock }: Domicile, timers: Timers) {
     this.#host = host;
+    this.#timers = timers;
     this.#browser = browser;
     this.#processes = processes;
     readSession(files, lock)
@@ -122,8 +125,7 @@ export class LastSession {
     $effect(() => {
       const key = host.active();
       if (key !== undefined && !host.overview() && this.isAsleep(key)) {
-        const timer = setTimeout(() => this.wake(key), REST_MS);
-        return () => clearTimeout(timer);
+        return after(REST_MS, () => this.wake(key));
       }
       return undefined;
     });
@@ -142,8 +144,7 @@ export class LastSession {
       if (!this.#resumed) {
         return undefined;
       }
-      const timer = setTimeout(() => write(this.#saved()), SAVE_MS);
-      return () => clearTimeout(timer);
+      return after(SAVE_MS, () => write(this.#saved()));
     });
   }
 
@@ -163,7 +164,7 @@ export class LastSession {
     }
     this.#waking.set(
       key,
-      setTimeout(() => this.#waking.delete(key), WAKE_LIMIT_MS),
+      this.#timers.after(WAKE_LIMIT_MS, () => this.#waking.delete(key)),
     );
     const { url, profile, isApp, appId } = page;
     if (isApp) {
@@ -175,7 +176,7 @@ export class LastSession {
 
   /** Forgets a sleeping page, opened again or closed. */
   doze(key: string) {
-    clearTimeout(this.#waking.get(key));
+    this.#waking.get(key)?.();
     this.#waking.delete(key);
     this.asleep = this.asleep.filter((each) => each.key !== key);
   }
@@ -225,9 +226,9 @@ export class LastSession {
     for (const argv of last.commands) {
       this.#processes.launch(argv);
     }
-    setTimeout(() => {
+    this.#timers.after(START_LIMIT_MS, () => {
       this.starting = this.starting.filter((each) => !last.starting.includes(each));
-    }, START_LIMIT_MS);
+    });
     const placed = new Set(last.workspaces.flat().flatMap((column) => column.windows));
     this.asleep = last.asleep;
     const here = host

@@ -2,7 +2,7 @@
  * The tray's order and the icons kept out of it, stored on this machine. One
  * for the page: the app icons and the extension actions both read it.
  */
-import { between, elementAt, pointerAt } from "@domicile-svelte/svelte";
+import { after, between, elementAt, pointerAt } from "@domicile-svelte/svelte";
 import { parseKeys } from "./order";
 import { moved, pinned, pinnedAs, type Pins, shownOf } from "./pinning";
 
@@ -12,7 +12,8 @@ const UNPINNED = "tray-unpinned:v1";
 const read = (key: string): string[] => {
   try {
     return parseKeys(localStorage.getItem(key));
-  } catch {
+  } catch (error) {
+    console.error("[bar-tray] reading", key, error);
     return [];
   }
 };
@@ -83,7 +84,7 @@ export const dragToReorder = (event: PointerEvent, key: string, move: (target: s
     window.removeEventListener("pointercancel", up);
     if (dragging) {
       window.addEventListener("click", swallow, { capture: true, once: true });
-      setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
+      after(0, () => window.removeEventListener("click", swallow, { capture: true }));
     }
   };
   window.addEventListener("pointermove", over);

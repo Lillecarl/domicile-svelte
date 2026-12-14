@@ -7,11 +7,12 @@
   import Greeter from "@domicile-svelte/greeter";
   import { type PadKey, PinPad } from "@domicile-svelte/lock";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { useDomicile, useTimers } from "@domicile-svelte/svelte";
 
   import { options } from "./options";
 
   const domicile = useDomicile();
+  const timers = useTimers();
   let keyboardHeight = $state(0);
   let pinPad = $state(options.pinPad.default);
   let pinLength = $state(options.pinLength.default);
@@ -63,7 +64,7 @@
 </script>
 
 <!-- A focus change settles before focusout ends, so read it a task later. -->
-<svelte:document oninput={typed} onfocusin={refocused} onfocusout={() => setTimeout(refocused)} />
+<svelte:document oninput={typed} onfocusin={refocused} onfocusout={() => timers.after(0, refocused)} />
 
 <Greeter bottom={showPad ? padHeight : keyboardHeight} />
 {#if showPad}

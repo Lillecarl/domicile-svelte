@@ -1,5 +1,7 @@
 <!-- A site asks for a permission. Over the page, which cannot draw over it. -->
 <script lang="ts">
+  import { after } from "@domicile-svelte/svelte";
+
   export type Request = {
     site: string;
     asks: string;
@@ -18,8 +20,7 @@
   $effect(() => {
     void request;
     ready = false;
-    const timer = setTimeout(() => (ready = true), HOLD_MS);
-    return () => clearTimeout(timer);
+    return after(HOLD_MS, () => (ready = true));
   });
 </script>
 

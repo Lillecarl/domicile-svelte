@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
-  import { useDomicile, watch } from "@domicile-svelte/svelte";
+  import { Timers, useDomicile, watch } from "@domicile-svelte/svelte";
 
   import Dashboard from "./Dashboard.svelte";
   import { format } from "./format";
@@ -113,19 +113,13 @@
   // Polled: the kernel tells nobody when a counter moves. The next waits for
   // the last, so a slow one never piles up.
   const poll = (read: () => Promise<void>, ms: number, what: string) => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let stopped = false;
+    const timers = new Timers();
     const step = async () => {
       await read().catch(failed(what));
-      if (!stopped) {
-        timer = setTimeout(() => void step(), ms);
-      }
+      timers.after(ms, () => void step());
     };
     void step();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
+    return () => timers.end();
   };
 
   $effect(() => (locked.current ? undefined : poll(sample, every, "the counters")));

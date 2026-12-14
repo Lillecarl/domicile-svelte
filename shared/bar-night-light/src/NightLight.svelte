@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { BarItem } from "@domicile-svelte/bar";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { every, useDomicile } from "@domicile-svelte/svelte";
   import { mdWeatherNight } from "@domicile-svelte/theme/glyphs";
 
   import { nightLight, type Override, parseOverride } from "./light";
@@ -31,7 +31,8 @@
         localStorage.setItem(KEY, JSON.stringify({ on: true }));
       }
       return parseOverride(localStorage.getItem(KEY));
-    } catch {
+    } catch (error) {
+      console.error("[night-light] reading the stored override", error);
       return undefined;
     }
   };
@@ -45,10 +46,7 @@
         .catch((error: unknown) => console.error("[night-light]", error));
     },
     now: () => new Date(),
-    every: (ms, tick) => {
-      const interval = setInterval(tick, ms);
-      return () => clearInterval(interval);
-    },
+    every,
     stored: read,
     store: (override) => {
       try {

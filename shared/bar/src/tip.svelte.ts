@@ -1,4 +1,4 @@
-import { bottomOf, fixedHost, rectOf, screenOf, toScreen } from "@domicile-svelte/svelte";
+import { bottomOf, fixedHost, rectOf, screenOf, Timers, toScreen } from "@domicile-svelte/svelte";
 import type { Attachment } from "svelte/attachments";
 
 import { GAP, tipLeft } from "./tip-place";
@@ -33,7 +33,8 @@ export const tip =
   (text: () => string | undefined): Attachment<HTMLElement> =>
   (node) => {
     let box: HTMLDivElement | undefined;
-    let wait: ReturnType<typeof setTimeout> | undefined;
+    const timers = new Timers();
+    const wait = timers.slot();
 
     const place = () => {
       if (box === undefined) {
@@ -45,7 +46,7 @@ export const tip =
       box.style.top = `${bottomOf(at) + GAP}px`;
     };
     const hide = () => {
-      clearTimeout(wait);
+      wait.cancel();
       box?.remove();
       box = undefined;
     };
@@ -62,8 +63,7 @@ export const tip =
       place();
     };
     const enter = () => {
-      clearTimeout(wait);
-      wait = setTimeout(show, DELAY_MS);
+      wait.start(DELAY_MS, show);
     };
 
     $effect(() => {
@@ -87,5 +87,6 @@ export const tip =
       node.removeEventListener("pointerleave", hide);
       node.removeEventListener("pointerdown", hide);
       hide();
+      timers.end();
     };
   };

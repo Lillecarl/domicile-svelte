@@ -1,6 +1,6 @@
 <!-- A question over the page it is about; the rest of the desktop stays usable. -->
 <script lang="ts">
-  import { useKeyboard } from "@domicile-svelte/svelte";
+  import { after, useKeyboard } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
 
   import type { Answer, Ask } from "./ask";
@@ -31,10 +31,7 @@
   // A click or key meant for the page must not answer.
   const HOLD_MS = 500;
   let read = $state(untrack(() => ask.grants !== true));
-  $effect(() => {
-    const timer = setTimeout(() => (read = true), HOLD_MS);
-    return () => clearTimeout(timer);
-  });
+  $effect(() => after(HOLD_MS, () => (read = true)));
   const ready = $derived(read && (ask.choices === undefined || choice !== undefined));
 
   /** Take the keyboard. */

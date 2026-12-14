@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { type FilePreview, FilePreviewKind, previewFile } from "@domicile-desktop/sdk/file-preview";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { after, useDomicile } from "@domicile-svelte/svelte";
 
   import { homeUrl, type MediaKind, mediaOf, readable } from "./media";
   import { type Entry, joined } from "./paths";
@@ -33,7 +33,7 @@
     let live = true;
     previewFile(domicile, path)
       .then((got) => live && (preview = got))
-      .catch(() => undefined);
+      .catch((error: unknown) => console.error("[files] previewing", path, error));
     return () => {
       live = false;
     };
@@ -60,7 +60,7 @@
     }
     let url: string | undefined;
     let live = true;
-    const timer = setTimeout(() => {
+    const cancel = after(MEDIA_AFTER_MS, () => {
       if (served !== undefined) {
         media = { kind: kind.kind, url: served };
         return;
@@ -75,14 +75,14 @@
                 media = { kind: kind.kind, url };
               }
             },
-            Err: () => undefined,
+            Err: (error) => console.error("[files] reading", path, error),
           }),
         )
-        .catch(() => undefined);
-    }, MEDIA_AFTER_MS);
+        .catch((error: unknown) => console.error("[files] reading", path, error));
+    });
     return () => {
       live = false;
-      clearTimeout(timer);
+      cancel();
       if (url !== undefined) {
         URL.revokeObjectURL(url);
       }

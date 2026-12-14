@@ -5,7 +5,7 @@
     INLINE_REPLY_NOTIFICATION_ACTION,
     type Notification,
   } from "@domicile-desktop/sdk/notification";
-  import { now, useDomicile, useKeyboard } from "@domicile-svelte/svelte";
+  import { after, now, useDomicile, useKeyboard } from "@domicile-svelte/svelte";
   import { onDestroy } from "svelte";
 
   import { ago } from "./toasting";
@@ -54,8 +54,7 @@
 
   $effect(() => {
     if (lifetime !== undefined && !hovered && !typing) {
-      const timer = setTimeout(() => onexpire?.(), lifetime);
-      return () => clearTimeout(timer);
+      return after(lifetime, () => onexpire?.());
     }
   });
 

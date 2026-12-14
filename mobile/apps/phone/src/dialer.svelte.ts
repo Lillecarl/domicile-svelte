@@ -30,6 +30,7 @@ import {
   sendTones,
   watchModem,
 } from "@domicile-svelte/modem";
+import { Timers } from "@domicile-svelte/svelte";
 
 export type DialerDesktop = {
   bus: ModemBus;
@@ -76,6 +77,8 @@ export class Dialer {
   #followed = new Map<string, Followed>();
   #writes: Promise<unknown> = Promise.resolve();
   #audio = false;
+  // The page makes one Dialer and keeps it until it closes, so its timers never end before it.
+  readonly #timers = new Timers();
 
   constructor(desktop: DialerDesktop) {
     this.#desktop = desktop;
@@ -153,11 +156,11 @@ export class Dialer {
     }
     const record = recordOf(call, followed.startedAt, followed.answeredAt, now, followed.declined);
     this.ended = { call, record };
-    setTimeout(() => {
+    this.#timers.after(ENDED_SHOWN, () => {
       if (this.ended?.record.id === record.id) {
         this.ended = undefined;
       }
-    }, ENDED_SHOWN);
+    });
     if (await this.#ready) {
       this.log = [...this.log, record];
       await this.#save();

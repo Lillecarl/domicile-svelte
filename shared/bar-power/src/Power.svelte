@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { type Cancel, useDomicile, useTimers } from "@domicile-svelte/svelte";
   import { mdPower } from "@domicile-svelte/theme/glyphs";
 
   import { type Action, ACTIONS, COUNTDOWN_S } from "./power";
@@ -15,10 +15,11 @@
   let open = $state(false);
   let item = $state<HTMLElement>();
   let pending = $state<{ action: Action; left: number }>();
-  let tick: ReturnType<typeof setInterval> | undefined;
+  const timers = useTimers();
+  let tick: Cancel | undefined;
 
   const cancel = () => {
-    clearInterval(tick);
+    tick?.();
     tick = undefined;
     pending = undefined;
   };
@@ -26,7 +27,6 @@
     cancel();
     open = false;
   };
-  $effect(() => () => clearInterval(tick));
 
   const failed = (what: string) => (error: unknown) => console.error(`[power] ${what}`, error);
   const act = (action: Action) => {
@@ -59,7 +59,7 @@
     cancel();
     open = true;
     pending = { action, left: COUNTDOWN_S };
-    tick = setInterval(() => {
+    tick = timers.every(1000, () => {
       if (pending !== undefined) {
         if (pending.left <= 1) {
           act(pending.action);
@@ -67,7 +67,7 @@
           pending = { action: pending.action, left: pending.left - 1 };
         }
       }
-    }, 1000);
+    });
   };
 </script>
 

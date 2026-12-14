@@ -7,6 +7,7 @@
 <script lang="ts" generics="T">
   import { prefersReducedMotion } from "svelte/motion";
   import { fade } from "svelte/transition";
+  import { useTimers } from "@domicile-svelte/svelte";
 
   import { changeOf } from "./change";
 
@@ -23,7 +24,7 @@
   const SHOWN_MS = 1500;
   let last: T | undefined;
   let shown = $state<{ value: T }>();
-  let hide: ReturnType<typeof setTimeout> | undefined;
+  const hide = useTimers().slot();
   $effect(() => {
     const changed = changeOf(last, value);
     if (value !== undefined) {
@@ -31,11 +32,9 @@
     }
     if (changed !== undefined) {
       shown = changed;
-      clearTimeout(hide);
-      hide = setTimeout(() => (shown = undefined), SHOWN_MS);
+      hide.start(SHOWN_MS, () => (shown = undefined));
     }
   });
-  $effect(() => () => clearTimeout(hide));
 </script>
 
 {#if shown !== undefined}

@@ -6,6 +6,7 @@
 
 import type { BrowserWindow as Page } from "@domicile-desktop/sdk/desktop/browser";
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
+import type { Cancel, Timers } from "@domicile-svelte/svelte";
 import { tick } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 
@@ -27,10 +28,12 @@ export class LettingGo {
   readonly unloads: boolean;
   readonly #host: LetGoHost;
   readonly #letGo = new SvelteSet<string>();
-  readonly #leaving = new Map<string, ReturnType<typeof setTimeout>>();
+  // Each page out of view, with its timer. An entry stays after its timer
+  // fires: no new timer starts until the page is in view again or closes.
+  readonly #leaving = new Map<string, Cancel>();
 
   /** Call while a component starts: it follows the pages with an effect. */
-  constructor(host: LetGoHost, { browser }: Domicile) {
+  constructor(host: LetGoHost, { browser }: Domicile, timers: Timers) {
     this.#host = host;
     this.unloads = "discard" in browser;
     $effect(() => {
@@ -42,31 +45,24 @@ export class LettingGo {
         const key = host.keyOf(page);
         open.add(key);
         if (host.inView(key) || (host.isFloating(key) && host.floatInView(key))) {
-          clearTimeout(this.#leaving.get(key));
+          this.#leaving.get(key)?.();
           this.#leaving.delete(key);
           // After the focus that brought it into view, which looks here.
           void tick().then(() => this.#letGo.delete(key));
         } else if (!this.#leaving.has(key)) {
           this.#leaving.set(
             key,
-            setTimeout(() => this.#letGo.add(key), host.after()),
+            timers.after(host.after(), () => this.#letGo.add(key)),
           );
         }
       }
-      for (const [key, timer] of this.#leaving) {
+      for (const [key, cancel] of this.#leaving) {
         if (!open.has(key)) {
-          clearTimeout(timer);
+          cancel();
           this.#leaving.delete(key);
           this.#letGo.delete(key);
         }
       }
-    });
-    // The timers outlive each run of the effect above, so they go once, with the component.
-    $effect(() => () => {
-      for (const timer of this.#leaving.values()) {
-        clearTimeout(timer);
-      }
-      this.#leaving.clear();
     });
   }
 

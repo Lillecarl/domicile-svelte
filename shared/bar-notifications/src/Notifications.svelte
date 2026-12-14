@@ -6,7 +6,7 @@
 <script lang="ts">
   import { DEFAULT_NOTIFICATION_ACTION, type Notification } from "@domicile-desktop/sdk/notification";
   import { BarItem } from "@domicile-svelte/bar";
-  import { useDomicile, useKeyboard, watch } from "@domicile-svelte/svelte";
+  import { after, useDomicile, useKeyboard, watch } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { mdBell, mdBellOff } from "@domicile-svelte/theme/glyphs";
 
@@ -121,8 +121,7 @@
     if (until === undefined) {
       return;
     }
-    const timer = setTimeout(() => setPause(undefined), Math.max(0, until - Date.now()));
-    return () => clearTimeout(timer);
+    return after(Math.max(0, until - Date.now()), () => setPause(undefined));
   });
 
   let item = $state<HTMLElement>();

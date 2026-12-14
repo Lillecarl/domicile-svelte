@@ -2,7 +2,7 @@
 <script lang="ts">
   import { WEBVIEW_HISTORY_CHANGE_EVENT } from "@domicile-desktop/sdk/webview-element";
   import type { Entry } from "@domicile-svelte/menu";
-  import { type DeskPoint, bottomLeftOf, rectOf } from "@domicile-svelte/svelte";
+  import { type DeskPoint, bottomLeftOf, rectOf, useTimers } from "@domicile-svelte/svelte";
   import { mdArrowLeft, mdArrowRight, mdClose, mdRefresh } from "@domicile-svelte/theme/glyphs";
 
   import { historyMenu } from "./history";
@@ -22,7 +22,7 @@
   const LONG_PRESS_MS = 500;
 
   let can = $state.raw({ back: false, forward: false });
-  let pressing: ReturnType<typeof setTimeout> | undefined;
+  const pressing = useTimers().slot();
   // A long press ends in a click too.
   let pressed = false;
 
@@ -35,7 +35,7 @@
     page.addEventListener(WEBVIEW_HISTORY_CHANGE_EVENT, read);
     return () => {
       page.removeEventListener(WEBVIEW_HISTORY_CHANGE_EVENT, read);
-      clearTimeout(pressing);
+      pressing.cancel();
     };
   });
 
@@ -54,18 +54,18 @@
 
   const down = (side: Side, event: PointerEvent & { currentTarget: HTMLElement }) => {
     const button = event.currentTarget;
-    clearTimeout(pressing);
+    pressing.cancel();
     pressed = false;
     if (event.button === 0) {
-      pressing = setTimeout(() => {
+      pressing.start(LONG_PRESS_MS, () => {
         pressed = true;
         list(side, button);
-      }, LONG_PRESS_MS);
+      });
     }
   };
 
   const step = (side: Side, inNewWindow: boolean) => {
-    clearTimeout(pressing);
+    pressing.cancel();
     if (side === "back" && inNewWindow) {
       view.goBackInNewWindow();
     } else if (side === "back") {
@@ -90,8 +90,8 @@
         down(side, event);
       }
     }}
-    onpointerup={() => clearTimeout(pressing)}
-    onpointerleave={() => clearTimeout(pressing)}
+    onpointerup={pressing.cancel}
+    onpointerleave={pressing.cancel}
     onclick={(event) => {
       if (can[side] && !pressed) {
         step(side, event.ctrlKey);

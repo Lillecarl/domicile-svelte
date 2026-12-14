@@ -9,7 +9,7 @@
   nearly every spot is covered, and draws one still frame for reduced motion.
 -->
 <script lang="ts">
-  import { type DeskPoint, type DeskRect, clipped, offsetIn, pointerAt, rectOf } from "@domicile-svelte/svelte";
+  import { type DeskPoint, type DeskRect, clipped, offsetIn, pointerAt, rectOf, Timers } from "@domicile-svelte/svelte";
   import { mdLightningBolt, mdMushroom, mdShield, mdStar, mdWeatherTornado } from "@domicile-svelte/theme/glyphs";
 
   import chromiumUrl from "./assets/chromium.svg?url";
@@ -299,7 +299,8 @@
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     tints = tintsNow();
     let handle = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timers = new Timers();
+    const timer = timers.slot();
     let last = performance.now();
     let measuredAt = -Infinity;
     let cleared = false;
@@ -307,14 +308,14 @@
     // page's main frame at the monitor's rate (measured: 136 a second at
     // 144 Hz) even when it skips the drawing.
     const after = (delay: number) => {
-      timer = setTimeout(() => {
+      timer.start(delay, () => {
         handle = requestAnimationFrame(frame);
-      }, delay);
+      });
     };
     // With no room it asks for no frame at all: a timer measures the layout,
     // and the animation resumes only once there is room.
     const waitForRoom = () => {
-      timer = setTimeout(() => {
+      timer.start(ROOM_EVERY, () => {
         const now = performance.now();
         measure(target, now);
         measuredAt = now;
@@ -324,7 +325,7 @@
         } else {
           waitForRoom();
         }
-      }, ROOM_EVERY);
+      });
     };
     const frame = (now: number) => {
       const dt = Math.min((now - last) / 1000, 0.1);
@@ -381,7 +382,7 @@
     };
     handle = requestAnimationFrame(frame);
     return () => {
-      clearTimeout(timer);
+      timers.end();
       cancelAnimationFrame(handle);
       context.clearRect(0, 0, target.width, target.height);
     };

@@ -15,6 +15,7 @@
     screenOf,
     toScreen,
     useDomicile,
+    useTimers,
   } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
@@ -55,11 +56,11 @@
   // Not state: the effect compares against them without depending on them.
   let before: string | undefined;
   let shownName = "";
-  let hide: ReturnType<typeof setTimeout> | undefined;
+  const hide = useTimers().slot();
   let stopFollowing: (() => void) | undefined;
 
   const stopShowing = () => {
-    clearTimeout(hide);
+    hide.cancel();
     stopFollowing?.();
     stopFollowing = undefined;
     switched = undefined;
@@ -84,8 +85,7 @@
     if (switched !== undefined) {
       switched = { ...switched, name };
     }
-    clearTimeout(hide);
-    hide = setTimeout(stopShowing, SHOWN_MS);
+    hide.start(SHOWN_MS, stopShowing);
     if (stopFollowing !== undefined) {
       return;
     }

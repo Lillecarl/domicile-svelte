@@ -5,7 +5,15 @@
     DomicilePictureInPictureAction,
     DomicilePictureInPictureVideo,
   } from "@domicile-desktop/sdk/domicile-host";
-  import { type DeskPoint, between, deskArea, observeScreen, pointerAt, useDomicile } from "@domicile-svelte/svelte";
+  import {
+    type DeskPoint,
+    between,
+    deskArea,
+    every,
+    observeScreen,
+    pointerAt,
+    useDomicile,
+  } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { mdImport, mdPause, mdPlay, mdSkipNext, mdSkipPrevious } from "@domicile-svelte/theme/glyphs";
 
@@ -77,8 +85,7 @@
   $effect(() => {
     if (hovered && video.playing) {
       now = performance.now();
-      const ticking = setInterval(() => (now = performance.now()), 500);
-      return () => clearInterval(ticking);
+      return every(500, () => (now = performance.now()));
     }
     return undefined;
   });

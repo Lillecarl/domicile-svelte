@@ -4,6 +4,7 @@
 <script lang="ts">
   import type { Item } from "@domicile-svelte/launcher";
   import type { Contact } from "@domicile-svelte/modem";
+  import { useTimers } from "@domicile-svelte/svelte";
 
   import { KEYPAD, t9 } from "./t9";
 
@@ -48,17 +49,17 @@
 
   // Holding 0 types "+", as on any phone's keypad.
   const HOLD_MS = 500;
-  let held: ReturnType<typeof setTimeout> | undefined;
+  const held = useTimers().slot();
   let plussed = false;
   const zeroDown = () => {
     plussed = false;
-    held = setTimeout(() => {
+    held.start(HOLD_MS, () => {
       plussed = true;
       press("+");
-    }, HOLD_MS);
+    });
   };
   const zeroUp = () => {
-    clearTimeout(held);
+    held.cancel();
     if (!plussed) {
       press("0");
     }
@@ -125,7 +126,7 @@
       type="button"
       onpointerdown={zeroDown}
       onpointerup={zeroUp}
-      onpointercancel={() => clearTimeout(held)}
+      onpointercancel={() => held.cancel()}
       onclick={(event) => {
         // The keyboard's press (detail 0): a finger's already typed on release.
         if (event.detail === 0) press("0");

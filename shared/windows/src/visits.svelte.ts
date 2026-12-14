@@ -1,5 +1,6 @@
 import type { Files } from "@domicile-desktop/sdk/desktop/files";
 import type { Session } from "@domicile-desktop/sdk/desktop/session";
+import type { Slot, Timers } from "@domicile-svelte/svelte";
 import { getContext, setContext } from "svelte";
 
 import { readState, stateWriter } from "./session-file";
@@ -13,10 +14,15 @@ const SAVE_MS = 1000;
 export class BrowsingHistory {
   visits = $state.raw<Visits>([]);
   #save: (text: string) => void;
-  #timer: ReturnType<typeof setTimeout> | undefined;
+  readonly #saving: Slot;
   #loaded = false;
 
-  constructor(files: Pick<Files, "createDir" | "readText" | "write">, lock: Pick<Session, "locked" | "on">) {
+  constructor(
+    files: Pick<Files, "createDir" | "readText" | "write">,
+    lock: Pick<Session, "locked" | "on">,
+    timers: Timers,
+  ) {
+    this.#saving = timers.slot();
     const failed = (error: unknown) => console.error("[history]", error);
     this.#save = stateWriter(files, lock, FILE, failed);
     readState(files, lock, FILE)
@@ -57,8 +63,7 @@ export class BrowsingHistory {
     if (!this.#loaded) {
       return;
     }
-    clearTimeout(this.#timer);
-    this.#timer = setTimeout(() => this.#save(serialized(this.visits)), SAVE_MS);
+    this.#saving.start(SAVE_MS, () => this.#save(serialized(this.visits)));
   }
 }
 

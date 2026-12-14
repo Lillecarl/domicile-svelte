@@ -1,5 +1,6 @@
 import type { Domicile } from "@domicile-desktop/sdk/shell";
 import { openers } from "@domicile-desktop/system-apps/openers";
+import { useTimers } from "@domicile-svelte/svelte";
 
 import type { InstalledSource } from "./apps.svelte";
 import { type FileRow, fileRow, openCommand, typedPath } from "./files";
@@ -17,23 +18,24 @@ const ASK_AGAIN_MS = 1000;
 /**
  * The home files the host's index finds for the query, after a typed path.
  * Enter opens one with its default app, a folder with `openFolder`;
- * Shift+Enter lists the apps that open it.
+ * Shift+Enter lists the apps that open it. Call it while a component starts:
+ * its timers stop as that component unmounts.
  */
 export const filesSource = (domicile: Domicile, apps: InstalledSource, openFolder: (path: string) => void): Source => {
   let found = $state.raw<{ query: string; files: readonly string[] }>({ query: "", files: [] });
   // Plain, not state: `search` runs inside the launcher's derived rows.
   let asked: string | undefined;
-  let again: ReturnType<typeof setTimeout> | undefined;
+  const again = useTimers().slot();
 
   const ask = (query: string) => {
-    clearTimeout(again);
+    again.cancel();
     domicile.files
       .search(query)
       .then(({ files, indexing }) => {
         if (query === asked) {
           found = { query, files };
           if (indexing) {
-            again = setTimeout(() => ask(query), ASK_AGAIN_MS);
+            again.start(ASK_AGAIN_MS, () => ask(query));
           }
         }
       })
@@ -80,7 +82,7 @@ export const filesSource = (domicile: Domicile, apps: InstalledSource, openFolde
       if (trimmed === "") {
         // The next launcher asks afresh, and finds what changed since.
         asked = undefined;
-        clearTimeout(again);
+        again.cancel();
         return [];
       }
       if (trimmed !== asked) {

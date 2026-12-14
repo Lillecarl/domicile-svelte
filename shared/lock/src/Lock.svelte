@@ -4,8 +4,8 @@
   compositor says it is unlocked, so a reloaded shell shows nothing first.
 -->
 <script lang="ts">
-  import { fromListening, listen, now, useDomicile, useKeyboard, watch } from "@domicile-svelte/svelte";
-  import { onDestroy, type Snippet } from "svelte";
+  import { fromListening, listen, now, useDomicile, useKeyboard, useTimers, watch } from "@domicile-svelte/svelte";
+  import type { Snippet } from "svelte";
 
   import { holdApart } from "./inert";
   import PinPad, { type PadKey } from "./PinPad.svelte";
@@ -86,7 +86,7 @@
 
   // The page keeps every key while locked; the field must hold the focus.
   // Taken back after a focusin elsewhere finishes, as the docs say.
-  let refocus: ReturnType<typeof setTimeout> | undefined;
+  const refocus = useTimers().slot();
   // The field's claim ends as it unmounts on unlock, which gives the keys back.
   $effect(() => {
     if (input === undefined || input === null) {
@@ -96,8 +96,7 @@
     const release = keyboard.claim(() => field.focus());
     const away = (event: FocusEvent) => {
       if (event.target !== field) {
-        clearTimeout(refocus);
-        refocus = setTimeout(() => field.focus());
+        refocus.start(0, () => field.focus());
       }
     };
     document.addEventListener("focusin", away, true);
@@ -106,7 +105,6 @@
       release();
     };
   });
-  onDestroy(() => clearTimeout(refocus));
 
   const send = () => {
     if (pending || passphrase === "") {

@@ -1,4 +1,5 @@
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
+import { after } from "@domicile-svelte/svelte";
 import { mdHistory, mdMagnify, mdStar, mdTab, mdWeb } from "@domicile-svelte/theme/glyphs";
 
 import { addressOf } from "./address";
@@ -61,7 +62,7 @@ export class AddressSuggestions {
       const words = action.words;
       const profile = host.profile();
       let current = true;
-      const timer = setTimeout(() => {
+      const cancel = after(SUGGEST_MS, () => {
         browser
           .fetch(suggestionsUrl(template, words), profile === undefined ? {} : { profile })
           .then(({ status, body }) => {
@@ -70,10 +71,10 @@ export class AddressSuggestions {
             }
           })
           .catch((error: unknown) => console.warn("[suggestions]", error));
-      }, SUGGEST_MS);
+      });
       return () => {
         current = false;
-        clearTimeout(timer);
+        cancel();
       };
     });
   }

@@ -2,6 +2,7 @@
      Back, the on-screen button or the phone's, goes up one view. -->
 <script lang="ts">
   import { isRegistered, MessageState, numberKey, segments, when } from "@domicile-svelte/modem";
+  import { every } from "@domicile-svelte/svelte";
   import { tick, untrack } from "svelte";
 
   import type { Inbox } from "./inbox.svelte";
@@ -44,10 +45,7 @@
   $effect(() => inbox.start());
 
   let now = $state(new Date());
-  $effect(() => {
-    const timer = setInterval(() => (now = new Date()), 30_000);
-    return () => clearInterval(timer);
-  });
+  $effect(() => every(30_000, () => (now = new Date())));
 
   const online = $derived(inbox.modem !== undefined && isRegistered(inbox.modem));
   const network = $derived(

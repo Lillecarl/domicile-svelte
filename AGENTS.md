@@ -23,6 +23,8 @@ Nested desks (`scripts/screens-probe.py SHELL --hold N` prints a socket for `DOM
 - Window-management invariants live in the core, not in callers: keyboard handoffs go through `strip.owed` (paid via `payable`, last handoff wins); a tile appearing eases along `Settling`'s `along` leaders. Never focus or animate around them.
 - A shell surface (panel, menu, dialog, launcher) takes the keys with `useKeyboard()`: `{@attach keyboard.take}` / `keyboard.focusing(fn)` / `keyboard.claim(focus)`; unmounting gives them back. Elements inside a shell-drawn window use `keyboard.inWindow`. No `focusShell`/`windows.focus` elsewhere and no `onclose={() => layout.refocus()}` wiring: `keyboard-owners.test.ts` holds the allowlist.
 - A tile's box comes from `placementOf`/`tileOf` in Scrolling; never pick between `boxes`, `parkedBoxes` and `afloat.box` by hand.
+- Timers come from `shared/svelte/src/timers.ts`: `useTimers()` in a component (`.after`, `.every`, `.sleep`, `.slot()` for a restartable one), a `Timers` passed into a store, `$effect(() => after(ms, fn))` for an effect. No raw `setTimeout`/`setInterval`: `timer-owners.test.ts`.
+- A swallowed error needs a reason: an expected failure (parse fallback) says why in a line; anything else logs `console.error("[pkg] what failed", error)`.
 
 ## Svelte 5
 
