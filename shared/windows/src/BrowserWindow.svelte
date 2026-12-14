@@ -273,7 +273,11 @@
   // The keyboard back to the page, if what asked had it.
   const regain = (had: boolean) => {
     if (active && had) {
-      void tick().then(focus);
+      void tick().then(() => {
+        if (active) {
+          focus();
+        }
+      });
     }
   };
   const grants = useGrants();

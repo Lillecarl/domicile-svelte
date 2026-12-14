@@ -429,6 +429,9 @@
   const isShellDrawn = (key: string) =>
     session.asleep.some((each) => each.key === key) || session.isStarting(key) || isOwn(key);
 
+  // Each focus the strip owes takes a turn; one put off to the next render
+  // gives up if a newer one came meanwhile.
+  let focusTurn = 0;
   const perform = (owed: S.Owed) => {
     if (owed.kind === "open") {
       browser.open(owed.url, owed.profile === undefined ? {} : { profile: owed.profile });
@@ -438,6 +441,7 @@
       }
       return;
     }
+    const turn = ++focusTurn;
     // The overview has the keyboard, and hands it to the window it closes on.
     if (overview) {
       windows.focusShell();
@@ -469,7 +473,11 @@
       frame.focus();
     } else {
       // Its page is drawn on the next render.
-      void tick().then(() => frame.focus());
+      void tick().then(() => {
+        if (turn === focusTurn) {
+          frame.focus();
+        }
+      });
     }
   };
 
