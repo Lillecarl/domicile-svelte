@@ -355,9 +355,6 @@
   const area = $derived(roomOf(here));
   const viewWidth = $derived(area.width);
   const viewHeight = $derived(area.height);
-  // The page's, which the view spans.
-  let pageWidth = $state(0);
-  let pageHeight = $state(0);
   const sizesOf = (screen: string) => S.sizesOf(env, screen);
   const sizes = $derived(sizesOf(here));
 
@@ -881,7 +878,9 @@
       if (stripElement !== undefined && stripBefore !== now) {
         settling.holdAlong(stripElement, [{ transform: stripBefore }, { transform: now }]);
       }
-      settling.ease(stripElement === undefined || viewWidth === 0 ? 1 : rectOf(stripElement).width / viewWidth);
+      // The strip's own width, not a screen's: it spans every screen.
+      const laid = stripElement?.offsetWidth ?? 0;
+      settling.ease(stripElement === undefined || laid === 0 ? 1 : rectOf(stripElement).width / laid);
     });
   });
 
@@ -1304,8 +1303,6 @@
 <div
   class="view"
   bind:this={viewElement}
-  bind:clientWidth={pageWidth}
-  bind:clientHeight={pageHeight}
   style:--cover-x="{coverBox?.x ?? 0}px"
   style:--cover-y="{coverBox?.y ?? 0}px"
   style:--cover-width="{coverBox?.width ?? 0}px"
