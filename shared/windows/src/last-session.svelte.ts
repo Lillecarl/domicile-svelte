@@ -24,6 +24,8 @@ export type SessionHost = {
   workspaces: () => Workspaces;
   /** The shown workspace, and its columns. */
   shown: () => number;
+  /** The workspace each screen shows. */
+  shownOn: () => ReadonlyMap<string, number>;
   columns: () => Columns;
   parked: () => readonly string[];
   active: () => string | undefined;
@@ -32,8 +34,8 @@ export type SessionHost = {
   firstScreen: () => string;
   /** Whether a page was not open the last time the pages were listed. */
   isNew: (key: string) => boolean;
-  /** Puts the last session's workspaces and parked windows in place, showing `show`. */
-  restore: (all: Workspaces, show: number, parked: readonly string[]) => void;
+  /** Puts the last session's workspaces and parked windows in place, showing `show`, and `alsoShown` on their screens. */
+  restore: (all: Workspaces, show: number, parked: readonly string[], alsoShown: readonly number[]) => void;
   /** A window's key is now `to`, wherever `from` was. */
   rename: (from: string, to: string) => void;
   focus: (key: string) => void;
@@ -127,7 +129,16 @@ export class LastSession {
     });
 
     $effect(() => {
-      void [host.pages(), this.asleep, host.workspaces(), host.shown(), host.parked(), host.apps(), this.#argvs.size];
+      void [
+        host.pages(),
+        this.asleep,
+        host.workspaces(),
+        host.shown(),
+        host.shownOn(),
+        host.parked(),
+        host.apps(),
+        this.#argvs.size,
+      ];
       if (!this.#resumed) {
         return undefined;
       }
@@ -227,11 +238,16 @@ export class LastSession {
     const at = strips[last.at] === undefined ? 0 : last.at;
     const floating = host.workspaces().flatMap((each) => each.floating);
     const all = strips.map((strip, index) => ({
-      ...emptyWorkspace(index + 1, host.firstScreen()),
+      ...emptyWorkspace(index + 1, last.screens[index] ?? host.firstScreen()),
       columns: index === at ? [...strip, ...here] : strip,
       floating: index === at ? floating : [],
     }));
-    host.restore(all, workspaceOf(all, host.active()) ?? at + 1, last.parked);
+    host.restore(
+      all,
+      workspaceOf(all, host.active()) ?? at + 1,
+      last.parked,
+      last.shown.map((index) => index + 1),
+    );
     // A page has no compositor focus to follow: with none of the windows'
     // own focused, the keyboard goes to the shown workspace's first. Its
     // frame mounts on the next render.
@@ -289,9 +305,13 @@ export class LastSession {
       };
     });
     const workspaces = host.workspaces();
+    // By each workspace's own screen: shownOn also keeps screens that are gone.
+    const shownOn = host.shownOn();
     const strips = {
       workspaces: workspaces.map((each) => each.columns),
       at: workspaces.findIndex(({ id }) => id === host.shown()),
+      screens: workspaces.map((each) => each.screen),
+      shown: workspaces.flatMap(({ id, screen }, index) => (shownOn.get(screen) === id ? [index] : [])),
     };
     return JSON.stringify(sessionOf([...open, ...this.asleep], native, strips, host.parked()));
   }

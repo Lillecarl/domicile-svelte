@@ -53,6 +53,8 @@ const session = sessionOf(
       [],
     ],
     at: 1,
+    screens: ["DP-1", "DP-1", "HDMI-1"],
+    shown: [2],
   },
   ["browser:3"],
 );
@@ -68,7 +70,10 @@ test("a session has its windows' columns", () => {
 });
 
 test("text that is no session is none", () => {
-  for (const text of [null, "", "{", "[]", "{}", JSON.stringify({ ...session, parked: [9] })]) {
+  const broken = [{ parked: [9] }, { screens: [1] }, { shown: ["x"] }].map((more) =>
+    JSON.stringify({ ...session, ...more }),
+  );
+  for (const text of [null, "", "{", "[]", "{}", ...broken]) {
     expect(parseSession(text)).toBeUndefined();
   }
 });
@@ -80,6 +85,8 @@ test("a session saved without workspaces or native windows has one workspace and
     parked,
     workspaces: [workspaces[1] ?? []],
     at: 0,
+    screens: [],
+    shown: [],
     native: [],
   });
 });
@@ -98,6 +105,7 @@ test("on an empty desk every page sleeps in its place, and native windows start 
   ]);
   expect(at).toBe(1);
   expect(parked).toEqual(["asleep:2"]);
+  expect(restored(session, [])).toMatchObject({ screens: ["DP-1", "DP-1", "HDMI-1"], shown: [2] });
   expect(starting.map(({ key }) => key)).toEqual(["starting:0", "starting:1"]);
   expect(commands).toEqual([["kitty"]]);
 });
@@ -128,7 +136,7 @@ test("two windows of one address take one page each", () => {
       { ...saved(A), key: "2" },
     ],
     [],
-    { workspaces: [], at: 0 },
+    { workspaces: [], at: 0, screens: [], shown: [] },
     [],
   );
   const { asleep } = restored(twice, [{ key: "browser:1", page: saved(A) }]);
@@ -146,7 +154,12 @@ test("a stack is saved, restored, and keeps a woken page in it", () => {
   const stacked = sessionOf(
     [{ ...saved(A), key: "browser:1" }],
     [kitty("kitty")],
-    { workspaces: [[{ ...columnOfWidth(["kitty", "browser:1"], 0.5), stacks: [stack] }]], at: 0 },
+    {
+      workspaces: [[{ ...columnOfWidth(["kitty", "browser:1"], 0.5), stacks: [stack] }]],
+      at: 0,
+      screens: ["DP-1"],
+      shown: [],
+    },
     [],
   );
   expect(stacked.workspaces[0]?.[0]?.stacks).toEqual([{ tabs: ["kitty", 0], front: 0 }]);

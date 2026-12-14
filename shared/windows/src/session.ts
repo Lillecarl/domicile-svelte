@@ -31,6 +31,10 @@ export type Session = {
   readonly workspaces: readonly (readonly SavedColumn[])[];
   /** The workspace shown. */
   readonly at: number;
+  /** Each workspace's screen, by name; none in a session saved before screens were. */
+  readonly screens: readonly string[];
+  /** The workspaces the other screens showed, by index. */
+  readonly shown: readonly number[];
   readonly parked: readonly number[];
   /** The native windows, to start their processes again after a restart. */
   readonly native: readonly SavedNative[];
@@ -76,7 +80,12 @@ export const savedOf = (page: Page): SavedPage | undefined => {
 export const sessionOf = (
   pages: readonly Asleep[],
   native: readonly SavedNative[],
-  strips: { readonly workspaces: readonly Columns[]; readonly at: number },
+  strips: {
+    readonly workspaces: readonly Columns[];
+    readonly at: number;
+    readonly screens: readonly string[];
+    readonly shown: readonly number[];
+  },
   parked: readonly string[],
 ): Session => {
   const nativeKeys = native.map(({ key }) => key);
@@ -107,6 +116,8 @@ export const sessionOf = (
         .filter(({ windows }) => windows.length > 0),
     ),
     at: strips.at,
+    screens: strips.screens,
+    shown: strips.shown,
     parked: indexes(parked),
     native,
   };
@@ -131,8 +142,12 @@ export const parseSession = (text: string | null): Session | undefined => {
     return undefined;
   }
   // A session saved without workspaces has one.
-  const { pages, columns, workspaces = [columns], at = 0, parked, native = [] } = value;
+  const { pages, columns, workspaces = [columns], at = 0, parked, native = [], screens = [], shown = [] } = value;
   if (
+    !Array.isArray(screens) ||
+    !screens.every((screen) => typeof screen === "string") ||
+    !Array.isArray(shown) ||
+    !shown.every((index) => typeof index === "number") ||
     !Array.isArray(native) ||
     !native.every(isSavedNative) ||
     !Array.isArray(pages) ||
@@ -155,7 +170,9 @@ export const parseSession = (text: string | null): Session | undefined => {
     typeof column["full"] === "boolean" &&
     (column["stacks"] === undefined || (Array.isArray(column["stacks"]) && column["stacks"].every(isStack)));
   const isStrip = (strip: unknown) => Array.isArray(strip) && strip.every(isColumn);
-  return workspaces.every(isStrip) && parked.every(isIndex) ? { pages, workspaces, at, parked, native } : undefined;
+  return workspaces.every(isStrip) && parked.every(isIndex)
+    ? { pages, workspaces, at, screens, shown, parked, native }
+    : undefined;
 };
 
 /** The sleeping page `page` is: an app by its id, any other by its address. */
@@ -181,6 +198,8 @@ export const restored = (
   asleep: Asleep[];
   workspaces: Columns[];
   at: number;
+  screens: readonly string[];
+  shown: readonly number[];
   parked: string[];
   starting: Starting[];
   commands: string[][];
@@ -230,6 +249,8 @@ export const restored = (
         .filter(({ windows }) => windows.length > 0),
     ),
     at: session.at,
+    screens: session.screens,
+    shown: session.shown,
     parked: session.parked.map(keyed),
     starting: again.starting,
     commands: again.commands,

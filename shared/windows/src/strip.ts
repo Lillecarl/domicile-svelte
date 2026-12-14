@@ -563,15 +563,31 @@ export const want = (strip: Strip, _env: Env, key: string): Strip => ({ ...strip
 export const quieted = (strip: Strip, _env: Env, key: string): Strip => ({ ...strip, quiet: [...strip.quiet, key] });
 
 /** The last session's workspaces and parked windows put in place, showing `show`. */
-export const restored = (strip: Strip, env: Env, all: Workspaces, show: number, parked: readonly string[]): Strip => ({
-  ...withWorkspaces(
-    { ...strip, parked: [...parked, ...strip.parked.filter((key) => !parked.includes(key))] },
-    all,
-    env,
-    show,
-  ),
-  shownBefore: undefined,
-});
+export const restored = (
+  strip: Strip,
+  env: Env,
+  all: Workspaces,
+  show: number,
+  parked: readonly string[],
+  alsoShown: readonly number[] = [],
+): Strip => {
+  const shownOn = new Map(strip.shownOn);
+  for (const id of alsoShown) {
+    const screen = screenOf(all, id);
+    if (screen !== undefined) {
+      shownOn.set(screen, id);
+    }
+  }
+  return {
+    ...withWorkspaces(
+      { ...strip, shownOn, parked: [...parked, ...strip.parked.filter((key) => !parked.includes(key))] },
+      all,
+      env,
+      show,
+    ),
+    shownBefore: undefined,
+  };
+};
 
 /** A window's key is now `to`, wherever `from` was. */
 export const renamed = (strip: Strip, _env: Env, from: string, to: string): Strip => {

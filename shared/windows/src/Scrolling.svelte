@@ -239,13 +239,14 @@
       keyOf,
       workspaces: () => workspaces,
       shown: () => shown,
+      shownOn: () => strip.shownOn,
       columns: () => columns,
       parked: () => parked,
       active: () => active,
       overview: () => overview,
       firstScreen: () => names[0] ?? "page",
       isNew: (key) => S.isNew(strip, key),
-      restore: (all, show, lastParked) => act(S.restored, all, show, lastParked),
+      restore: (all, show, lastParked, alsoShown) => act(S.restored, all, show, lastParked, alsoShown),
       rename: (from, to) => {
         retagged(S.renamed, from, to);
         afloat.rename(from, to);

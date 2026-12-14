@@ -42,6 +42,29 @@ const act = <A extends unknown[]>(
 const strips = (strip: S.Strip) =>
   strip.workspaces.map(({ id, columns }) => ({ id, windows: columns.map(({ windows }) => windows.join("+")) }));
 
+describe("restored", () => {
+  test("each workspace goes back to its screen, which shows what it showed", () => {
+    const screens = [screen("main"), screen("side", 1000)];
+    const { strip, env } = opened(["a", "b", "c"], screens);
+    const column = (key: string) => ({ windows: [key], width: 1 / 2, full: false });
+    const all = [
+      { id: 1, screen: "main", columns: [column("a")], floating: [] },
+      { id: 2, screen: "side", columns: [column("b")], floating: [] },
+      { id: 3, screen: "side", columns: [column("c")], floating: [] },
+    ];
+    const next = act(strip, env, S.restored, all, 1, [], [3]);
+    expect(next.workspaces.filter(({ columns }) => columns.length > 0).map(({ id, screen }) => [id, screen])).toEqual([
+      [1, "main"],
+      [2, "side"],
+      [3, "side"],
+    ]);
+    expect([...next.shownOn]).toEqual([
+      ["main", 1],
+      ["side", 3],
+    ]);
+  });
+});
+
 describe("rename", () => {
   test("every record of a window follows its new key", () => {
     let { strip, env } = opened(["a", "b"]);
