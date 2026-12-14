@@ -49,12 +49,12 @@ export class LettingGo {
   constructor(host: LetGoHost, { browser }: Domicile, timers: Timers) {
     this.#host = host;
     this.unloads = "discard" in browser;
-    // Each page out of view as the overview opens sleeps until it closes: in
-    // view, it would wake, and six waking at once held the shell's frames
-    // 40 to 90 ms. Only one with a still, so no tile shows empty.
+    // Each page out of view as the overview opens sleeps until it is in view
+    // with the overview closed: in view, it would wake, and six waking at
+    // once held the shell's frames 40 to 90 ms, as it opened or as it closed.
+    // Only one with a still, so no tile shows empty.
     $effect(() => {
       if (!host.overview()) {
-        this.#asleep.clear();
         return;
       }
       untrack(() => {
@@ -83,6 +83,9 @@ export class LettingGo {
         const shown = !host.covered() && (host.inView(key) || (host.isFloating(key) && host.floatInView(key)));
         if (!host.overview()) {
           untrack(() => this.#follow(key, shown));
+          if (shown) {
+            this.#asleep.delete(key);
+          }
         }
         if (shown) {
           this.#leaving.get(key)?.();
@@ -103,6 +106,7 @@ export class LettingGo {
           this.#letGo.delete(key);
           this.#shown.delete(key);
           this.#stills.delete(key);
+          this.#asleep.delete(key);
         }
       }
     });
@@ -125,7 +129,7 @@ export class LettingGo {
     });
   }
 
-  /** Whether `key` sleeps under its still: out of view as the overview opened. */
+  /** Whether `key` sleeps under its still: out of view as the overview opened, and not in view since. */
   isAsleep(key: string): boolean {
     return this.#asleep.has(key);
   }
