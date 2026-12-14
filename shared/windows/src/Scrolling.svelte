@@ -86,6 +86,7 @@
   import { Dragging, type Target } from "./dragging.svelte";
   import { MetaKey } from "./meta-key.svelte";
   import { type FloatRule, openedFloating } from "./floating";
+  import { fromPage, fromRoom, lift, type Look, toPage } from "./lens";
   import { Floats } from "./floats.svelte";
   import { popupsOf } from "./popups";
   import { Serial } from "./serial";
@@ -986,38 +987,21 @@
     return found;
   };
   const camera = $derived(cameraOf(here));
-  // Where the lens puts the strip's corner: as the camera of the screen with
-  // the keyboard looks.
-  const lensAt = $derived({
-    x: area.x + viewWidth / 2 - zoom * (camera.pan - scroll),
-    y: area.y + camera.top,
-  });
+  const lookOf = (screen: string): Look => {
+    const look = cameraOf(screen);
+    return { room: roomOf(screen), pan: look.pan, top: look.top, zoom };
+  };
+  // The strip is drawn through the lens of the screen with the keyboard.
+  const lensAt = $derived(toPage(lookOf(here), { x: 0, y: 0, width: 0, height: 0 }));
   const lens = $derived(overview ? `translate(${lensAt.x}px, ${lensAt.y}px) scale(${zoom})` : "none");
   // How far another screen's tiles move in the strip so the lens shows them
   // as their own screen's camera looks: nothing on the screen with the keyboard.
-  const liftOf = (screen: string): { x: number; y: number } => {
-    if (!overview || screen === here) {
-      return { x: 0, y: 0 };
-    }
-    const room = roomOf(screen);
-    const look = cameraOf(screen);
-    return {
-      x: (room.x + room.width / 2 - zoom * look.pan - lensAt.x) / zoom,
-      y: (room.y + look.top - lensAt.y) / zoom,
-    };
-  };
+  const liftOf = (screen: string): { x: number; y: number } =>
+    !overview || screen === here ? { x: 0, y: 0 } : lift(lookOf(screen), lookOf(here));
   // The parked row is on the screen with the keyboard.
   const screenDrawnOn = (key: string): string => (parked.includes(key) ? here : (screenOfKey(key) ?? here));
   // A screen's room in the strip's own pixels, as the lens draws them.
-  const lensedRoom = (screen: string): Box => {
-    const room = roomOf(screen);
-    return {
-      x: (room.x - lensAt.x) / zoom,
-      y: (room.y - lensAt.y) / zoom,
-      width: room.width / zoom,
-      height: room.height / zoom,
-    };
-  };
+  const lensedRoom = (screen: string): Box => fromPage(lookOf(here), roomOf(screen));
 
   // The overview opens looking at each screen's strip as it was, then keeps
   // the active window in view.
@@ -1124,11 +1108,8 @@
       return { x: x + scroll, y };
     }
     pointed = screenAt(at.x, at.y);
-    const room = roomOf(pointed);
-    const look = cameraOf(pointed);
     // A room is in the page's pixels, which are the desk's.
-    const { x, y } = offsetIn(deskRect(room), at);
-    return { x: (x - room.width / 2) / zoom + look.pan, y: (y - look.top) / zoom };
+    return fromRoom(lookOf(pointed), offsetIn(deskRect(roomOf(pointed)), at));
   };
 
   // Floating windows are over the others.
@@ -1306,15 +1287,7 @@
       height: box.height,
     };
     if (overview) {
-      const screen = screenDrawnOn(key);
-      const room = roomOf(screen);
-      const look = cameraOf(screen);
-      return {
-        x: room.x + room.width / 2 - zoom * (look.pan - scroll) + zoom * drawn.x,
-        y: room.y + look.top + zoom * drawn.y,
-        width: zoom * drawn.width,
-        height: zoom * drawn.height,
-      };
+      return toPage(lookOf(screenDrawnOn(key)), drawn);
     }
     return dragging.drag?.key === key || overlaps(drawn, roomOf(screenOfKey(key))) ? drawn : undefined;
   };
