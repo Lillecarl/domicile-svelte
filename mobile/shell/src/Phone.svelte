@@ -857,7 +857,16 @@
   </div>
 
   <div class="windows">
-    <Scrolling screens={places} width={1} presets={[1]} gap={0} framed={false} {iconOf}>
+    <!-- Home and Recents are opaque: an app under them would keep its camera. -->
+    <Scrolling
+      screens={places}
+      width={1}
+      presets={[1]}
+      gap={0}
+      framed={false}
+      {iconOf}
+      covered={showingHome || showingRecents}
+    >
       {#snippet drawOwn(window, hooks)}
         {#if window.kind === "files"}
           <Files start={window.start} touch {...hooks} />

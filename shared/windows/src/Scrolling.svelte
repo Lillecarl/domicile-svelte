@@ -105,6 +105,7 @@
     framed = true,
     settle = 220,
     letGoAfter = 5 * 60_000,
+    covered = false,
     warps = false,
     iconOf = () => undefined,
     tabWidth = 120,
@@ -128,6 +129,8 @@
     settle?: number;
     /** How long a page is out of view before the engine may unload it, in milliseconds. */
     letGoAfter?: number;
+    /** The shell draws over every window: no page is shown, and each may be let go. */
+    covered?: boolean;
     /** A new column's width, as a proportion of the view's. */
     width?: number;
     /** The widths `cycleWidth` steps through, narrowest first. */
@@ -557,6 +560,7 @@
       floatInView,
       isFloating: isFloatKey,
       overview: () => overview,
+      covered: () => covered,
       after: () => letGoAfter,
     },
     domicile,

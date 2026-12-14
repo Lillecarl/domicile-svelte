@@ -19,6 +19,12 @@ export type LetGoHost = {
   floatInView: (key: string) => boolean;
   isFloating: (key: string) => boolean;
   overview: () => boolean;
+  /**
+   * Whether the shell draws over every window, as a phone's home screen does.
+   * A page under it would still count as shown: it would keep its camera and
+   * run unthrottled.
+   */
+  covered: () => boolean;
   /** How long a page is out of view before it is let go, in milliseconds. */
   after: () => number;
 };
@@ -44,7 +50,7 @@ export class LettingGo {
       for (const page of host.pages() ?? []) {
         const key = host.keyOf(page);
         open.add(key);
-        if (host.inView(key) || (host.isFloating(key) && host.floatInView(key))) {
+        if (!host.covered() && (host.inView(key) || (host.isFloating(key) && host.floatInView(key)))) {
           this.#leaving.get(key)?.();
           this.#leaving.delete(key);
           // After the focus that brought it into view, which looks here.
@@ -76,6 +82,9 @@ export class LettingGo {
     const host = this.#host;
     const key = host.keyOf(page);
     const overview = host.overview();
+    if (host.covered()) {
+      return page.isCaptured;
+    }
     if (page.isCaptured || (!overview && (host.inView(key) || (floating && host.floatInView(key))))) {
       return true;
     }
