@@ -429,7 +429,8 @@
   });
   const runWords = (words: readonly string[], agent: string | undefined) => runCommandWords(commands, words, agent);
   // The bar's arrows, as the commands their keys run.
-  const step = (to: Step) => runWords([to === "left" || to === "right" ? "focus" : "workspace", to], undefined);
+  const step = (to: Step) =>
+    runWords(to === "close" ? ["close"] : [to === "left" || to === "right" ? "focus" : "workspace", to], undefined);
 
   $effect(() => serveCommands(domicile.shell, commands));
 </script>
