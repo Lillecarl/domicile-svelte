@@ -99,6 +99,7 @@
   import { LastSession, WAKE_LIMIT_MS } from "./last-session.svelte";
   import { LettingGo } from "./let-go.svelte";
   import * as S from "./strip";
+  import { type FrameSample, frameTrace, type Quad, quad, type TileSample } from "./frame-trace";
   import { type OpenPage, recordable, sightings, tabShowing } from "./visits";
   import { BrowsingHistory, provideHistory } from "./visits.svelte";
   import { isEmpty, placeAll, rowAt, rowsOf, screenOf, widest, windowsOf, workspaceOf } from "./workspaces";
@@ -322,8 +323,16 @@
   // tell a newer one came first. Every write of `strip` goes through `commit`.
   let overviewFlips = 0;
   const commit = (next: S.Strip) => {
-    if (next.overview !== untrack(() => strip.overview)) {
+    const was = untrack(() => strip);
+    if (next.overview !== was.overview) {
       overviewFlips += 1;
+    }
+    if (next.overview !== was.overview || next.active !== was.active || next.workspaces !== was.workspaces) {
+      frameTrace.event("strip", {
+        overview: next.overview,
+        active: next.active ?? null,
+        placed: next.workspaces !== was.workspaces,
+      });
     }
     strip = next;
   };
@@ -341,19 +350,26 @@
   });
 
   type Action<A extends unknown[]> = (strip: S.Strip, env: S.Env, ...args: A) => S.Strip;
+  // By export name: a minified build renames the functions themselves.
+  const actionNames = new Map<unknown, string>(Object.entries(S).map(([name, value]) => [value, name]));
+  const traced = (how: string, action: unknown, args: readonly unknown[]) =>
+    frameTrace.event("act", { how, action: actionNames.get(action) ?? "?", args });
   // Every action, in the order it came: one that waits for stills holds the rest.
   const actions = new Serial((error: unknown) => console.error("[windows] action", error));
   const act = <A extends unknown[]>(action: Action<A>, ...args: A) =>
     actions.run(() => {
+      traced("act", action, args);
       commit(S.acted(strip, env, action, ...args));
     });
   // A window focused from the keyboard: the pointer follows it, where `warps`.
   const warping = <A extends unknown[]>(action: Action<A>, ...args: A) =>
     actions.run(() => {
+      traced("warping", action, args);
       commit(S.warped(strip, S.acted(strip, env, action, ...args)));
     });
   // A change that moves no keyboard, as a renamed window.
   const quietly = <A extends unknown[]>(action: Action<A>, ...args: A) => {
+    traced("quietly", action, args);
     commit(S.normalized(action(strip, env, ...args), env));
   };
   const focus = (key: string) => act(S.focus, key);
@@ -448,6 +464,7 @@
   // gives up if a newer one came meanwhile.
   let focusTurn = 0;
   const perform = (owed: S.Owed) => {
+    frameTrace.event("owed", { owed });
     if (owed.kind === "open") {
       browser.open(owed.url, owed.profile === undefined ? {} : { profile: owed.profile });
       const ask = owed.ask;
@@ -552,6 +569,7 @@
     actions.after(
       () => settling.coverResized(S.resized(strip, S.acted(strip, env, action, ...args), env), previewOf),
       () => {
+        traced("rearrange", action, args);
         commit(S.acted(strip, env, action, ...args));
       },
     );
@@ -1292,6 +1310,62 @@
     return dragging.drag?.key === key || overlaps(drawn, roomOf(screenOfKey(key))) ? drawn : undefined;
   };
   const coverBox = $derived(covering === undefined ? undefined : placeOf(screenOfKey(covering)).box);
+
+  // What `frameTrace` records each frame while it runs: read outside any effect.
+  const quadOf = (element: Element): Quad => {
+    const { left, top, width, height } = rectOf(element);
+    return quad({ x: left, y: top, width, height });
+  };
+  const traceTile = ([key, element]: [string, HTMLElement | null]): TileSample[] => {
+    if (element === null) {
+      return [];
+    }
+    const window = key.startsWith("tabs:") ? key.slice("tabs:".length) : key;
+    const cut = element.closest("[data-cuts]");
+    const target = key === window ? shownBox(window) : undefined;
+    return [
+      {
+        key,
+        rect: quadOf(element),
+        clip: cut === null ? undefined : quadOf(cut),
+        screen: screenDrawnOn(window),
+        target: target === undefined ? undefined : quad(target),
+      },
+    ];
+  };
+  const traceSample = (): FrameSample => ({
+    state: {
+      overview,
+      zoom: overview ? zoom : 1,
+      here,
+      shown,
+      scroll,
+      active: active ?? null,
+      focused: focused.current ?? null,
+      covering: covering ?? null,
+      drag: dragging.drag?.key ?? null,
+      gesturing: settling.gesturing,
+      still: settling.still,
+      waiting: actions.busy,
+    },
+    screens: Object.fromEntries(names.map((name) => [name, quad(roomOf(name))])),
+    tiles: Object.entries(settling.tiles).flatMap(traceTile),
+  });
+  $effect(() => {
+    frameTrace.sample(traceSample);
+    return () => frameTrace.sample(undefined);
+  });
+  // Each size a native window's client commits: a client that keeps resizing shows here.
+  const clientSizes = new Map<string, string>();
+  $effect(() => {
+    for (const { appId, width, height } of apps) {
+      const said = `${width ?? ""}x${height ?? ""}`;
+      if (clientSizes.get(appId) !== said) {
+        clientSizes.set(appId, said);
+        frameTrace.event("client-size", { key: appId, width: width ?? null, height: height ?? null });
+      }
+    }
+  });
 
   // A float stays where it is through a workspace swipe.
   const pulled = (key: string, fixed: boolean) =>

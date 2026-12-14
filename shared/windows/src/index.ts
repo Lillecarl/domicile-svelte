@@ -23,6 +23,7 @@ export {
   toggleFull,
 } from "./columns";
 export { type FloatRule, parseRules } from "./floating";
+export { FrameTrace, frameTrace } from "./frame-trace";
 export type { Follower } from "./follow";
 export { focusNewWindows } from "./focus";
 export { PageBar, providePageBar } from "./page-bar.svelte";

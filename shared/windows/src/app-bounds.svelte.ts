@@ -13,6 +13,7 @@ import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import type { ClientWindow } from "@domicile-desktop/sdk/desktop/windows";
 
 import type { Box } from "./columns";
+import { frameTrace, quad } from "./frame-trace";
 
 export type AppBoundsHost = {
   apps: () => readonly ClientWindow[];
@@ -41,6 +42,7 @@ export const followAppBounds = (host: AppBoundsHost, { windows }: Domicile) => {
       const said = `${box.x} ${box.y} ${box.width} ${box.height}`;
       if (told.get(appId) !== said) {
         told.set(appId, said);
+        frameTrace.event("bounds", { key: appId, box: quad(box) });
         windows.setBounds(appId, box);
       }
     }
