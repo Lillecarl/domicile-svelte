@@ -6,7 +6,7 @@
 <script lang="ts">
   import { checkPortal } from "@domicile-desktop/system-network/portal";
   import { watchNetwork } from "@domicile-desktop/system-network/network";
-  import { acrossLocks, useDomicile } from "@domicile-svelte/svelte";
+  import { acrossLocks, makeWebview, useDomicile } from "@domicile-svelte/svelte";
   import Modal from "@domicile-svelte/theme/modal";
 
   import { followPortals } from "./portal";
@@ -29,10 +29,8 @@
     url = undefined;
   };
 
-  // The engine loads `src` when the element connects.
   const page = (src: string) => (box: HTMLElement) => {
-    const element = document.createElement("webview");
-    element.setAttribute("src", src);
+    const element = makeWebview({ src });
     box.append(element);
     return () => element.remove();
   };

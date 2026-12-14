@@ -16,7 +16,7 @@
  */
 
 import { type DeskRect, rectOf, reducedMotion, sleep } from "@domicile-svelte/svelte";
-import { SvelteMap } from "svelte/reactivity";
+import { SvelteMap, SvelteSet } from "svelte/reactivity";
 
 export const SETTLE_CURVE = "cubic-bezier(0.2, 0, 0, 1)";
 
@@ -40,6 +40,10 @@ export class Settling {
   // the fingers; `hold` eases paused, for the gesture to move along.
   #gesture = $state<"follow" | "hold">();
   #held: Animation[] = [];
+  // Each easing tile's latest ease: one that ends after a newer one started
+  // ends nothing.
+  readonly #easing = new Map<string, Animation>();
+  readonly #moving = new SvelteSet<string>();
 
   /**
    * `duration` is how long a settle takes, in milliseconds. `along` names
@@ -60,6 +64,11 @@ export class Settling {
   /** A CSS `transition` of `property` as a settle eases; none while a gesture moves things. */
   transition(property: string): string {
     return this.still || this.#gesture !== undefined ? "none" : `${property} ${this.#duration()}ms ${SETTLE_CURVE}`;
+  }
+
+  /** Whether `key`'s tile moves: it eases, or a gesture moves things. */
+  moving(key: string): boolean {
+    return this.#gesture !== undefined || this.#moving.has(key);
   }
 
   /** Whether a gesture moves things. */
@@ -228,8 +237,22 @@ export class Settling {
       );
       if (holding) {
         this.adopt(animation);
+      } else {
+        this.#follow(key, animation);
       }
     }
+  }
+
+  #follow(key: string, animation: Animation) {
+    this.#easing.set(key, animation);
+    this.#moving.add(key);
+    const ended = () => {
+      if (this.#easing.get(key) === animation) {
+        this.#easing.delete(key);
+        this.#moving.delete(key);
+      }
+    };
+    animation.finished.then(ended, ended);
   }
 
   #drawn(key: string): boolean {

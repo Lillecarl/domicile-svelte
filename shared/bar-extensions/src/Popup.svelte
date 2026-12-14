@@ -12,7 +12,7 @@
     WEBVIEW_CONTENT_SIZE_CHANGE_EVENT,
     WEBVIEW_LOADING_CHANGE_EVENT,
   } from "@domicile-desktop/sdk/webview-element";
-  import { useDomicile, useKeyboard } from "@domicile-svelte/svelte";
+  import { makeWebview, useDomicile, useKeyboard } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { type CloseWhy, givesFocusBack, keyboardLeaves } from "./close";
 
@@ -44,12 +44,7 @@
   let shown = $state(false);
 
   const mountView = (panel: HTMLElement, url: string) => {
-    // The engine reads `extensionpopup` once, when the view connects: Svelte
-    // markup cannot promise it is set first.
-    const view = document.createElement("webview") as PopupView;
-    view.setAttribute("extensionpopup", "");
-    view.setAttribute("profile", profile);
-    view.setAttribute("src", url);
+    const view = makeWebview<PopupView>({ extensionpopup: "", profile, src: url });
     // Until the page reports a size the view keeps its intrinsic 300x150: a
     // 0x0 view never lays its page out, so the page never sizes itself.
     const read = () => {

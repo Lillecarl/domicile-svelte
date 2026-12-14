@@ -27,7 +27,17 @@
   } from "@domicile-desktop/sdk/webview-element";
   import { commandFor, extensionItemsOf, runsCommands } from "@domicile-svelte/extensions";
   import type { Entry } from "@domicile-svelte/menu";
-  import { type DeskPoint, atOffset, bottomLeftOf, rectOf, useBack, useDomicile, watch } from "@domicile-svelte/svelte";
+  import {
+    type DeskPoint,
+    atOffset,
+    bottomLeftOf,
+    makeWebview,
+    rectOf,
+    setMoving,
+    useBack,
+    useDomicile,
+    watch,
+  } from "@domicile-svelte/svelte";
   import { tick, untrack } from "svelte";
   import {
     mdIncognito,
@@ -82,6 +92,7 @@
     fullscreen,
     active,
     drawn,
+    moving = false,
   }: {
     /** The page's icon changed, to this address; empty for none. */
     onfavicon?: (url: string) => void;
@@ -103,6 +114,8 @@
     onfiles: (request: DomicileFileChooserEvent) => void;
     /** Whether to show the page. It runs on while it is not shown, until the engine unloads it. */
     drawn: boolean;
+    /** Whether the window's tile moves, or changes size: the engine shows the page as it is meanwhile. */
+    moving?: boolean;
     /** Unload was chosen: hide the page and free its memory. None, and it is not offered. */
     onunload: (() => void) | undefined;
     window: BrowserWindow;
@@ -284,10 +297,11 @@
   const asking = new Asking({ hasKeyboard, regain, focus: () => focus() }, processes, grants.allows);
 
   const mountView = (frame: HTMLElement, id: string) => {
-    // The engine reads `window` once, when the view connects, and a window
-    // shows in one view at a time: create it here, once, attribute first.
-    const view = document.createElement("webview") as Page;
-    view.setAttribute("window", id);
+    // A window shows in one view at a time: create it here, once.
+    const view = makeWebview<Page>(
+      { window: id },
+      untrack(() => moving),
+    );
     // An app's views are in the frame too, and its events bubble.
     const stop = new AbortController();
     const hears: Hears = (name, heard) =>
@@ -423,6 +437,12 @@
       const target = frame;
       const window = id;
       return untrack(() => mountView(target, window));
+    }
+  });
+
+  $effect(() => {
+    if (page !== undefined) {
+      setMoving(page, moving);
     }
   });
 
@@ -802,7 +822,7 @@
   {/if}
   <div class="page" bind:this={frame}>
     {#if drawn}
-      {#each views as view (view.id)}<PageView {view} />{/each}
+      {#each views as view (view.id)}<PageView {view} {moving} />{/each}
     {/if}
     {#if page !== undefined}<PageHints view={page} />{/if}
     {#if asking.request !== undefined}<Permission request={asking.request} />{/if}

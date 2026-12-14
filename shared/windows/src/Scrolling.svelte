@@ -57,6 +57,7 @@
     deskRect,
     failed,
     offsetIn,
+    marksMoving,
     payOwed,
     pointerAt,
     rectOf,
@@ -1432,6 +1433,11 @@
     }
   });
 
+  // Whether a window's tile moves or changes size: its view then shows the
+  // page or client as it is, and the shell never waits for it to draw.
+  const isMoving = (key: string): boolean =>
+    settling.moving(key) || dragging.drag?.key === key || dragging.sizing === key;
+
   const NOWHERE: Box = { x: 0, y: 0, width: 0, height: 0 };
   const translateOf = (key: string, box: Box | undefined, fixed = false) => {
     const at = drawnBox(box ?? NOWHERE, fixed, offsetsOf(key));
@@ -1491,7 +1497,11 @@
           still={settling.stills.get(window.appId)}
         >
           <div class="contents">
-            <app app-id={window.appId} style:cursor={window.cursorImage ?? window.cursor}></app>
+            <app
+              app-id={window.appId}
+              style:cursor={window.cursorImage ?? window.cursor}
+              {@attach marksMoving(() => isMoving(window.appId))}
+            ></app>
           </div>
           {#each popups as popup (popup.window.appId)}
             <app
@@ -1502,6 +1512,7 @@
               style:width="{popup.window.width}px"
               style:height="{popup.window.height}px"
               style:cursor={popup.window.cursorImage ?? popup.window.cursor}
+              {@attach marksMoving(() => isMoving(window.appId))}
             ></app>
           {/each}
         </Tile>
@@ -1522,6 +1533,7 @@
             bind:this={frames[key]}
             window={page}
             {drawn}
+            moving={isMoving(key)}
             active={key === active}
             fullscreen={strip.fullscreen.includes(key)}
             onfullscreen={(on) => act(S.setFullscreen, key, on)}

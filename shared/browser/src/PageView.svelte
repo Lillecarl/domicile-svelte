@@ -1,16 +1,17 @@
 <!-- An Electron app's view: a page over its window's page, where the app puts it. -->
 <script lang="ts">
   import type { BrowserWindow } from "@domicile-desktop/sdk/desktop/browser";
+  import { makeWebview, setMoving } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
 
   import PageHints from "./PageHints.svelte";
 
-  const { view }: { view: BrowserWindow } = $props();
+  const { view, moving = false }: { view: BrowserWindow; moving?: boolean } = $props();
 
   // The engine reads `window` once, when the element connects, and the list
   // hands a new object on every change: one element, made here.
-  const element = document.createElement("webview") as HTMLWebViewElement;
-  untrack(() => element.setAttribute("window", view.id));
+  const element = untrack(() => makeWebview<HTMLWebViewElement>({ window: view.id }, moving));
+  $effect(() => setMoving(element, moving));
   const mount = (box: HTMLElement) => {
     box.prepend(element);
     return () => element.remove();

@@ -59,6 +59,11 @@ export class Dragging {
     return P.shifted(this.#phase);
   }
 
+  /** The float the pointer resizes. */
+  get sizing(): string | undefined {
+    return this.#phase.kind === "sizing" ? this.#phase.key : undefined;
+  }
+
   /** Where the window drawn off its place would go. */
   get dropping(): P.Target | undefined {
     return P.aimed(this.#phase);
