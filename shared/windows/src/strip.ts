@@ -565,14 +565,45 @@ export const restored = (strip: Strip, env: Env, all: Workspaces, show: number, 
 
 /** A window's key is now `to`, wherever `from` was. */
 export const renamed = (strip: Strip, _env: Env, from: string, to: string): Strip => {
+  if (from === to) {
+    return strip;
+  }
   const rename = (key: string) => (key === from ? to : key);
+  // `to` may be listed already: it keeps its first place.
+  const renameAll = (keys: readonly string[]) => [...new Set(keys.map(rename))];
+  const renameMaybe = (key: string | undefined) => (key === undefined ? undefined : rename(key));
+  // Placed, `from` keeps its place, and a column `to` has on any workspace goes.
+  const fromPlaced = workspaceOf(strip.workspaces, from) !== undefined;
+  const withoutTo = (columns: Columns): Columns =>
+    columns
+      .map((column) => ({ ...column, windows: column.windows.filter((key) => key !== to) }))
+      .filter(({ windows }) => windows.length > 0);
+  const workspaces = fromPlaced
+    ? strip.workspaces.map((each) => ({
+        ...each,
+        columns: renamedIn(withoutTo(each.columns), from, to),
+        floating: each.floating.filter((key) => key !== to).map(rename),
+      }))
+    : strip.workspaces;
+  const parkedSize = strip.parkedSizes.get(from);
+  const parkedSizes = new Map([...strip.parkedSizes].filter(([key]) => key !== from));
+  if (parkedSize !== undefined && !parkedSizes.has(to)) {
+    parkedSizes.set(to, parkedSize);
+  }
   return {
     ...strip,
-    workspaces: strip.workspaces.map((each) => ({ ...each, columns: renamedIn(each.columns, from, to) })),
-    parked: strip.parked.map(rename),
-    known: strip.known.map(rename),
-    history: strip.history.map(rename),
-    active: strip.active === undefined ? undefined : rename(strip.active),
+    workspaces,
+    parked: renameAll(strip.parked).filter((key) => workspaceOf(workspaces, key) === undefined),
+    known: renameAll(strip.known),
+    history: renameAll(strip.history),
+    active: renameMaybe(strip.active),
+    asked: renameAll(strip.asked),
+    wanted: renameMaybe(strip.wanted),
+    quiet: renameAll(strip.quiet),
+    fullscreen: renameAll(strip.fullscreen),
+    parkedSizes,
+    tabAsks: strip.tabAsks.map((ask) => ({ ...ask, key: rename(ask.key) })),
+    owed: strip.owed.map((owed) => (owed.kind === "focus" ? { ...owed, key: rename(owed.key) } : owed)),
   };
 };
 

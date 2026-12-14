@@ -42,6 +42,32 @@ const act = <A extends unknown[]>(
 const strips = (strip: S.Strip) =>
   strip.workspaces.map(({ id, columns }) => ({ id, windows: columns.map(({ windows }) => windows.join("+")) }));
 
+describe("rename", () => {
+  test("every record of a window follows its new key", () => {
+    let { strip, env } = opened(["a", "b"]);
+    strip = act(strip, env, S.focus, "a");
+    strip = act(strip, env, S.toggleFullscreen);
+    strip = { ...strip, quiet: ["a"], asked: ["a"], parkedSizes: new Map([["a", { width: 1, height: 2 }]]) };
+    const next = envOf(["c", "b"]);
+    strip = whole(S.normalized(S.renamed(strip, next, "a", "c"), next), next);
+    expect(strips(strip)[0]?.windows).toEqual(["c", "b"]);
+    expect({
+      active: strip.active,
+      fullscreen: strip.fullscreen,
+      quiet: strip.quiet,
+      asked: strip.asked,
+      sizes: [...strip.parkedSizes.keys()],
+    }).toEqual({ active: "c", fullscreen: ["c"], quiet: ["c"], asked: ["c"], sizes: ["c"] });
+  });
+
+  test("a new key placed already keeps one place, the old key's", () => {
+    let { strip } = opened(["a", "b", "c"]);
+    const next = envOf(["c", "b"]);
+    strip = whole(S.normalized(S.renamed(strip, next, "a", "c"), next), next);
+    expect(strips(strip)[0]?.windows).toEqual(["c", "b"]);
+  });
+});
+
 describe("open and close", () => {
   test("a new window gets a column right of the active one", () => {
     let { strip, env } = opened(["a", "b"]);

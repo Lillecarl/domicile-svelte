@@ -84,6 +84,19 @@ describe("any sequence of input keeps the strip whole", () => {
         } else if (roll < 0.35 && key !== undefined) {
           trail.push(`report ${key}`);
           strip = S.stepped(strip, env, key);
+        } else if (roll < 0.4 && key !== undefined) {
+          // A window that wakes as a new one, as a page the last session opens again.
+          const to = `w${++made}`;
+          tiled = tiled.map((each) => (each === key ? to : each));
+          floating = floating.map((each) => (each === key ? to : each));
+          const listedFirst = next() < 0.5;
+          trail.push(`rename ${key} to ${to}${listedFirst ? " after its listing" : ""}`);
+          if (listedFirst) {
+            strip = S.stepped(strip, envOf([...tiled, key], floating), undefined);
+          }
+          env = envOf(tiled, floating);
+          strip = S.normalized(S.renamed(strip, env, key, to), env);
+          strip = S.stepped(strip, env, undefined);
         } else {
           const actions: [string, () => S.Strip][] = [
             ["go", () => S.acted(strip, env, S.go, pick(directions))],
