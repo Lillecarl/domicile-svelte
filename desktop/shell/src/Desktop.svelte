@@ -32,9 +32,11 @@
   import { Patchbay } from "@domicile-svelte/patchbay";
   import { Explorer, grabChords, resolve, type Table } from "@domicile-svelte/keybinds";
   import {
+    appsSource,
     calcSource,
     filesSource,
     installedSource,
+    joined,
     Launcher,
     matching,
     rankedByUse,
@@ -81,6 +83,7 @@
   import { listSetting, parseScreens, roomOf, type Screen, type ScreenRule, screensOf, sideOrder } from "./screens";
   import { gestureRunner, type GestureLine, grabsOf, parseGestures } from "./gestures";
   import Navigate, { type Step } from "./Navigate.svelte";
+  import { browserApps, openOwnApp, OWN_APPS, ownApp, temporaryPartition } from "./own-apps";
   import { themeSource } from "./theme-picker";
 
   const domicile = useDomicile();
@@ -220,7 +223,33 @@
   );
 
   const apps = installedSource(domicile);
-  const homeFiles = filesSource(domicile, apps, (path) => layout.openOwn("files", path, "Files"));
+  const homeFiles = filesSource(domicile, apps, (path) => openOwnApp(layout, "files", path));
+  const profiles = watch(domicile.browser, "profilesChange", () => domicile.browser.profiles);
+  const browserOpener = {
+    inProfile: (profile: string) => domicile.browser.open("about:blank", { profile }),
+    temporary: () => domicile.browser.open("about:blank", { partition: temporaryPartition(crypto.randomUUID()) }),
+  };
+  // Opening `url` some other way: in each browser profile, or a temporary window.
+  const openedElsewhere = (url: string) =>
+    browserApps(
+      profiles.current,
+      {
+        inProfile: (profile) => domicile.browser.open(url, { profile }),
+        temporary: () => domicile.browser.open(url, { partition: temporaryPartition(crypto.randomUUID()) }),
+      },
+      apps.icon("web-browser"),
+    ).map(({ key, name, comment, icon, run }) => ({ key: `${key}:${url}`, label: name, detail: comment, icon, run }));
+  const ownApps = appsSource(() => [
+    ...OWN_APPS.map((app) => ({
+      key: `own:${app.kind}`,
+      name: app.name,
+      comment: app.comment,
+      icon: apps.icon(app.icon),
+      keywords: app.keywords,
+      run: () => openOwnApp(layout, app.kind),
+    })),
+    ...browserApps(profiles.current, browserOpener, apps.icon("web-browser")),
+  ]);
 
   // What applications set through the Wallpaper portal.
   const wallpaper = watch(domicile.portals, "change", () => domicile.portals.wallpaper);
@@ -243,6 +272,7 @@
                 address.private === true
                   ? domicile.browser.openPrivate(address.url)
                   : domicile.browser.open(address.url),
+              alternatives: { title: "Open in", items: () => Promise.resolve(openedElsewhere(address.url)) },
             },
           ];
     },
@@ -272,7 +302,7 @@
   };
 
   const calculator = calcSource(() => apps.icon("accessories-calculator"));
-  const usedApps = rankedByUse(apps, {
+  const usedApps = rankedByUse(joined(apps, ownApps), {
     read: () => readUses(localStorage.getItem("launcher-uses")),
     write: (uses) => localStorage.setItem("launcher-uses", JSON.stringify(uses)),
   });
@@ -570,13 +600,7 @@
           {tabWidth}
           {floatRules}
           iconOf={(app) =>
-            app === "browser"
-              ? apps.icon("web-browser")
-              : app === "files"
-                ? apps.icon("system-file-manager")
-                : app === "patchbay"
-                  ? apps.icon("audio-card")
-                  : apps.appIcon(app)}
+            app === "browser" ? apps.icon("web-browser") : (apps.icon(ownApp(app)?.icon) ?? apps.appIcon(app))}
         >
           {#snippet drawOwn(window, hooks)}
             {#if window.kind === "files"}

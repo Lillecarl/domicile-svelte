@@ -11,6 +11,7 @@ import { schemeNamed, SCHEMES } from "@domicile-svelte/theme/schemes";
 import type { Follower, FrameTrace } from "@domicile-svelte/windows";
 import type { WindowManager } from "@domicile-svelte/windows/manager";
 
+import { openOwnApp } from "./own-apps";
 import { parseSize, virtualMonitors } from "./virtual-monitors";
 
 /** A bar panel a command opens or closes. */
@@ -220,7 +221,7 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
     files: {
       usage: "files [folder]",
       description: "Open a file browser, in the home or in a folder (~ for the home).",
-      run: ([folder]) => ran(() => layout.openOwn("files", folder ?? "", "Files")),
+      run: ([folder]) => ran(() => openOwnApp(layout, "files", folder)),
     },
     theme: {
       usage: "theme [pick|reset|list|<scheme>]",
@@ -250,7 +251,7 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
     patchbay: {
       usage: "patchbay",
       description: "Open the PipeWire graph: sources, sinks, streams and the links between them.",
-      run: () => ran(() => layout.openOwn("patchbay", "", "Patchbay")),
+      run: () => ran(() => openOwnApp(layout, "patchbay")),
     },
     "move-tab": {
       usage: "move-tab previous|next",

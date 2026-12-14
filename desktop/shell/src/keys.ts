@@ -10,6 +10,8 @@ import { type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system"
 import type { Binding } from "@domicile-svelte/keybinds";
 import type { WindowManager } from "@domicile-svelte/windows/manager";
 
+import { openOwnApp } from "./own-apps";
+
 /** What the bindings act on. */
 export type KeyDesk = {
   domicile: Domicile;
@@ -45,7 +47,7 @@ export const keysOf = (desk: KeyDesk): Binding[] => {
   return [
     { chord: "Meta+Return", group: "Apps", label: "Terminal", run: launch(["kitty"]) },
     { chord: "Meta+b", group: "Apps", label: "New browser window", run: () => domicile.browser.open("about:blank") },
-    { chord: "Meta+e", group: "Apps", label: "Files", run: () => layout.openOwn("files", "", "Files") },
+    { chord: "Meta+e", group: "Apps", label: "Files", run: () => openOwnApp(layout, "files") },
     {
       chord: "Meta+Shift+b",
       group: "Apps",
