@@ -333,6 +333,9 @@
     }
     strip = next;
   };
+  // Every action, in the order it came: one that waits for stills holds the rest.
+  // Declared before the effects that queue on it: a first run can queue at once.
+  const actions = new Serial((error: unknown) => console.error("[windows] action", error));
   // Before the DOM update, so a window that opens is drawn in its place at
   // once. The desktop's focus report is input like a key, so it waits its
   // turn: a click during a waiting rearrange must not change what that
@@ -353,8 +356,6 @@
   const actionNames = new Map<unknown, string>(Object.entries(S).map(([name, value]) => [value, name]));
   const traced = (how: string, action: unknown, args: readonly unknown[]) =>
     frameTrace.event("act", { how, action: actionNames.get(action) ?? "?", args });
-  // Every action, in the order it came: one that waits for stills holds the rest.
-  const actions = new Serial((error: unknown) => console.error("[windows] action", error));
   const act = <A extends unknown[]>(action: Action<A>, ...args: A) =>
     actions.run(() => {
       traced("act", action, args);
