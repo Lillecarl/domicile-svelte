@@ -338,11 +338,6 @@
     box-shadow: 0 2px 0 var(--ui-accent-normal);
   }
 
-  .chooser:focus-visible {
-    outline: 2px solid var(--ui-global-normal-foreground);
-    outline-offset: -2px;
-  }
-
   button,
   select {
     padding: 4px 12px;

@@ -190,8 +190,8 @@
     background: var(--ui-global-light-background);
   }
 
-  /* The dialog keeps the keyboard; the row it moves shows that. */
-  .cast:focus-visible .row.chosen {
+  /* The Modal's card keeps the keyboard; the row it moves shows that. */
+  :global([role="dialog"]:focus-visible) .row.chosen {
     outline: 2px solid var(--ui-global-normal-foreground);
     outline-offset: -2px;
   }
