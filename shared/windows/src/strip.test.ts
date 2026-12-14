@@ -503,3 +503,20 @@ describe("pages and what the desktop is owed", () => {
     expect({ parked: strip.parked, active: strip.active }).toEqual({ parked: ["a"], active: "b" });
   });
 });
+
+describe("payable", () => {
+  test("only the last keyboard handoff is paid, and the rest in order", () => {
+    const owed: S.Owed[] = [
+      { kind: "focus", key: "e", warp: false },
+      { kind: "release" },
+      { kind: "focus", key: "a", warp: true },
+      { kind: "open", url: "about:blank", profile: undefined, ask: undefined },
+    ];
+    expect(S.payable(owed)).toEqual([owed[1], owed[2], owed[3]]);
+  });
+
+  test("the shell taking the keyboard replaces a focus before it", () => {
+    const owed: S.Owed[] = [{ kind: "focus", key: "e", warp: false }, { kind: "shell" }];
+    expect(S.payable(owed)).toEqual([{ kind: "shell" }]);
+  });
+});

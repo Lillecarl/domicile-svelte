@@ -529,7 +529,7 @@
     }
     untrack(() => {
       commit(S.told(strip, owed));
-      for (const each of owed) {
+      for (const each of S.payable(owed)) {
         perform(each);
       }
       const warp = owed.findLast((each) => each.kind === "focus" && each.warp);

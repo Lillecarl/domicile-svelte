@@ -207,6 +207,16 @@ export const told = (strip: Strip, them: readonly Owed[]): Strip => ({
   owed: strip.owed.filter((each) => !them.includes(each)),
 });
 
+/**
+ * `owed` as it is paid: of the keyboard handoffs, a focus or the shell, only
+ * the last. Paid in turn, an earlier one focuses a window for a moment, and
+ * its echo reads as the user choosing it.
+ */
+export const payable = (owed: readonly Owed[]): Owed[] => {
+  const last = owed.findLastIndex((each) => each.kind === "focus" || each.kind === "shell");
+  return owed.filter((each, at) => at === last || (each.kind !== "focus" && each.kind !== "shell"));
+};
+
 /** Whether `key` was not open the time before the pages were last listed. */
 export const isNew = (strip: Strip, key: string): boolean =>
   strip.fresh.includes(key) || !(strip.seen ?? []).includes(key);
