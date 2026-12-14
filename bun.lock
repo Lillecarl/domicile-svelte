@@ -87,6 +87,7 @@
       "dependencies": {
         "@domicile-svelte/modem": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
     },
     "mobile/apps/phone": {
@@ -94,6 +95,7 @@
       "dependencies": {
         "@domicile-svelte/modem": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
       },
     },
     "mobile/greeter": {

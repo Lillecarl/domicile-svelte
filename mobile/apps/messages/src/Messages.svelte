@@ -3,11 +3,14 @@
 <script lang="ts">
   import { isRegistered, MessageState, numberKey, segments, when } from "@domicile-svelte/modem";
   import { every } from "@domicile-svelte/svelte";
+  import { followPageTheme } from "@domicile-svelte/theme";
+  import Root from "@domicile-svelte/theme/root";
   import { tick, untrack } from "svelte";
 
   import type { Inbox } from "./inbox.svelte";
 
   const { inbox }: { inbox: Inbox } = $props();
+  followPageTheme();
 
   type View = { kind: "list" } | { kind: "thread"; number: string } | { kind: "new" };
   let views = $state<View[]>([{ kind: "list" }]);
@@ -133,6 +136,8 @@
 </script>
 
 <svelte:head><title>Messages</title></svelte:head>
+
+<Root />
 
 <div class="app">
   {#if view.kind === "list"}
@@ -276,24 +281,20 @@
 
 <style>
   .app {
-    /* Dark scroll bars and form controls, as the colours below are. */
-    color-scheme: dark;
-    --bg: #121316;
-    --surface: #1d1f24;
-    --raised: #2a2d34;
-    --text: #e9eaee;
-    --muted: #9a9ea8;
-    --accent: #3b82f6;
-    --danger: #ef4444;
+    --bg: var(--ui-global-dark-background);
+    --surface: var(--ui-global-normal-background);
+    --raised: var(--ui-global-light-background);
+    --text: var(--ui-global-normal-foreground);
+    --muted: var(--ui-global-dark-foreground);
+    --accent: var(--ui-accent-normal);
+    --danger: var(--ui-status-error);
     position: fixed;
     inset: 0;
     display: flex;
     flex-direction: column;
     background: var(--bg);
     color: var(--text);
-    font:
-      16px/1.35 system-ui,
-      sans-serif;
+    font: 16px/1.35 var(--ui-font);
     overflow: hidden;
   }
   button,
@@ -442,6 +443,7 @@
     padding: 0 6px;
     border-radius: 10px;
     background: var(--accent);
+    color: var(--ui-accent-on);
     font-size: 12px;
     display: grid;
     place-items: center;
@@ -461,8 +463,9 @@
     padding: 14px 20px;
     border-radius: 16px;
     background: var(--accent);
+    color: var(--ui-accent-on);
     font-weight: 600;
-    box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+    box-shadow: var(--ui-shadow-md);
   }
   .to {
     display: flex;
@@ -512,6 +515,7 @@
     align-self: flex-end;
     border-radius: 18px 18px 4px 18px;
     background: var(--accent);
+    color: var(--ui-accent-on);
   }
   .bubble.failed {
     background: color-mix(in srgb, var(--danger) 45%, var(--surface));
@@ -568,6 +572,7 @@
     display: grid;
     place-items: center;
     background: var(--accent);
+    color: var(--ui-accent-on);
   }
   .send:disabled {
     background: var(--raised);

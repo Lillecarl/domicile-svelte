@@ -18,27 +18,6 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   "shared/chase/src/Chase.svelte": ["#7ebae4", "#ffd43b", "#4285f4", "#000"],
   // An extension picks its badge's fill, and Chromium writes white on it.
   "shared/bar-extensions/src/Extensions.svelte": ["#fff"],
-  // Pages of their own, which the desk's theme does not reach yet.
-  "mobile/apps/phone/src/Phone.svelte": [
-    "#121316",
-    "#1d1f24",
-    "#2a2d34",
-    "#e9eaee",
-    "#9a9ea8",
-    "#3b82f6",
-    "#22a559",
-    "#e5484d",
-    "#1b2438",
-  ],
-  "mobile/apps/messages/src/Messages.svelte": [
-    "#121316",
-    "#1d1f24",
-    "#2a2d34",
-    "#e9eaee",
-    "#9a9ea8",
-    "#3b82f6",
-    "#ef4444",
-  ],
 };
 
 const ROOT = join(import.meta.dir, "../../..");

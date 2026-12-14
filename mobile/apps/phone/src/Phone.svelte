@@ -34,10 +34,13 @@
     when,
   } from "@domicile-svelte/modem";
   import { every, tapOrHold } from "@domicile-svelte/svelte";
+  import { followPageTheme } from "@domicile-svelte/theme";
+  import Root from "@domicile-svelte/theme/root";
 
   import type { Dialer } from "./dialer.svelte";
 
   const { dialer }: { dialer: Dialer } = $props();
+  followPageTheme();
 
   $effect(() => dialer.start());
 
@@ -149,6 +152,8 @@
 </script>
 
 <svelte:head><title>Phone</title></svelte:head>
+
+<Root />
 
 <div class="app">
   {#if dialer.current !== undefined}
@@ -319,25 +324,21 @@
 
 <style>
   .app {
-    /* Dark scroll bars and form controls, as the colours below are. */
-    color-scheme: dark;
-    --bg: #121316;
-    --surface: #1d1f24;
-    --raised: #2a2d34;
-    --text: #e9eaee;
-    --muted: #9a9ea8;
-    --accent: #3b82f6;
-    --green: #22a559;
-    --red: #e5484d;
+    --bg: var(--ui-global-dark-background);
+    --surface: var(--ui-global-normal-background);
+    --raised: var(--ui-global-light-background);
+    --text: var(--ui-global-normal-foreground);
+    --muted: var(--ui-global-dark-foreground);
+    --accent: var(--ui-accent-normal);
+    --green: var(--ui-status-success);
+    --red: var(--ui-status-error);
     position: fixed;
     inset: 0;
     display: flex;
     flex-direction: column;
     background: var(--bg);
     color: var(--text);
-    font:
-      16px/1.35 system-ui,
-      sans-serif;
+    font: 16px/1.35 var(--ui-font);
     overflow: hidden;
     user-select: none;
   }
@@ -463,9 +464,11 @@
   }
   .green {
     background: var(--green);
+    color: var(--ui-status-success-on);
   }
   .red {
     background: var(--red);
+    color: var(--ui-status-error-on);
   }
   .round:disabled {
     opacity: 0.4;
@@ -586,7 +589,7 @@
     flex-direction: column;
     justify-content: space-between;
     padding: 48px 24px 40px;
-    background: linear-gradient(#1b2438, var(--bg));
+    background: linear-gradient(color-mix(in srgb, var(--accent) 15%, var(--bg)), var(--bg));
   }
   .in-call.ended .status {
     color: var(--red);
