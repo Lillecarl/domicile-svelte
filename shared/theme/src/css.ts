@@ -1,5 +1,7 @@
 import { COLORS, ROLES, type Theme, textOn } from "./tinted8";
 
+const STATUSES = ["error", "info", "success", "warning"] as const;
+
 /**
  * A theme as CSS custom properties:
  *
@@ -7,7 +9,8 @@ import { COLORS, ROLES, type Theme, textOn } from "./tinted8";
  *   `--palette-red-on`, the text that reads on it;
  * - every UI role, `ui.global.normal.background` as
  *   `--ui-global-normal-background`;
- * - `--ui-accent-on`, the text that reads on the accent.
+ * - `--ui-accent-on`, the text that reads on the accent, and
+ *   `--ui-status-error-on` and the like for each status.
  */
 export const propertiesOf = (theme: Theme): Record<`--${string}`, string> => {
   const properties: Record<`--${string}`, string> = {};
@@ -20,6 +23,8 @@ export const propertiesOf = (theme: Theme): Record<`--${string}`, string> => {
   }
   for (const role of ROLES) properties[`--${role.replaceAll(".", "-")}`] = theme.ui[role];
   properties["--ui-accent-on"] = textOn(theme, theme.ui["ui.accent.normal"]);
+  for (const status of STATUSES)
+    properties[`--ui-status-${status}-on`] = textOn(theme, theme.ui[`ui.status.${status}`]);
   return properties;
 };
 
