@@ -22,6 +22,7 @@
     type WifiNetwork,
   } from "@domicile-desktop/system-network/wifi";
   import { Requests, useDomicile } from "@domicile-svelte/svelte";
+  import Switch from "@domicile-svelte/theme/switch";
   import { untrack } from "svelte";
   import {
     mdLock,
@@ -133,16 +134,12 @@
             <span class:spinning={scanning} aria-hidden="true">⟳</span>
           </button>
         {/if}
-        <label class="switch">
-          <input
-            type="checkbox"
-            checked={device.enabled}
-            disabled={requests.pending("power")}
-            onchange={() => requests.run("power", () => setWifiEnabled(domicile, device, !device.enabled))}
-          />
-          <span class="slider" aria-hidden="true"></span>
-          <span class="visually-hidden">Wi-Fi</span>
-        </label>
+        <Switch
+          label="Wi-Fi"
+          checked={device.enabled}
+          disabled={requests.pending("power")}
+          onchange={() => requests.run("power", () => setWifiEnabled(domicile, device, !device.enabled))}
+        />
       </span>
     </header>
     {#if requests.failed("power") !== undefined}
@@ -471,53 +468,5 @@
   .empty {
     margin: 0;
     color: var(--ui-global-dark-foreground);
-  }
-
-  .switch {
-    position: relative;
-    display: inline-block;
-    width: 34px;
-    height: 18px;
-  }
-
-  .switch input {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-
-  .slider {
-    position: absolute;
-    inset: 0;
-    border-radius: 9px;
-    background: var(--ui-border-normal);
-    pointer-events: none;
-    transition: background 120ms;
-  }
-
-  .slider::after {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--ui-global-normal-foreground);
-    transition: translate 120ms;
-  }
-
-  input:checked + .slider {
-    background: var(--ui-accent-normal);
-  }
-
-  input:checked + .slider::after {
-    translate: 16px 0;
-  }
-
-  input:focus-visible + .slider {
-    outline: 2px solid var(--ui-accent-normal);
   }
 </style>

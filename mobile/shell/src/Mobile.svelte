@@ -14,6 +14,7 @@
     watchModem,
   } from "@domicile-svelte/modem";
   import { listen, useDomicile } from "@domicile-svelte/svelte";
+  import Switch from "@domicile-svelte/theme/switch";
 
   import { cellIcon } from "./status";
 
@@ -79,16 +80,12 @@
           <span>Mobile data</span>
           <span class="actions">
             <span class="dim">{DATA[data]}</span>
-            <label class="switch">
-              <input
-                type="checkbox"
-                checked={lit}
-                disabled={busy || data === MobileData.Unavailable}
-                onchange={() => void toggle()}
-              />
-              <span class="slider" aria-hidden="true"></span>
-              <span class="visually-hidden">Mobile data</span>
-            </label>
+            <Switch
+              label="Mobile data"
+              checked={lit}
+              disabled={busy || data === MobileData.Unavailable}
+              onchange={() => void toggle()}
+            />
           </span>
         </div>
         {#if refused !== undefined}
@@ -156,48 +153,5 @@
     margin: 0;
     color: var(--ui-status-warning);
     font-size: 12px;
-  }
-
-  .switch {
-    position: relative;
-    display: inline-block;
-    width: 34px;
-    height: 18px;
-  }
-
-  .switch input {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    opacity: 0;
-  }
-
-  .slider {
-    position: absolute;
-    inset: 0;
-    border-radius: 9px;
-    background: var(--ui-border-normal);
-    pointer-events: none;
-    transition: background 120ms;
-  }
-
-  .slider::after {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--ui-global-normal-foreground);
-    transition: translate 120ms;
-  }
-
-  input:checked + .slider {
-    background: var(--ui-accent-normal);
-  }
-
-  input:checked + .slider::after {
-    translate: 16px 0;
   }
 </style>

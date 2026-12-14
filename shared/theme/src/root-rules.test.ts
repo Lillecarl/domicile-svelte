@@ -1,29 +1,34 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 
-// Root.svelte owns these rules. A component's own copy drifts from it.
+// The theme owns these looks. A component's own copy drifts from it.
 const ROOT = join(import.meta.dir, "../../..");
 const OWNER = "shared/theme/src/Root.svelte";
+const SWITCH = "shared/theme/src/Switch.svelte";
 
 const RULES = [
   // A copy named `.hidden` also collides with Tile's and TabStrip's.
-  { what: "text for a screen reader alone", marker: "clip-path: inset(50%)" },
+  { what: "text for a screen reader alone", marker: "clip-path: inset(50%)", owner: OWNER },
   // An element with role="tooltip" takes the look; its owner only places it.
-  { what: "a tooltip's look", marker: "--ui-tooltip-" },
+  { what: "a tooltip's look", marker: "--ui-tooltip-", owner: OWNER },
+  { what: "an on/off switch", marker: 'role="switch"', owner: SWITCH },
+  { what: "an on/off switch", marker: "input:checked + ", owner: SWITCH },
 ];
 
 const sources = async (): Promise<Map<string, string>> => {
   const found = new Map<string, string>();
   for await (const path of new Bun.Glob("{desktop,mobile,shared}/**/src/**/*.{svelte,ts}").scan({ cwd: ROOT })) {
-    if (path.includes("node_modules") || path === OWNER || path.endsWith(".test.ts")) continue;
+    if (path.includes("node_modules") || path.endsWith(".test.ts")) continue;
     found.set(path, await Bun.file(join(ROOT, path)).text());
   }
   return found;
 };
 
-for (const { what, marker } of RULES) {
-  test(`only Root draws ${what}`, async () => {
-    const copies = [...(await sources())].filter(([, text]) => text.includes(marker)).map(([path]) => path);
+for (const { what, marker, owner } of RULES) {
+  test(`only ${owner} draws ${what}, marked ${marker}`, async () => {
+    const all = await sources();
+    expect(all.get(owner)).toContain(marker);
+    const copies = [...all].filter(([path, text]) => path !== owner && text.includes(marker)).map(([path]) => path);
     expect(copies).toEqual([]);
   });
 }

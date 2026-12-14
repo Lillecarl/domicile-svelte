@@ -12,6 +12,10 @@
       "svelte": "./src/Root.svelte",
       "default": "./src/Root.svelte"
     },
+    "./switch": {
+      "svelte": "./src/Switch.svelte",
+      "default": "./src/Switch.svelte"
+    },
     "./schemes": "./src/schemes.ts",
     "./glyphs": "./src/glyphs.ts"
   },

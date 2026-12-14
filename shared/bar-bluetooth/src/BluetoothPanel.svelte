@@ -20,6 +20,7 @@
   } from "@domicile-desktop/system-bluetooth/bluetooth";
   import { Requests, useDomicile } from "@domicile-svelte/svelte";
   import { mdBluetooth } from "@domicile-svelte/theme/glyphs";
+  import Switch from "@domicile-svelte/theme/switch";
 
   import { detailOf, FAILED, groupsOf, primaryVerb, VERB_LABELS, type Verb } from "./bluetooth";
 
@@ -87,11 +88,7 @@
 <div class="bluetooth">
   <header>
     <h2>Bluetooth</h2>
-    <label class="switch">
-      <input type="checkbox" checked={on} disabled={requests.pending("power")} onchange={() => setOn(!on)} />
-      <span class="slider" aria-hidden="true"></span>
-      <span class="visually-hidden">Bluetooth</span>
-    </label>
+    <Switch label="Bluetooth" checked={on} disabled={requests.pending("power")} onchange={() => setOn(!on)} />
   </header>
   {#if requests.failed("power") !== undefined}
     <p class="failure" title={requests.failed("power")?.message}>
@@ -279,53 +276,5 @@
   .empty {
     margin: 0;
     color: var(--ui-global-dark-foreground);
-  }
-
-  .switch {
-    position: relative;
-    display: inline-block;
-    width: 34px;
-    height: 18px;
-  }
-
-  .switch input {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-
-  .slider {
-    position: absolute;
-    inset: 0;
-    border-radius: 9px;
-    background: var(--ui-border-normal);
-    pointer-events: none;
-    transition: background 120ms;
-  }
-
-  .slider::after {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--ui-global-normal-foreground);
-    transition: translate 120ms;
-  }
-
-  input:checked + .slider {
-    background: var(--ui-accent-normal);
-  }
-
-  input:checked + .slider::after {
-    translate: 16px 0;
-  }
-
-  input:focus-visible + .slider {
-    outline: 2px solid var(--ui-accent-normal);
   }
 </style>
