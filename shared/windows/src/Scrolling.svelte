@@ -76,6 +76,7 @@
   import { MetaKey } from "./meta-key.svelte";
   import { type FloatRule, openedFloating } from "./floating";
   import { fromPage, fromRoom, lift, type Look, toPage } from "./lens";
+  import { drawnBox, type Offsets, type Placed, placementOf } from "./placement";
   import { Floats } from "./floats.svelte";
   import { popupsOf } from "./popups";
   import { Serial } from "./serial";
@@ -862,7 +863,7 @@
       );
   };
 
-  const isFloating = (key: string) => !parked.includes(key) && isFloatKey(key);
+  const isFloating = (key: string) => tilePlace(key).fixed;
 
   /** Float the active window at its tile's size, or tile it again. */
   const toggleFloating = () => {
@@ -898,6 +899,13 @@
     const row = parkedRow(new Map(parkedAt), { strip: widest(own, sizes), height: bottom, gap });
     return new Map([...row].map(([key, box]) => [key, { ...box, x: box.x + area.x, y: box.y + area.y }]));
   });
+  const tilePlace = (key: string): Placed =>
+    placementOf(key, { parked, boxes, parkedBoxes, isFloat: isFloatKey, floatBox: (each) => afloat.box(each) });
+  const offsetsOf = (key: string): Offsets => ({
+    scroll,
+    by: dragging.drag?.key === key ? dragging.drag.by : { x: 0, y: 0 },
+    pull: pull !== undefined && screenOfKey(key) === pull.screen ? pull.y : 0,
+  });
 
   // Where a window is once it settles, in the page.
   let viewElement = $state<HTMLElement>();
@@ -906,11 +914,10 @@
       return placeOf(screenOfKey(key)).box;
     }
     const corner = viewElement === undefined ? undefined : rectOf(viewElement);
-    const floating = isFloating(key);
-    const box = floating ? afloat.box(key) : boxes.get(key);
+    const { box, fixed } = tilePlace(key);
     return corner === undefined || box === undefined
       ? undefined
-      : { ...box, x: corner.left + box.x - (floating ? 0 : scroll), y: corner.top + box.y };
+      : { ...box, x: corner.left + box.x - (fixed ? 0 : scroll), y: corner.top + box.y };
   };
 
   followConfinement(
@@ -1348,19 +1355,11 @@
     if (key === covering) {
       return coverBox;
     }
-    const isParked = parked.includes(key);
-    const fixed = isFloatKey(key) && !isParked;
-    const box = isParked ? parkedBoxes.get(key) : fixed ? afloat.box(key) : boxes.get(key);
+    const { box, fixed } = tilePlace(key);
     if (box === undefined || behind.has(key) || (fixed && !overview && !floatInView(key))) {
       return undefined;
     }
-    const by = dragging.drag?.key === key ? dragging.drag.by : { x: 0, y: 0 };
-    const drawn = {
-      x: box.x - (fixed ? 0 : scroll) + by.x,
-      y: box.y + by.y + pulled(key, fixed),
-      width: box.width,
-      height: box.height,
-    };
+    const drawn = drawnBox(box, fixed, offsetsOf(key));
     if (overview) {
       return toPage(lookOf(screenDrawnOn(key)), drawn);
     }
@@ -1424,14 +1423,25 @@
     }
   });
 
-  // A float stays where it is through a workspace swipe.
-  const pulled = (key: string, fixed: boolean) =>
-    pull === undefined || fixed || screenOfKey(key) !== pull.screen ? 0 : pull.y;
-
+  const NOWHERE: Box = { x: 0, y: 0, width: 0, height: 0 };
   const translateOf = (key: string, box: Box | undefined, fixed = false) => {
-    const by = dragging.drag?.key === key ? dragging.drag.by : { x: 0, y: 0 };
+    const at = drawnBox(box ?? NOWHERE, fixed, offsetsOf(key));
     const lift = liftOf(screenDrawnOn(key));
-    return `${(box?.x ?? 0) - (fixed ? 0 : scroll) + by.x + lift.x}px ${(box?.y ?? 0) + by.y + pulled(key, fixed) + lift.y}px`;
+    return `${at.x + lift.x}px ${at.y + lift.y}px`;
+  };
+  // What every window's tile shows of its place and state, so no kind of
+  // window places its tile another way.
+  const tileOf = (key: string) => {
+    const { box, fixed } = tilePlace(key);
+    return {
+      box,
+      floating: isFloatKey(key),
+      hidden: box === undefined || behind.has(key),
+      covering: key === covering,
+      active: key === active,
+      dragged: key === dragging.drag?.key,
+      translate: translateOf(key, box, fixed),
+    };
   };
 </script>
 
@@ -1461,28 +1471,15 @@
     style:--zoom={overview ? zoom : 1}
   >
     {#each apps as window (window.appId)}
-      {@const isParked = parked.includes(window.appId)}
-      {@const floating = isFloatKey(window.appId)}
-      {@const box = isParked
-        ? parkedBoxes.get(window.appId)
-        : floating
-          ? afloat.box(window.appId)
-          : boxes.get(window.appId)}
       {@const popups = popupsOf(list.current, window.appId)}
       <Room room={roomFor(window.appId)}>
         <Tile
+          {...tileOf(window.appId)}
           native
-          {floating}
-          {box}
-          hidden={box === undefined || behind.has(window.appId)}
-          covering={window.appId === covering}
           menu={popups.some((popup) => popup.window.grab)}
-          active={window.appId === active}
-          dragged={window.appId === dragging.drag?.key}
           bind:element={settling.tiles[window.appId]}
           bind:stillImage={settling.stillImages[window.appId]}
           still={settling.stills.get(window.appId)}
-          translate={translateOf(window.appId, box, floating && !isParked)}
         >
           <div class="contents">
             <app app-id={window.appId} style:cursor={window.cursorImage ?? window.cursor}></app>
@@ -1503,22 +1500,14 @@
     {/each}
     {#each pages.current ?? [] as page (page.id)}
       {@const key = keyOf(page)}
-      {@const floating = isFloatKey(key)}
-      {@const isParked = parked.includes(key)}
-      {@const box = isParked ? parkedBoxes.get(key) : floating ? afloat.box(key) : boxes.get(key)}
-      {@const drawn = isDrawn(page, floating)}
+      {@const tile = tileOf(key)}
+      {@const drawn = isDrawn(page, tile.floating)}
       <Room room={roomFor(key)}>
         <Tile
-          {floating}
-          {box}
-          covering={key === covering}
-          hidden={box === undefined || behind.has(key)}
-          active={key === active}
-          dragged={key === dragging.drag?.key}
+          {...tile}
           bind:element={settling.tiles[key]}
           bind:stillImage={settling.stillImages[key]}
           still={settling.stills.get(key)}
-          translate={translateOf(key, box, floating && !isParked)}
         >
           <BrowserWindow
             bind:this={frames[key]}
@@ -1555,45 +1544,22 @@
       </Room>
     {/each}
     {#each session.asleep as page (page.key)}
-      {@const box = boxes.get(page.key) ?? parkedBoxes.get(page.key)}
       <Room room={roomFor(page.key)}>
-        <Tile
-          {box}
-          hidden={box === undefined || behind.has(page.key)}
-          active={page.key === active}
-          dragged={page.key === dragging.drag?.key}
-          bind:element={settling.tiles[page.key]}
-          translate={translateOf(page.key, box)}
-        >
+        <Tile {...tileOf(page.key)} bind:element={settling.tiles[page.key]}>
           <Sleeper {page} onwake={() => focus(page.key)} />
         </Tile>
       </Room>
     {/each}
     {#each session.starting as window (window.key)}
-      {@const box = boxes.get(window.key) ?? parkedBoxes.get(window.key)}
       <Room room={roomFor(window.key)}>
-        <Tile
-          {box}
-          hidden={box === undefined || behind.has(window.key)}
-          active={window.key === active}
-          bind:element={settling.tiles[window.key]}
-          translate={translateOf(window.key, box)}
-        >
+        <Tile {...tileOf(window.key)} bind:element={settling.tiles[window.key]}>
           <Sleeper page={{ url: window.desktopId, title: window.title }} onwake={() => focus(window.key)} />
         </Tile>
       </Room>
     {/each}
     {#each own as window (window.key)}
-      {@const box = boxes.get(window.key) ?? parkedBoxes.get(window.key)}
       <Room room={roomFor(window.key)}>
-        <Tile
-          own
-          {box}
-          hidden={box === undefined || behind.has(window.key)}
-          active={window.key === active}
-          bind:element={settling.tiles[window.key]}
-          translate={translateOf(window.key, box)}
-        >
+        <Tile {...tileOf(window.key)} own bind:element={settling.tiles[window.key]}>
           {@render drawOwn?.(window, {
             // The overview has the keyboard until it closes on a window.
             active: window.key === active && !overview,
