@@ -75,7 +75,6 @@
     border-radius: 6px;
     background: transparent;
     color: inherit;
-    font-family: inherit;
   }
 
   .clock:hover {

@@ -231,11 +231,6 @@
     flex: 1;
   }
 
-  /* Buttons take no font from the page, and the icons are the Nerd Font's. */
-  button {
-    font-family: inherit;
-  }
-
   .time {
     font-size: 12px;
     font-variant-numeric: tabular-nums;
