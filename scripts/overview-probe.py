@@ -9,7 +9,9 @@ case: focuses A, opens the overview, presses the case's keys, and reads which
 window has the keyboard and whether the overview is still open, at once and a
 second later. A grabbed chord, such as Meta+Return or Meta+Right, reaches the
 shell as a shortcut and as a keydown; a case fails when either acts twice or
-the keyboard ends anywhere but the window the keys chose.
+the keyboard ends anywhere but the window the keys chose. A last case reads
+the accessibility tree: the overview's key hint, and the live line naming
+the chosen window.
 
 Prints JSON on stdout: each case with what it found. Exits 1 when one fails.
 Needs `domicile`, `dbus-run-session` and `foot` on PATH.
@@ -121,7 +123,64 @@ def probe(desk: Any) -> list[Found]:
         if later["overview"]:
             desk.run("send-shell", "overview", "close")
             time.sleep(ACT_S)
+    found.append(spoken(desk, ids["A"]))
     return found
+
+
+Node = dict[str, Any]  # Any: a CDP accessibility node, as JSON
+
+
+def text_of(node: Node, field: str) -> str:
+    return str(node.get(field, {}).get("value") or "")
+
+
+def spoken(desk: Any, first: str) -> Found:  # Any: as above
+    """What a screen reader finds in the overview after one press of Right."""
+    desk.run("focus-window", first)
+    time.sleep(ACT_S)
+    desk.run("send-shell", "overview", "open")
+    time.sleep(ACT_S)
+    desk.run("key", "Right")
+    time.sleep(ACT_S)
+    nodes = [
+        n
+        for n in desk.cdp("Accessibility.getFullAXTree")["nodes"]
+        if not n.get("ignored")
+    ]
+    by_id = {n["nodeId"]: n for n in nodes}
+
+    def words(node: Node) -> str:
+        if text_of(node, "role") == "StaticText":
+            return text_of(node, "name")
+        return "".join(words(by_id[c]) for c in node.get("childIds", []) if c in by_id)
+
+    def is_live(node: Node) -> bool:
+        return any(
+            p["name"] == "live" and p["value"].get("value") == "polite"
+            for p in node.get("properties", [])
+        )
+
+    dialog = next(
+        (
+            n
+            for n in nodes
+            if text_of(n, "role") == "dialog" and text_of(n, "name") == "Overview"
+        ),
+        None,
+    )
+    live = [words(n) for n in nodes if is_live(n)]
+    desk.run("send-shell", "overview", "close")
+    time.sleep(ACT_S)
+    seen = {
+        "description": None if dialog is None else text_of(dialog, "description"),
+        "live": live,
+    }
+    wanted = {
+        "description": "Arrow keys choose a window. Enter or Escape opens it.",
+        # The strip keeps an empty workspace below the last; Down reaches it.
+        "live": ["B, workspace 1 of 2"],
+    }
+    return Found("the overview speaks its choice", seen == wanted, seen)
 
 
 def main() -> int:

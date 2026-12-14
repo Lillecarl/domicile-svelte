@@ -1288,6 +1288,17 @@
     event.preventDefault();
   };
 
+  const uid = $props.id();
+  // What a screen reader says as the arrows move the overview's choice.
+  const spoken = $derived.by(() => {
+    if (!overview) {
+      return "";
+    }
+    const onHere = workspaces.filter((each) => each.screen === here);
+    const where = `workspace ${onHere.findIndex((each) => each.id === shown) + 1} of ${onHere.length}`;
+    return active === undefined ? where : `${tabOf(active).title}, ${where}`;
+  });
+
   const mark = $derived.by(() => {
     const unlifted = markUnlifted();
     if (unlifted === undefined) {
@@ -1609,6 +1620,7 @@
         class="layer"
         role="dialog"
         aria-label="Overview"
+        aria-describedby="{uid}-keys"
         tabindex="-1"
         data-screen={name}
         bind:this={layers[name]}
@@ -1622,8 +1634,13 @@
         onpointercancel={() => dragging.cancel()}
         onwheel={wheel}
         onkeydown={keydown}
-      ></div>
+      >
+        {#if name === here}
+          <p class="visually-hidden" aria-live="polite">{spoken}</p>
+        {/if}
+      </div>
     {/each}
+    <p id="{uid}-keys" class="visually-hidden">Arrow keys choose a window. Enter or Escape opens it.</p>
   {/if}
 </div>
 
