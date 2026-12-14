@@ -30,3 +30,4 @@ export { acrossLocks } from "./across-locks";
 export { holdAwake } from "./hold";
 export { minutes, now } from "./now.svelte";
 export { Requests } from "./requests.svelte";
+export { type Command, helpOf, runWords, serveCommands } from "./commands";

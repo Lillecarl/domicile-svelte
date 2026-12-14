@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
+import { runWords } from "@domicile-svelte/svelte/commands";
 
-import { commandsOf, runWords } from "./commands";
+import { commandsOf } from "./commands";
 
 const toggled: string[] = [];
 const theme = { worn: "catppuccin-mocha", configured: "catppuccin-mocha", chosen: undefined as string | undefined };

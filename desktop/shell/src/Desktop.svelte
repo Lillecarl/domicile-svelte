@@ -1,6 +1,5 @@
 <script lang="ts">
   import { readOptions, watchShellOptions } from "@domicile-desktop/sdk/options";
-  import type { ShellCommand } from "@domicile-desktop/sdk/shell-command";
   import { Bar } from "@domicile-svelte/bar";
   import Cast from "@domicile-svelte/bar-cast";
   import Clock from "@domicile-svelte/bar-clock";
@@ -46,7 +45,7 @@
   import { Lock, sendLockReadouts } from "@domicile-svelte/lock";
   import PictureInPicture from "@domicile-svelte/pip";
   import { Agents, Capturing, picture, Portals } from "@domicile-svelte/portals";
-  import { deskArea, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { deskArea, runWords as runCommandWords, serveCommands, useDomicile, watch } from "@domicile-svelte/svelte";
   import { followDeskTheme, propertiesOf, schemeNamed } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import {
@@ -67,7 +66,7 @@
   // potrace, a layer per color, from swaylock's picture in croshome
   // (hosts/shitbox/lockscreen.jpg), so it is sharp at any size.
   import lockscreen from "./assets/lockscreen.svg?inline";
-  import { commandsOf, followWords, runWords as runCommandWords } from "./commands";
+  import { commandsOf, followWords } from "./commands";
   import { keysOf } from "./keys";
   import { lineEdit } from "./line-keys";
   import { options } from "./options";
@@ -460,46 +459,10 @@
     pickTheme: () => openLauncher([themeSource(deskTheme)], "Colour scheme"),
   });
   const runWords = (words: readonly string[], agent: string | undefined) => runCommandWords(commands, words, agent);
-  const runCommand = ({ words, agent }: ShellCommand) => runWords(words, agent);
   // The bar's arrows, as the commands their keys run.
   const step = (to: Step) => runWords([to === "left" || to === "right" ? "focus" : "workspace", to], undefined);
 
-  $effect(() => {
-    let stop = () => {};
-    const hear = async (items: ReadableStream<ShellCommand>) => {
-      const reader = items.getReader();
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) {
-          return;
-        }
-        runCommand(value)
-          .then((result) => domicile.shell.answer(value.sent, result))
-          .then((answered) =>
-            answered.match({ Ok: () => undefined, Err: (error) => console.error("[shell] answer", error) }),
-          )
-          .catch((error: unknown) => console.error("[shell] answer", error));
-      }
-    };
-    const help = Object.values(commands).map(({ usage, description, forAgent }) => ({
-      usage,
-      description,
-      ...(forAgent === undefined ? {} : { agent: true }),
-    }));
-    domicile.shell
-      .commands(help, [])
-      .then((listening) =>
-        listening.match({
-          Ok: ({ items, stop: end }) => {
-            stop = end;
-            hear(items).catch((error: unknown) => console.error("[shell] commands", error));
-          },
-          Err: (error) => console.error("[shell] commands", error),
-        }),
-      )
-      .catch((error: unknown) => console.error("[shell] commands", error));
-    return () => stop();
-  });
+  $effect(() => serveCommands(domicile.shell, commands));
 </script>
 
 <Root />

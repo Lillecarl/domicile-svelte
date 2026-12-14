@@ -6,6 +6,7 @@
 import { Err, Ok, type Result } from "@cprussin/option-result";
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import type { CommandRan } from "@domicile-desktop/sdk/shell-command";
+import type { Command as ShellCommand } from "@domicile-svelte/svelte/commands";
 import { schemeNamed, SCHEMES } from "@domicile-svelte/theme/schemes";
 import type { Follower, FrameTrace } from "@domicile-svelte/windows";
 
@@ -41,15 +42,7 @@ export type DeskScheme = {
   chosen: string | undefined;
 };
 
-export type Command = {
-  usage: string;
-  description: string;
-  run: (args: readonly string[]) => Result<CommandRan, string> | Promise<Result<CommandRan, string>>;
-  /**
-   * What it does when agent seat `agent` sends it, on the agent's own desk.
-   * A command without one acts on the user's desk, so an agent's is refused.
-   */
-  forAgent?: (args: readonly string[], agent: string) => Result<CommandRan, string>;
+export type Command = ShellCommand & {
   /** What follows a gesture bound to it as it goes, if the view can; else it runs when the gesture ends. */
   follow?: (args: readonly string[]) => Follower | undefined;
 };
@@ -398,25 +391,6 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
       },
     },
   };
-};
-
-// An agent's command reaches this page once a command is marked `agent`,
-// whatever its words: only `forAgent` may run it, never the user's `run`.
-export const runWords = async (
-  commands: Readonly<Record<string, Command>>,
-  [name, ...args]: readonly string[],
-  agent: string | undefined,
-): Promise<Result<CommandRan, string>> => {
-  const command = name === undefined ? undefined : commands[name];
-  if (command === undefined) {
-    return Err(`unknown command: ${name ?? ""}`);
-  }
-  if (agent === undefined) {
-    return command.run(args);
-  }
-  return command.forAgent === undefined
-    ? Err(`${name} acts on the user's desk, so an agent can't run it`)
-    : command.forAgent(args, agent);
 };
 
 /** What follows a gesture bound to `words`, if its command can. */
