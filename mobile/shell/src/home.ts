@@ -15,6 +15,7 @@ export const readLaunches = (text: string | null): Launches => {
       Object.entries(parsed).filter((entry): entry is [string, number] => typeof entry[1] === "number" && entry[1] > 0),
     );
   } catch {
+    // Text that is no JSON is a count that starts over, not a fault.
     return {};
   }
 };
@@ -70,6 +71,7 @@ export const readSlots = (text: string | null): string[] => {
     const parsed: unknown = JSON.parse(text ?? "[]");
     return Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === "string") : [];
   } catch {
+    // Text that is no JSON is a dock order that starts over, not a fault.
     return [];
   }
 };
@@ -79,6 +81,7 @@ export const browserHome = (engine: string): string => {
   try {
     return new URL(engine.replace("%s", "")).origin;
   } catch {
+    // A search engine setting that is no URL opens a blank page.
     return "about:blank";
   }
 };

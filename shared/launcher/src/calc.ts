@@ -137,6 +137,7 @@ export const evaluate = (query: string): number | undefined => {
     const value = sum();
     return at === tokens.length && Number.isFinite(value) ? value : undefined;
   } catch {
+    // Text that does not parse is not a calculation.
     return undefined;
   }
 };

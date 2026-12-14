@@ -52,6 +52,7 @@ export const over = (child: Pick<Subprocess, "stdout" | "write" | "kill">): Gree
   return {
     request: (request) => {
       const answered = last
+        // The earlier request's caller hears its failure; this one only waits its turn.
         .catch(() => undefined)
         .then(() => {
           child.write(encode(request));
