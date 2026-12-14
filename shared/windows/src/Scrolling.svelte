@@ -889,42 +889,6 @@
     return new Map([...row].map(([key, box]) => [key, { ...box, x: box.x + area.x, y: box.y + area.y }]));
   });
 
-  // Before the DOM takes the new boxes. Parked windows too: the first run is
-  // at once, so all it reads is declared above.
-  // The strip's transform as drawn before the update, for an overview gesture
-  // to move it along with the tiles.
-  let stripBefore = "none";
-  $effect.pre(() => {
-    void boxes;
-    void scroll;
-    void parkedBoxes;
-    void covering;
-    void pull;
-    untrack(() => {
-      stripBefore = stripElement === undefined ? "none" : getComputedStyle(stripElement).transform;
-      settling.measure();
-    });
-  });
-
-  // Once per measurement, not on what the measurement reads: an effect before
-  // this one in the same flush writes `columns`, and this would then run before
-  // they are measured, and ease from where the last move began.
-  $effect(() => {
-    void settling.measured;
-    untrack(() => {
-      // Held first, so the tiles are measured in the strip as it was drawn, as
-      // its transition leaves them when a settle runs on its own: the strip
-      // zooms, and the tiles only move within it.
-      const now = stripElement?.style.transform || "none";
-      if (stripElement !== undefined && stripBefore !== now) {
-        settling.holdAlong(stripElement, [{ transform: stripBefore }, { transform: now }]);
-      }
-      // The strip's own width, not a screen's: it spans every screen.
-      const laid = stripElement?.offsetWidth ?? 0;
-      settling.ease(stripElement === undefined || laid === 0 ? 1 : rectOf(stripElement).width / laid);
-    });
-  });
-
   // Where a window is once it settles, in the page.
   let viewElement = $state<HTMLElement>();
   const boxOf = (key: string): Box | undefined => {
@@ -1016,10 +980,40 @@
   // as their own screen's camera looks: nothing on the screen with the keyboard.
   const liftOf = (screen: string): { x: number; y: number } =>
     !overview || screen === here ? { x: 0, y: 0 } : lift(lookOf(screen), lookOf(here));
+  const lifts = $derived(names.map(liftOf));
   // The parked row is on the screen with the keyboard.
   const screenDrawnOn = (key: string): string => (parked.includes(key) ? here : (screenOfKey(key) ?? here));
   // A screen's room in the strip's own pixels, as the lens draws them.
   const lensedRoom = (screen: string): Box => fromPage(lookOf(here), roomOf(screen));
+
+  // Before the DOM takes the new boxes. Parked windows too: the first run is
+  // at once, so all it reads is declared above. The lens too: the strip takes
+  // a new lens at once, and every tile eases on the page from where it was
+  // drawn. Not the strip's transform: rooms in it cut the tiles, and a room
+  // zoomed between two lenses cuts nothing where it should (it uncovered a
+  // tile on the next screen).
+  $effect.pre(() => {
+    void boxes;
+    void scroll;
+    void parkedBoxes;
+    void covering;
+    void pull;
+    void lens;
+    void lifts;
+    untrack(() => settling.measure());
+  });
+
+  // Once per measurement, not on what the measurement reads: an effect before
+  // this one in the same flush writes `columns`, and this would then run before
+  // they are measured, and ease from where the last move began.
+  $effect(() => {
+    void settling.measured;
+    untrack(() => {
+      // The strip's own width, not a screen's: it spans every screen.
+      const laid = stripElement?.offsetWidth ?? 0;
+      settling.ease(stripElement === undefined || laid === 0 ? 1 : rectOf(stripElement).width / laid);
+    });
+  });
 
   // The overview opens looking at each screen's strip as it was, then keeps
   // the active window in view.
@@ -1401,7 +1395,6 @@
     class:grabbing={meta.held && !overview}
     bind:this={stripElement}
     style:transform={lens}
-    style:transition={settling.transition("transform")}
     style:--zoom={overview ? zoom : 1}
   >
     {#each apps as window (window.appId)}
@@ -1583,8 +1576,8 @@
           <div
             class="empty"
             class:shown={id === (screen === here ? shown : strip.shownOn.get(screen))}
+            bind:this={settling.riders[`empty:${id}`]}
             style:translate="{room.x - scroll + lift.x}px {room.y + (row?.y ?? 0) + lift.y}px"
-            style:transition={settling.transition("translate")}
             style:width="{room.width}px"
             style:height="{row?.height ?? 0}px"
           ></div>

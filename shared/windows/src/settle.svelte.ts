@@ -26,6 +26,8 @@ const STILL_WAIT_MS = 150;
 export class Settling {
   /** Each tile's element, by window key; `bind:this` sets a gone one's to null. */
   readonly tiles: Record<string, HTMLElement | null> = {};
+  /** What else the strip draws that eases with the tiles, as an empty workspace's outline. */
+  readonly riders: Record<string, HTMLElement | null> = {};
   readonly stillImages: Record<string, HTMLImageElement | null> = {};
   /** The still covering each resizing window, as a URL. */
   readonly stills = new SvelteMap<string, string>();
@@ -75,13 +77,6 @@ export class Settling {
     animation.pause();
     animation.currentTime = 0;
     this.#held.push(animation);
-  }
-
-  /** While eases are held: holds `element` moving through `keyframes` with them. */
-  holdAlong(element: Element, keyframes: Keyframe[]) {
-    if (this.#gesture === "hold") {
-      this.adopt(element.animate(keyframes, { duration: this.#duration(), easing: "linear", fill: "both" }));
-    }
   }
 
   /** Moves the held eases to `progress` of the way, from 0 to 1. */
@@ -151,10 +146,14 @@ export class Settling {
     return Promise.race([decoded, late]);
   }
 
+  #eased(): [string, HTMLElement | null][] {
+    return [...Object.entries(this.tiles), ...Object.entries(this.riders)];
+  }
+
   /** Where each tile is drawn now; call before the DOM takes new boxes. */
   measure() {
     this.#drawnBefore = new Map();
-    for (const [key, tile] of Object.entries(this.tiles)) {
+    for (const [key, tile] of this.#eased()) {
       if (tile !== null) {
         this.#drawnBefore.set(key, rectOf(tile));
       }
@@ -172,7 +171,7 @@ export class Settling {
       return;
     }
     const holding = this.#gesture === "hold";
-    for (const [key, tile] of Object.entries(this.tiles)) {
+    for (const [key, tile] of this.#eased()) {
       if (this.#gesture === "follow") {
         for (const running of tile?.getAnimations() ?? []) {
           running.cancel();
