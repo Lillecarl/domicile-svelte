@@ -1,9 +1,9 @@
 <!--
-  A popup menu with its corner at `at` on the desk, kept on its screen. It has the
-  keyboard while open; whoever assigns focus takes it back in `onclose`.
+  A popup menu with its corner at `at` on the desk, kept on its screen. It holds the
+  keyboard while mounted, and gives it back as it unmounts.
 -->
 <script lang="ts">
-  import { type DeskPoint, rectOf, rightOf, screenOf, toScreen, useDomicile } from "@domicile-svelte/svelte";
+  import { type DeskPoint, rectOf, rightOf, screenOf, toScreen, useKeyboard } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
 
   import { beside, type Entry, fitted, type Item, itemOf, levels, opened, stepped } from "./walk";
@@ -25,7 +25,7 @@
   } = $props();
 
   const id = $props.id();
-  const { windows } = useDomicile();
+  const keyboard = useKeyboard();
   let root = $state<HTMLElement | null>();
   /** The keys of the open submenus, outermost first. */
   let open = $state<readonly string[]>([]);
@@ -110,8 +110,6 @@
     }
     const box = root;
     return untrack(() => {
-      windows.focusShell();
-      box.focus();
       const pressed = (event: Event) => {
         const target = event.target;
         if (target instanceof Node && !box.contains(target) && trigger?.contains(target) !== true) {
@@ -152,6 +150,7 @@
 
 <div
   bind:this={root}
+  {@attach keyboard.take}
   class="root"
   role="menu"
   aria-label={label}

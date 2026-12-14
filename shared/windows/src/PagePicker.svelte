@@ -3,7 +3,7 @@
   pick from, hung from the control.
 -->
 <script lang="ts">
-  import { offsetIn, pointerAt, rectOf, useDomicile } from "@domicile-svelte/svelte";
+  import { offsetIn, pointerAt, rectOf, useKeyboard } from "@domicile-svelte/svelte";
   import { tick, untrack } from "svelte";
 
   import {
@@ -51,7 +51,7 @@
     oncancel: () => void;
   } = $props();
 
-  const { windows } = useDomicile();
+  const keyboard = useKeyboard();
   let layer = $state<HTMLElement>();
   let card = $state<HTMLElement>();
   let cardWidth = $state(0);
@@ -94,8 +94,7 @@
 
   /** Take the keyboard. */
   export const focus = () => {
-    windows.focusShell();
-    card?.querySelector<HTMLElement>(".first")?.focus();
+    keyboard.inWindow(() => card?.querySelector<HTMLElement>(".first")?.focus());
   };
   $effect(() => {
     if (card !== undefined) {

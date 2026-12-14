@@ -6,18 +6,12 @@
 <script lang="ts">
   import { checkPortal } from "@domicile-desktop/system-network/portal";
   import { watchNetwork } from "@domicile-desktop/system-network/network";
-  import { acrossLocks, useDomicile } from "@domicile-svelte/svelte";
+  import { acrossLocks, useDomicile, useKeyboard } from "@domicile-svelte/svelte";
 
   import { followPortals } from "./portal";
 
-  const {
-    onclose,
-  }: {
-    /** The page went, with the keyboard in the shell: hand it back. */
-    onclose?: () => void;
-  } = $props();
-
   const domicile = useDomicile();
+  const keyboard = useKeyboard();
   let url = $state<string>();
 
   const followed = followPortals({
@@ -25,9 +19,6 @@
     check: () => checkPortal(domicile),
     show: (shown) => {
       url = shown;
-      if (shown === undefined) {
-        onclose?.();
-      }
     },
     report: (error) => console.warn("[network] no answer checking for a captive portal:", error.message),
   });
@@ -36,7 +27,6 @@
   const dismiss = () => {
     followed.dismiss();
     url = undefined;
-    onclose?.();
   };
 
   // The engine loads `src` when the element connects.
@@ -44,9 +34,11 @@
     const element = document.createElement("webview");
     element.setAttribute("src", src);
     box.append(element);
-    domicile.windows.focusShell();
-    element.focus();
-    return () => element.remove();
+    const release = keyboard.claim(() => element.focus());
+    return () => {
+      element.remove();
+      release();
+    };
   };
 
   const keydown = (event: KeyboardEvent) => {

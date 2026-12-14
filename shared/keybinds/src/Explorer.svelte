@@ -7,7 +7,7 @@
   (`heard`). Escape, or focus leaving, closes.
 -->
 <script lang="ts">
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { useKeyboard } from "@domicile-svelte/svelte";
   import { SvelteSet } from "svelte/reactivity";
 
   import {
@@ -32,7 +32,7 @@
   } = $props();
 
   const id = $props.id();
-  const { windows } = useDomicile();
+  const keys = useKeyboard();
 
   const held = new SvelteSet<Modifier>();
   const pinned = new SvelteSet<Modifier>();
@@ -62,14 +62,6 @@
         layout = read ?? US_LAYOUT;
       })
       .catch((error: unknown) => console.error("[keybinds] reading the layout", error));
-  });
-
-  // A page has the keyboard until the shell takes it.
-  $effect(() => {
-    if (input !== undefined && input !== null) {
-      windows.focusShell();
-      input.focus();
-    }
   });
 
   const MODIFIER_NAMES: Readonly<Record<string, Modifier>> = {
@@ -151,6 +143,7 @@
     <label class="hidden" for="{id}-search">Search the keybindings</label>
     <input
       bind:this={input}
+      {@attach keys.take}
       bind:value={query}
       id="{id}-search"
       placeholder="Search, or hold a modifier"

@@ -5,7 +5,7 @@
     INLINE_REPLY_NOTIFICATION_ACTION,
     type Notification,
   } from "@domicile-desktop/sdk/notification";
-  import { now, useDomicile } from "@domicile-svelte/svelte";
+  import { now, useDomicile, useKeyboard } from "@domicile-svelte/svelte";
   import { onDestroy } from "svelte";
 
   import { ago } from "./toasting";
@@ -18,7 +18,6 @@
     onexpire,
     onclose,
     onpress,
-    ontyped,
   }: {
     notification: Notification;
     /** A private window's page sent it: marked so agents never see it. */
@@ -30,11 +29,17 @@
     onclose: () => void;
     /** It, or one of its buttons, was pressed: the action's key. */
     onpress: (key: string) => void;
-    /** The reply field gave up the keyboard. */
-    ontyped: () => void;
   } = $props();
 
-  const { notifications, windows } = useDomicile();
+  const { notifications } = useDomicile();
+  // The reply field holds the keyboard while it has the focus.
+  const keyboard = useKeyboard();
+  let replying: (() => void) | undefined;
+  const stopReplying = () => {
+    replying?.();
+    replying = undefined;
+  };
+  onDestroy(stopReplying);
   const clock = now(30_000);
   const buttons = $derived(
     notification.actions.filter(
@@ -54,12 +59,6 @@
     }
   });
 
-  onDestroy(() => {
-    if (typing) {
-      ontyped();
-    }
-  });
-
   const press = (key: string) => {
     notifications.invoke(notification.id, key);
     onpress(key);
@@ -76,7 +75,6 @@
       event.preventDefault();
       event.stopPropagation();
       event.currentTarget.blur();
-      ontyped();
     }
   };
 </script>
@@ -119,11 +117,15 @@
         bind:value={text}
         placeholder={reply.label || "Reply"}
         aria-label={reply.label || "Reply"}
-        onfocus={() => {
+        onfocus={(event) => {
           typing = true;
-          windows.focusShell();
+          const field = event.currentTarget;
+          replying ??= keyboard.claim(() => field.focus());
         }}
-        onblur={() => (typing = false)}
+        onblur={() => {
+          typing = false;
+          stopReplying();
+        }}
         onkeydown={replyKey}
       />
       <button type="submit" disabled={text.trim() === ""}>Send</button>

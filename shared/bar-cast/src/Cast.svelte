@@ -7,22 +7,20 @@
 <script lang="ts">
   import { casting, CastMode, type Cast, type CastTarget, engineCast } from "@domicile-desktop/sdk/cast";
   import { BarItem } from "@domicile-svelte/bar";
-  import { holdAwake, listen, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { holdAwake, listen, useDomicile, useKeyboard, watch } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { mdCast, mdCastConnected } from "@domicile-svelte/theme/glyphs";
 
   const {
-    onclose,
     oncasting,
   }: {
-    /** The panel closed and gave up the keyboard: hand it back. */
-    onclose?: () => void;
     /** Whether anything is cast now. */
     oncasting?: (casting: boolean) => void;
   } = $props();
 
   const domicile = useDomicile();
-  const { dbus, googleCast, session, windows } = domicile;
+  const { dbus, googleCast, session } = domicile;
+  const keyboard = useKeyboard();
   const desk = casting(domicile);
   const backend = engineCast(googleCast);
   const casts = listen<readonly Cast[]>((onValue) => desk.watch(onValue));
@@ -87,7 +85,6 @@
   const shut = () => {
     open = false;
     failed = undefined;
-    onclose?.();
   };
   /** Open the panel, or close it. */
   export const toggle = () => {
@@ -105,8 +102,6 @@
       return;
     }
     const box = panel;
-    windows.focusShell();
-    box.focus();
     const outside = (event: Event) => {
       const target = event.target;
       if (target instanceof Node && !box.contains(target) && item?.contains(target) !== true) {
@@ -141,6 +136,7 @@
     aria-label="Cast to a TV"
     tabindex="-1"
     bind:this={panel}
+    {@attach keyboard.take}
     onkeydown={(event) => event.key === "Escape" && shut()}
   >
     <h2 class="title">Cast to a TV</h2>

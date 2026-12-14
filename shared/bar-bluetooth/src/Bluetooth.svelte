@@ -17,12 +17,9 @@
 
   const {
     toasts = false,
-    onclose,
   }: {
     /** Toast each time Bluetooth turns on or off. Set it on one item per desk. */
     toasts?: boolean;
-    /** The panel closed with the keyboard in the shell: hand it back. */
-    onclose?: () => void;
   } = $props();
 
   const domicile = useDomicile();
@@ -37,7 +34,6 @@
   let item = $state<HTMLElement>();
   const shut = () => {
     open = false;
-    onclose?.();
   };
 </script>
 

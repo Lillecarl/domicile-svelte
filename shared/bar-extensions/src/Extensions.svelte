@@ -25,13 +25,6 @@
 
   import Popup from "./Popup.svelte";
 
-  const {
-    onclose,
-  }: {
-    /** A popup closed and gave up the keyboard: hand it back. */
-    onclose?: () => void;
-  } = $props();
-
   const { browser, extensions } = useDomicile();
   const list = watch(extensions, "change", () => (extensions.list ?? []).filter(({ enabled }) => enabled));
   const shown = $derived(trayPins.shown(list.current, ({ id }) => extensionKey(id)));
@@ -48,7 +41,6 @@
 
   const close = () => {
     open = undefined;
-    onclose?.();
   };
 
   const click = (id: string, popup: string | undefined, profile: string) => {
@@ -63,7 +55,6 @@
   let menu = $state.raw<{ id: string; title: string; entries: Entry[]; at: DeskPoint }>();
   const closeMenu = () => {
     menu = undefined;
-    onclose?.();
   };
 
   const own = (id: string, profile: string): Entry[] => {

@@ -1,12 +1,12 @@
 <!-- Find in page. The count is the browser's, which looks in every frame. -->
 <script lang="ts">
   import { WEBVIEW_FIND_CHANGE_EVENT } from "@domicile-desktop/sdk/webview-element";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { useKeyboard } from "@domicile-svelte/svelte";
   import { onMount } from "svelte";
 
   const { view, onclose }: { view: HTMLWebViewElement; onclose: () => void } = $props();
 
-  const { windows } = useDomicile();
+  const keyboard = useKeyboard();
   let input = $state<HTMLInputElement>();
   let text = $state("");
   let matches = $state(0);
@@ -14,9 +14,10 @@
 
   /** Take the keyboard. */
   export const focus = () => {
-    windows.focusShell();
-    input?.focus();
-    input?.select();
+    keyboard.inWindow(() => {
+      input?.focus();
+      input?.select();
+    });
   };
 
   onMount(() => {

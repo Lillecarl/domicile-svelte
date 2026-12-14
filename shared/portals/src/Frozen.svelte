@@ -12,7 +12,7 @@
     pointerAt,
     rectOf,
     toScreen,
-    useDomicile,
+    useKeyboard,
   } from "@domicile-svelte/svelte";
 
   import { draggedArea, framePoint } from "./geometry";
@@ -20,7 +20,7 @@
   const { desk, pixel, answer }: { desk: FrozenDesk; pixel: boolean; answer: (answer: PortalAnswer) => void } =
     $props();
 
-  const { windows } = useDomicile();
+  const keyboard = useKeyboard();
   let cover = $state<HTMLElement | null>();
   let image = $state<HTMLImageElement | null>();
   let from = $state<Point>();
@@ -33,14 +33,6 @@
   const frame = $derived(
     screen === undefined ? undefined : toScreen(screen, deskRectAt(desk.desk.position, desk.desk.size)),
   );
-
-  // A page has the keyboard until the shell takes it.
-  $effect(() => {
-    if (cover !== undefined && cover !== null) {
-      windows.focusShell();
-      cover.focus();
-    }
-  });
 
   const at = (event: PointerEvent) =>
     image === undefined || image === null ? undefined : framePoint(pointerAt(event), rectOf(image), desk);
@@ -86,6 +78,7 @@
 
 <div
   bind:this={cover}
+  {@attach keyboard.take}
   class="cover"
   role="dialog"
   aria-modal="true"

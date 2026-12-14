@@ -24,13 +24,10 @@
   import YesNo from "./YesNo.svelte";
 
   const {
-    onclose,
     icon = () => undefined,
     chords = [],
     wholeScreenshots = false,
   }: {
-    /** A dialog closed and gave up the keyboard: hand it back. */
-    onclose?: () => void;
     /** An application's icon, by its desktop file id. */
     icon?: (id: string) => string | undefined;
     /** The chords the shell holds, which an application may not have. */
@@ -99,16 +96,6 @@
         untrack(() => (snaps = [...snaps, { id, frame: body.frame }]));
       }
     }
-  });
-
-  // Also when the application withdraws its request, with no answer from here.
-  let wasShown = false;
-  $effect(() => {
-    const isShown = shown !== undefined;
-    if (wasShown && !isShown) {
-      onclose?.();
-    }
-    wasShown = isShown;
   });
 </script>
 

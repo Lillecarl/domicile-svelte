@@ -11,8 +11,6 @@
 
   import { type Agent, ago, HOW, isAgent, pillLabel, reach, sessionsName, usesOf } from "./agents";
 
-  const { onclose }: { onclose?: () => void } = $props();
-
   const { browser, portals, seats, windows } = useDomicile();
   const agents = watch(portals, "change", () => (portals.capturing ?? []).filter(isAgent));
   const seated = watch(seats, "change", () => seats.list);
@@ -39,7 +37,6 @@
   let item = $state<HTMLElement>();
   const shut = () => {
     open = false;
-    onclose?.();
   };
   $effect(() => {
     if (agents.current.length === 0) {

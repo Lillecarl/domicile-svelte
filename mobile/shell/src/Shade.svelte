@@ -111,7 +111,6 @@
             closeLabel="Clear"
             onclose={() => notifications.dismiss([notification.id])}
             onpress={(key) => pressed(notification, key)}
-            ontyped={() => undefined}
           />
         {/each}
         <button class="clear" type="button" onclick={() => notifications.dismiss(history.map(({ id }) => id))}>

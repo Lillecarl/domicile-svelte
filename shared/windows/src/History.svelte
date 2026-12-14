@@ -1,6 +1,6 @@
 <!-- The browsing history (Ctrl+H): searchable, last visited first. -->
 <script lang="ts">
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { useKeyboard } from "@domicile-svelte/svelte";
   import { onMount } from "svelte";
 
   import { newest, shownUrl, type Visit } from "./visits";
@@ -17,7 +17,7 @@
     onclose: () => void;
   } = $props();
 
-  const { windows } = useDomicile();
+  const keyboard = useKeyboard();
   let input = $state<HTMLInputElement>();
   let list = $state<HTMLElement>();
   let text = $state("");
@@ -36,9 +36,10 @@
 
   /** Take the keyboard. */
   export const focus = () => {
-    windows.focusShell();
-    input?.focus();
-    input?.select();
+    keyboard.inWindow(() => {
+      input?.focus();
+      input?.select();
+    });
   };
 
   onMount(focus);

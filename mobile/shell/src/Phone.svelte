@@ -22,6 +22,8 @@
     grabGestures,
     minutes,
     provideBack,
+    provideKeyboard,
+    windowsHome,
     serveCommands,
     useDomicile,
     watch,
@@ -129,6 +131,8 @@
     down: options.volumeDownPower.default,
   });
   const layout = provideWindowManager();
+  // The shell's surfaces claim the keys from the windows, and give them back as they close.
+  provideKeyboard(windowsHome(domicile.windows, () => layout.refocus()));
   let keyboardHeight = $state(0);
   const locked = watch(domicile.session, "lockchange", () => domicile.session.locked);
   const idle = watch(domicile.session, "idlechange", () => domicile.session.idle);
@@ -948,10 +952,10 @@
   >
     {#snippet quick()}
       <!-- Named under each, as a phone's are: a bare icon does not say it opens a panel. -->
-      <span class="tile"><Network onclose={() => layout.refocus()} /><span class="caption">Wi-Fi</span></span>
-      <span class="tile"><Mobile onclose={() => layout.refocus()} /><span class="caption">Mobile</span></span>
-      <span class="tile"><Bluetooth onclose={() => layout.refocus()} /><span class="caption">Bluetooth</span></span>
-      <span class="tile"><Volume onclose={() => layout.refocus()} /><span class="caption">Sound</span></span>
+      <span class="tile"><Network /><span class="caption">Wi-Fi</span></span>
+      <span class="tile"><Mobile /><span class="caption">Mobile</span></span>
+      <span class="tile"><Bluetooth /><span class="caption">Bluetooth</span></span>
+      <span class="tile"><Volume /><span class="caption">Sound</span></span>
       <span class="tile"><Flashlight /><span class="caption">Torch</span></span>
       <span class="tile"><Battery /><span class="caption">Battery</span></span>
       <span class="tile"><Power onchosen={closeShade} /><span class="caption">Power</span></span>
@@ -965,9 +969,9 @@
   </div>
 
   <!-- An app's portal dialogs: file choosers, screenshots, access questions. -->
-  <Portals onclose={() => layout.refocus()} icon={apps.appIcon} wholeScreenshots />
+  <Portals icon={apps.appIcon} wholeScreenshots />
 
-  <Lock onunlock={() => layout.refocus()} {pinPad} {pinLength}>
+  <Lock {pinPad} {pinLength}>
     <LockBattery />
   </Lock>
 

@@ -4,7 +4,7 @@
   compositor says it is unlocked, so a reloaded shell shows nothing first.
 -->
 <script lang="ts">
-  import { fromListening, listen, now, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { fromListening, listen, now, useDomicile, useKeyboard, watch } from "@domicile-svelte/svelte";
   import { onDestroy, type Snippet } from "svelte";
 
   import { holdApart } from "./inert";
@@ -13,7 +13,6 @@
 
   const {
     background,
-    onunlock,
     onrefused,
     pinPad = false,
     pinLength = 0,
@@ -24,8 +23,6 @@
      * `scaling = center` does; the clock and the field go below it.
      */
     background?: string;
-    /** The desktop unlocked: give the keyboard back to a window. */
-    onunlock?: () => void;
     /** The compositor refused a passphrase. */
     onrefused?: () => void;
     /** Digit keys under the field, for a touchscreen with no keyboard: they type into it directly. */
@@ -37,7 +34,8 @@
   } = $props();
 
   const id = $props.id();
-  const { session, windows } = useDomicile();
+  const { session } = useDomicile();
+  const keyboard = useKeyboard();
   const locked = watch(session, "lockchange", () => session.locked);
   const refused = listen(fromListening(() => session.unlockRefusals(), "unlock refusals"));
   const clock = now();
@@ -82,7 +80,6 @@
     if (wasLocked && !isLocked) {
       passphrase = "";
       pending = false;
-      onunlock?.();
     }
     wasLocked = isLocked;
   });
@@ -90,15 +87,13 @@
   // The page keeps every key while locked; the field must hold the focus.
   // Taken back after a focusin elsewhere finishes, as the docs say.
   let refocus: ReturnType<typeof setTimeout> | undefined;
-  // Run again on unlock with no field, this would take the keyboard from the
-  // window `onunlock` just gave it to.
+  // The field's claim ends as it unmounts on unlock, which gives the keys back.
   $effect(() => {
     if (input === undefined || input === null) {
       return;
     }
     const field = input;
-    windows.focusShell();
-    field.focus();
+    const release = keyboard.claim(() => field.focus());
     const away = (event: FocusEvent) => {
       if (event.target !== field) {
         clearTimeout(refocus);
@@ -106,7 +101,10 @@
       }
     };
     document.addEventListener("focusin", away, true);
-    return () => document.removeEventListener("focusin", away, true);
+    return () => {
+      document.removeEventListener("focusin", away, true);
+      release();
+    };
   });
   onDestroy(() => clearTimeout(refocus));
 

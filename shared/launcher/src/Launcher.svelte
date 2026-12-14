@@ -5,7 +5,7 @@
   closes, as focus leaving does.
 -->
 <script lang="ts">
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { useKeyboard } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
 
   import type { Item, Source } from "./item";
@@ -23,7 +23,7 @@
   } = $props();
 
   const id = $props.id();
-  const { windows } = useDomicile();
+  const keyboard = useKeyboard();
 
   let launch = $state.raw(opened);
   const { nested, query } = $derived(launch);
@@ -32,14 +32,6 @@
   let list = $state<HTMLElement>();
   const items = $derived(rowsOf(launch, sources));
   const chosen = $derived(chosenOf(launch.selected, items.length));
-
-  // A page has the keyboard until the shell takes it.
-  $effect(() => {
-    if (input !== undefined && input !== null) {
-      windows.focusShell();
-      input.focus();
-    }
-  });
 
   $effect(() => {
     list?.children[chosen]?.scrollIntoView({ block: "nearest" });
@@ -128,6 +120,7 @@
   <label class="hidden" for="{id}-query">{nested?.title ?? placeholder}</label>
   <input
     bind:this={input}
+    {@attach keyboard.take}
     value={query}
     oninput={(event) => (launch = typed(launch, event.currentTarget.value))}
     onkeydown={keydown}

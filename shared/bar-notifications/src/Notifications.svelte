@@ -6,7 +6,7 @@
 <script lang="ts">
   import { DEFAULT_NOTIFICATION_ACTION, type Notification } from "@domicile-desktop/sdk/notification";
   import { BarItem } from "@domicile-svelte/bar";
-  import { useDomicile, watch } from "@domicile-svelte/svelte";
+  import { useDomicile, useKeyboard, watch } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { mdBell, mdBellOff } from "@domicile-svelte/theme/glyphs";
 
@@ -18,7 +18,6 @@
 
   const {
     quiet = false,
-    onclose,
     onshow,
   }: {
     /**
@@ -28,11 +27,10 @@
     onshow?: (id: string) => void;
     /** No toasts now; what arrives is in the history. */
     quiet?: boolean;
-    /** The keyboard may have come to the shell: hand it back. */
-    onclose?: () => void;
   } = $props();
 
-  const { browser, notifications, session, windows } = useDomicile();
+  const { browser, notifications, session } = useDomicile();
+  const keyboard = useKeyboard();
   const list = watch(notifications, "change", () => notifications.list);
   const locked = watch(session, "lockchange", () => session.locked !== false);
 
@@ -88,7 +86,6 @@
   };
   const close = () => {
     bell = shut(bell);
-    onclose?.();
   };
   // After the keyboard went back, so the sender keeps it.
   const pressed = (notification: Notification, key: string) => {
@@ -135,8 +132,6 @@
       return;
     }
     const box = panel;
-    windows.focusShell();
-    box.focus();
     const outside = (event: Event) => {
       const target = event.target;
       if (target instanceof Node && !box.contains(target) && item?.contains(target) !== true) {
@@ -174,6 +169,7 @@
     aria-label="Notifications"
     tabindex="-1"
     bind:this={panel}
+    {@attach keyboard.take}
     onkeydown={(event) => event.key === "Escape" && close()}
   >
     <header>
@@ -214,7 +210,6 @@
           close();
           pressed(notification, key);
         }}
-        ontyped={() => panel?.focus()}
       />
     {/snippet}
     {#if history.length === 0}
@@ -260,14 +255,11 @@
         onexpire={() => hide(key)}
         onclose={() => {
           hide(key);
-          onclose?.();
         }}
         onpress={(action) => {
           hide(key);
-          onclose?.();
           pressed(notification, action);
         }}
-        ontyped={() => onclose?.()}
       />
     {/each}
   </div>

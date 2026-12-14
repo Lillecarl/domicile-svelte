@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { CastSource, CastSourceKind, PortalAnswer, type ScreenCastBody } from "@domicile-desktop/sdk/portal";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { useDomicile, useKeyboard } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
 
@@ -21,7 +21,8 @@
     answer: (answer: PortalAnswer) => void;
   } = $props();
 
-  const { browser, windows } = useDomicile();
+  const { browser } = useDomicile();
+  const keyboard = useKeyboard();
   // A new request gets a new component, so its body never changes here. The
   // browser windows are read once too: a pick is an index into the list.
   const asked = untrack(() => body);
@@ -58,14 +59,6 @@
   const picked = new SvelteSet<number>();
   let dialog = $state<HTMLElement | null>();
   let at = $state(0);
-
-  // A page has the keyboard until the shell takes it.
-  $effect(() => {
-    if (dialog !== undefined && dialog !== null) {
-      windows.focusShell();
-      dialog.focus();
-    }
-  });
 
   const pick = (index: number) => {
     at = index;
@@ -113,6 +106,7 @@
 <div class="cover">
   <div
     bind:this={dialog}
+    {@attach keyboard.take}
     class="cast"
     role="dialog"
     aria-modal="true"

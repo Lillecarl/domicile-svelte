@@ -6,7 +6,7 @@
 <script lang="ts">
   import { type FileChooserBody, FileChooserMode, PortalAnswer } from "@domicile-desktop/sdk/portal";
   import { FileType } from "@domicile-desktop/sdk/system";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { useDomicile, useKeyboard } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
 
@@ -14,7 +14,12 @@
 
   const { body, answer }: { body: FileChooserBody; answer: (answer: PortalAnswer) => void } = $props();
 
-  const { files, windows } = useDomicile();
+  const { files } = useDomicile();
+  const keyboard = useKeyboard();
+  const focusSelected = (field: HTMLElement) => {
+    field.focus();
+    (field as HTMLInputElement).select();
+  };
   // A new request gets a new component, so its body never changes here.
   const asked = untrack(() => body);
   const saving = asked.mode === FileChooserMode.Save;
@@ -44,15 +49,6 @@
   // A name typed whole is the row meant, even among longer ones.
   const exact = $derived(rows.findIndex(({ name }) => name === place.query));
   const at = $derived(Math.min(selected ?? Math.max(0, exact), rows.length - 1));
-
-  // A page has the keyboard until the shell takes it.
-  $effect(() => {
-    if (input !== undefined && input !== null) {
-      windows.focusShell();
-      input.focus();
-      input.select();
-    }
-  });
 
   $effect(() => {
     list?.children[at]?.scrollIntoView({ block: "nearest" });
@@ -238,6 +234,7 @@
       <button type="button" title="Home" aria-label="Home" onclick={() => go(asked.home)}>~</button>
       <input
         bind:this={input}
+        {@attach keyboard.focusing(focusSelected)}
         bind:value={text}
         oninput={() => {
           selected = undefined;

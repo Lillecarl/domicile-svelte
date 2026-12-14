@@ -22,12 +22,9 @@
 
   const {
     icon = () => undefined,
-    onclose,
   }: {
     /** A theme icon's URL, for menus that name one. */
     icon?: (name: string | undefined) => string | undefined;
-    /** A menu closed and gave up the keyboard: hand it back. */
-    onclose?: () => void;
   } = $props();
 
   const { tray } = useDomicile();
@@ -38,7 +35,6 @@
   let caret = $state<HTMLElement>();
   const shut = () => {
     managing = false;
-    onclose?.();
   };
   const anchors: Record<string, HTMLElement> = {};
 
@@ -57,7 +53,6 @@
   };
   const close = () => {
     stop();
-    onclose?.();
   };
   onDestroy(stop);
 

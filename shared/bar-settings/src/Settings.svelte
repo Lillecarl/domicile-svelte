@@ -9,11 +9,8 @@
 
   const {
     theme,
-    onclose,
   }: {
     theme: DeskTheme;
-    /** The menu closed with the keyboard in the shell: hand it back. */
-    onclose?: () => void;
   } = $props();
 
   const schemes = [...SCHEMES].sort((one, other) => one.name.localeCompare(other.name));
@@ -22,7 +19,6 @@
   let item = $state<HTMLElement>();
   const shut = () => {
     open = false;
-    onclose?.();
   };
 
   // On each move of the selection, so the desk previews it.

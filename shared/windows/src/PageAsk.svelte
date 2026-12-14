@@ -1,6 +1,6 @@
 <!-- A question over the page it is about; the rest of the desktop stays usable. -->
 <script lang="ts">
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { useKeyboard } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
 
   import type { Answer, Ask } from "./ask";
@@ -19,7 +19,7 @@
     onanswered: (answer: () => void) => void;
   } = $props();
 
-  const { windows } = useDomicile();
+  const keyboard = useKeyboard();
   let form = $state<HTMLFormElement>();
 
   // Keyed by question: one that changes while it is up keeps what is typed.
@@ -39,16 +39,17 @@
 
   /** Take the keyboard. */
   export const focus = () => {
-    windows.focusShell();
-    const field = form?.querySelector<HTMLInputElement>("label.field input");
-    if (field !== null && field !== undefined) {
-      field.focus();
-      field.select();
-      return;
-    }
-    const [first, second] = ask.grants === true ? [".no", ".yes:enabled"] : [".yes:enabled", ".no"];
-    const target = form?.querySelector<HTMLElement>(first) ?? form?.querySelector<HTMLElement>(second) ?? form;
-    target?.focus();
+    keyboard.inWindow(() => {
+      const field = form?.querySelector<HTMLInputElement>("label.field input");
+      if (field !== null && field !== undefined) {
+        field.focus();
+        field.select();
+        return;
+      }
+      const [first, second] = ask.grants === true ? [".no", ".yes:enabled"] : [".yes:enabled", ".no"];
+      const target = form?.querySelector<HTMLElement>(first) ?? form?.querySelector<HTMLElement>(second) ?? form;
+      target?.focus();
+    });
   };
   $effect(() => {
     if (form !== undefined) {

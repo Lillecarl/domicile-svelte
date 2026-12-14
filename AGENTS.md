@@ -21,6 +21,8 @@ Nested desks (`scripts/screens-probe.py SHELL --hold N` prints a socket for `DOM
 - `scripts/trace.py record OUT [--screen NAME] -- STEP...`: motion. Per-frame tile boxes, clips, targets and events into `OUT/trace.duckdb`, timed screenshots and `OUT/sheet.png`. `check` flags spill onto other screens, late frames, reversals, visible jumps, active/bounds flaps, resize/bounds storms, wrong end boxes; `sql` for the rest. A change to animation or placement gets a recording before and after.
 - Window-management or session change: overview, find-window, screens and reload probes pass before landing.
 - Window-management invariants live in the core, not in callers: keyboard handoffs go through `strip.owed` (paid via `payable`, last handoff wins); a tile appearing eases along `Settling`'s `along` leaders. Never focus or animate around them.
+- A shell surface (panel, menu, dialog, launcher) takes the keys with `useKeyboard()`: `{@attach keyboard.take}` / `keyboard.focusing(fn)` / `keyboard.claim(focus)`; unmounting gives them back. Elements inside a shell-drawn window use `keyboard.inWindow`. No `focusShell`/`windows.focus` elsewhere and no `onclose={() => layout.refocus()}` wiring: `keyboard-owners.test.ts` holds the allowlist.
+- A tile's box comes from `placementOf`/`tileOf` in Scrolling; never pick between `boxes`, `parkedBoxes` and `afloat.box` by hand.
 
 ## Svelte 5
 

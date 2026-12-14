@@ -11,13 +11,6 @@
 
   import { type Action, ACTIONS, COUNTDOWN_S } from "./power";
 
-  const {
-    onclose,
-  }: {
-    /** The menu closed with the keyboard in the shell: hand it back. */
-    onclose?: () => void;
-  } = $props();
-
   const domicile = useDomicile();
   let open = $state(false);
   let item = $state<HTMLElement>();
@@ -32,7 +25,6 @@
   const shut = () => {
     cancel();
     open = false;
-    onclose?.();
   };
   $effect(() => () => clearInterval(tick));
 

@@ -14,11 +14,8 @@
   import { ask, watchPlayers } from "./players";
 
   const {
-    onclose,
     toasts = false,
   }: {
-    /** The panel closed with the keyboard in the shell: hand it back. */
-    onclose?: () => void;
     /** A toast names each new track. */
     toasts?: boolean;
   } = $props();
@@ -56,7 +53,6 @@
   let item = $state<HTMLElement>();
   const shut = () => {
     shown = false;
-    onclose?.();
   };
 </script>
 

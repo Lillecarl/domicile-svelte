@@ -17,13 +17,6 @@
 
   import { cellIcon } from "./status";
 
-  const {
-    onclose,
-  }: {
-    /** The panel closed with the keyboard in the shell: hand it back. */
-    onclose?: () => void;
-  } = $props();
-
   const domicile = useDomicile();
   const reading = listen<Result<ModemSnapshot, SystemError>>((on) => watchModem(domicile.dbus, on));
   const modem = $derived(reading.current?.match({ Ok: ({ modem }) => modem, Err: () => undefined }));
@@ -37,7 +30,6 @@
   let refused = $state<string>();
   const shut = () => {
     open = false;
-    onclose?.();
   };
 
   const toggle = async () => {

@@ -1,8 +1,8 @@
 <!--
   An extension's popup in a panel below the bar, right-aligned to `right`.
   Withheld until its page has sized itself and loaded, as Chrome shows it. It
-  takes the keyboard while open, and gives it back to what had it when it
-  closes itself, with Escape or from its trigger. After a press or a focus
+  holds the keyboard while open, and gives it back when it closes itself,
+  with Escape or from its trigger. After a press or a focus
   elsewhere the keyboard stays where the person put it. A window that takes
   the keyboard from it closes it.
 -->
@@ -12,7 +12,7 @@
     WEBVIEW_CONTENT_SIZE_CHANGE_EVENT,
     WEBVIEW_LOADING_CHANGE_EVENT,
   } from "@domicile-desktop/sdk/webview-element";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { useDomicile, useKeyboard } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { type CloseWhy, givesFocusBack, keyboardLeaves } from "./close";
 
@@ -34,6 +34,7 @@
   } = $props();
 
   const { windows } = useDomicile();
+  const keyboard = useKeyboard();
   // `domicile set-log-level debug shell` shows these.
   const log = (...words: unknown[]) => console.debug("[bar-extensions]", ...words);
 
@@ -60,26 +61,12 @@
         shown ||= !loading;
       }
     };
-    // What had the keyboard: a native window, or an element of this page such
-    // as a browser window's <webview>.
-    const hadWindow = windows.focused;
-    const hadElement = document.activeElement;
     // The caller unmounting with no reason given is the trigger toggling it.
     let closedBy: CloseWhy = { kind: "trigger" };
     const close = (why: CloseWhy) => {
       log("close:", why);
       closedBy = why;
       onclose();
-    };
-    const giveFocusBack = () => {
-      if (!givesFocusBack(closedBy)) {
-        return;
-      }
-      if (hadWindow !== undefined) {
-        windows.focus(hadWindow);
-      } else if (hadElement instanceof HTMLElement && hadElement.isConnected && !panel.contains(hadElement)) {
-        hadElement.focus();
-      }
     };
     view.addEventListener(WEBVIEW_CONTENT_SIZE_CHANGE_EVENT, read);
     view.addEventListener(WEBVIEW_LOADING_CHANGE_EVENT, read);
@@ -97,8 +84,7 @@
         close({ kind: "focus elsewhere" });
       }
     });
-    windows.focusShell();
-    view.focus();
+    const release = keyboard.claim(() => view.focus());
     leaves(windows.focused);
 
     // A press on an `<app>` is a press in this page too. The trigger's own
@@ -138,7 +124,7 @@
       offFocus();
       log("closed");
       view.remove();
-      giveFocusBack();
+      release(givesFocusBack(closedBy));
     };
   };
 

@@ -24,7 +24,6 @@
     keyStepBy = 0.05,
     bare = false,
     call = false,
-    onclose,
   }: {
     step?: number;
     /** How far a volume key moves the output. */
@@ -33,8 +32,6 @@
     bare?: boolean;
     /** A call is on: the keys change the output, which carries it. */
     call?: boolean;
-    /** The mixer closed with the keyboard in the shell: hand it back. */
-    onclose?: () => void;
   } = $props();
 
   const domicile = useDomicile();
@@ -141,7 +138,6 @@
 
   const shut = () => {
     open = false;
-    onclose?.();
   };
   const toggle = (event: MouseEvent) => {
     event.preventDefault();

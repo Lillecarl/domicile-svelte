@@ -4,7 +4,7 @@
   `eager`, and its own field or the accept button has it.
 -->
 <script lang="ts">
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { useKeyboard } from "@domicile-svelte/svelte";
   import type { Snippet } from "svelte";
 
   const {
@@ -32,18 +32,14 @@
     extra?: Snippet;
   } = $props();
 
-  const { windows } = useDomicile();
-  let form = $state<HTMLElement | null>();
+  const keyboard = useKeyboard();
 
-  // A page has the keyboard until the shell takes it.
-  $effect(() => {
-    if (form !== undefined && form !== null) {
-      windows.focusShell();
-      const field = form.querySelector<HTMLElement>("main input, main select");
-      const button = form.querySelector<HTMLElement>(eager ? ".accept" : ".deny");
-      ((eager ? field : undefined) ?? button)?.focus();
-    }
-  });
+  // Eager: its first field; otherwise the button that answers no.
+  const focusFirst = (form: HTMLElement) => {
+    const field = form.querySelector<HTMLElement>("main input, main select");
+    const button = form.querySelector<HTMLElement>(eager ? ".accept" : ".deny");
+    ((eager ? field : undefined) ?? button)?.focus();
+  };
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -60,7 +56,7 @@
 </script>
 
 <div class="cover" role="dialog" aria-modal="true" aria-label={title} tabindex="-1" onkeydown={keydown}>
-  <form bind:this={form} class:danger onsubmit={submit}>
+  <form {@attach keyboard.focusing(focusFirst)} class:danger onsubmit={submit}>
     <header>{title}</header>
     {#if children !== undefined}<main>{@render children()}</main>{/if}
     <footer>

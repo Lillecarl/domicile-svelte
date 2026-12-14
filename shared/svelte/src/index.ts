@@ -23,6 +23,7 @@ export {
 } from "./coords";
 export { deskArea, elementAt, fixedHost, observeScreen, pointerAt, rectOf, screenOf } from "./screen";
 export { Back, type GoBack, provideBack, useBack } from "./back";
+export { Keyboard, type KeyboardHome, provideKeyboard, useKeyboard, windowsHome } from "./keyboard";
 export { mountShell, useDomicile } from "./desktop";
 export { watch } from "./watch.svelte";
 export { fromListening, listen, type Watch } from "./listen.svelte";

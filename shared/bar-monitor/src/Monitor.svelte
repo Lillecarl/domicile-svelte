@@ -30,7 +30,6 @@
     every = 2000,
     keep = 3600,
     stalled = 25,
-    onclose,
   }: {
     /** Milliseconds between samples. */
     every?: number;
@@ -38,8 +37,6 @@
     keep?: number;
     /** The percent of time stalled that fills the pressure bar. */
     stalled?: number;
-    /** The keyboard came to the shell: hand it back. */
-    onclose?: () => void;
   } = $props();
 
   const { processes, session } = useDomicile();
@@ -154,7 +151,6 @@
 
   const shut = () => {
     open = false;
-    onclose?.();
   };
   /** Open the dashboard, or close it. */
   export const toggle = () => {

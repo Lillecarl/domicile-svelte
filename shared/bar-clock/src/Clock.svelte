@@ -9,13 +9,6 @@
 
   import CalendarPanel from "./CalendarPanel.svelte";
 
-  const {
-    onclose,
-  }: {
-    /** The calendar closed with the keyboard in the shell: hand it back. */
-    onclose?: () => void;
-  } = $props();
-
   const clock = now();
   const pad = (n: number) => String(n).padStart(2, "0");
   const date = $derived.by(() => {
@@ -32,7 +25,6 @@
   let item = $state<HTMLElement>();
   const shut = () => {
     open = false;
-    onclose?.();
   };
 </script>
 

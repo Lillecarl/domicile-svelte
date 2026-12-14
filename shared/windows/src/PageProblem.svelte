@@ -1,6 +1,6 @@
 <!-- In place of a page that failed to load, or crashed, which the engine leaves blank. -->
 <script lang="ts">
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { useKeyboard } from "@domicile-svelte/svelte";
 
   import type { Problem } from "./problem";
 
@@ -12,14 +12,13 @@
     view: HTMLWebViewElement;
   } = $props();
 
-  const { windows } = useDomicile();
+  const keyboard = useKeyboard();
   let box = $state<HTMLElement>();
   let open = $state(false);
 
   /** Take the keyboard. */
   export const focus = () => {
-    windows.focusShell();
-    (box?.querySelector("button") ?? box)?.focus();
+    keyboard.inWindow(() => (box?.querySelector("button") ?? box)?.focus());
   };
 </script>
 

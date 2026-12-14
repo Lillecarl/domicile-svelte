@@ -7,19 +7,13 @@
 <script lang="ts">
   import { type Download, DownloadState } from "@domicile-desktop/sdk/desktop/downloads";
   import { BarItem } from "@domicile-svelte/bar";
-  import { useDomicile, watch } from "@domicile-svelte/svelte";
+  import { useDomicile, useKeyboard, watch } from "@domicile-svelte/svelte";
   import { mdDownload } from "@domicile-svelte/theme/glyphs";
 
   import { detail, fileName, folder, fraction, started } from "./progress";
 
-  const {
-    onclose,
-  }: {
-    /** The panel closed and gave up the keyboard: hand it back. */
-    onclose?: () => void;
-  } = $props();
-
-  const { downloads, processes, session, windows } = useDomicile();
+  const { downloads, processes, session } = useDomicile();
+  const keyboard = useKeyboard();
   const list = watch(downloads, "change", () => downloads.list ?? []);
   const locked = watch(session, "lockchange", () => session.locked !== false);
 
@@ -56,7 +50,6 @@
       open = false;
       popped = false;
       unopened = undefined;
-      onclose?.();
     }
   };
   /** Open the panel, or close it. */
@@ -107,10 +100,6 @@
     }
     const box = panel;
     const quietly = popped;
-    if (!quietly) {
-      windows.focusShell();
-      box.focus();
-    }
     const outside = (event: Event) => {
       const target = event.target;
       if (target instanceof Node && !box.contains(target) && item?.contains(target) !== true) {
@@ -148,6 +137,7 @@
     aria-label="Downloads"
     tabindex="-1"
     bind:this={panel}
+    {@attach !popped && keyboard.take}
     onkeydown={(event) => event.key === "Escape" && shut()}
   >
     <header>

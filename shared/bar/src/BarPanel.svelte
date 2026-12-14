@@ -1,10 +1,10 @@
 <!--
   A panel that drops down from a bar item, under its right edge. Mount it
-  while open: it takes the keyboard from the windows, and asks to close on
+  while open: it holds the keyboard while mounted, and asks to close on
   Escape, on a press outside it and its item, and on a page taking focus.
 -->
 <script lang="ts">
-  import { bottomOf, rectOf, rightOf, screenOf, toScreen, useDomicile } from "@domicile-svelte/svelte";
+  import { bottomOf, rectOf, rightOf, screenOf, toScreen, useKeyboard } from "@domicile-svelte/svelte";
   import type { Snippet } from "svelte";
 
   const {
@@ -26,7 +26,7 @@
     children: Snippet;
   } = $props();
 
-  const { windows } = useDomicile();
+  const keyboard = useKeyboard();
   let panel = $state<HTMLElement>();
 
   // Read once, when it opens: the bar does not move under an open panel.
@@ -43,8 +43,6 @@
     if (own === undefined) {
       return;
     }
-    windows.focusShell();
-    own.focus();
     const outside = (event: Event) => {
       const target = event.target;
       if (target instanceof Node && !own.contains(target) && item?.contains(target) !== true) {
@@ -75,6 +73,7 @@
   style:--top="{top}px"
   style:--width={width}
   bind:this={panel}
+  {@attach keyboard.take}
   onkeydown={(event) => event.key === "Escape" && onclose()}
 >
   {@render children()}

@@ -17,13 +17,6 @@
   import DrivesPanel from "./DrivesPanel.svelte";
   import { mount, watchDrives } from "./udisks";
 
-  const {
-    onclose,
-  }: {
-    /** The panel closed with the keyboard in the shell: hand it back. */
-    onclose?: () => void;
-  } = $props();
-
   const domicile = useDomicile();
   let reading = $state.raw<Result<Drive[], SystemError>>();
   const drives = $derived(reading?.match({ Ok: (found) => found, Err: () => [] }) ?? []);
@@ -150,7 +143,6 @@
   let item = $state<HTMLElement>();
   const shut = () => {
     shown = false;
-    onclose?.();
   };
 </script>
 
