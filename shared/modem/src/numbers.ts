@@ -55,3 +55,19 @@ export const sameNumber = (a: string, b: string): boolean => {
   const tail = Math.min(national(x).length, national(y).length);
   return national(x).slice(-tail) === national(y).slice(-tail) && tail >= MIN_MATCH;
 };
+
+/** A phone keypad's keys and the letters each stands for, in keypad order. */
+export const KEYPAD: readonly (readonly [key: string, letters: string])[] = [
+  ["1", ""],
+  ["2", "abc"],
+  ["3", "def"],
+  ["4", "ghi"],
+  ["5", "jkl"],
+  ["6", "mno"],
+  ["7", "pqrs"],
+  ["8", "tuv"],
+  ["9", "wxyz"],
+  ["*", ""],
+  ["0", "+"],
+  ["#", ""],
+];

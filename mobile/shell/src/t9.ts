@@ -2,34 +2,15 @@
  * T9: each keypad digit stands for its letters, so 52726 finds "Kärnan".
  * Apps match by name, contacts by name or by any part of a number.
  */
-import { type Contact, dialable } from "@domicile-svelte/modem";
+import { type Contact, dialable, KEYPAD } from "@domicile-svelte/modem";
 
-const LETTERS: Readonly<Record<string, string>> = {
-  "2": "abc",
-  "3": "def",
-  "4": "ghi",
-  "5": "jkl",
-  "6": "mno",
-  "7": "pqrs",
-  "8": "tuv",
-  "9": "wxyz",
-};
-
-/** The keypad's keys and their letters, in keypad order. */
-export const KEYPAD: readonly (readonly [string, string])[] = [
-  ["1", ""],
-  ["2", "abc"],
-  ["3", "def"],
-  ["4", "ghi"],
-  ["5", "jkl"],
-  ["6", "mno"],
-  ["7", "pqrs"],
-  ["8", "tuv"],
-  ["9", "wxyz"],
-];
+/** The digit keys over the T9 keypad's bottom row, which holds Close, 0 and Erase. */
+export const DIGIT_ROWS = KEYPAD.slice(0, 9);
 
 const DIGIT: ReadonlyMap<string, string> = new Map(
-  Object.entries(LETTERS).flatMap(([digit, letters]) => [...letters].map((letter) => [letter, digit] as const)),
+  KEYPAD.flatMap(([digit, letters]) =>
+    /\d/.test(digit) ? [...letters].map((letter) => [letter, digit] as const) : [],
+  ),
 );
 
 // Letters NFD does not split into a base letter and a mark.

@@ -30,14 +30,14 @@
     dialable,
     duration,
     isRegistered,
+    KEYPAD,
     when,
   } from "@domicile-svelte/modem";
-  import { every, useTimers } from "@domicile-svelte/svelte";
+  import { every, tapOrHold } from "@domicile-svelte/svelte";
 
   import type { Dialer } from "./dialer.svelte";
 
   const { dialer }: { dialer: Dialer } = $props();
-  const timers = useTimers();
 
   $effect(() => dialer.start());
 
@@ -62,39 +62,9 @@
             : "No network",
   );
 
-  const KEYS: readonly (readonly [string, string])[] = [
-    ["1", ""],
-    ["2", "ABC"],
-    ["3", "DEF"],
-    ["4", "GHI"],
-    ["5", "JKL"],
-    ["6", "MNO"],
-    ["7", "PQRS"],
-    ["8", "TUV"],
-    ["9", "WXYZ"],
-    ["*", ""],
-    ["0", "+"],
-    ["#", ""],
-  ];
-
   // Holding 0 types "+", as on any phone.
-  const held = timers.slot();
-  let plussed = false;
-  const press = (key: string) => {
-    plussed = false;
-    if (key === "0") {
-      held.start(500, () => {
-        plussed = true;
-        number += "+";
-      });
-    }
-  };
-  const release = (key: string) => {
-    held.cancel();
-    if (!plussed) {
-      type(key);
-    }
-  };
+  const pressed = (key: string) =>
+    tapOrHold({ tap: () => type(key), hold: () => (key === "0" ? (number += "+") : type(key)) });
   const type = (key: string) => {
     const call = dialer.current;
     if (tones && call !== undefined) {
@@ -204,7 +174,7 @@
       {:else if call.state !== CallState.Terminated}
         {#if tones}
           <div class="pad small">
-            {#each KEYS as [key] (key)}
+            {#each KEYPAD as [key] (key)}
               <button class="key" onclick={() => void dialer.tone(call, key)}><span class="digit">{key}</span></button>
             {/each}
           </div>
@@ -258,17 +228,8 @@
             <span class="match">{match ?? ""}</span>
           </div>
           <div class="pad">
-            {#each KEYS as [key, letters] (key)}
-              <button
-                class="key"
-                onpointerdown={() => press(key)}
-                onpointerup={() => release(key)}
-                onpointerleave={() => held.cancel()}
-                onclick={(event) => {
-                  // The keyboard's press (detail 0): a finger's already typed on release.
-                  if (event.detail === 0) type(key);
-                }}
-              >
+            {#each KEYPAD as [key, letters] (key)}
+              <button class="key" {@attach pressed(key)}>
                 <span class="digit">{key}</span><span class="letters">{letters}</span>
               </button>
             {/each}
@@ -476,6 +437,7 @@
   .letters {
     font-size: 10px;
     letter-spacing: 2px;
+    text-transform: uppercase;
     color: var(--muted);
     min-height: 12px;
   }

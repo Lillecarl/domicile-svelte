@@ -4,9 +4,9 @@
 <script lang="ts">
   import type { Item } from "@domicile-svelte/launcher";
   import type { Contact } from "@domicile-svelte/modem";
-  import { useTimers } from "@domicile-svelte/svelte";
+  import { tapOrHold } from "@domicile-svelte/svelte";
 
-  import { KEYPAD, t9 } from "./t9";
+  import { DIGIT_ROWS, t9 } from "./t9";
 
   const {
     apps,
@@ -45,24 +45,6 @@
   };
   const erase = () => {
     typed = typed.slice(0, -1);
-  };
-
-  // Holding 0 types "+", as on any phone's keypad.
-  const HOLD_MS = 500;
-  const held = useTimers().slot();
-  let plussed = false;
-  const zeroDown = () => {
-    plussed = false;
-    held.start(HOLD_MS, () => {
-      plussed = true;
-      press("+");
-    });
-  };
-  const zeroUp = () => {
-    held.cancel();
-    if (!plussed) {
-      press("0");
-    }
   };
 </script>
 
@@ -112,7 +94,7 @@
   <output class="typed" aria-live="polite">{typed}</output>
 
   <div class="keypad" role="group" aria-label="Keypad">
-    {#each KEYPAD as [digit, letters] (digit)}
+    {#each DIGIT_ROWS as [digit, letters] (digit)}
       <button class="key" type="button" onclick={() => press(digit)}>
         <span class="digit">{digit}</span>
         <span class="letters">{letters}</span>
@@ -121,17 +103,8 @@
     <button class="key" type="button" aria-label="Close" onclick={onclose}>
       <span class="digit">✕</span>
     </button>
-    <button
-      class="key"
-      type="button"
-      onpointerdown={zeroDown}
-      onpointerup={zeroUp}
-      onpointercancel={() => held.cancel()}
-      onclick={(event) => {
-        // The keyboard's press (detail 0): a finger's already typed on release.
-        if (event.detail === 0) press("0");
-      }}
-    >
+    <!-- Holding 0 types "+", as on any phone's keypad. -->
+    <button class="key" type="button" {@attach tapOrHold({ tap: () => press("0"), hold: () => press("+") })}>
       <span class="digit">0</span>
       <span class="letters">+</span>
     </button>
