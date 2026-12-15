@@ -32,7 +32,7 @@ test("only embed.ts makes a view or writes its resizing attribute", () => {
 
 // A view sleeps only as presence.ts decides: hidden by hand, it would show
 // nothing in its tile, or wake where the shell meant it to sleep.
-const HIDES = /\.style\.visibility\b|(?<!class=)["']asleep["']/;
+const HIDES = /\.style\.visibility\b|\.frozen\s*=[^=]|(?<!class=)["']asleep["']/;
 const DECIDES = new Set(["shared/windows/src/presence.ts", "shared/windows/src/presence.svelte.ts"]);
 
 test("only presence.ts puts a view to sleep, and only embed.ts hides it", () => {
