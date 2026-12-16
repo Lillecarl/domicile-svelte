@@ -602,6 +602,7 @@
     "shared/windows": {
       "name": "@domicile-svelte/windows",
       "dependencies": {
+        "@cprussin/option-result": "^2.0.1",
         "@domicile-svelte/browser": "workspace:*",
         "@domicile-svelte/menu": "workspace:*",
         "@domicile-svelte/portals": "workspace:*",

@@ -52,7 +52,8 @@
     provideGrants,
     provideSearch,
   } from "@domicile-svelte/browser";
-  import { focusNewWindows, provideWindowManager, Scrolling } from "@domicile-svelte/windows";
+  import { focusNewWindows, frameTrace, provideWindowManager, Scrolling } from "@domicile-svelte/windows";
+  import { traceCommand } from "@domicile-svelte/windows/trace-command";
   import { untrack } from "svelte";
   import { picture, Portals } from "@domicile-svelte/portals";
   import { devicePixelRatio } from "svelte/reactivity/window";
@@ -621,7 +622,8 @@
       slept: power.slept,
     }),
   });
-  $effect(() => serveCommands(domicile.shell, commands));
+  const served = { ...commands, trace: traceCommand(frameTrace, domicile.files) };
+  $effect(() => serveCommands(domicile.shell, served));
 
   // A finger in from an edge: the sides step between apps, the top pulls the
   // notification center down with it, and the bottom pulls the apps up.

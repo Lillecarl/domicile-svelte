@@ -10,6 +10,7 @@ import type { Command as ShellCommand } from "@domicile-svelte/svelte/commands";
 import { schemeNamed, SCHEMES } from "@domicile-svelte/theme/schemes";
 import type { Follower, FrameTrace } from "@domicile-svelte/windows";
 import type { WindowManager } from "@domicile-svelte/windows/manager";
+import { traceCommand } from "@domicile-svelte/windows/trace-command";
 
 import { openOwnApp } from "./own-apps";
 import { parseSize, virtualMonitors } from "./virtual-monitors";
@@ -356,43 +357,7 @@ export const commandsOf = (desk: CommandDesk): Record<string, Command> => {
         return Ok("ran");
       },
     },
-    trace: {
-      usage: "trace start [<seconds>]|mark <label>|still [<frames>]|stop <file>",
-      description:
-        "Record every frame the layout draws, with its events, and write it to a file as JSON lines for scripts/trace.py.",
-      run: async ([verb, ...rest]) => {
-        const trace = desk.trace;
-        if (verb === "start") {
-          const seconds = rest[0] === undefined ? undefined : Number(rest[0]);
-          if (seconds !== undefined && !(seconds > 0)) {
-            return Err("trace start takes a number of seconds");
-          }
-          trace.start(rest.slice(1).join(" "), seconds);
-          return Ok({ output: JSON.stringify({ started: true }) });
-        }
-        if (verb === "mark") {
-          trace.mark(rest.join(" "));
-          return Ok("ran");
-        }
-        if (verb === "still") {
-          if (!trace.on) {
-            return Err("no trace runs");
-          }
-          const frames = rest[0] === undefined ? undefined : Number(rest[0]);
-          return Ok({ output: JSON.stringify({ stillAfterMs: await trace.still(frames) }) });
-        }
-        if (verb === "stop" && rest.length === 1 && rest[0] !== undefined) {
-          const path = rest[0];
-          const { text, ...summary } = trace.stop();
-          const written = await desk.domicile.files.write(path, text);
-          return written.match({
-            Ok: (): Result<CommandRan, string> => Ok({ output: JSON.stringify({ path, ...summary }) }),
-            Err: (error) => Err(`could not write ${path}: ${error.message}`),
-          });
-        }
-        return Err("trace takes start [<seconds>], mark <label>, still [<frames>] or stop <file>");
-      },
-    },
+    trace: traceCommand(desk.trace, desk.domicile.files),
     "settle-ms": {
       usage: "settle-ms <ms>",
       description: "Set how long tiles take to ease into a new box.",
