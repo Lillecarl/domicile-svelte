@@ -21,7 +21,7 @@
   import Root from "@domicile-svelte/theme/root";
   import { onDestroy, untrack } from "svelte";
 
-  import { CONFIG_PATH, type GreeterConfig, parseConfig } from "./config";
+  import { CONFIG_PATH, type GreeterConfig, parseConfig, sessionEnv } from "./config";
   import { formBoxOf } from "./screen";
 
   const {
@@ -51,6 +51,8 @@
   let phase = $state<Phase>();
   let note = $state<string>();
   let busy = $state(false);
+  // Off at every start: debug mode is never remembered.
+  let debug = $state(false);
 
   let userField = $state<HTMLInputElement | null>();
   let passField = $state<HTMLInputElement | null>();
@@ -147,7 +149,7 @@
       return;
     }
     note = undefined;
-    login = { username, passphrase, command: config.command, env: config.env };
+    login = { username, passphrase, command: config.command, env: sessionEnv(config, debug) };
     void run(begin(login));
   };
   const submit = (event: SubmitEvent) => {
@@ -245,6 +247,20 @@
         describedby="{id}-message"
         onenter={logIn}
       />
+      {#if (config?.debugEnv.length ?? 0) > 0}
+        <label class="debug">
+          <input
+            type="checkbox"
+            bind:checked={debug}
+            disabled={busy}
+            aria-describedby={debug ? `${id}-debug` : undefined}
+          />
+          Debug mode
+        </label>
+        {#if debug}
+          <p class="debug-warning" id="{id}-debug">Not secure: programs on this desk can run script in its pages.</p>
+        {/if}
+      {/if}
       <!-- Enter in either field submits. -->
       <button type="submit" hidden>Log in</button>
     </form>
@@ -284,7 +300,7 @@
     gap: 10px;
   }
 
-  input {
+  input:not([type="checkbox"]) {
     width: min(320px, 80vw);
     padding: 10px 14px;
     border: 2px solid var(--ui-global-light-background);
@@ -303,6 +319,24 @@
 
   input:read-only {
     opacity: 0.6;
+  }
+
+  .debug {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    color: var(--ui-global-dark-foreground);
+    font-size: 14px;
+  }
+
+  .debug input {
+    accent-color: var(--ui-status-error);
+  }
+
+  .debug-warning {
+    margin: 0;
+    color: var(--ui-status-error);
+    font-size: 13px;
   }
 
   .message {

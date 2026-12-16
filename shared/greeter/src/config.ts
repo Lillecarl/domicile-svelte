@@ -8,6 +8,12 @@ export type GreeterConfig = {
   env: readonly string[];
   /** The user filled in, so the field starts at the passphrase. */
   username: string | undefined;
+  /**
+   * `NAME=value` pairs a "Debug mode" checkbox adds to the session's
+   * environment, such as one that lets devtools run script in pages. Empty:
+   * no checkbox.
+   */
+  debugEnv: readonly string[];
 };
 
 const isStrings = (value: unknown): value is string[] =>
@@ -19,7 +25,7 @@ export const parseConfig = (text: string): GreeterConfig => {
   if (typeof value !== "object" || value === null) {
     throw new Error(`${CONFIG_PATH} is not an object`);
   }
-  const { command, env, username } = value as Record<string, unknown>;
+  const { command, env, username, debugEnv } = value as Record<string, unknown>;
   if (!isStrings(command) || command.length === 0) {
     throw new Error(`${CONFIG_PATH} needs "command", a list of strings`);
   }
@@ -29,5 +35,12 @@ export const parseConfig = (text: string): GreeterConfig => {
   if (username !== undefined && typeof username !== "string") {
     throw new Error(`${CONFIG_PATH}'s "username" must be a string`);
   }
-  return { command, env: env ?? [], username };
+  if (debugEnv !== undefined && !isStrings(debugEnv)) {
+    throw new Error(`${CONFIG_PATH}'s "debugEnv" must be a list of strings`);
+  }
+  return { command, env: env ?? [], username, debugEnv: debugEnv ?? [] };
 };
+
+/** The session's environment, with the debug pairs when the person asked for them. */
+export const sessionEnv = (config: GreeterConfig, debug: boolean): readonly string[] =>
+  debug ? [...config.env, ...config.debugEnv] : config.env;

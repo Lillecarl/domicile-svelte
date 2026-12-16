@@ -1,13 +1,21 @@
 import { expect, test } from "bun:test";
 
-import { parseConfig } from "./config";
+import { parseConfig, sessionEnv } from "./config";
 
 test("a command alone is enough", () => {
   expect(parseConfig('{"command":["domicile","/etc/shell.js"]}')).toEqual({
     command: ["domicile", "/etc/shell.js"],
     env: [],
     username: undefined,
+    debugEnv: [],
   });
+});
+
+test("debugEnv is checked, and joins the session's environment only in debug mode", () => {
+  expect(() => parseConfig('{"command":["x"],"debugEnv":"A=1"}')).toThrow(/debugEnv/);
+  const config = parseConfig('{"command":["x"],"env":["A=1"],"debugEnv":["DEBUG=1"]}');
+  expect(sessionEnv(config, false)).toEqual(["A=1"]);
+  expect(sessionEnv(config, true)).toEqual(["A=1", "DEBUG=1"]);
 });
 
 test("a missing or empty command is refused", () => {
