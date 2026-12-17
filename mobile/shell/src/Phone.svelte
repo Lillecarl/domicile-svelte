@@ -389,13 +389,17 @@
       launches = used(launches, item.key);
       localStorage.setItem(LAUNCHES, JSON.stringify(launches));
     }
-    const open = openWindowOf(layout.listing(), item.key);
+    const open = openWindowOf(layout.recent(), item.key);
     if (open === undefined) {
       layers = L.ran(layers);
       waitForLaunch(isAndroid(item.key) ? ANDROID_LAUNCH_WAIT_MS : LAUNCH_WAIT_MS);
     } else {
       layers = L.appShown(L.ran(layers));
       layout.show(open);
+      // An app runs again: Waydroid raises its task only then. The browser and Files show already.
+      if (!item.key.startsWith("app:")) {
+        return;
+      }
     }
     Promise.resolve(item.run()).catch(failed("[phone] run", item.label));
   };

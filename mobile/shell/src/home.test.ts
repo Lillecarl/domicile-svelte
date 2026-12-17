@@ -81,11 +81,15 @@ describe("the browser's first page", () => {
 });
 
 describe("an app that runs already", () => {
+  // Most recently used first, as Recents lists them.
   const windows = [
     { key: "w1", app: "waydroid.com.android.vending" },
     { key: "w2", app: "browser" },
     { key: "w3", app: "org.gnome.Calculator.desktop" },
     { key: "w4", app: undefined },
+    { key: "w5", app: "browser" },
+    { key: "w6", app: "files" },
+    { key: "w7", app: "waydroid.com.android.vending" },
   ];
 
   test("is found by its desktop entry, with or without .desktop", () => {
@@ -93,10 +97,15 @@ describe("an app that runs already", () => {
     expect(openWindowOf(windows, "app:org.gnome.Calculator.desktop")).toBe("w3");
   });
 
-  test("the browser, Files and an app with no window open nothing", () => {
-    expect(openWindowOf(windows, "browser")).toBeUndefined();
-    expect(openWindowOf(windows, "files")).toBeUndefined();
+  test("the browser and Files come back to the window used last", () => {
+    expect(openWindowOf(windows, "browser")).toBe("w2");
+    expect(openWindowOf(windows, "files")).toBe("w6");
+  });
+
+  test("an app with no window, and a web search, open a new one", () => {
     expect(openWindowOf(windows, "app:waydroid.com.bankid.bus.desktop")).toBeUndefined();
+    expect(openWindowOf(windows, "web")).toBeUndefined();
+    expect(openWindowOf([], "browser")).toBeUndefined();
   });
 });
 
