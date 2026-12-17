@@ -32,4 +32,6 @@ export {
   WindowManager,
   type WorkspaceTarget,
 } from "./manager";
-export { type OwnWindow, type OwnWindowHooks, default as Scrolling } from "./Scrolling.svelte";
+export { default as Scrolling } from "./Scrolling.svelte";
+export type { OwnWindow } from "./window-host.svelte";
+export type { OwnWindowHooks } from "./Windows.svelte";

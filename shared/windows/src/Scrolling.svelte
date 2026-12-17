@@ -30,34 +30,16 @@
 
   /** A screen by name: its box on the page, and the room in it the windows have. The first is home. */
   export type ScreenPlace = { name: string; box: Box; room: Box };
-
-  /** A window the shell draws itself, such as a file browser: `kind` says which, `start` where it opens. */
-  export type OwnWindow = { key: string; kind: string; start: string; title: string };
-
-  /** What an own window's drawing is told and may do. */
-  export type OwnWindowHooks = {
-    /** Whether it has the keyboard. */
-    active: boolean;
-    /** It shows something else now: its title for the tab strip and the switcher. */
-    ontitle: (title: string) => void;
-    /** It asks to be closed. */
-    onclose: () => void;
-    /** It was clicked or took focus: make it the active window. */
-    onfocus: () => void;
-  };
 </script>
 
 <script lang="ts">
   import type { BrowserWindow as Page } from "@domicile-desktop/sdk/desktop/browser";
-  import { PreviewedWindow } from "@domicile-desktop/sdk/previewed-window";
   import {
-    Latest,
     contains,
     deskArea,
     deskRect,
     failed,
     offsetIn,
-    marksMotion,
     type Motion,
     payOwed,
     pointerAt,
@@ -67,9 +49,6 @@
     watch,
   } from "@domicile-svelte/svelte";
   import { onDestroy, type Snippet, tick, untrack } from "svelte";
-  import { SvelteMap } from "svelte/reactivity";
-  import { BrowserWindow, BrowsingHistory, provideHistory } from "@domicile-svelte/browser";
-  import { type OpenPage, recordable, sightings, tabShowing } from "@domicile-svelte/browser/visits";
 
   import { followAppBounds, overlaps } from "./app-bounds.svelte";
   import { followWindowStates } from "./window-states.svelte";
@@ -80,21 +59,20 @@
   import { followed, type Follower, landing } from "./follow";
   import { type Listed, useWindowManager, type WorkspaceTarget } from "./manager";
   import { Dragging, type Target } from "./dragging.svelte";
-  import { type Frame, focusStep } from "./focus-step";
   import { MetaKey } from "./meta-key.svelte";
   import { type FloatRule, openedFloating } from "./floating";
   import { fromPage, fromRoom, lift, type Look, toPage } from "./lens";
   import { drawnBox, type Offsets, type Placed, placementOf } from "./placement";
   import { Floats } from "./floats.svelte";
-  import { popupsOf } from "./popups";
   import { Serial } from "./serial";
   import { Settling } from "./settle.svelte";
   import PageAsks from "./PageAsks.svelte";
-  import Sleeper from "./Sleeper.svelte";
   import Room from "./Room.svelte";
   import TabStrip from "./TabStrip.svelte";
   import Tile from "./Tile.svelte";
-  import { LastSession, WAKE_LIMIT_MS } from "./last-session.svelte";
+  import { type OwnWindow, type Sleepers, WindowHost } from "./window-host.svelte";
+  import Windows, { type Drawn, type OwnWindowHooks } from "./Windows.svelte";
+  import { LastSession } from "./last-session.svelte";
   import { Presence } from "./presence.svelte";
   import { Stills } from "./stills.svelte";
   import * as S from "./strip";
@@ -145,52 +123,16 @@
 
   const domicile = useDomicile();
   const timers = useTimers();
-  const { browser, capture, extensions, files, pointer, session: lock, windows } = domicile;
-  const list = watch(windows, "change", () => windows.list);
-  const focused = watch(windows, "focuschange", () => windows.focused);
-  const listed = watch(browser, "change", () => browser.windows);
-  // An Electron app's hidden window is as good as closed until it is shown.
-  const visible = $derived(listed.current?.filter((page) => !page.isHidden));
-  const pages = {
-    get current() {
-      return visible;
-    },
-  };
-
-  // Every address a browser window reaches, links followed in its page too,
-  // for the address bar to suggest.
-  const browsing = provideHistory(new BrowsingHistory(files, lock, timers));
-  let sighted: { id: string; url: string; title: string; isPrivate: boolean; isApp: boolean }[] | undefined;
-  $effect(() => {
-    const now = listed.current?.map(({ id, url, title, isPrivate, isApp }) => ({ id, url, title, isPrivate, isApp }));
-    if (now === undefined) {
-      return;
-    }
-    untrack(() => {
-      for (const { url, title, counted } of sightings(sighted, now)) {
-        browsing.record(url, title, counted);
-      }
-      sighted = now;
-    });
+  const { extensions, pointer, session: lock } = domicile;
+  const host: WindowHost = new WindowHost(domicile, timers, {
+    sleepers: (): Sleepers => session,
+    overview: (): boolean => overview,
+    focusOverview: (): void => layer?.focus(),
+    isDrawn: (page: Page): boolean => isDrawn(page),
+    askLapsed: (ask: number): void => act(S.askLapsed, ask),
   });
-
-  // A browser window's key; a native window's is its appId.
-  const keyOf = (page: Page) => `browser:${page.id}`;
-  const pageOf = (key: string) => (pages.current ?? []).find((page) => keyOf(page) === key);
-  /** Whether `key` is a private page's: what shows its title is marked for agents never to see. */
-  const isPrivateKey = (key: string) => pageOf(key)?.isPrivate === true;
-  const openPageOf = (page: Page): OpenPage => ({
-    key: keyOf(page),
-    url: page.url,
-    profile: page.profile,
-    isPrivate: page.isPrivate,
-  });
-  // What the address bar may switch to: pages, not apps.
-  const openPages = $derived((pages.current ?? []).filter((page) => !page.isApp).map(openPageOf));
-  const floats = (page: Page) => page.width > 0 || page.height > 0;
-
-  // Menus and tooltips have a parent, and are drawn over it.
-  const apps = $derived(list.current.filter((window) => window.parent === undefined));
+  const { keyOf, pageOf } = host;
+  const apps = $derived(host.apps);
 
   // Whether each client window opened floating, decided at its first frame.
   let decided = $state.raw<ReadonlyMap<string, boolean>>(new Map());
@@ -206,7 +148,7 @@
   const afloat = new Floats({
     opens: (key) => {
       const page = pageOf(key);
-      return page === undefined ? decided.get(key) === true : floats(page);
+      return page === undefined ? decided.get(key) === true : host.asksSize(page);
     },
     wanted: (key) => {
       const page = pageOf(key);
@@ -229,7 +171,7 @@
   const isFloatKey = (key: string): boolean => afloat.isFloating(key);
   // Closed windows' float state goes with them.
   $effect(() => {
-    afloat.keepOnly(new Set([...(pages.current ?? []).map(keyOf), ...apps.map((window) => window.appId)]));
+    afloat.keepOnly(host.clientKeys());
   });
 
   // With no screens given, one the window's size.
@@ -244,9 +186,9 @@
     screens.find(({ name }) => name === screen) ?? screens[0] ?? whole();
   const roomOf = (screen: string | undefined): Box => placeOf(screen).room;
 
-  const session = new LastSession(
+  const session: LastSession = new LastSession(
     {
-      pages: () => pages.current,
+      pages: () => host.pages,
       apps: () => apps,
       keyOf,
       workspaces: () => workspaces,
@@ -269,56 +211,14 @@
     domicile,
     timers,
   );
-  // The windows the shell draws itself, oldest first.
-  let own = $state.raw<OwnWindow[]>([]);
-  let ownOpened = 0;
-  const isOwn = (key: string) => own.some((each) => each.key === key);
-
-  const env = $derived.by((): S.Env => {
-    const open = {
-      tiled: [
-        ...apps.map((window) => window.appId).filter((key) => !isFloatKey(key)),
-        ...(pages.current ?? []).map(keyOf).filter((key) => !isFloatKey(key)),
-        ...session.asleep.map(({ key }) => key),
-        ...session.starting.map(({ key }) => key),
-        ...own.map(({ key }) => key),
-      ],
-      floating: [...(pages.current ?? []).map(keyOf), ...apps.map((window) => window.appId)].filter(isFloatKey),
-    };
-    const origins = new Map<string, S.Origin>([
-      ...(pages.current ?? []).map((page): [string, S.Origin] => [
-        keyOf(page),
-        {
-          ...(page.opener === undefined ? {} : { opener: `browser:${page.opener}` }),
-          ...(page.agent === undefined ? {} : { agent: page.agent }),
-        },
-      ]),
-      ...apps.map((window): [string, S.Origin] => [
-        window.appId,
-        {
-          ...(window.transientFor === undefined ? {} : { parent: window.transientFor }),
-          ...(window.heldBy === undefined ? {} : { agent: window.heldBy }),
-        },
-      ]),
-    ]);
-    const natives = new Set(apps.map((window) => window.appId));
-    return {
-      screens: screens.map(({ name, room }) => ({ name, room })),
-      open,
-      width,
-      presets,
-      gap,
-      tabWidth,
-      pages: pages.current?.map((page) => ({
-        key: keyOf(page),
-        url: page.url,
-        profile: page.profile,
-        kept: !page.isPrivate && !page.isApp && recordable(page.url),
-      })),
-      origins,
-      echoes: (key) => natives.has(key),
-    };
-  });
+  const env = $derived.by((): S.Env => ({
+    ...host.facts(isFloatKey),
+    screens: screens.map(({ name, room }) => ({ name, room })),
+    width,
+    presets,
+    gap,
+    tabWidth,
+  }));
 
   // svelte-ignore state_referenced_locally
   let strip = $state.raw(S.initial(env));
@@ -348,11 +248,11 @@
   // rearrange acts on. Its turn reads the report then, not now.
   $effect.pre(() => {
     const now = env;
-    const key = focused.current;
+    const key = host.focused;
     untrack(() => {
       commit(S.stepped(strip, now, strip.reported));
       if (key !== strip.reported) {
-        actions.run(() => commit(S.stepped(strip, env, focused.current)));
+        actions.run(() => commit(S.stepped(strip, env, host.focused)));
       }
     });
   });
@@ -457,83 +357,9 @@
   );
 
   /** Open a window the shell draws, of `kind`, at `start`; it takes the keyboard once placed. */
-  const openOwn = (kind: string, start = "", title = kind) => {
-    ownOpened += 1;
-    const key = `own:${kind}:${ownOpened}`;
-    own = [...own, { key, kind, start, title }];
-    act(S.want, key);
-  };
+  const openOwn = (kind: string, start = "", title = kind) => act(S.want, host.addOwn(kind, start, title));
 
-  // While a page has the keyboard, keys never reach the shell's document, so
-  // a native window cannot get them: the page must let go first.
-  const releasePage = () => {
-    const page = document.activeElement;
-    if (page instanceof HTMLElement && page.closest(".browser") !== null) {
-      page.blur();
-    }
-  };
-
-  // bind:this sets a closed page's entry to null.
-  const frames: Record<string, BrowserWindow | null> = {};
-  const isShellDrawn = (key: string) =>
-    session.asleep.some((each) => each.key === key) || session.isStarting(key) || isOwn(key);
-
-  // Each focus the strip owes takes a turn; one put off to the next render
-  // gives up if a newer one came meanwhile.
-  const focusTurns = new Latest();
-  const frameOf = (key: string): Frame | undefined => {
-    const page = pageOf(key);
-    if (page === undefined) {
-      return undefined;
-    }
-    // A page that closed before its frame mounted, as a popup can, has none.
-    const frame = frames[key];
-    if (frame === undefined || frame === null) {
-      return "gone";
-    }
-    return isDrawn(page) ? "now" : "later";
-  };
-  const perform = (owed: S.Owed) => {
-    frameTrace.event("owed", { owed });
-    if (owed.kind === "open") {
-      browser.open(owed.url, owed.profile === undefined ? {} : { profile: owed.profile });
-      const ask = owed.ask;
-      if (ask !== undefined) {
-        timers.after(WAKE_LIMIT_MS, () => act(S.askLapsed, ask));
-      }
-      return;
-    }
-    const current = focusTurns.take();
-    const step = focusStep(owed, { overview, shellDrawn: isShellDrawn, frameOf });
-    switch (step.kind) {
-      case "overview":
-        windows.focusShell();
-        layer?.focus();
-        return;
-      case "release":
-        releasePage();
-        return;
-      case "shell":
-        releasePage();
-        windows.focusShell();
-        return;
-      case "native":
-        releasePage();
-        windows.focus(step.key);
-        return;
-      case "page": {
-        windows.focusShell();
-        const frame = frames[step.key];
-        if (step.frame === "now") {
-          frame?.focus();
-        } else if (step.frame === "later") {
-          // Its page is drawn on the next render.
-          void tick().then(() => current() && frame?.focus());
-        }
-        return;
-      }
-    }
-  };
+  const { exists } = host;
 
   // What the strip owes the desktop, once the DOM shows the state that owes it.
   payOwed(
@@ -541,7 +367,8 @@
     commit,
     (owed) => {
       for (const each of S.payable(owed)) {
-        perform(each);
+        frameTrace.event("owed", { owed: each });
+        host.perform(each);
       }
       const warp = owed.findLast((each) => each.kind === "focus" && each.warp);
       if (warps && warp?.kind === "focus") {
@@ -557,12 +384,12 @@
   };
   const stills = new Stills((key) => previewOf(key));
   $effect(() => {
-    const open = new Set([...apps.map((window) => window.appId), ...(pages.current ?? []).map(keyOf)]);
+    const open = host.clientKeys();
     untrack(() => stills.keepOnly(open));
   });
   const presence = new Presence(
     {
-      pages: () => pages.current,
+      pages: () => host.pages,
       keyOf,
       inView,
       floatInView,
@@ -603,9 +430,6 @@
         commit(S.acted(strip, env, action, ...args));
       },
     );
-
-  const exists = (key: string) =>
-    apps.some((window) => window.appId === key) || pageOf(key) !== undefined || isShellDrawn(key);
 
   /** Give the keyboard back to the window that last held it, or to the overview. */
   const refocus = () => act(S.refocus);
@@ -703,20 +527,7 @@
   /** Move the active window up or down in its column, or from its end to the next workspace. */
   const moveWindowOrToWorkspace = (direction: "up" | "down") => void rearrange(S.moveWindowOrToWorkspace, direction);
 
-  const closeKey = (key: string) => {
-    const page = pageOf(key);
-    if (page !== undefined) {
-      browser.close(page.id);
-    } else if (session.asleep.some((each) => each.key === key)) {
-      session.doze(key);
-    } else if (session.isStarting(key)) {
-      session.stopWaiting(key);
-    } else if (isOwn(key)) {
-      own = own.filter((each) => each.key !== key);
-    } else if (exists(key)) {
-      windows.close(key);
-    }
-  };
+  const closeKey = (key: string) => host.close(key);
 
   /** Ask the active window to close: the one active at its turn, after the steps that wait. */
   const close = () => {
@@ -792,7 +603,7 @@
   followWindowStates(
     {
       apps: () => apps,
-      pages: () => pages.current,
+      pages: () => host.pages,
       keyOf,
       isFullscreen: (key) => strip.fullscreen.includes(key),
       isMaximized,
@@ -812,24 +623,16 @@
     domicile,
   );
 
-  // Longer than the engine takes to hear that no view shows a page.
-  const HIDDEN_MS = 1000;
-
   /** Park the active window, and free its page's memory until it is shown. */
   const unload = (asked?: string) =>
     actions.run(() => {
       const key = asked ?? strip.active;
-      const page = key === undefined ? undefined : pageOf(key);
-      if (key === undefined || page === undefined || !unloads) {
+      if (key === undefined || pageOf(key) === undefined || !unloads) {
         return;
       }
       act(S.park, key);
       presence.letGo(key);
-      timers.after(HIDDEN_MS, () => {
-        if (strip.parked.includes(key)) {
-          browser.discard(page.id);
-        }
-      });
+      host.discardLater(key, () => strip.parked.includes(key));
     });
 
   /** Bring `key` back, parked or not, and give it the keyboard. */
@@ -837,30 +640,9 @@
 
   /** Every open window, the strip's first and then the parked. */
   const listing = (): Listed[] => {
-    const native = apps.map((window) => ({
-      key: window.appId,
-      title: window.title,
-      app: window.desktopId,
-      private: false,
-    }));
-    const browsers = (pages.current ?? []).map((page) => ({
-      key: keyOf(page),
-      title: page.title || page.url,
-      // An app window's id is its desktop entry's, as croshome writes them;
-      // an app module's window has none, and is no browser either.
-      app: page.isApp ? page.appId : "browser",
-      private: page.isPrivate,
-    }));
-    // The session keeps no private page, so none sleeps.
-    const sleeping = session.asleep.map(({ key, title, url, isApp, appId }) => ({
-      key,
-      title: title || url,
-      app: isApp ? appId : "browser",
-      private: false,
-    }));
-    const drawn = own.map(({ key, kind, title }) => ({ key, title, app: kind, private: false }));
     const order = workspaces.flatMap(windowsOf);
-    return [...native, ...browsers, ...sleeping, ...drawn]
+    return host
+      .entries()
       .map((window) => ({ ...window, parked: parked.includes(window.key) }))
       .sort((a, b) => Number(a.parked) - Number(b.parked) || order.indexOf(a.key) - order.indexOf(b.key));
   };
@@ -880,20 +662,7 @@
   );
   // Pictures of windows a change resizes, to cover them while they settle,
   // and for a phone's Recents cards.
-  const previewOf = (key: string): Promise<string | undefined> | undefined => {
-    if (isShellDrawn(key)) {
-      return undefined;
-    }
-    const page = pageOf(key);
-    return capture
-      .preview(page === undefined ? PreviewedWindow.App(key) : PreviewedWindow.Browser(page.id))
-      .then((taken) =>
-        taken.match({
-          Ok: (still): string | undefined => still,
-          Err: failed("[windows] no still of", key),
-        }),
-      );
-  };
+  const { previewOf } = host;
 
   const isFloating = (key: string) => tilePlace(key).fixed;
 
@@ -919,7 +688,7 @@
       return new Map<string, Box>();
     }
     const parkedAt = parked.flatMap((key): [string, Size][] => {
-      const page = (pages.current ?? []).find((each) => keyOf(each) === key);
+      const page = (host.pages ?? []).find((each) => keyOf(each) === key);
       if (page === undefined && !exists(key)) {
         return [];
       }
@@ -953,10 +722,7 @@
       : { ...box, x: corner.left + box.x - (fixed ? 0 : scroll), y: corner.top + box.y };
   };
 
-  followConfinement(
-    { list: () => list.current, focused: () => focused.current, boxOf, overview: () => overview },
-    domicile,
-  );
+  followConfinement({ list: () => host.list, focused: () => host.focused, boxOf, overview: () => overview }, domicile);
 
   // To the middle of the window, when the pointer is over another window and
   // would take focus back. A pointer over the bar stays where it is.
@@ -965,7 +731,7 @@
     if (box === undefined) {
       return;
     }
-    const others = (pages.current ?? []).flatMap((page) => {
+    const others = (host.pages ?? []).flatMap((page) => {
       const key = keyOf(page);
       const other = key === to ? undefined : boxOf(key);
       return other === undefined ? [] : [other];
@@ -1359,28 +1125,7 @@
     return { x: room.x + scroll, width: gap, y: room.y + row.y, height: row.height };
   };
 
-  const favicons = new SvelteMap<string, string>();
-  const tabOf = (key: string): { title: string; icon: string | undefined } => {
-    const page = (pages.current ?? []).find((each) => keyOf(each) === key);
-    if (page !== undefined) {
-      const app = page.isApp && page.appId !== "" ? page.appId : "browser";
-      return { title: page.title || page.url, icon: favicons.get(key) || iconOf(app) };
-    }
-    const native = apps.find((window) => window.appId === key);
-    if (native !== undefined) {
-      return { title: native.title, icon: iconOf(native.desktopId) };
-    }
-    const sleeping = session.asleep.find((each) => each.key === key);
-    if (sleeping !== undefined) {
-      return { title: sleeping.title || sleeping.url, icon: iconOf(sleeping.isApp ? sleeping.appId : "browser") };
-    }
-    const drawn = own.find((each) => each.key === key);
-    if (drawn !== undefined) {
-      return { title: drawn.title, icon: iconOf(drawn.kind) };
-    }
-    const waiting = session.starting.find((each) => each.key === key);
-    return { title: waiting?.title ?? key, icon: waiting === undefined ? undefined : iconOf(waiting.desktopId) };
-  };
+  const tabOf = (key: string) => host.tabOf(key, iconOf);
 
   // The room that cuts a tile: its screen's, as the lens draws it in the
   // overview. None while it is dragged, so it can cross to another screen.
@@ -1419,7 +1164,7 @@
       shown,
       scroll,
       active: active ?? null,
-      focused: focused.current ?? null,
+      focused: host.focused ?? null,
       covering: covering ?? null,
       drag: dragging.drag?.key ?? null,
       gesturing: settling.gesturing,
@@ -1489,8 +1234,6 @@
   oncontextmenu={(event) => meta.held && event.preventDefault()}
   onpointercancel={dragging.metaCancel}
 >
-  <!-- Two append-only lists, so no element ever moves in the document: a
-       moved <webview> reconnects, and its page shows in one view at a time. -->
   <div
     class="strip"
     class:grabbing={meta.held && !overview}
@@ -1498,120 +1241,46 @@
     style:transform={lens}
     style:--zoom={overview ? zoom : 1}
   >
-    {#each apps as window (window.appId)}
-      {@const popups = popupsOf(list.current, window.appId)}
-      <Room room={roomFor(window.appId)}>
-        <Tile
-          {...tileOf(window.appId)}
-          native
-          menu={popups.some((popup) => popup.window.grab)}
-          bind:element={settling.tiles[window.appId]}
-          bind:stillImage={settling.stillImages[window.appId]}
-          still={settling.stills.get(window.appId)}
-        >
-          <div class="contents">
-            <app
-              app-id={window.appId}
-              style:cursor={window.cursorImage ?? window.cursor}
-              {@attach marksMotion(() => motionOf(window.appId))}
-            ></app>
-          </div>
-          {#each popups as popup (popup.window.appId)}
-            <app
-              class="popup"
-              app-id={popup.window.appId}
-              style:left="{popup.x}px"
-              style:top="{popup.y}px"
-              style:width="{popup.window.width}px"
-              style:height="{popup.window.height}px"
-              style:cursor={popup.window.cursorImage ?? popup.window.cursor}
-              {@attach marksMotion(() => motionOf(window.appId))}
-            ></app>
-          {/each}
-        </Tile>
+    {#snippet tile(drawn: Drawn, contents: Snippet)}
+      <Room room={roomFor(drawn.key)}>
+        {#if drawn.kind === "native" || drawn.kind === "page"}
+          <Tile
+            {...tileOf(drawn.key)}
+            native={drawn.kind === "native"}
+            menu={drawn.kind === "native" && drawn.menu}
+            bind:element={settling.tiles[drawn.key]}
+            bind:stillImage={settling.stillImages[drawn.key]}
+            still={settling.stills.get(drawn.key) ?? (drawn.kind === "page" ? presence.stillOf(drawn.page) : undefined)}
+          >
+            {@render contents()}
+          </Tile>
+        {:else}
+          <Tile {...tileOf(drawn.key)} own={drawn.kind === "own"} bind:element={settling.tiles[drawn.key]}>
+            {@render contents()}
+          </Tile>
+        {/if}
       </Room>
-    {/each}
-    {#each pages.current ?? [] as page (page.id)}
-      {@const key = keyOf(page)}
-      {@const tile = tileOf(key)}
-      {@const drawn = isDrawn(page)}
-      <Room room={roomFor(key)}>
-        <Tile
-          {...tile}
-          bind:element={settling.tiles[key]}
-          bind:stillImage={settling.stillImages[key]}
-          still={settling.stills.get(key) ?? presence.stillOf(page)}
-        >
-          <BrowserWindow
-            bind:this={frames[key]}
-            window={page}
-            {drawn}
-            motion={motionOf(key)}
-            active={key === active}
-            fullscreen={strip.fullscreen.includes(key)}
-            onfullscreen={(on) => act(S.setFullscreen, key, on)}
-            onfavicon={(url) => favicons.set(key, url)}
-            onnewtab={() => newTab(key)}
-            onreopen={reopenClosed}
-            findTab={(url) => tabShowing(openPages, url, openPageOf(page))}
-            onswitch={(to) => {
-              focus(to);
-              if (page.url === "" || page.url === "about:blank") {
-                closeKey(key);
-              }
-            }}
-            onfocus={() => {
-              quietly(S.activate, key);
-              windows.focusShell();
-            }}
-            onfocusrequest={() => focus(key)}
-            onmenu={(entries, at, onclose) => asks?.openMenu(entries, at, onclose) ?? (() => {})}
-            onfiles={(request) => asks?.askFiles(request)}
-            onunload={unloads ? () => unload(key) : undefined}
-          />
-          {#if page.isDiscarded && !drawn}
-            <div class="asleep" data-domicile-private={page.isPrivate ? "" : undefined}>
-              <Sleeper {page} onwake={() => focus(key)} />
-            </div>
-          {/if}
-        </Tile>
-      </Room>
-    {/each}
-    {#each session.asleep as page (page.key)}
-      <Room room={roomFor(page.key)}>
-        <Tile {...tileOf(page.key)} bind:element={settling.tiles[page.key]}>
-          <Sleeper {page} onwake={() => focus(page.key)} />
-        </Tile>
-      </Room>
-    {/each}
-    {#each session.starting as window (window.key)}
-      <Room room={roomFor(window.key)}>
-        <Tile {...tileOf(window.key)} bind:element={settling.tiles[window.key]}>
-          <Sleeper page={{ url: window.desktopId, title: window.title }} onwake={() => focus(window.key)} />
-        </Tile>
-      </Room>
-    {/each}
-    {#each own as window (window.key)}
-      <Room room={roomFor(window.key)}>
-        <Tile {...tileOf(window.key)} own bind:element={settling.tiles[window.key]}>
-          {@render drawOwn?.(window, {
-            // The overview has the keyboard until it closes on a window.
-            active: window.key === active && !overview,
-            ontitle: (title) => {
-              if (title !== window.title) {
-                own = own.map((each) => (each.key === window.key ? { ...each, title } : each));
-              }
-            },
-            onclose: () => closeKey(window.key),
-            onfocus: () => {
-              if (active !== window.key) {
-                focus(window.key);
-              }
-            },
-          })}
-        </Tile>
-      </Room>
-    {/each}
+    {/snippet}
+    <Windows
+      {host}
+      sleepers={session}
+      {active}
+      {overview}
+      {tile}
+      {drawOwn}
+      {motionOf}
+      {isDrawn}
+      asks={() => asks}
+      on={{
+        focus,
+        activate: (key) => quietly(S.activate, key),
+        isFullscreen: (key) => strip.fullscreen.includes(key),
+        setFullscreen: (key, on) => act(S.setFullscreen, key, on),
+        newTab,
+        reopen: reopenClosed,
+        unload: unloads ? (key) => unload(key) : undefined,
+      }}
+    />
     {#each tabStrips as { stack, box } (stack.tabs[0])}
       <Room room={roomFor(stack.front)}>
         <TabStrip
@@ -1624,7 +1293,7 @@
           bind:element={settling.tiles[`tabs:${stack.tabs[0]}`]}
           translate={translateOf(stack.front, box)}
           {tabOf}
-          isPrivate={isPrivateKey}
+          isPrivate={host.isPrivateKey}
           onfocus={focus}
           onclose={closeKey}
         />
@@ -1750,28 +1419,5 @@
   /* Over the window the dragged one joins as a tab. */
   .mark.into {
     opacity: 0.35;
-  }
-
-  .contents {
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    overflow: hidden;
-  }
-
-  .popup {
-    position: absolute;
-    z-index: 2;
-  }
-
-  .asleep {
-    position: absolute;
-    inset: 0;
-  }
-
-  app {
-    display: block;
-    width: 100%;
-    height: 100%;
   }
 </style>

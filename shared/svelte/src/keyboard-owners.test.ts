@@ -11,7 +11,7 @@ const ROOT = join(import.meta.dir, "../../..");
 
 const ALLOWED: Readonly<Record<string, string>> = {
   "shared/svelte/src/keyboard.ts": "the keyboard's own home",
-  "shared/windows/src/Scrolling.svelte": "the layout gives the keys to the windows it draws",
+  "shared/windows/src/window-host.svelte.ts": "a layout's host gives the keys to the windows it draws",
   "shared/windows/src/focus.ts": "the layout's focus of native windows",
   "shared/greeter/src/Greeter.svelte": "the greeter has no windows to give the keys back to",
   "mobile/shell/src/Phone.svelte": "Home takes the keys again as each app closes: see homeTakesKeys",

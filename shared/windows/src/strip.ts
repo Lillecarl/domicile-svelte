@@ -39,6 +39,7 @@ import {
   unstack as unstacked,
   place,
 } from "./columns";
+import type { Open, Origin, Owed, PageFacts } from "./layout";
 import type { Drop, Size } from "./overview";
 import { renamed as renamedIn } from "./session";
 import {
@@ -56,42 +57,13 @@ import {
   type Workspaces,
 } from "./workspaces";
 
+export { type Open, type Origin, type Owed, type PageFacts, payable } from "./layout";
+
 /** A screen by name, and the room in it the windows have. The first is home. */
 export type Screen = { readonly name: string; readonly room: Box };
 
-/** Every open window, parked ones too. */
-export type Open = { readonly tiled: readonly string[]; readonly floating: readonly string[] };
-
 /** A workspace by its number from 1, the one above or below, or the one shown before. */
 export type WorkspaceTarget = number | "up" | "down" | "previous";
-
-/** A page as the strip needs it. */
-export type PageFacts = {
-  readonly key: string;
-  readonly url: string;
-  readonly profile: string | undefined;
-  /** Whether `reopen` may open it again once it closes: not private, not an app, a web address. */
-  readonly kept: boolean;
-};
-
-/** Where a window came from: the page it opened from, the window it is a dialog of, the agent seat. */
-export type Origin = { readonly opener?: string; readonly parent?: string; readonly agent?: string };
-
-/** What a step owes the desktop, in order. */
-export type Owed =
-  | { readonly kind: "focus"; readonly key: string; readonly warp: boolean }
-  /** No window has the keyboard: the shell takes it. */
-  | { readonly kind: "shell" }
-  /** A native window or the overview took the keyboard: a page that had it lets go. */
-  | { readonly kind: "release" }
-  | {
-      readonly kind: "open";
-      readonly url: string;
-      readonly profile: string | undefined;
-      /** The tab ask it answers, which lapses if no page comes. */
-      readonly ask: number | undefined;
-    };
-
 /** A page asked for as a tab of `key`, until a page that matches `url` opens. */
 export type TabAsk = { readonly id: number; readonly key: string; readonly url: string };
 
@@ -201,16 +173,6 @@ export const initial = (env: Env): Strip => ({
   pageFacts: [],
   agentWorkspaces: new Map(),
 });
-
-/**
- * `owed` as it is paid: of the keyboard handoffs, a focus or the shell, only
- * the last. Paid in turn, an earlier one focuses a window for a moment, and
- * its echo reads as the user choosing it.
- */
-export const payable = (owed: readonly Owed[]): Owed[] => {
-  const last = owed.findLastIndex((each) => each.kind === "focus" || each.kind === "shell");
-  return owed.filter((each, at) => at === last || (each.kind !== "focus" && each.kind !== "shell"));
-};
 
 /** Whether `key` was not open the time before the pages were last listed. */
 export const isNew = (strip: Strip, key: string): boolean =>

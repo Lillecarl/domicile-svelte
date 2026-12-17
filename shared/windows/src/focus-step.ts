@@ -3,7 +3,7 @@
  * here, from facts the layout reads; the layout only runs the step.
  */
 
-import type { Owed } from "./strip";
+import type { Owed } from "./layout";
 
 export type FocusOwed = Exclude<Owed, { kind: "open" }>;
 
