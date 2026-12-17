@@ -1,7 +1,7 @@
 /**
  * The window manager a shell acts on: one handle, made before any layout
  * mounts, that the shell's keys, commands, bar and panels hold. The layout
- * (Scrolling) attaches itself to the handle in context while it is mounted.
+ * (Scrolling or Single) attaches itself to the handle in context while it is mounted.
  *
  * Asked while no layout is mounted, an action does nothing and logs which it
  * was, and a question answers as an empty desk: no windows, no overview.
@@ -30,12 +30,30 @@ export type WorkspaceTarget = number | "up" | "down" | "previous";
 /** A workspace as the bar lists it. */
 export type ListedWorkspace = { id: number; shown: boolean; empty: boolean };
 
-/** What a mounted layout does; Scrolling.svelte documents each. */
-export type WindowLayout = {
+/** What every layout does: Scrolling.svelte and Single.svelte document each. */
+export type CoreLayout = {
   openOwn: (kind: string, start?: string, title?: string) => void;
-  reopenClosed: () => void;
   refocus: () => void;
   move: (direction: Direction) => void;
+  close: () => void;
+  closeWindow: (key: string) => void;
+  toggleFullscreen: () => void;
+  unload: (key?: string) => void;
+  show: (key: string) => void;
+  /** The window the layout shows first: the one a single-app layout shows, the strip's active one. */
+  shownWindow: () => string | undefined;
+  listing: () => Listed[];
+  recent: () => Listed[];
+  previewOf: (key: string) => Promise<string | undefined> | undefined;
+  /** Writes the session now; settles once it is on disk. */
+  saveSession: () => Promise<void>;
+  /** Runs `step` in its turn among the actions, so it reads the state the actions before it leave. */
+  inTurn: (step: () => void) => void;
+};
+
+/** What a layout of workspaces and strips does besides: Scrolling.svelte. */
+export type StripLayout = {
+  reopenClosed: () => void;
   focusScreen: (target: string) => void;
   moveToScreen: (target: string) => void;
   focusedScreen: () => string;
@@ -49,8 +67,6 @@ export type WindowLayout = {
   carry: (direction: Direction) => void;
   join: (direction: Direction) => void;
   moveWindowOrToWorkspace: (direction: "up" | "down") => void;
-  close: () => void;
-  closeWindow: (key: string) => void;
   moveToEdge: (end: "first" | "last") => void;
   consumeOrExpel: (side: "left" | "right") => void;
   consume: () => void;
@@ -65,25 +81,23 @@ export type WindowLayout = {
   newTab: (key?: string) => void;
   moveTab: (side: "previous" | "next") => void;
   maximize: () => void;
-  toggleFullscreen: () => void;
   cycleWidth: () => void;
   center: () => void;
   park: () => void;
-  unload: (key?: string) => void;
-  show: (key: string) => void;
-  listing: () => Listed[];
-  recent: () => Listed[];
-  previewOf: (key: string) => Promise<string | undefined> | undefined;
   toggleFloating: () => void;
   toggleOverview: () => void;
   isOverview: () => boolean;
   setOverview: (open: boolean) => void;
   followOverview: (open?: boolean) => Follower | undefined;
-  /** Writes the session now; settles once it is on disk. */
-  saveSession: () => Promise<void>;
-  /** Runs `step` in its turn among the actions, so it reads the state the actions before it leave. */
-  inTurn: (step: () => void) => void;
 };
+
+/** A mounted layout. One without the strip's part logs each of its actions as not supported, and answers its questions as an empty desk. */
+export type WindowLayout = CoreLayout & Partial<StripLayout>;
+
+const offers = <K extends keyof StripLayout>(
+  layout: WindowLayout,
+  name: K,
+): layout is WindowLayout & Pick<StripLayout, K> => layout[name] !== undefined;
 
 /** The handle: every call goes to the layout mounted now. */
 export class WindowManager {
@@ -140,57 +154,74 @@ export class WindowManager {
     return layout === undefined ? empty : run(layout);
   }
 
+  #strip<K extends keyof StripLayout>(name: K, run: (layout: Pick<StripLayout, K>) => void): void {
+    this.#act(name, (layout) => {
+      if (offers(layout, name)) {
+        run(layout);
+      } else {
+        this.#log(`${name}: not supported by this layout`);
+      }
+    });
+  }
+
+  #stripAsk<K extends keyof StripLayout, T>(name: K, empty: T, run: (layout: Pick<StripLayout, K>) => T): T {
+    return this.#ask(empty, (layout) => (offers(layout, name) ? run(layout) : empty));
+  }
+
   openOwn = (kind: string, start = "", title = kind) => this.#act("openOwn", (l) => l.openOwn(kind, start, title));
-  reopenClosed = () => this.#act("reopenClosed", (l) => l.reopenClosed());
+  reopenClosed = () => this.#strip("reopenClosed", (l) => l.reopenClosed());
   refocus = () => this.#act("refocus", (l) => l.refocus());
   move = (direction: Direction) => this.#act("move", (l) => l.move(direction));
-  focusScreen = (target: string) => this.#act("focusScreen", (l) => l.focusScreen(target));
-  moveToScreen = (target: string) => this.#act("moveToScreen", (l) => l.moveToScreen(target));
-  focusedScreen = (): string | undefined => this.#ask(undefined, (l) => l.focusedScreen());
-  coveredScreen = (): string | undefined => this.#ask(undefined, (l) => l.coveredScreen());
-  listWorkspaces = (screen?: string): ListedWorkspace[] => this.#ask([], (l) => l.listWorkspaces(screen));
+  focusScreen = (target: string) => this.#strip("focusScreen", (l) => l.focusScreen(target));
+  moveToScreen = (target: string) => this.#strip("moveToScreen", (l) => l.moveToScreen(target));
+  focusedScreen = (): string | undefined => this.#stripAsk("focusedScreen", undefined, (l) => l.focusedScreen());
+  coveredScreen = (): string | undefined => this.#stripAsk("coveredScreen", undefined, (l) => l.coveredScreen());
+  listWorkspaces = (screen?: string): ListedWorkspace[] =>
+    this.#stripAsk("listWorkspaces", [], (l) => l.listWorkspaces(screen));
   focusWorkspace = (target: WorkspaceTarget, screen?: string) =>
-    this.#act("focusWorkspace", (l) => l.focusWorkspace(target, screen));
+    this.#strip("focusWorkspace", (l) => l.focusWorkspace(target, screen));
   followWorkspace = (toward: "up" | "down"): Follower | undefined =>
-    this.#ask(undefined, (l) => l.followWorkspace(toward));
+    this.#stripAsk("followWorkspace", undefined, (l) => l.followWorkspace(toward));
   chooseAgentWorkspace = (agent: string, target: number) =>
-    this.#act("chooseAgentWorkspace", (l) => l.chooseAgentWorkspace(agent, target));
-  moveToWorkspace = (target: WorkspaceTarget) => this.#act("moveToWorkspace", (l) => l.moveToWorkspace(target));
-  go = (direction: Direction) => this.#act("go", (l) => l.go(direction));
-  carry = (direction: Direction) => this.#act("carry", (l) => l.carry(direction));
-  join = (direction: Direction) => this.#act("join", (l) => l.join(direction));
+    this.#strip("chooseAgentWorkspace", (l) => l.chooseAgentWorkspace(agent, target));
+  moveToWorkspace = (target: WorkspaceTarget) => this.#strip("moveToWorkspace", (l) => l.moveToWorkspace(target));
+  go = (direction: Direction) => this.#strip("go", (l) => l.go(direction));
+  carry = (direction: Direction) => this.#strip("carry", (l) => l.carry(direction));
+  join = (direction: Direction) => this.#strip("join", (l) => l.join(direction));
   moveWindowOrToWorkspace = (direction: "up" | "down") =>
-    this.#act("moveWindowOrToWorkspace", (l) => l.moveWindowOrToWorkspace(direction));
+    this.#strip("moveWindowOrToWorkspace", (l) => l.moveWindowOrToWorkspace(direction));
   close = () => this.#act("close", (l) => l.close());
   closeWindow = (key: string) => this.#act("closeWindow", (l) => l.closeWindow(key));
-  moveToEdge = (end: "first" | "last") => this.#act("moveToEdge", (l) => l.moveToEdge(end));
-  consumeOrExpel = (side: "left" | "right") => this.#act("consumeOrExpel", (l) => l.consumeOrExpel(side));
-  consume = () => this.#act("consume", (l) => l.consume());
-  expel = () => this.#act("expel", (l) => l.expel());
-  moveColumn = (to: "left" | "right" | "first" | "last") => this.#act("moveColumn", (l) => l.moveColumn(to));
-  moveWindow = (direction: "up" | "down") => this.#act("moveWindow", (l) => l.moveWindow(direction));
-  stackOrUnstack = (side: "left" | "right") => this.#act("stackOrUnstack", (l) => l.stackOrUnstack(side));
-  pullIntoStack = () => this.#act("pullIntoStack", (l) => l.pullIntoStack());
-  unstack = () => this.#act("unstack", (l) => l.unstack());
-  focusTab = (side: "previous" | "next") => this.#act("focusTab", (l) => l.focusTab(side));
-  focusNthTab = (n: number) => this.#act("focusNthTab", (l) => l.focusNthTab(n));
-  newTab = (key?: string) => this.#act("newTab", (l) => l.newTab(key));
-  moveTab = (side: "previous" | "next") => this.#act("moveTab", (l) => l.moveTab(side));
-  maximize = () => this.#act("maximize", (l) => l.maximize());
+  moveToEdge = (end: "first" | "last") => this.#strip("moveToEdge", (l) => l.moveToEdge(end));
+  consumeOrExpel = (side: "left" | "right") => this.#strip("consumeOrExpel", (l) => l.consumeOrExpel(side));
+  consume = () => this.#strip("consume", (l) => l.consume());
+  expel = () => this.#strip("expel", (l) => l.expel());
+  moveColumn = (to: "left" | "right" | "first" | "last") => this.#strip("moveColumn", (l) => l.moveColumn(to));
+  moveWindow = (direction: "up" | "down") => this.#strip("moveWindow", (l) => l.moveWindow(direction));
+  stackOrUnstack = (side: "left" | "right") => this.#strip("stackOrUnstack", (l) => l.stackOrUnstack(side));
+  pullIntoStack = () => this.#strip("pullIntoStack", (l) => l.pullIntoStack());
+  unstack = () => this.#strip("unstack", (l) => l.unstack());
+  focusTab = (side: "previous" | "next") => this.#strip("focusTab", (l) => l.focusTab(side));
+  focusNthTab = (n: number) => this.#strip("focusNthTab", (l) => l.focusNthTab(n));
+  newTab = (key?: string) => this.#strip("newTab", (l) => l.newTab(key));
+  moveTab = (side: "previous" | "next") => this.#strip("moveTab", (l) => l.moveTab(side));
+  maximize = () => this.#strip("maximize", (l) => l.maximize());
   toggleFullscreen = () => this.#act("toggleFullscreen", (l) => l.toggleFullscreen());
-  cycleWidth = () => this.#act("cycleWidth", (l) => l.cycleWidth());
-  center = () => this.#act("center", (l) => l.center());
-  park = () => this.#act("park", (l) => l.park());
+  cycleWidth = () => this.#strip("cycleWidth", (l) => l.cycleWidth());
+  center = () => this.#strip("center", (l) => l.center());
+  park = () => this.#strip("park", (l) => l.park());
   unload = (key?: string) => this.#act("unload", (l) => l.unload(key));
   show = (key: string) => this.#act("show", (l) => l.show(key));
+  shownWindow = (): string | undefined => this.#ask(undefined, (l) => l.shownWindow());
   listing = (): Listed[] => this.#ask([], (l) => l.listing());
   recent = (): Listed[] => this.#ask([], (l) => l.recent());
   previewOf = (key: string): Promise<string | undefined> | undefined => this.#ask(undefined, (l) => l.previewOf(key));
-  toggleFloating = () => this.#act("toggleFloating", (l) => l.toggleFloating());
-  toggleOverview = () => this.#act("toggleOverview", (l) => l.toggleOverview());
-  isOverview = (): boolean => this.#ask(false, (l) => l.isOverview());
-  setOverview = (open: boolean) => this.#act("setOverview", (l) => l.setOverview(open));
-  followOverview = (open?: boolean): Follower | undefined => this.#ask(undefined, (l) => l.followOverview(open));
+  toggleFloating = () => this.#strip("toggleFloating", (l) => l.toggleFloating());
+  toggleOverview = () => this.#strip("toggleOverview", (l) => l.toggleOverview());
+  isOverview = (): boolean => this.#stripAsk("isOverview", false, (l) => l.isOverview());
+  setOverview = (open: boolean) => this.#strip("setOverview", (l) => l.setOverview(open));
+  followOverview = (open?: boolean): Follower | undefined =>
+    this.#stripAsk("followOverview", undefined, (l) => l.followOverview(open));
   saveSession = (): Promise<void> => this.#ask(Promise.resolve(), (l) => l.saveSession());
   /** With no layout mounted, `step` has no actions to wait behind and runs now. */
   inTurn = (step: () => void) => {

@@ -964,6 +964,7 @@
       park,
       unload,
       show,
+      shownWindow: () => active,
       listing,
       recent,
       previewOf: (key) => presence.stillFor(key),
@@ -1273,6 +1274,7 @@
       asks={() => asks}
       on={{
         focus,
+        request: focus,
         activate: (key) => quietly(S.activate, key),
         isFullscreen: (key) => strip.fullscreen.includes(key),
         setFullscreen: (key, on) => act(S.setFullscreen, key, on),

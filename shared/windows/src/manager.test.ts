@@ -73,6 +73,38 @@ describe("WindowManager", () => {
     expect(second).toEqual(["center()"]);
   });
 
+  test("a layout without the strip's part logs its actions as not supported, and answers as an empty desk", () => {
+    const logged: string[] = [];
+    const manager = new WindowManager((message) => logged.push(message));
+    const shown: string[] = [];
+    const single: WindowLayout = {
+      openOwn: () => undefined,
+      refocus: () => undefined,
+      move: () => undefined,
+      close: () => undefined,
+      closeWindow: () => undefined,
+      toggleFullscreen: () => undefined,
+      unload: () => undefined,
+      show: (key) => shown.push(key),
+      shownWindow: () => "a",
+      listing: () => [],
+      recent: () => [],
+      previewOf: () => undefined,
+      saveSession: async () => undefined,
+      inTurn: (step) => step(),
+    };
+    manager.attach(single);
+    manager.consume();
+    manager.focusWorkspace(2);
+    manager.show("b");
+    expect(logged).toEqual(["consume: not supported by this layout", "focusWorkspace: not supported by this layout"]);
+    expect(shown).toEqual(["b"]);
+    expect(manager.shownWindow()).toBe("a");
+    expect(manager.listWorkspaces()).toEqual([]);
+    expect(manager.isOverview()).toBe(false);
+    expect(manager.followOverview(true)).toBeUndefined();
+  });
+
   test("a second layout at once is a bug", () => {
     const manager = new WindowManager();
     manager.attach(layoutLogging([]));

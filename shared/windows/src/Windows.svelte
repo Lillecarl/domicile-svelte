@@ -18,7 +18,10 @@
 
   /** What a page's drawing asks of the layout. */
   export type PageActions = {
+    /** The user chose it, as a tap on it or a switch to its tab: it shows, with the keyboard. */
     focus: (key: string) => void;
+    /** Its page asks for the keyboard; the layout decides. */
+    request: (key: string) => void;
     /** It was clicked or took the keyboard: make it the active window, moving no keyboard. */
     activate: (key: string) => void;
     isFullscreen: (key: string) => boolean;
@@ -131,7 +134,7 @@
         on.activate(key);
         host.pageFocused();
       }}
-      onfocusrequest={() => on.focus(key)}
+      onfocusrequest={() => on.request(key)}
       onmenu={(entries, at, onclose) => asks()?.openMenu(entries, at, onclose) ?? (() => {})}
       onfiles={(request) => asks()?.askFiles(request)}
       onunload={on.unload === undefined ? undefined : () => on.unload?.(key)}
