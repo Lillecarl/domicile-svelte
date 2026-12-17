@@ -12,7 +12,9 @@ reads `send-shell state` after each step:
 - Back closes the extensions sheet before the app behind it;
 - the extensions sheet and the shade hold the keys over an app, and give
   them back to it when they close;
-- Home closes whatever covers it.
+- Home closes whatever covers it;
+- one app shows at a time: a hidden window that asks for the keys gets no
+  front place, and closing the shown app shows home.
 
 Prints JSON on stdout: each case, whether it passed, and the states it read.
 Exits 1 when one failed. Needs `domicile`, `dbus-run-session` and `foot` on PATH.
@@ -76,6 +78,11 @@ def focused(desk: Any) -> str | None:  # Any: as above
         ),
         None,
     )
+
+
+def window_id(desk: Any, title: str) -> str:  # Any: as above
+    rows = json.loads(desk.run("list-windows", "--json"))
+    return next(row["id"] for row in rows if row.get("title") == title)
 
 
 def shows(read: dict[str, Any], **wanted: Any) -> bool:
@@ -160,6 +167,32 @@ def cases(desk: Any) -> list[dict[str, Any]]:
             shade=0,
         ),
         state=homed,
+    )
+
+    opened = window_opened(desk, "bravo")
+    alpha = window_id(desk, "alpha")
+    # An activation request, as Waydroid's hidden windows send.
+    desk.run("focus-window", alpha)
+    time.sleep(SHOWN_S)
+    asked = state(desk)
+    keys_after_ask = focused(desk)
+    case(
+        "a hidden window that asks for the keys stays hidden",
+        shows(opened, home=False)
+        and asked["windows"][0] == opened["windows"][0]
+        and keys_after_ask == "bravo",
+        opened=opened,
+        asked=asked,
+        keys=keys_after_ask,
+    )
+
+    desk.run("close-window", "--window", window_id(desk, "bravo"))
+    time.sleep(SHOWN_S)
+    left = state(desk)
+    case(
+        "closing the shown app shows home",
+        shows(left, home=True) and len(left["windows"]) == 1,
+        state=left,
     )
     return found
 
