@@ -599,6 +599,16 @@
         "svelte": "^5.59.1",
       },
     },
+    "shared/touchpad": {
+      "name": "@domicile-svelte/touchpad",
+      "dependencies": {
+        "@domicile-svelte/svelte": "workspace:*",
+      },
+      "peerDependencies": {
+        "@domicile-desktop/sdk": "^2.2.0",
+        "svelte": "^5.59.1",
+      },
+    },
     "shared/windows": {
       "name": "@domicile-svelte/windows",
       "dependencies": {
@@ -623,7 +633,7 @@
 
     "@domicile-desktop/react": ["@domicile-desktop/react@0.1.2", "", { "dependencies": { "@cprussin/option-result": "^2.0.1", "@domicile-desktop/sdk": "2.2.0" }, "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8" } }, "sha512-JVPm62ssY3xyju9VX7GMqebgW/ftv4eDztdbg1AkSBvm3GowJYrAqpzufvcsQLdpRycq37OMns2YGbIOAD14YQ=="],
 
-    "@domicile-desktop/sdk": ["@domicile-desktop/sdk@.fork-sdk/sdk.tgz", { "dependencies": { "@cprussin/option-result": "^2.0.1", "zod": "^4.6.7" } }, "sha512-rDDig62aChUOIzWuf8ECeK9stTFfFAlWpI5LDaDc5T/gpU7gCMlzzOw01dgaTqavkrMp6HQK8NSBj8lf8+bo/Q=="],
+    "@domicile-desktop/sdk": ["@domicile-desktop/sdk@.fork-sdk/sdk.tgz", { "dependencies": { "@cprussin/option-result": "^2.0.1", "zod": "^4.6.7" } }, "sha512-HMz+ad/hvChZuL7N8x9F1iP9DhRR//rgumSAWeIbyj5WMtcbv/Pcgp/q3OEgu95P1y57zMzlI1c6+Jkr5KFV1g=="],
 
     "@domicile-desktop/system-apps": ["@domicile-desktop/system-apps@1.2.0", "", { "dependencies": { "@cprussin/option-result": "^2.0.1", "@domicile-desktop/sdk": "2.2.0", "zod": "^4.5.4" } }, "sha512-usy/vAcuExdDp1XjbBwThWJSlMKtQQjG2M4p43qRrJYTYt6XadVOo1ciXRMvgZGApwbAhzvfWZDi3moJtxdZ/g=="],
 
@@ -732,6 +742,8 @@
     "@domicile-svelte/svelte": ["@domicile-svelte/svelte@workspace:shared/svelte"],
 
     "@domicile-svelte/theme": ["@domicile-svelte/theme@workspace:shared/theme"],
+
+    "@domicile-svelte/touchpad": ["@domicile-svelte/touchpad@workspace:shared/touchpad"],
 
     "@domicile-svelte/windows": ["@domicile-svelte/windows@workspace:shared/windows"],
 
