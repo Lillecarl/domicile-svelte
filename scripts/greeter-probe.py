@@ -64,7 +64,7 @@ class Seen:
 class Check:
     name: str
     ok: bool
-    saw: Seen
+    saw: Seen | list[str]
 
 
 Node = dict[str, Any]  # Any: a CDP accessibility node, as JSON
@@ -193,6 +193,14 @@ def main() -> int:
             checks = probe(desk)
         finally:
             desk.stop(root)
+        # A runaway effect throws and the checks above still pass:
+        # effect_update_depth_exceeded left the keyboard over the PIN pad.
+        thrown = [
+            line.strip()
+            for line in (root / "desk.log").read_text(errors="replace").splitlines()
+            if "Uncaught" in line
+        ]
+        checks.append(Check("the page throws nothing", not thrown, thrown[:5]))
     finally:
         if options.log is not None and (root / "desk.log").exists():
             shutil.copyfile(root / "desk.log", options.log)
