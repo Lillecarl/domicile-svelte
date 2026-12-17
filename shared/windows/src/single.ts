@@ -64,6 +64,8 @@ export type Single = {
   readonly fullscreen: readonly string[];
   /** Client windows that closed lately, oldest first. */
   readonly gone: readonly Gone[];
+  /** The last session's order while any of its windows is still to open. */
+  readonly remembered: readonly string[];
 };
 
 /**
@@ -87,6 +89,7 @@ export const initial = (): Single => ({
   quiet: [],
   fullscreen: [],
   gone: [],
+  remembered: [],
 });
 
 const openKeys = (env: Env): string[] => [...env.open.tiled, ...env.open.floating];
@@ -160,6 +163,18 @@ const listed = (single: Single, env: Env): Single => {
   };
 };
 
+/** Where `key` goes in `order` by the last session's order: before the first window that came after it; -1 for the end. */
+const rememberedPlace = (remembered: readonly string[], order: readonly string[], key: string): number => {
+  const at = remembered.indexOf(key);
+  if (at === -1) {
+    return -1;
+  }
+  return order.findIndex((each) => {
+    const was = remembered.indexOf(each);
+    return was === -1 || was > at;
+  });
+};
+
 /**
  * `single` made whole after any change: closed windows dropped and new ones
  * placed, a new window of an app taking the place of one that closed just
@@ -198,11 +213,8 @@ export const normalized = (single: Single, env: Env, now: number): Single => {
 
   let order = next.order.filter((key) => open.includes(key));
   for (const key of added.filter((each) => !order.includes(each))) {
-    const replaced = replacing.get(key);
-    order =
-      replaced === undefined || replaced.place === -1
-        ? [...order, key]
-        : [...order.slice(0, replaced.place), key, ...order.slice(replaced.place)];
+    const place = replacing.get(key)?.place ?? rememberedPlace(next.remembered, order, key);
+    order = place === -1 ? [...order, key] : [...order.slice(0, place), key, ...order.slice(place)];
   }
   next = {
     ...next,
@@ -214,6 +226,7 @@ export const normalized = (single: Single, env: Env, now: number): Single => {
       .map((key) => [...replacing].find(([, { key: was }]) => was === key)?.[0] ?? key)
       .filter((key) => open.includes(key)),
     gone,
+    remembered: next.remembered.every((key) => open.includes(key)) ? [] : next.remembered,
     wanted: newNatives.at(-1) ?? next.wanted,
   };
 
@@ -332,10 +345,15 @@ export const quieted = (single: Single, _env: Env, key: string): Single => ({
   quiet: [...single.quiet, key],
 });
 
-/** The last session's windows, in its order, first; the rest after them. */
-export const restored = (single: Single, _env: Env, keys: readonly string[]): Single => ({
+/**
+ * The last session's windows, in its order, first; the rest after them. A
+ * window not open yet, as a native window the desktop tells of only after the
+ * shell starts, takes its place when it opens.
+ */
+export const restored = (single: Single, env: Env, keys: readonly string[]): Single => ({
   ...single,
   order: [...new Set([...keys, ...single.order])],
+  remembered: keys.every((key) => isOpen(env, key)) ? [] : keys,
 });
 
 /** A window's key is now `to`, wherever `from` was. */

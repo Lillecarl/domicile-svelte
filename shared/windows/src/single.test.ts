@@ -408,6 +408,15 @@ describe("the other actions", () => {
     expect(S.restored(single, env, ["a", "b"]).order).toEqual(["a", "b"]);
   });
 
+  test("a window of the last session that opens after the restore takes its place there", () => {
+    const pages = [{ key: "p" }, { key: "q" }];
+    const env = envOf([], pages);
+    const start = act(step(S.initial(), env), env, S.restored, ["p", "w", "q"]);
+    const late = step(start, envOf([{ key: "w", alreadyOpen: true }], pages));
+    expect(late.order).toEqual(["p", "w", "q"]);
+    expect(late.shown).toBeUndefined();
+  });
+
   test("fullscreen follows the shown window and drops a closed one", () => {
     const { env, single } = twoApps();
     const full = act(single, env, S.toggleFullscreen);
