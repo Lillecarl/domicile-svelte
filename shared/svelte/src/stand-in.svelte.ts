@@ -1,4 +1,4 @@
-import { getContext, setContext } from "svelte";
+import { getContext, setContext, untrack } from "svelte";
 
 import type { Cancel } from "./timers";
 
@@ -14,14 +14,18 @@ export class KeyboardStandIns {
     return this.#held > 0;
   }
 
-  /** Hide the on-screen keyboard until the answer is called; calling it twice does nothing. */
+  /**
+   * Hide the on-screen keyboard until the answer is called; calling it twice does nothing.
+   * Safe from an effect: `+=` reads the count, and a tracked read made the caller rerun on
+   * its own write until Svelte stopped it (effect_update_depth_exceeded).
+   */
   take(): Cancel {
-    this.#held += 1;
+    untrack(() => (this.#held += 1));
     let held = true;
     return () => {
       if (held) {
         held = false;
-        this.#held -= 1;
+        untrack(() => (this.#held -= 1));
       }
     };
   }

@@ -41,6 +41,7 @@ Nested desks (`scripts/screens-probe.py SHELL --hold N` prints a socket for `DOM
 - Never mutate a prop. Two-way only through `$bindable`, and only when the parent owns the value.
 - Every `{#each}` is keyed by a stable id, never the index.
 - `SvelteMap`/`SvelteSet`/`SvelteDate` only where a template or `$derived` reads the collection itself. Bookkeeping inside an effect (what was told, asked, timed) stays a plain `Map`/`Set`: a reactive one makes the effect depend on its own writes. ESLint's `prefer-svelte-reactivity` is off for this reason.
+- A store method an effect may call that updates `$state` from itself (`n += 1`, `push`) writes inside `untrack`: the read makes the caller depend on its own write, and Svelte stops the loop with `effect_update_depth_exceeded` (stand-in.svelte.ts `take`). Headless probes catch it only by failing on `Uncaught` in the desk log, as greeter-probe.py does.
 - System watches: `listen(...)`; D-Bus watches that must survive the lock go through `acrossLocks` (`@domicile-svelte/svelte`). A locked desk refuses all but the lock screen readouts.
 - No `{@html}`.
 
