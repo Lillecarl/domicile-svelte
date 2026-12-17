@@ -24,6 +24,12 @@ describe("reports", () => {
     expect(L.reported({ ...start, base: "app" }, { windows: 0, focus: "a" }).base).toBe("app");
   });
 
+  test("home shows once the shown window closes, while others stay open", () => {
+    const start = L.reported(layers({ base: "app" }), { windows: 2, focus: undefined, shown: "a" });
+    expect(L.reported(start, { windows: 1, focus: undefined, shown: undefined }).base).toBe("home");
+    expect(L.reported(start, { windows: 2, focus: undefined, shown: "b" }).base).toBe("app");
+  });
+
   test("a new window comes to the front and ends the launch wait", () => {
     const start = L.launched(L.reported(layers({ over: "recents", drawer: open() }), { windows: 1, focus: undefined }));
     const after = L.reported(start, { windows: 2, focus: undefined });

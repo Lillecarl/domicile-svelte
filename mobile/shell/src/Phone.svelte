@@ -52,7 +52,7 @@
     provideGrants,
     provideSearch,
   } from "@domicile-svelte/browser";
-  import { focusNewWindows, frameTrace, provideWindowManager, Scrolling } from "@domicile-svelte/windows";
+  import { frameTrace, provideWindowManager, Single } from "@domicile-svelte/windows";
   import { traceCommand } from "@domicile-svelte/windows/trace-command";
   import { untrack } from "svelte";
   import { picture, Portals } from "@domicile-svelte/portals";
@@ -86,7 +86,6 @@
   const domicile = useDomicile();
   const timers = useTimers();
   sendLockReadouts(domicile.session);
-  $effect(() => focusNewWindows(domicile.windows));
 
   let font = $state(options.font.default);
   const deskTheme = followDeskTheme(domicile, () => font);
@@ -431,7 +430,7 @@
   const nativeFocus = watch(domicile.windows, "focuschange", () => domicile.windows.focused);
 
   $effect(() => {
-    const report = { windows: layout.listing().length, focus: nativeFocus.current };
+    const report = { windows: layout.listing().length, focus: nativeFocus.current, shown: layout.shownWindow() };
     layers = L.reported(
       untrack(() => layers),
       report,
@@ -851,21 +850,13 @@
 
   <div class="windows">
     <!-- Home and Recents are opaque: an app under them would keep its camera. -->
-    <Scrolling
-      screens={places}
-      width={1}
-      presets={[1]}
-      gap={0}
-      framed={false}
-      {iconOf}
-      covered={showingHome || showingRecents}
-    >
+    <Single screens={places} covered={showingHome || showingRecents}>
       {#snippet drawOwn(window, hooks)}
         {#if window.kind === "files"}
           <Files start={window.start} touch {...hooks} />
         {/if}
       {/snippet}
-    </Scrolling>
+    </Single>
   </div>
 
   {#if showingRecents}

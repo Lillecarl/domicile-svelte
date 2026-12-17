@@ -18,6 +18,8 @@ export type Report = {
   windows: number | undefined;
   /** The native window with the keyboard. */
   focus: unknown;
+  /** The window the layout shows; none once it closes. */
+  shown?: string | undefined;
 };
 
 /** What shows under the overlays: the apps, or home over them; they keep running. */
@@ -105,19 +107,19 @@ const acted = (layers: Layers, next: Partial<Layers>): Layers => changed(layers,
 const without = (layers: Layers, over: Over): Over => (layers.over === over ? "none" : layers.over);
 
 /**
- * With no window left, home shows. A window opened from outside, such as a
+ * With no window left, or none shown, home shows. A window opened from outside, such as a
  * link from an app, comes to the front; a focus change hides the keys.
  */
 export const reported = (layers: Layers, report: Report): Layers => {
   const before = layers.report;
-  if (before.windows === report.windows && before.focus === report.focus) {
+  if (before.windows === report.windows && before.focus === report.focus && before.shown === report.shown) {
     return layers;
   }
   let next: Layers = { ...layers, report };
   if (report.focus !== before.focus) {
     next = { ...next, keys: false };
   }
-  if (report.windows === 0 && before.windows !== 0) {
+  if ((report.windows === 0 && before.windows !== 0) || (report.shown === undefined && before.shown !== undefined)) {
     next = changed(next, { base: "home" });
   } else if (!layers.restoring && (report.windows ?? 0) > (before.windows ?? 0)) {
     next = changed(next, {
