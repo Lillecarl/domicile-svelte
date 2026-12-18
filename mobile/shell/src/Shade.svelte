@@ -190,6 +190,12 @@
     background: var(--ui-global-light-background);
   }
 
+  /* Lit as the Mobile tile is while its link is on. */
+  .quick :global(.item[data-lit]) {
+    background: var(--ui-accent-normal);
+    color: var(--ui-accent-on);
+  }
+
   .list {
     display: flex;
     flex-direction: column;

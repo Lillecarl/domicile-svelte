@@ -83,7 +83,12 @@
 </script>
 
 <span class="network" bind:this={item}>
-  <BarItem title={shown.label} expanded={open} onclick={() => (open ? shut() : (open = true))}>
+  <BarItem
+    title={shown.label}
+    expanded={open}
+    lit={shown.link.kind === LinkKind.Wifi}
+    onclick={() => (open ? shut() : (open = true))}
+  >
     <span class:offline={!shown.online || shown.link.kind === LinkKind.None} role="img" aria-label="Network">
       {icon}
     </span>

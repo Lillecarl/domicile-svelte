@@ -42,6 +42,7 @@
     <BarItem
       title={failure === undefined ? labelOf(on, connected) : `Bluetooth unavailable: ${failure}`}
       expanded={open}
+      lit={on}
       onclick={() => (open ? shut() : (open = true))}
     >
       <span

@@ -9,6 +9,7 @@
     title,
     expanded,
     pressed,
+    lit,
     onclick,
     onauxclick,
     oncontextmenu,
@@ -25,6 +26,12 @@
     expanded?: boolean;
     /** Set on an item that toggles: whether it is on. */
     pressed?: boolean;
+    /**
+     * What it stands for is on, such as the Wi-Fi link, though a press opens
+     * a panel rather than toggling it. The bar draws nothing for it; the
+     * phone's quick settings light the tile.
+     */
+    lit?: boolean;
     onclick?: (event: MouseEvent) => void;
     onauxclick?: (event: MouseEvent) => void;
     oncontextmenu?: (event: MouseEvent) => void;
@@ -40,6 +47,7 @@
     type="button"
     aria-expanded={expanded}
     aria-pressed={pressed}
+    data-lit={lit || undefined}
     {onclick}
     {onauxclick}
     {oncontextmenu}
