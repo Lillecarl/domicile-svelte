@@ -3,7 +3,15 @@
   keyboard while mounted, and gives it back as it unmounts.
 -->
 <script lang="ts">
-  import { type DeskPoint, rectOf, rightOf, screenOf, toScreen, useKeyboard } from "@domicile-svelte/svelte";
+  import {
+    type DeskPoint,
+    onPressOutside,
+    rectOf,
+    rightOf,
+    screenOf,
+    toScreen,
+    useKeyboard,
+  } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
 
   import { beside, type Entry, fitted, type Item, itemOf, levels, opened, stepped } from "./walk";
@@ -110,22 +118,16 @@
     }
     const box = root;
     return untrack(() => {
-      const pressed = (event: Event) => {
-        const target = event.target;
-        if (target instanceof Node && !box.contains(target) && trigger?.contains(target) !== true) {
-          onclose();
-        }
-      };
+      const offPress = onPressOutside(() => [box, trigger], onclose);
       // A press in a webview reaches this page only as its focus.
       const focused = (event: Event) => {
         if (event.target instanceof Element && event.target.localName === "webview") {
           onclose();
         }
       };
-      document.addEventListener("pointerdown", pressed, true);
       document.addEventListener("focusin", focused);
       return () => {
-        document.removeEventListener("pointerdown", pressed, true);
+        offPress();
         document.removeEventListener("focusin", focused);
       };
     });

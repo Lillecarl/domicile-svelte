@@ -12,7 +12,7 @@
     WEBVIEW_CONTENT_SIZE_CHANGE_EVENT,
     WEBVIEW_LOADING_CHANGE_EVENT,
   } from "@domicile-desktop/sdk/webview-element";
-  import { makeWebview, useDomicile, useKeyboard } from "@domicile-svelte/svelte";
+  import { makeWebview, onPressOutside, useDomicile, useKeyboard } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
   import { type CloseWhy, givesFocusBack, keyboardLeaves } from "./close";
 
@@ -83,17 +83,11 @@
     leaves(windows.focused);
 
     // A press on an `<app>` is a press in this page too. The trigger's own
-    // click toggles the panel. An on-screen keyboard types into the popup, so
-    // a press on anything marked `data-keeps-popups` keeps it open.
-    const pressed = (event: Event) => {
-      const target = event.target;
-      if (target instanceof Element && target.closest("[data-keeps-popups]") !== null) {
-        return;
-      }
-      if (target instanceof Node && !panel.contains(target) && !trigger?.contains(target)) {
-        close({ kind: "press", on: target.nodeName });
-      }
-    };
+    // click toggles the panel.
+    const offPress = onPressOutside(
+      () => [panel, trigger],
+      (target) => close({ kind: "press", on: target.nodeName }),
+    );
     // A press in another `<webview>` never reaches this page, but its focus
     // does. Only a webview's: taking the keyboard back refocuses the page's
     // last focused element, often an `<app>`, and that is no press.
@@ -108,12 +102,11 @@
         close({ kind: "escape" });
       }
     };
-    document.addEventListener("pointerdown", pressed, true);
     document.addEventListener("focusin", focused);
     document.addEventListener("keydown", escape);
 
     return () => {
-      document.removeEventListener("pointerdown", pressed, true);
+      offPress();
       document.removeEventListener("focusin", focused);
       document.removeEventListener("keydown", escape);
       offFocus();

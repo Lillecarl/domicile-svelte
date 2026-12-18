@@ -6,7 +6,7 @@
   keyboard where it is, and a page taking focus leaves it up.
 -->
 <script lang="ts">
-  import { bottomOf, rectOf, rightOf, screenOf, toScreen, useKeyboard } from "@domicile-svelte/svelte";
+  import { bottomOf, onPressOutside, rectOf, rightOf, screenOf, toScreen, useKeyboard } from "@domicile-svelte/svelte";
   import type { Snippet } from "svelte";
 
   const {
@@ -48,22 +48,16 @@
     if (own === undefined) {
       return;
     }
-    const outside = (event: Event) => {
-      const target = event.target;
-      if (target instanceof Node && !own.contains(target) && item?.contains(target) !== true) {
-        onclose();
-      }
-    };
+    const offPress = onPressOutside(() => [own, item], onclose);
     // A press in a webview reaches this page only as its focus.
     const focused = (event: Event) => {
       if (!stays && event.target instanceof Element && event.target.localName === "webview") {
         onclose();
       }
     };
-    document.addEventListener("pointerdown", outside, true);
     document.addEventListener("focusin", focused);
     return () => {
-      document.removeEventListener("pointerdown", outside, true);
+      offPress();
       document.removeEventListener("focusin", focused);
     };
   });
