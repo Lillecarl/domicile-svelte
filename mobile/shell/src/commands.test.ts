@@ -16,6 +16,7 @@ const deskOf = () => {
     keypad: (open) => did.push(`keypad ${open}`),
     extensions: (open) => did.push(`extensions ${open}`),
     power: () => did.push("power"),
+    record: () => did.push("record"),
     closeAll: () => did.push("close-all"),
     focus: (side) => did.push(`focus ${side}`),
     state: () => ({ home: true }),
@@ -34,6 +35,7 @@ test("each command does its action", async () => {
     ["keypad", "open"],
     ["extensions", "close"],
     ["focus", "left"],
+    ["record"],
   ]) {
     expect((await runWords(commands, words, undefined)).isOk()).toBe(true);
   }
@@ -46,6 +48,7 @@ test("each command does its action", async () => {
     "keypad true",
     "extensions false",
     "focus left",
+    "record",
   ]);
 });
 

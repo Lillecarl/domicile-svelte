@@ -11,12 +11,15 @@
 
   import { aboutLine, newestGeneration, prettyName } from "./about";
   import type { UpSwipe } from "./home";
+  import type { Recording } from "./recording";
+  import RecordingCard from "./RecordingCard.svelte";
   import { swipeUp } from "./swipe-up";
 
   const {
     pull,
     dragging,
     quick,
+    recordings = [],
     onclose,
     onswipe,
     onshow,
@@ -27,6 +30,8 @@
     dragging: boolean;
     /** The quick settings row. */
     quick: Snippet;
+    /** The shell's own screen recordings, each with its controls. */
+    recordings?: readonly Recording[];
     onclose: () => void;
     /** A finger pushing it back up from anywhere on it, a step at a time. */
     onswipe: (swipe: UpSwipe) => void;
@@ -102,6 +107,9 @@
     </header>
     <div class="quick">{@render quick()}</div>
     <div class="list">
+      {#each recordings as recording (recording.id)}
+        <RecordingCard {recording} />
+      {/each}
       {#if history.length === 0}
         <p class="empty">No notifications</p>
       {:else}

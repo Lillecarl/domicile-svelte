@@ -80,6 +80,7 @@
   import * as P from "./power";
   import * as R from "./ringer";
   import { options } from "./options";
+  import { chordRecord, recordingsOf } from "./recording";
   import { type ChordAction, sideKeys, type SideEffect, type SideKey } from "./side-keys";
   import Shade from "./Shade.svelte";
   import StatusIcons from "./StatusIcons.svelte";
@@ -616,6 +617,7 @@
       layers = open ? L.extensionsShown(layers) : L.extensionsShut(layers);
     },
     power: () => powerKey(),
+    record: () => CHORDS.record(),
     closeAll,
     focus: (side) => layout.move(side),
     state: () => ({
@@ -625,6 +627,7 @@
       windows: layout.listing().map(({ key }) => key),
       focused: domicile.windows.focused,
       slept: power.slept,
+      recordings: recordingsOf(capturing.current ?? []).length,
     }),
   });
   const served = { ...commands, trace: traceCommand(frameTrace, domicile.files) };
@@ -689,7 +692,14 @@
   const CHORDS: Readonly<Record<ChordAction, () => void>> = {
     none: () => undefined,
     screenshot: () => void logged("screenshot", domicile.capture.screenshot()),
-    record: () => void logged("recording", domicile.capture.screenRecord()),
+    record: () => {
+      const does = chordRecord(domicile.portals.capturing ?? []);
+      if (does === "start") {
+        void logged("recording", domicile.capture.screenRecord());
+      } else {
+        does.stop.forEach((id) => domicile.portals.stopCapturing(id));
+      }
+    },
     mute: () => volumeKeys?.mute(),
     keypad: () => {
       home();
@@ -835,7 +845,7 @@
             domicile.portals.stopCapturing(session.id);
           }}
         >
-          ● REC
+          ■ Stop
         </span>
       {/each}
     </span>
@@ -967,6 +977,7 @@
     onswipe={pushShade}
     onshow={(id) => showApp(`browser:${id}`)}
     onpress={pressedNotification}
+    recordings={recordingsOf(capturing.current ?? [])}
   >
     {#snippet quick()}
       <!-- Named under each, as a phone's are: a bare icon does not say it opens a panel. -->
@@ -1069,8 +1080,13 @@
 
   /* Each side stays clear of the camera notch at the top's centre: the
      bar's middle minus half the notch and a margin (--notch-clear). */
+  /* The whole bar's height and wide padding: a near miss on the bar opens
+     the notification center, which lists the recording with Stop too. */
   .capturing {
-    padding: 0 6px;
+    align-self: stretch;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 12px;
     border-radius: 10px;
     background: var(--ui-status-error);
     color: var(--ui-status-error-on);

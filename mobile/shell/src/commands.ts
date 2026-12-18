@@ -17,6 +17,8 @@ export type PhoneDesk = {
   keypad: (open: boolean) => void;
   extensions: (open: boolean) => void;
   power: () => void;
+  /** Stops the screen recordings, or starts one when none runs, as the record chord does. */
+  record: () => void;
   closeAll: () => void;
   focus: (side: "left" | "right") => void;
   /** What shows, for a script to read: the layers, the windows, the screen. */
@@ -61,6 +63,11 @@ export const commandsOf = (desk: PhoneDesk): Record<string, Command> => ({
     usage: "power",
     description: "Presses the power key: the screen goes off, or wakes.",
     run: () => ran(desk.power),
+  },
+  record: {
+    usage: "record",
+    description: "Stops the screen recording, or starts one when none runs, as the record chord does.",
+    run: () => ran(desk.record),
   },
   "close-all": { usage: "close-all", description: "Closes every open app.", run: () => ran(desk.closeAll) },
   focus: {
