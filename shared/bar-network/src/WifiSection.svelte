@@ -21,7 +21,7 @@
     type Wifi,
     type WifiNetwork,
   } from "@domicile-desktop/system-network/wifi";
-  import { Requests, describe, failed, useDomicile } from "@domicile-svelte/svelte";
+  import { Requests, describe, failed, typeNow, useDomicile } from "@domicile-svelte/svelte";
   import Switch from "@domicile-svelte/theme/switch";
   import { untrack } from "svelte";
   import {
@@ -259,8 +259,13 @@
                     join(network, passphrase);
                   }}
                 >
-                  <!-- svelte-ignore a11y_autofocus (the field opens on the user's own press, which asks for it) -->
-                  <input type="password" aria-label="Passphrase for {network.ssid}" bind:value={passphrase} autofocus />
+                  <!-- Focused as it opens: the user's own press asks for it. -->
+                  <input
+                    type="password"
+                    aria-label="Passphrase for {network.ssid}"
+                    bind:value={passphrase}
+                    {@attach typeNow}
+                  />
                   <button type="submit" class="action">Join</button>
                 </form>
               {/if}

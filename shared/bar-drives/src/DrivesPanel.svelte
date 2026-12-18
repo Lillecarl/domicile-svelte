@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import type { SystemError } from "@domicile-desktop/sdk/system";
-  import { Requests, useDomicile } from "@domicile-svelte/svelte";
+  import { Requests, typeNow, useDomicile } from "@domicile-svelte/svelte";
   import { mdHarddisk, mdLock } from "@domicile-svelte/theme/glyphs";
 
   import { type Drive, sizeOf, type Volume, volumeName } from "./drives";
@@ -134,8 +134,13 @@
                   submit(volume);
                 }}
               >
-                <!-- svelte-ignore a11y_autofocus (the field opens on a press of Unlock, which asks for it) -->
-                <input type="password" aria-label="Passphrase for {volume.device}" bind:value={passphrase} autofocus />
+                <!-- Focused as it opens: a press of Unlock asks for it. -->
+                <input
+                  type="password"
+                  aria-label="Passphrase for {volume.device}"
+                  bind:value={passphrase}
+                  {@attach typeNow}
+                />
                 <button type="submit" class="action">Unlock</button>
               </form>
             {/if}

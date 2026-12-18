@@ -2,7 +2,7 @@
      Back, the on-screen button or the phone's, goes up one view. -->
 <script lang="ts">
   import { isRegistered, MessageState, numberKey, segments, when } from "@domicile-svelte/modem";
-  import { every } from "@domicile-svelte/svelte";
+  import { every, typeNow } from "@domicile-svelte/svelte";
   import { followPageTheme } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import { tick, untrack } from "svelte";
@@ -204,8 +204,8 @@
     {#if view.kind === "new"}
       <label class="to">
         <span>To</span>
-        <!-- svelte-ignore a11y_autofocus (a new text starts at the recipient, with the keyboard up) -->
-        <input bind:value={to} inputmode="tel" autocomplete="off" placeholder="Name or number" autofocus />
+        <!-- A new text starts at the recipient, with the keyboard up. -->
+        <input bind:value={to} inputmode="tel" autocomplete="off" placeholder="Name or number" {@attach typeNow} />
       </label>
       <ul class="suggestions">
         {#each suggestions as { name, number } (`${name}:${number}`)}
