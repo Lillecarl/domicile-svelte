@@ -61,6 +61,8 @@
 
   import Drawer from "./Drawer.svelte";
   import Flashlight from "./Flashlight.svelte";
+  import Touchpad from "./Touchpad.svelte";
+  import TouchpadTile from "./TouchpadTile.svelte";
   import Home from "./Home.svelte";
   import Mobile from "./Mobile.svelte";
   import Power from "./Power.svelte";
@@ -674,6 +676,7 @@
   // The side keys. The shade's own Volume item mounts only while it shows,
   // so the keys go to one that always does.
   let volumeKeys = $state<ReturnType<typeof Volume>>();
+  let touchpad = $state<ReturnType<typeof Touchpad>>();
   const SIDE_KEYS: Readonly<Record<string, SideKey>> = {
     XF86AudioRaiseVolume: "up",
     XF86AudioLowerVolume: "down",
@@ -973,6 +976,10 @@
       <span class="tile"><Volume /><span class="caption">Sound</span></span>
       <span class="tile"><Flashlight /><span class="caption">Torch</span></span>
       <span class="tile"><Battery /><span class="caption">Battery</span></span>
+      <span class="tile">
+        <TouchpadTile onchosen={closeShade} onstart={(mode) => void touchpad?.start(mode)} />
+        <span class="caption">Touchpad</span>
+      </span>
       <span class="tile"><Power onchosen={closeShade} /><span class="caption">Power</span></span>
       <Brightness />
       <DisplaySize {scale} onchange={rescale} />
@@ -985,6 +992,8 @@
 
   <!-- An app's portal dialogs: file choosers, screenshots, access questions. -->
   <Portals icon={apps.appIcon} wholeScreenshots />
+
+  <Touchpad bind:this={touchpad} />
 
   <Lock {pinPad} {pinLength}>
     <LockBattery />
