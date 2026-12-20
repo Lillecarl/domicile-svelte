@@ -5,7 +5,7 @@
 // system-bluetooth export as `./lock-screen`; the published libraries this
 // repository installs predate that export, so they are written out here.
 import type { Session } from "@domicile-desktop/sdk/desktop/session";
-import { Bus, type LockReadout, SystemErrorKind } from "@domicile-desktop/sdk/system";
+import { Bus, LockReadout, ReadoutWord, SystemErrorKind } from "@domicile-desktop/sdk/system";
 import { failed } from "@domicile-svelte/svelte";
 
 const PROPERTIES = "org.freedesktop.DBus.Properties";
@@ -20,107 +20,104 @@ const LOUDEST = 98_304;
 
 /** The battery's charge, from UPower's combined device. */
 const battery: readonly LockReadout[] = [
-  {
-    call: {
-      body: [{ is: "org.freedesktop.UPower.Device" }],
-      bus: Bus.System,
-      destination: { is: UPOWER },
-      interface: PROPERTIES,
-      member: "GetAll",
-      path: DISPLAY_DEVICE,
-      signature: "s",
-    },
-  },
-  {
-    match: {
-      bus: Bus.System,
-      interface: PROPERTIES,
-      member: "PropertiesChanged",
-      path: DISPLAY_DEVICE,
-      sender: UPOWER,
-    },
-  },
+  LockReadout.Call({
+    body: [ReadoutWord.Is("org.freedesktop.UPower.Device")],
+    bus: Bus.System,
+    destination: ReadoutWord.Is(UPOWER),
+    interface: PROPERTIES,
+    member: "GetAll",
+    path: DISPLAY_DEVICE,
+    signature: "s",
+  }),
+  LockReadout.Match({
+    bus: Bus.System,
+    interface: PROPERTIES,
+    member: "PropertiesChanged",
+    path: DISPLAY_DEVICE,
+    sender: UPOWER,
+  }),
 ];
 
-/** Backlight changes, the brightness keys, and the light sensor. */
+/** Setting the backlight, and the light sensor. */
 const backlight: readonly LockReadout[] = [
-  {
-    spawn: {
-      argv: [{ is: "udevadm" }, { is: "monitor" }, { is: "--kernel" }, { is: "--subsystem-match=backlight" }],
-      env: {},
-    },
-  },
-  {
-    call: {
-      // logind sets only an existing backlight of the session's seat, so it bounds the free name.
-      body: [{ is: "backlight" }, "name", { whole: 4_294_967_295 }],
-      bus: Bus.System,
-      destination: { is: "org.freedesktop.login1" },
-      interface: "org.freedesktop.login1.Session",
-      member: "SetBrightness",
-      path: "/org/freedesktop/login1/session/auto",
-      signature: "ssu",
-    },
-  },
-  {
-    call: {
-      body: [{ is: SENSOR_PROXY }],
-      bus: Bus.System,
-      destination: { is: SENSOR_PROXY },
-      interface: PROPERTIES,
-      member: "GetAll",
-      path: SENSORS,
-      signature: "s",
-    },
-  },
-  {
-    call: {
-      bus: Bus.System,
-      destination: { is: SENSOR_PROXY },
-      interface: SENSOR_PROXY,
-      member: "ClaimLight",
-      path: SENSORS,
-    },
-  },
-  {
-    match: { bus: Bus.System, interface: PROPERTIES, member: "PropertiesChanged", path: SENSORS, sender: SENSOR_PROXY },
-  },
+  LockReadout.Call({
+    // logind sets only an existing backlight of the session's seat, so it bounds the free name.
+    body: [ReadoutWord.Is("backlight"), ReadoutWord.Name(), ReadoutWord.Whole(4_294_967_295)],
+    bus: Bus.System,
+    destination: ReadoutWord.Is("org.freedesktop.login1"),
+    interface: "org.freedesktop.login1.Session",
+    member: "SetBrightness",
+    path: "/org/freedesktop/login1/session/auto",
+    signature: "ssu",
+  }),
+  LockReadout.Call({
+    body: [ReadoutWord.Is(SENSOR_PROXY)],
+    bus: Bus.System,
+    destination: ReadoutWord.Is(SENSOR_PROXY),
+    interface: PROPERTIES,
+    member: "GetAll",
+    path: SENSORS,
+    signature: "s",
+  }),
+  LockReadout.Call({
+    bus: Bus.System,
+    destination: ReadoutWord.Is(SENSOR_PROXY),
+    interface: SENSOR_PROXY,
+    member: "ClaimLight",
+    path: SENSORS,
+  }),
+  LockReadout.Match({
+    bus: Bus.System,
+    interface: PROPERTIES,
+    member: "PropertiesChanged",
+    path: SENSORS,
+    sender: SENSOR_PROXY,
+  }),
 ];
 
 /** The sound server's state, and an output's volume and mute. Inputs stay out: an unmuted microphone records. */
 const audio: readonly LockReadout[] = [
-  {
-    spawn: {
-      argv: [{ is: "pactl" }, { is: "-f" }, { is: "json" }, { oneOf: ["info", "list", "subscribe"] }],
-      env: C_LOCALE,
-    },
-  },
-  {
-    spawn: {
-      argv: [{ is: "pactl" }, { is: "--" }, { is: "set-sink-volume" }, "name", { whole: LOUDEST }],
-      env: C_LOCALE,
-    },
-  },
-  {
-    spawn: {
-      argv: [{ is: "pactl" }, { is: "--" }, { is: "set-sink-mute" }, "name", { oneOf: ["0", "1"] }],
-      env: C_LOCALE,
-    },
-  },
+  LockReadout.Spawn({
+    argv: [
+      ReadoutWord.Is("pactl"),
+      ReadoutWord.Is("-f"),
+      ReadoutWord.Is("json"),
+      ReadoutWord.OneOf(["info", "list", "subscribe"]),
+    ],
+    env: C_LOCALE,
+  }),
+  LockReadout.Spawn({
+    argv: [
+      ReadoutWord.Is("pactl"),
+      ReadoutWord.Is("--"),
+      ReadoutWord.Is("set-sink-volume"),
+      ReadoutWord.Name(),
+      ReadoutWord.Whole(LOUDEST),
+    ],
+    env: C_LOCALE,
+  }),
+  LockReadout.Spawn({
+    argv: [
+      ReadoutWord.Is("pactl"),
+      ReadoutWord.Is("--"),
+      ReadoutWord.Is("set-sink-mute"),
+      ReadoutWord.Name(),
+      ReadoutWord.OneOf(["0", "1"]),
+    ],
+    env: C_LOCALE,
+  }),
 ];
 
 /** Bluetooth adapters and devices, read only. */
 const bluetooth: readonly LockReadout[] = [
-  {
-    call: {
-      bus: Bus.System,
-      destination: { is: BLUEZ },
-      interface: "org.freedesktop.DBus.ObjectManager",
-      member: "GetManagedObjects",
-      path: "/",
-    },
-  },
-  { match: { bus: Bus.System, sender: BLUEZ } },
+  LockReadout.Call({
+    bus: Bus.System,
+    destination: ReadoutWord.Is(BLUEZ),
+    interface: "org.freedesktop.DBus.ObjectManager",
+    member: "GetManagedObjects",
+    path: "/",
+  }),
+  LockReadout.Match({ bus: Bus.System, sender: BLUEZ }),
 ];
 
 export const LOCK_READOUTS: readonly LockReadout[] = [...battery, ...backlight, ...audio, ...bluetooth];

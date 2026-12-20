@@ -10,13 +10,18 @@ const logged = spyOn(console, "error").mockImplementation(() => undefined);
 afterEach(() => logged.mockClear());
 
 // The fixture is domicile's platform/core/protocol/wire/lock-screen-readout-lists.jsonl,
-// the lists its system libraries export, which its host tests check.
+// the lists its system libraries export, which its host tests check. The lock
+// screen shows no media, so system-media's list stays out.
+const LIBRARIES = new Set(["system-battery", "system-backlight", "system-audio", "system-bluetooth"]);
+
 test("the list is what domicile's battery, backlight, audio and bluetooth libraries export", async () => {
   const lists = await Bun.file(new URL("lock-screen-readout-lists.jsonl", import.meta.url)).text();
   const exported = lists
     .trim()
     .split("\n")
-    .flatMap((line) => (JSON.parse(line) as { readouts: unknown[] }).readouts);
+    .map((line) => JSON.parse(line) as { library: string; readouts: unknown[] })
+    .filter(({ library }) => LIBRARIES.has(library))
+    .flatMap(({ readouts }) => readouts);
   expect(LOCK_READOUTS.map(wireLockReadout)).toEqual(exported);
 });
 
