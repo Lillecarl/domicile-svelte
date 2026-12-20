@@ -6,6 +6,14 @@ const virtualKeyboard = (): VirtualKeyboard | undefined =>
   (navigator as Navigator & { virtualKeyboard?: VirtualKeyboard }).virtualKeyboard;
 
 /**
+ * Show the on-screen keyboard for the focused field, which has
+ * `virtualkeyboardpolicy="manual"`: for a field the page focuses itself on a
+ * tap elsewhere, as a terminal focuses its hidden textarea on a tap on its
+ * screen.
+ */
+export const showScreenKeyboard = (): void => virtualKeyboard()?.show();
+
+/**
  * Focus a field as it mounts, with the on-screen keyboard up: for a field that
  * opens on the person's own press, such as a passphrase. `autofocus` focuses
  * it, but the engine enables an editor only on a tap on the field itself, so

@@ -39,7 +39,7 @@ export { payOwed } from "./owing.svelte";
 export { KeyboardStandIns, provideKeyboardStandIns, useKeyboardStandIns } from "./stand-in.svelte";
 export { InOrder } from "./in-order";
 export { onPressOutside, outsideOf, PART_OF_EVERY_SURFACE } from "./outside";
-export { typeNow } from "./typing";
+export { showScreenKeyboard, typeNow } from "./typing";
 export { Latest } from "./latest";
 export { rerun, RETRY_MS, type ServiceWatch, watchService } from "./watch-service";
 export { motionMs, QUICK_MS, quickFade, reducedMotion } from "./motion";
