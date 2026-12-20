@@ -589,6 +589,15 @@
         "svelte": "^5.59.1",
       },
     },
+    "shared/terminal": {
+      "name": "@domicile-svelte/terminal",
+      "dependencies": {
+        "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
+        "@xterm/addon-fit": "^0.11.0",
+        "@xterm/xterm": "^6.0.0",
+      },
+    },
     "shared/theme": {
       "name": "@domicile-svelte/theme",
       "dependencies": {
@@ -633,7 +642,7 @@
 
     "@domicile-desktop/react": ["@domicile-desktop/react@0.1.2", "", { "dependencies": { "@cprussin/option-result": "^2.0.1", "@domicile-desktop/sdk": "2.2.0" }, "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8" } }, "sha512-JVPm62ssY3xyju9VX7GMqebgW/ftv4eDztdbg1AkSBvm3GowJYrAqpzufvcsQLdpRycq37OMns2YGbIOAD14YQ=="],
 
-    "@domicile-desktop/sdk": ["@domicile-desktop/sdk@.fork-sdk/sdk.tgz", { "dependencies": { "@cprussin/option-result": "^2.0.1", "zod": "^4.6.7" } }, "sha512-HMz+ad/hvChZuL7N8x9F1iP9DhRR//rgumSAWeIbyj5WMtcbv/Pcgp/q3OEgu95P1y57zMzlI1c6+Jkr5KFV1g=="],
+    "@domicile-desktop/sdk": ["@domicile-desktop/sdk@.fork-sdk/sdk.tgz", { "dependencies": { "@cprussin/option-result": "^2.0.1", "zod": "^4.6.7" } }, "sha512-gZKH+pPAmael7ACZnEdzxouiHa+tD7AndGY0aAwtqJ6TquFNJh6ijOncka/osP4Xn/7CYW/v9phPFqb+6IHAiA=="],
 
     "@domicile-desktop/system-apps": ["@domicile-desktop/system-apps@1.2.0", "", { "dependencies": { "@cprussin/option-result": "^2.0.1", "@domicile-desktop/sdk": "2.2.0", "zod": "^4.5.4" } }, "sha512-usy/vAcuExdDp1XjbBwThWJSlMKtQQjG2M4p43qRrJYTYt6XadVOo1ciXRMvgZGApwbAhzvfWZDi3moJtxdZ/g=="],
 
@@ -740,6 +749,8 @@
     "@domicile-svelte/shell": ["@domicile-svelte/shell@workspace:desktop/shell"],
 
     "@domicile-svelte/svelte": ["@domicile-svelte/svelte@workspace:shared/svelte"],
+
+    "@domicile-svelte/terminal": ["@domicile-svelte/terminal@workspace:shared/terminal"],
 
     "@domicile-svelte/theme": ["@domicile-svelte/theme@workspace:shared/theme"],
 
@@ -866,6 +877,10 @@
     "@typescript-eslint/utils": ["@typescript-eslint/utils@8.75.0", "", { "dependencies": { "@eslint-community/eslint-utils": "^4.9.1", "@typescript-eslint/scope-manager": "8.75.0", "@typescript-eslint/types": "8.75.0", "@typescript-eslint/typescript-estree": "8.75.0" }, "peerDependencies": { "eslint": "^8.57.0 || ^9.0.0 || ^10.0.0", "typescript": ">=4.8.4 <6.1.0" } }, "sha512-VEYPv7w9qaqhXWmrueSMdKvlMUyPKYzXuIaJNQsns/l/fcS/2mZ3RmL1RyW9fnO3Q+odgu7SF/Qv1idQigaAlQ=="],
 
     "@typescript-eslint/visitor-keys": ["@typescript-eslint/visitor-keys@8.75.0", "", { "dependencies": { "@typescript-eslint/types": "8.75.0", "eslint-visitor-keys": "^5.0.0" } }, "sha512-uuz/zMKujKQzgU4k5ehS/H85l1tWgRq6W4Lk2YsQqPeNwM4YuiP1ri/jlhow3UZvGOdbVuphzKLojMml5YTEJQ=="],
+
+    "@xterm/addon-fit": ["@xterm/addon-fit@0.11.0", "", {}, "sha512-jYcgT6xtVYhnhgxh3QgYDnnNMYTcf8ElbxxFzX0IZo+vabQqSPAjC3c1wJrKB5E19VwQei89QCiZZP86DCPF7g=="],
+
+    "@xterm/xterm": ["@xterm/xterm@6.0.0", "", {}, "sha512-TQwDdQGtwwDt+2cgKDLn0IRaSxYu1tSUjgKarSDkUM0ZNiSRXFpjxEsvc/Zgc5kq5omJ+V0a8/kIM2WD3sMOYg=="],
 
     "acorn": ["acorn@8.19.0", "", { "bin": { "acorn": "bin/acorn" } }, "sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw=="],
 
