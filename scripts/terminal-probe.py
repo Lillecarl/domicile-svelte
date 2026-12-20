@@ -11,7 +11,13 @@ desk's keyboard into the app's window:
 - a typed command runs: `printf` prints its own line;
 - its stdin is a terminal, the controlling one, and `stty size` matches
   the xterm's own rows and columns;
-- `exit` ends the shell and the app says so, and a key starts a new one.
+- `exit` ends the shell and the app says so, and a key starts a new one;
+- Ctrl+C stops a foreground job;
+- a fullscreen resize reaches the terminal and the foreground job's
+  SIGWINCH;
+- arrows send CSI, and SS3 in application cursor mode;
+- UTF-8 and wide characters draw, and 100000 lines go through;
+- closing the window ends the shell and a job it left in the background.
 
 Reads the app page's text from DevTools DOM snapshots. Prints JSON on
 stdout: each check with its verdict. Exits 1 when one fails. Needs
@@ -21,6 +27,7 @@ stdout: each check with its verdict. Exits 1 when one fails. Needs
 from __future__ import annotations
 
 import argparse
+import base64
 import importlib.util
 import json
 import re
@@ -130,7 +137,7 @@ def enter(desk: Any, line: str) -> None:
     desk.run("key", "Return")
 
 
-def probe(desk: Any, module: Path) -> list[Check]:
+def probe(desk: Any, module: Path, shot: Path | None) -> list[Check]:
     desk.run("open", "--app", str(module))
     window = window_of(desk, module)
     checks: list[Check] = []
@@ -171,7 +178,135 @@ def probe(desk: Any, module: Path) -> list[Check]:
     enter(desk, "printf 'again-%s\\n' 5")
     ok, seen = wait_text(desk, window, r"^again-5$")
     checks.append(Check("a key starts a new shell", ok, {"rows": seen[-5:]}))
+
+    enter(desk, "clear; sleep 100")
+    time.sleep(1)
+    desk.run("key", "ctrl+c")
+    enter(desk, "printf 'after-%s\\n' int")
+    ok, seen = wait_text(desk, window, r"^after-int$")
+    checks.append(Check("Ctrl+C stops the foreground job", ok, {"rows": seen[-4:]}))
+
+    checks.append(resized(desk, window))
+
+    # `cat -v` prints what each key sends; DECCKM (`ESC [ ? 1 h`) is what
+    # vim and less turn on.
+    enter(desk, "clear; cat -v")
+    # Before cat reads, the shell's line editor would take Up as history.
+    time.sleep(1)
+    desk.run("key", "Up")
+    desk.run("key", "Return")
+    ok_normal, seen = wait_text(desk, window, r"^\^\[\[A$")
+    desk.run("key", "ctrl+c")
+    enter(desk, "clear; printf '\\033[?1h'; cat -v")
+    time.sleep(1)
+    desk.run("key", "Up")
+    desk.run("key", "Return")
+    ok_app, seen = wait_text(desk, window, r"^\^\[OA$")
+    desk.run("key", "ctrl+c")
+    enter(desk, "printf '\\033[?1l'")
+    checks.append(
+        Check(
+            "arrows send CSI, and SS3 in application cursor mode",
+            ok_normal and ok_app,
+            {"rows": seen[-6:]},
+        )
+    )
+
+    enter(
+        desk,
+        "clear; printf 'wide: \\303\\245\\303\\244 \\346\\227\\245\\346\\234\\254\\n'",
+    )
+    ok, seen = wait_text(desk, window, "^wide: åä 日本$")
+    checks.append(Check("UTF-8 and wide characters draw", ok, {"rows": seen[-3:]}))
+    if shot is not None:
+        enter(desk, "ls --color=always -la /etc | head -20")
+        wait_text(desk, window, r"^drwx")
+        taken = desk.run("devtools", "--window", window, "Page.captureScreenshot", "{}")
+        shot.write_bytes(base64.b64decode(json.loads(taken)["data"]))
+
+    started = time.monotonic()
+    enter(desk, "clear; seq 1 100000; printf 'seq-%s\\n' done")
+    ok, seen = wait_text(desk, window, r"^seq-done$")
+    took = round(time.monotonic() - started, 1)
+    checks.append(
+        Check("100000 lines of output draw", ok, {"seconds": took, "rows": seen[-3:]})
+    )
+
+    checks.append(closed(desk, window))
     return checks
+
+
+def size_of(desk: Any, window: str) -> tuple[str, int]:
+    """What `stty size` says, and how many rows xterm draws."""
+    # A fresh tag each time, so a row an earlier call left can't answer.
+    tag = f"size-{time.monotonic_ns()}"
+    enter(desk, f"clear; echo {tag} $(stty size)")
+    _, seen = wait_text(desk, window, rf"^{tag} \d+ \d+$")
+    found = next((row for row in seen if row.startswith(f"{tag} ")), f"{tag} 0 0")
+    return found.removeprefix(f"{tag} "), len(seen)
+
+
+def resized(desk: Any, window: str) -> Check:
+    """Fullscreen the window: the terminal and a foreground job follow."""
+    before, _ = size_of(desk, window)
+    # A foreground job in its own process group, as the shell runs one,
+    # prints the size on each SIGWINCH.
+    enter(
+        desk,
+        "sh -c 'trap \"echo winch \\$(stty size)\" WINCH; while :; do sleep 0.1; done'",
+    )
+    time.sleep(1)
+    desk.run("send-shell", "fullscreen")
+    heard, seen = wait_text(desk, window, r"^winch \d+ \d+$")
+    winch = next((row for row in seen if row.startswith("winch ")), "")
+    desk.run("key", "ctrl+c")
+    after, drawn = size_of(desk, window)
+    desk.run("send-shell", "fullscreen")
+    follows = after != before and int(after.split()[0]) == drawn
+    return Check(
+        "a resize reaches the terminal and the foreground job",
+        heard and follows and winch.removeprefix("winch ") == after,
+        {"before": before, "after": after, "rows_drawn": drawn, "job_heard": winch},
+    )
+
+
+def running(marker: bytes) -> bool:
+    """Whether any process on this host has `marker` in its argv."""
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            if marker in (entry / "cmdline").read_bytes():
+                return True
+        except OSError:
+            continue  # it ended while we looked
+    return False
+
+
+def closed(desk: Any, window: str) -> Check:
+    """Close the window: the shell and the job it left in the background end."""
+    # 98765 seconds: a sleep nothing else on this host runs.
+    marker = b"sleep\x0098765"
+    enter(desk, "sleep 98765 &")
+    deadline = time.monotonic() + WAIT_S
+    while not running(marker) and time.monotonic() < deadline:
+        time.sleep(POLL_S)
+    started = running(marker)
+    desk.run("send-shell", "close")
+    # Nothing tells the probe when the processes are reaped; poll, bounded.
+    deadline = time.monotonic() + WAIT_S
+    while running(marker) and time.monotonic() < deadline:
+        time.sleep(POLL_S)
+    left = json.loads(desk.run("list-windows", "--json"))
+    return Check(
+        "closing the window ends the shell and its background job",
+        started and not running(marker) and not left,
+        {
+            "job_started": started,
+            "job_left": running(marker),
+            "windows_left": len(left),
+        },
+    )
 
 
 def main() -> int:
@@ -179,12 +314,13 @@ def main() -> int:
     parser.add_argument("shell", type=Path)
     parser.add_argument("terminal", type=Path)
     parser.add_argument("--log", type=Path, help="copy the desk's log here")
+    parser.add_argument("--screenshot", type=Path, help="save a PNG of the app here")
     options = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="terminal-probe-") as scratch:
         root = Path(scratch)
         desk = screens_probe.Desk(root, options.shell.resolve())
         try:
-            checks = probe(desk, options.terminal.resolve())
+            checks = probe(desk, options.terminal.resolve(), options.screenshot)
         finally:
             desk.stop(root)
             if options.log is not None:
