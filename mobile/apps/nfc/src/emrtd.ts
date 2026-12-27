@@ -8,6 +8,7 @@ import { Err, Ok, type Result } from "@cprussin/option-result";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import { Bus } from "@domicile-desktop/sdk/system";
 
+import { type Holder, holderOf } from "./holder";
 import { type Verdict, verdictOf } from "./verdict";
 import { bytesOf, variant } from "./wire";
 
@@ -20,10 +21,16 @@ const WRONG_MRZ = `${INTERFACE}.Error.WrongMrz`;
 const NO_TAG = "dev.lillecarl.plugd.Nfc1.Error.NoTag";
 
 /**
- * What the chip holds, by file name (EF.COM, EF.SOD, DG1, ...), and the
- * plugin's verdict on it. DG1 and DG2 are the holder's personal data.
+ * What the chip holds, by file name (EF.COM, EF.SOD, DG1, ...), the
+ * plugin's verdict on it, and the holder's details it decoded from DG1,
+ * DG2 and DG7.
  */
-export type Document = { opened: Opened; files: ReadonlyMap<string, Uint8Array>; verdict: Verdict };
+export type Document = {
+  opened: Opened;
+  files: ReadonlyMap<string, Uint8Array>;
+  verdict: Verdict;
+  holder: Holder;
+};
 
 /** The MRZ fields that open a chip: the document number and the dates of birth and expiry, as YYMMDD. */
 export type Mrz = { document: string; birth: string; expiry: string };
@@ -62,7 +69,8 @@ const openedOf = (dict: unknown): Opened | undefined => {
 
 /**
  * ReadDocument's and ReadDocumentMrz's answer, an `a{sv}` of `can` (`s`) or
- * `mrz` (`(sss)`), `files` (`a{say}`) and `verdict` (`a{sv}`).
+ * `mrz` (`(sss)`), `files` (`a{say}`), `verdict` (`a{sv}`) and `holder`
+ * (`a{sv}`, empty from a plugin that predates it).
  */
 export const documentOf = (body: readonly unknown[]): Document | undefined => {
   const [dict] = body;
@@ -76,7 +84,7 @@ export const documentOf = (body: readonly unknown[]): Document | undefined => {
     if (bytes === undefined) return undefined;
     files.set(name, bytes);
   }
-  return { opened, files, verdict };
+  return { opened, files, verdict, holder: holderOf(variant(dict, "holder")) };
 };
 
 /** FindCan's answer, an `as`. */

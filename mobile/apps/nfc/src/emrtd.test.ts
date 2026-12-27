@@ -3,7 +3,7 @@ import { type DbusCall, SystemErrorKind } from "@domicile-desktop/sdk/system";
 import { describe, expect, test } from "bun:test";
 
 import { cansOf, documentOf, plugdEmrtd, problemOf, Refusal } from "./emrtd";
-import { WIRE_VERDICT } from "./fake";
+import { WIRE_HOLDER, WIRE_VERDICT } from "./fake";
 import { Authenticity } from "./verdict";
 
 // ReadDocument's answer as the desktop's bridge writes it: a variant is
@@ -13,6 +13,7 @@ const ANSWER = [
     can: { signature: "s", value: "123456" },
     files: { signature: "a{say}", value: { "EF.COM": [0x60, 0x00], "EF.SOD": [0x77] } },
     verdict: { signature: "a{sv}", value: WIRE_VERDICT },
+    holder: { signature: "a{sv}", value: WIRE_HOLDER },
   },
 ];
 
@@ -25,6 +26,12 @@ describe("the plugin's answers", () => {
       ["EF.SOD", Uint8Array.of(0x77)],
     ]);
     expect(document?.verdict.authenticity).toBe(Authenticity.Incomplete);
+    expect(document?.holder.surname).toBe("ERIKSSON");
+  });
+
+  test("an answer without a holder has an empty one", () => {
+    const { holder: _, ...older } = ANSWER[0]!;
+    expect(documentOf([older])?.holder).toEqual({});
   });
 
   test("an answer without a verdict is no document", () => {

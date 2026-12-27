@@ -4,6 +4,7 @@ import { Err, None, Ok, type Result, Some } from "@cprussin/option-result";
 import { AID_EMRTD, AID_NDEF, FILE_CC, SW_OK } from "./apdu";
 import { type Document, type Emrtd, type Mrz, type Problem, Refusal } from "./emrtd";
 import { Protocol, type Reader, type Tag, Technology } from "./reader";
+import { Sex } from "./holder";
 import { Authenticity, CheckState } from "./verdict";
 
 const NDEF_FILE = 0xe104;
@@ -132,6 +133,18 @@ export const fakeEmrtd = (
       signer: "CN=Demo Document Signer,C=UT",
       issuer: "CN=Demo Country Signing CA,C=UT",
     },
+    // ICAO 9303-5's made-up TD1 card.
+    holder: {
+      documentType: "I",
+      issuer: "UTO",
+      documentNumber: "D23145890",
+      surname: "ERIKSSON",
+      givenNames: "ANNA MARIA",
+      nationality: "UTO",
+      birth: "1974-08-12",
+      sex: Sex.Female,
+      expiry: "2012-04-15",
+    },
   };
   const emrtd = {
     photos: [] as Uint8Array[],
@@ -194,4 +207,18 @@ export const WIRE_VERDICT = {
   },
   signer: { signature: "s", value: "CN=Swedish National ID Card Document Signer,O=Polismyndigheten,C=SE" },
   issuer: { signature: "s", value: "CN=Swedish Country Signing CA,O=Polismyndigheten,C=SE" },
+};
+
+// ICAO 9303-5's made-up TD1 card as the plugin sends it, with the first bytes of a JPEG for a face.
+export const WIRE_HOLDER = {
+  document_type: { signature: "s", value: "I" },
+  issuer: { signature: "s", value: "UTO" },
+  document_number: { signature: "s", value: "D23145890" },
+  surname: { signature: "s", value: "ERIKSSON" },
+  given_names: { signature: "s", value: "ANNA MARIA" },
+  nationality: { signature: "s", value: "UTO" },
+  birth: { signature: "s", value: "1974-08-12" },
+  sex: { signature: "s", value: "F" },
+  expiry: { signature: "s", value: "2012-04-15" },
+  face: { signature: "ay", value: [0xff, 0xd8, 0xff, 0xe0] },
 };

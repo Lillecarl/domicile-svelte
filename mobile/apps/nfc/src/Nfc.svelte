@@ -4,10 +4,11 @@
 <script lang="ts">
   import { reducedMotion } from "@domicile-svelte/svelte";
   import { followPageTheme } from "@domicile-svelte/theme";
-  import { mdCardAccountDetails, mdNfcTap } from "@domicile-svelte/theme/glyphs";
+  import { mdAccount, mdCardAccountDetails, mdNfcTap } from "@domicile-svelte/theme/glyphs";
   import Root from "@domicile-svelte/theme/root";
 
   import { hex } from "./apdu";
+  import { ageOf, expired, jpegUrl, nameCase, SEXES } from "./holder";
   import { canOf, mrzOf } from "./identify";
   import { type Identity, Step } from "./identity.svelte";
   import { kindOf } from "./names";
@@ -24,6 +25,17 @@
     [CheckState.Fail]: "Failed",
     [CheckState.Skipped]: "Not checked",
   };
+
+  const holder = $derived(identity.document?.holder);
+  const faceUrl = $derived(holder?.face && jpegUrl(holder.face));
+  const signatureUrl = $derived(holder?.signature && jpegUrl(holder.signature));
+  const fullName = $derived(
+    [holder?.givenNames, holder?.surname]
+      .filter((part) => part !== undefined)
+      .map(nameCase)
+      .join(" "),
+  );
+  const today = new Date();
 
   // Closing the app ends a scan, so the reader goes back to Android.
   $effect(() => () => {
@@ -173,11 +185,55 @@
       {/if}
     </section>
 
-    {#if identity.step === Step.Done && identity.document}
+    {#if identity.step === Step.Done && identity.document && holder}
       {@const verdict = identity.document.verdict}
-      <section class="result">
-        <h2>Is it genuine?</h2>
+      <section class="idcard" aria-label="The document's holder">
         <p class="verdict {verdict.authenticity}">{HEADLINES[verdict.authenticity]}</p>
+        <div class="holder">
+          {#if faceUrl}
+            <img class="face" src={faceUrl} alt="The holder's face, from the chip" />
+          {:else}
+            <span class="face none" aria-hidden="true">{mdAccount}</span>
+          {/if}
+          <div class="who">
+            {#if fullName}<p class="name">{fullName}</p>{/if}
+            {#if holder.personalNumber}<p class="mono">{holder.personalNumber}</p>{/if}
+            <dl>
+              {#if holder.birth}
+                {@const age = ageOf(holder.birth, today)}
+                <dt>Born</dt>
+                <dd>{holder.birth}{age === undefined ? "" : `, ${age} years`}</dd>
+              {/if}
+              {#if holder.sex}<dt>Sex</dt>
+                <dd>{SEXES[holder.sex]}</dd>{/if}
+              {#if holder.nationality}<dt>Nationality</dt>
+                <dd>{holder.nationality}</dd>{/if}
+            </dl>
+          </div>
+        </div>
+        <dl class="document">
+          {#if holder.documentType}
+            <dt>Document</dt>
+            <dd>
+              {holder.documentType.startsWith("P") ? "Passport" : "ID card"}{holder.issuer ? `, ${holder.issuer}` : ""}
+            </dd>
+          {/if}
+          {#if holder.documentNumber}<dt>Number</dt>
+            <dd class="mono">{holder.documentNumber}</dd>{/if}
+          {#if holder.expiry}
+            <dt>Valid until</dt>
+            <dd>
+              {holder.expiry}
+              {#if expired(holder.expiry, today)}<span class="expired">expired</span>{/if}
+            </dd>
+          {/if}
+        </dl>
+        {#if signatureUrl}
+          <img class="signature" src={signatureUrl} alt="The holder's signature, from the chip" />
+        {/if}
+      </section>
+      <details class="result checks">
+        <summary>How the chip was checked</summary>
         <dl>
           <dt>Signed by</dt>
           <dd>{commonName(verdict.signer)}</dd>
@@ -193,7 +249,7 @@
             </li>
           {/each}
         </ul>
-      </section>
+      </details>
     {/if}
 
     {#if scanner.tag}
@@ -422,6 +478,80 @@
   .label {
     font-size: 0.85rem;
     color: var(--muted);
+  }
+  .idcard {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0 0 1rem;
+    border-radius: 1rem;
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .idcard > :not(.verdict) {
+    margin-inline: 1rem;
+  }
+  .idcard .verdict {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    background: color-mix(in srgb, currentColor 15%, var(--surface));
+  }
+  .holder {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+  }
+  .face {
+    flex: none;
+    inline-size: 6.5rem;
+    aspect-ratio: 3 / 4;
+    border-radius: 0.5rem;
+    object-fit: cover;
+    background: var(--bg);
+  }
+  .face.none {
+    display: grid;
+    place-items: center;
+    font-family: system-ui, sans-serif, "Hack Nerd Font";
+    font-size: 3.5rem;
+    color: var(--muted);
+  }
+  .who {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-inline-size: 0;
+  }
+  .who p {
+    margin: 0;
+  }
+  .name {
+    font-size: 1.25rem;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+  }
+  .document {
+    padding-block-start: 0.75rem;
+    border-block-start: 1px solid var(--ui-border-normal);
+  }
+  .expired {
+    margin-inline-start: 0.5rem;
+    color: var(--danger);
+    font-weight: bold;
+  }
+  .signature {
+    align-self: flex-start;
+    max-inline-size: calc(100% - 2rem);
+    max-block-size: 4rem;
+    border-radius: 0.25rem;
+    background: white;
+  }
+  .checks summary {
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .checks dl {
+    margin-block: 0.5rem;
   }
   .verdict {
     margin: 0 0 0.5rem;
