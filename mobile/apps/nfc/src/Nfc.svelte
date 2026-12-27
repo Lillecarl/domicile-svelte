@@ -2,6 +2,7 @@
      with the CAN from a photo. The reader is Android's except while a scan
      or a read runs. -->
 <script lang="ts">
+  import { reducedMotion } from "@domicile-svelte/svelte";
   import { followPageTheme } from "@domicile-svelte/theme";
   import { mdCardAccountDetails, mdNfcTap } from "@domicile-svelte/theme/glyphs";
   import Root from "@domicile-svelte/theme/root";
@@ -44,7 +45,14 @@
     <h1>NFC</h1>
 
     <section class="scan" aria-live="polite">
-      <span class="glyph" class:active={scanner.scanning} aria-hidden="true">{mdNfcTap}</span>
+      <span
+        class="glyph"
+        class:active={scanner.scanning}
+        class:pulse={scanner.scanning && !reducedMotion()}
+        aria-hidden="true"
+      >
+        {mdNfcTap}
+      </span>
       {#if scanner.phase === Phase.Waiting}
         <p>Hold a card to the back of the phone, near the camera.</p>
         <p class="muted">Stops after {SCAN_SECONDS} seconds.</p>
@@ -65,7 +73,14 @@
     </section>
 
     <section class="scan" aria-live="polite">
-      <span class="glyph" class:active={identity.pending} aria-hidden="true">{mdCardAccountDetails}</span>
+      <span
+        class="glyph"
+        class:active={identity.pending}
+        class:pulse={identity.pending && !reducedMotion()}
+        aria-hidden="true"
+      >
+        {mdCardAccountDetails}
+      </span>
       {#if identity.step === Step.Finding}
         <p>Looking for the CAN on the photo.</p>
       {:else if identity.step === Step.Holding}
@@ -191,16 +206,13 @@
   }
   .glyph.active {
     color: var(--accent);
+  }
+  .glyph.pulse {
     animation: pulse 1.6s ease-in-out infinite;
   }
   @keyframes pulse {
     50% {
       opacity: 0.4;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .glyph.active {
-      animation: none;
     }
   }
   .action {
