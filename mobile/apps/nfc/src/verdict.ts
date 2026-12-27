@@ -36,12 +36,13 @@ const STEPS: Readonly<Record<string, string>> = {
   issuer: "Issued by the country's CA",
   validity: "Certificates valid today",
   revocation: "Signer not revoked",
+  chip: "Chip is the original, not a copy",
 };
 
 export const stepName = (step: string): string => STEPS[step] ?? step;
 
 export const HEADLINES: Readonly<Record<Authenticity, string>> = {
-  [Authenticity.Valid]: "Genuine: the issuing country signed this chip's data.",
+  [Authenticity.Valid]: "Genuine: the issuing country signed this data, and the chip is the original.",
   [Authenticity.Invalid]: "Not genuine: a check failed.",
   [Authenticity.Incomplete]: "No check failed, but not every check could run.",
 };

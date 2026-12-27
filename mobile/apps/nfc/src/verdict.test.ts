@@ -23,6 +23,7 @@ describe("the verdict", () => {
 
   test("steps have names, and an unknown step keeps its own", () => {
     expect(stepName("revocation")).toBe("Signer not revoked");
+    expect(stepName("chip")).toBe("Chip is the original, not a copy");
     expect(stepName("future-check")).toBe("future-check");
   });
 
