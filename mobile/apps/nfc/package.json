@@ -1,0 +1,14 @@
+{
+  "name": "@domicile-svelte/nfc",
+  "description": "The NFC app: scan a card, tag or ID document through plugd's reader, and show what it is.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build && vite build --mode demo",
+    "check": "svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "@domicile-svelte/svelte": "workspace:*",
+    "@domicile-svelte/theme": "workspace:*"
+  }
+}

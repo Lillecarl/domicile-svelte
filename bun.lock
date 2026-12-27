@@ -90,6 +90,13 @@
         "@domicile-svelte/theme": "workspace:*",
       },
     },
+    "mobile/apps/nfc": {
+      "name": "@domicile-svelte/nfc",
+      "dependencies": {
+        "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
+      },
+    },
     "mobile/apps/phone": {
       "name": "@domicile-svelte/phone",
       "dependencies": {
@@ -735,6 +742,8 @@
     "@domicile-svelte/mobile-greeter-shell": ["@domicile-svelte/mobile-greeter-shell@workspace:mobile/greeter"],
 
     "@domicile-svelte/modem": ["@domicile-svelte/modem@workspace:shared/modem"],
+
+    "@domicile-svelte/nfc": ["@domicile-svelte/nfc@workspace:mobile/apps/nfc"],
 
     "@domicile-svelte/patchbay": ["@domicile-svelte/patchbay@workspace:shared/patchbay"],
 
