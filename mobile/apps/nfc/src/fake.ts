@@ -4,6 +4,7 @@ import { Err, None, Ok, type Result, Some } from "@cprussin/option-result";
 import { AID_EMRTD, AID_NDEF, FILE_CC, SW_OK } from "./apdu";
 import { type Document, type Emrtd, type Problem, Refusal } from "./emrtd";
 import { Protocol, type Reader, type Tag, Technology } from "./reader";
+import { Authenticity, CheckState } from "./verdict";
 
 const NDEF_FILE = 0xe104;
 const SW_NOT_FOUND = 0x6a82;
@@ -120,6 +121,15 @@ export const fakeEmrtd = (
       ["EF.COM", Uint8Array.of(0x60, 0x00)],
       ["EF.SOD", Uint8Array.of(0x77, 0x00)],
     ]),
+    verdict: {
+      authenticity: Authenticity.Valid,
+      checks: [
+        { step: "signature", state: CheckState.Pass, detail: "ecdsa" },
+        { step: "revocation", state: CheckState.Pass, detail: "list of 2026-12-01" },
+      ],
+      signer: "CN=Demo Document Signer,C=UT",
+      issuer: "CN=Demo Country Signing CA,C=UT",
+    },
   };
   const emrtd = {
     photos: [] as Uint8Array[],
@@ -158,3 +168,17 @@ export const SAMPLE_NDEF = Uint8Array.of(
   0x6e,
   ...new TextEncoder().encode("Hello"),
 );
+
+// The verdict as the desktop's bridge writes it: each variant `{ signature, value }`, a struct an array.
+export const WIRE_VERDICT = {
+  result: { signature: "s", value: "incomplete" },
+  checks: {
+    signature: "a(sss)",
+    value: [
+      ["security-object", "pass", "sha512"],
+      ["revocation", "skipped", "no revocation list"],
+    ],
+  },
+  signer: { signature: "s", value: "CN=Swedish National ID Card Document Signer,O=Polismyndigheten,C=SE" },
+  issuer: { signature: "s", value: "CN=Swedish Country Signing CA,O=Polismyndigheten,C=SE" },
+};

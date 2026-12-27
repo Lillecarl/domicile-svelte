@@ -13,10 +13,17 @@
   import { kindOf } from "./names";
   import { SCAN_SECONDS } from "./scan";
   import { Phase, type Scanner } from "./scanner.svelte";
+  import { CheckState, commonName, HEADLINES, stepName } from "./verdict";
   import Viewfinder from "./Viewfinder.svelte";
 
   const { scanner, identity }: { scanner: Scanner; identity: Identity } = $props();
   followPageTheme();
+
+  const STATES: Readonly<Record<CheckState, string>> = {
+    [CheckState.Pass]: "Passed",
+    [CheckState.Fail]: "Failed",
+    [CheckState.Skipped]: "Not checked",
+  };
 
   // Closing the app ends a scan, so the reader goes back to Android.
   $effect(() => () => {
@@ -129,11 +136,23 @@
     </section>
 
     {#if identity.step === Step.Done && identity.document}
+      {@const verdict = identity.document.verdict}
       <section class="result">
-        <h2>Files on the chip</h2>
+        <h2>Is it genuine?</h2>
+        <p class="verdict {verdict.authenticity}">{HEADLINES[verdict.authenticity]}</p>
+        <dl>
+          <dt>Signed by</dt>
+          <dd>{commonName(verdict.signer)}</dd>
+          <dt>Issued by</dt>
+          <dd>{verdict.issuer ? commonName(verdict.issuer) : "no trusted CA"}</dd>
+        </dl>
         <ul class="records">
-          {#each identity.document.files as [name, bytes] (name)}
-            <li><span class="label">{name}</span><span>{bytes.length} bytes</span></li>
+          {#each verdict.checks as check (check.step)}
+            <li class={check.state}>
+              <span class="label">{STATES[check.state]}</span>
+              <span>{stepName(check.step)}</span>
+              {#if check.detail}<span class="label">{check.detail}</span>{/if}
+            </li>
           {/each}
         </ul>
       </section>
@@ -335,5 +354,21 @@
   .label {
     font-size: 0.85rem;
     color: var(--muted);
+  }
+  .verdict {
+    margin: 0 0 0.5rem;
+    font-weight: bold;
+  }
+  .verdict.valid,
+  .records li.pass .label:first-child {
+    color: var(--ui-status-success);
+  }
+  .verdict.invalid,
+  .records li.fail .label:first-child {
+    color: var(--danger);
+  }
+  .verdict.incomplete,
+  .records li.skipped .label:first-child {
+    color: var(--ui-status-warning);
   }
 </style>

@@ -8,6 +8,7 @@ import { Err, Ok, type Result } from "@cprussin/option-result";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import { Bus } from "@domicile-desktop/sdk/system";
 
+import { type Verdict, verdictOf } from "./verdict";
 import { bytesOf, variant } from "./wire";
 
 export const SERVICE = "dev.lillecarl.plugd.Emrtd";
@@ -17,8 +18,11 @@ const WRONG_CAN = `${INTERFACE}.Error.WrongCan`;
 // The plugin passes the nfc plugin's error on in its own message.
 const NO_TAG = "dev.lillecarl.plugd.Nfc1.Error.NoTag";
 
-/** What the chip holds, by file name (EF.COM, EF.SOD, DG1, ...). DG1 and DG2 are the holder's personal data. */
-export type Document = { can: string; files: ReadonlyMap<string, Uint8Array> };
+/**
+ * What the chip holds, by file name (EF.COM, EF.SOD, DG1, ...), and the
+ * plugin's verdict on it. DG1 and DG2 are the holder's personal data.
+ */
+export type Document = { can: string; files: ReadonlyMap<string, Uint8Array>; verdict: Verdict };
 
 export enum Refusal {
   /** No candidate opened the chip. */
@@ -37,19 +41,20 @@ export type Emrtd = {
   readDocument(cans: readonly string[]): Promise<Result<Document, Problem>>;
 };
 
-/** ReadDocument's answer, an `a{sv}` of `can` and `files` (`a{say}`). */
+/** ReadDocument's answer, an `a{sv}` of `can`, `files` (`a{say}`) and `verdict` (`a{sv}`). */
 export const documentOf = (body: readonly unknown[]): Document | undefined => {
   const [dict] = body;
   const can = variant(dict, "can");
   const held = variant(dict, "files");
-  if (typeof can !== "string" || typeof held !== "object" || held === null) return undefined;
+  const verdict = verdictOf(variant(dict, "verdict"));
+  if (typeof can !== "string" || typeof held !== "object" || held === null || verdict === undefined) return undefined;
   const files = new Map<string, Uint8Array>();
   for (const [name, value] of Object.entries(held)) {
     const bytes = bytesOf(value);
     if (bytes === undefined) return undefined;
     files.set(name, bytes);
   }
-  return { can, files };
+  return { can, files, verdict };
 };
 
 /** FindCan's answer, an `as`. */

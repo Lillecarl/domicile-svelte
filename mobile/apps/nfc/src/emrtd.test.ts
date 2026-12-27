@@ -3,6 +3,8 @@ import { type DbusCall, SystemErrorKind } from "@domicile-desktop/sdk/system";
 import { describe, expect, test } from "bun:test";
 
 import { cansOf, documentOf, plugdEmrtd, problemOf, Refusal } from "./emrtd";
+import { WIRE_VERDICT } from "./fake";
+import { Authenticity } from "./verdict";
 
 // ReadDocument's answer as the desktop's bridge writes it: a variant is
 // `{ signature, value }`, an `a{say}` an object of number arrays.
@@ -10,6 +12,7 @@ const ANSWER = [
   {
     can: { signature: "s", value: "123456" },
     files: { signature: "a{say}", value: { "EF.COM": [0x60, 0x00], "EF.SOD": [0x77] } },
+    verdict: { signature: "a{sv}", value: WIRE_VERDICT },
   },
 ];
 
@@ -21,6 +24,12 @@ describe("the plugin's answers", () => {
       ["EF.COM", Uint8Array.of(0x60, 0x00)],
       ["EF.SOD", Uint8Array.of(0x77)],
     ]);
+    expect(document?.verdict.authenticity).toBe(Authenticity.Incomplete);
+  });
+
+  test("an answer without a verdict is no document", () => {
+    const { verdict: _, ...bare } = ANSWER[0]!;
+    expect(documentOf([bare])).toBeUndefined();
   });
 
   test("an answer of another shape is no document", () => {
