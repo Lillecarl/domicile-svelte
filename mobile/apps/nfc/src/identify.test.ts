@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { Refusal } from "./emrtd";
 import { fakeEmrtd } from "./fake";
-import { identify } from "./identify";
+import { canOf, identify, readWith } from "./identify";
 
 const PHOTO = Uint8Array.of(0xff, 0xd8, 0xff, 0xd9);
 const running = { stopped: () => false, found: () => undefined };
@@ -39,5 +39,22 @@ describe("an ID document read", () => {
     const emrtd = fakeEmrtd("123456");
     expect(await identify(emrtd, PHOTO, { ...running, stopped: () => true })).toEqual({ kind: "stopped" });
     expect(emrtd.tried).toEqual([]);
+  });
+});
+
+describe("a typed CAN", () => {
+  test("is six digits, spaces ignored", () => {
+    expect(canOf(" 123 456 ")).toBe("123456");
+    expect(canOf("12345")).toBeUndefined();
+    expect(canOf("1234567")).toBeUndefined();
+    expect(canOf("12345a")).toBeUndefined();
+  });
+
+  test("opens the chip with no photo", async () => {
+    const emrtd = fakeEmrtd("123456");
+    const outcome = await readWith(emrtd, ["123456"], running);
+    expect(outcome.kind === "read" && outcome.document.can).toBe("123456");
+    expect(emrtd.photos).toEqual([]);
+    expect(emrtd.tried).toEqual([["123456"]]);
   });
 });

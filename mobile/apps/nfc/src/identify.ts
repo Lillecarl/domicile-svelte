@@ -30,6 +30,21 @@ export const identify = async (emrtd: Emrtd, photo: Uint8Array, hooks: IdHooks):
   const cans = found.unwrapOr([]);
   if (cans.length === 0) return { kind: "no-can" };
   hooks.found(cans);
+  return readWith(emrtd, cans, hooks);
+};
+
+/** A CAN as typed: six digits, spaces ignored; undefined for anything else. */
+export const canOf = (typed: string): string | undefined => {
+  const can = typed.replaceAll(/\s/g, "");
+  return /^\d{6}$/.test(can) ? can : undefined;
+};
+
+/** Wait for the card and open its chip with `cans`, found on a photo or typed. */
+export const readWith = async (
+  emrtd: Emrtd,
+  cans: readonly string[],
+  hooks: Pick<IdHooks, "stopped">,
+): Promise<IdOutcome> => {
   const read = await emrtd.readDocument(cans);
   if (hooks.stopped()) return { kind: "stopped" };
   return read.match<IdOutcome>({
@@ -39,12 +54,12 @@ export const identify = async (emrtd: Emrtd, photo: Uint8Array, hooks: IdHooks):
         case Refusal.WrongCan:
           return {
             kind: "failed",
-            problem: `The chip refused ${cans.join(", ")}. Take a sharper photo of the card's front.`,
+            problem: `The chip refused ${cans.join(", ")}. Check the CAN on the card's front and try again.`,
           };
         case Refusal.NoCard:
           return {
             kind: "failed",
-            problem: "No card came to the reader. Take the photo again, then hold the card still.",
+            problem: "No card came to the reader. Try again, and hold the card still on the back of the phone.",
           };
         case Refusal.Failed:
           return { kind: "failed", problem: `The chip can't be read: ${message}` };

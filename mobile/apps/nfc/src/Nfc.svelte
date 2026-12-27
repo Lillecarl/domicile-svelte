@@ -8,6 +8,7 @@
   import Root from "@domicile-svelte/theme/root";
 
   import { hex } from "./apdu";
+  import { canOf } from "./identify";
   import { type Identity, Step } from "./identity.svelte";
   import { kindOf } from "./names";
   import { SCAN_SECONDS } from "./scan";
@@ -30,6 +31,15 @@
   const readDocument = () => {
     scanner.stop();
     identity.frame();
+  };
+  // Typed by hand where the camera can't read the CAN, as on the Fairphone 4.
+  let typedCan = $state("");
+  const typed = $derived(canOf(typedCan));
+  const readTyped = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (typed === undefined) return;
+    scanner.stop();
+    void identity.typed(typed);
   };
 </script>
 
@@ -84,14 +94,16 @@
       {#if identity.step === Step.Finding}
         <p>Looking for the CAN on the photo.</p>
       {:else if identity.step === Step.Holding}
-        <p>Found CAN {identity.cans.join(" or ")}.</p>
+        <p>CAN {identity.cans.join(" or ")}.</p>
         <p>Hold the card to the back of the phone, near the camera, and keep it still.</p>
       {:else if identity.step === Step.Failed}
         <p class="problem">{identity.problem}</p>
       {:else if identity.step === Step.Done && identity.document}
         <p>The chip opened with CAN {identity.document.can}.</p>
       {:else}
-        <p class="muted">Read an ID card or passport: photograph its front, then hold it to the phone.</p>
+        <p class="muted">
+          Read an ID card or passport: photograph its front or type its CAN, then hold it to the phone.
+        </p>
       {/if}
       {#if identity.step === Step.Finding || identity.step === Step.Holding}
         <button type="button" class="action" onclick={() => identity.stop()}>Stop</button>
@@ -104,6 +116,15 @@
         >
           {identity.step === Step.Idle ? "Read an ID document" : "Take another photo"}
         </button>
+        <form class="can" onsubmit={readTyped}>
+          <label for="can">Or type the CAN, the six digits on the card's front</label>
+          <div class="row">
+            <input id="can" bind:value={typedCan} inputmode="numeric" autocomplete="off" maxlength="7" />
+            <button type="submit" class="action" disabled={typed === undefined || identity.pending || scanner.scanning}>
+              Read
+            </button>
+          </div>
+        </form>
       {/if}
     </section>
 
@@ -229,6 +250,38 @@
   .action.primary {
     background: var(--accent);
     color: var(--ui-accent-on);
+  }
+  .can {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-block-start: 0.5rem;
+    color: var(--muted);
+  }
+  .can .row {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: center;
+  }
+  .can input {
+    inline-size: 7em;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--ui-border-normal);
+    border-radius: 0.5rem;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-family: monospace;
+    letter-spacing: 0.15em;
+    text-align: center;
+  }
+  .can input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .can .action {
+    margin-block-start: 0;
+    min-inline-size: 0;
   }
   .action:disabled {
     opacity: 0.4;

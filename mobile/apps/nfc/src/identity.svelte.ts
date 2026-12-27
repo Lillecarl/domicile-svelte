@@ -1,6 +1,6 @@
 /** The ID document read's state: which step it is at and what it read. */
 import type { Document, Emrtd } from "./emrtd";
-import { identify } from "./identify";
+import { identify, type IdOutcome, readWith } from "./identify";
 
 export enum Step {
   Idle = "idle",
@@ -51,20 +51,33 @@ export class Identity {
     this.step = Step.Idle;
   }
 
-  async photographed(photo: Uint8Array): Promise<void> {
+  photographed(photo: Uint8Array): Promise<void> {
+    return this.#run(Step.Finding, (current) =>
+      identify(this.#emrtd, photo, {
+        stopped: () => !current(),
+        found: (cans) => {
+          this.cans = cans;
+          this.step = Step.Holding;
+        },
+      }),
+    );
+  }
+
+  /** Open the chip with a CAN typed by hand, for a camera that can't read it. */
+  typed(can: string): Promise<void> {
+    this.cans = [can];
+    this.document = undefined;
+    return this.#run(Step.Holding, (current) => readWith(this.#emrtd, [can], { stopped: () => !current() }));
+  }
+
+  async #run(first: Step, work: (current: () => boolean) => Promise<IdOutcome>): Promise<void> {
     const mine = ++this.#read;
     const current = () => mine === this.#read;
     this.problem = undefined;
-    this.step = Step.Finding;
+    this.step = first;
     this.#out += 1;
     this.pending = true;
-    const outcome = await identify(this.#emrtd, photo, {
-      stopped: () => !current(),
-      found: (cans) => {
-        this.cans = cans;
-        this.step = Step.Holding;
-      },
-    }).finally(() => {
+    const outcome = await work(current).finally(() => {
       this.#out -= 1;
       this.pending = this.#out > 0;
     });
