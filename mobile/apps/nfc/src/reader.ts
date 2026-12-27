@@ -8,6 +8,8 @@ import { Err, None, Ok, type Option, type Result, Some } from "@cprussin/option-
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
 
+import { bytesOf, variant } from "./wire";
+
 export const SERVICE = "dev.lillecarl.plugd.Nfc";
 export const PATH = "/dev/lillecarl/plugd/nfc";
 export const INTERFACE = "dev.lillecarl.plugd.Nfc1";
@@ -38,16 +40,6 @@ export type Reader = {
   poll(seconds: number): Promise<Result<Option<Tag>, string>>;
   transceive(apdu: Uint8Array): Promise<Result<Uint8Array, string>>;
   release(): Promise<Result<true, string>>;
-};
-
-const bytesOf = (value: unknown): Uint8Array | undefined =>
-  Array.isArray(value) && value.every((each) => typeof each === "number") ? Uint8Array.from(value) : undefined;
-
-/** The `v` of an `a{sv}` entry, written as `{ signature, value }`. */
-const variant = (dict: unknown, key: string): unknown => {
-  if (typeof dict !== "object" || dict === null || !(key in dict)) return undefined;
-  const entry: unknown = (dict as Record<string, unknown>)[key];
-  return typeof entry === "object" && entry !== null && "value" in entry ? entry.value : undefined;
 };
 
 /** Poll's answer, an `a{sv}` of uid, protocol and technology. */

@@ -1,85 +1,147 @@
-<!-- NFC: scan one card and show what it is. The reader is Android's except
-     while a scan runs. -->
+<!-- NFC: scan one card and show what it is, or read an ID document's chip
+     with the CAN from a photo. The reader is Android's except while a scan
+     or a read runs. -->
 <script lang="ts">
   import { followPageTheme } from "@domicile-svelte/theme";
-  import { mdNfcTap } from "@domicile-svelte/theme/glyphs";
+  import { mdCardAccountDetails, mdNfcTap } from "@domicile-svelte/theme/glyphs";
   import Root from "@domicile-svelte/theme/root";
 
   import { hex } from "./apdu";
+  import { type Identity, Step } from "./identity.svelte";
   import { kindOf } from "./names";
   import { SCAN_SECONDS } from "./scan";
   import { Phase, type Scanner } from "./scanner.svelte";
+  import Viewfinder from "./Viewfinder.svelte";
 
-  const { scanner }: { scanner: Scanner } = $props();
+  const { scanner, identity }: { scanner: Scanner; identity: Identity } = $props();
   followPageTheme();
 
   // Closing the app ends a scan, so the reader goes back to Android.
-  $effect(() => () => scanner.stop());
+  $effect(() => () => {
+    scanner.stop();
+    identity.stop();
+  });
+
+  const scan = () => {
+    identity.stop();
+    void scanner.scan();
+  };
+  const readDocument = () => {
+    scanner.stop();
+    identity.frame();
+  };
 </script>
 
 <Root />
-<main class="app">
-  <h1>NFC</h1>
+{#if identity.step === Step.Framing}
+  <Viewfinder
+    hint={identity.problem}
+    onphoto={(jpeg) => void identity.photographed(jpeg)}
+    oncancel={() => identity.stop()}
+  />
+{:else}
+  <main class="app">
+    <h1>NFC</h1>
 
-  <section class="scan" aria-live="polite">
-    <span class="glyph" class:active={scanner.scanning} aria-hidden="true">{mdNfcTap}</span>
-    {#if scanner.phase === Phase.Waiting}
-      <p>Hold a card to the back of the phone, near the camera.</p>
-      <p class="muted">Stops after {SCAN_SECONDS} seconds.</p>
-    {:else if scanner.phase === Phase.Reading}
-      <p>Reading the card. Keep it still.</p>
-    {:else if scanner.phase === Phase.Failed}
-      <p class="problem">{scanner.problem}</p>
-    {:else if scanner.phase === Phase.Idle}
-      <p class="muted">Scan reads an NFC card, tag or ID document.</p>
-    {/if}
-    {#if scanner.scanning}
-      <button type="button" class="action" onclick={() => scanner.stop()}>Stop</button>
-    {:else}
-      <button type="button" class="action primary" onclick={() => void scanner.scan()}>
-        {scanner.phase === Phase.Done ? "Scan another" : "Scan"}
-      </button>
-    {/if}
-  </section>
-
-  {#if scanner.tag}
-    <section class="result">
-      <h2>Card</h2>
-      <dl>
-        <dt>Kind</dt>
-        <dd>{kindOf(scanner.tag)}</dd>
-        <dt>UID</dt>
-        <dd class="mono">{hex(scanner.tag.uid, ":")}</dd>
-        {#if scanner.card?.emrtd}
-          <dt>Chip</dt>
-          <dd>Passport or ID card (eMRTD)</dd>
-        {/if}
-      </dl>
-      {#if scanner.card}
-        <h2>NDEF</h2>
-        {#if scanner.card.ndef === undefined}
-          <p class="muted">No NDEF message on this card.</p>
-        {:else if scanner.card.ndef.length === 0}
-          <p class="muted">The NDEF message is empty.</p>
-        {:else}
-          <ul class="records">
-            {#each scanner.card.ndef as record, index (`${index}:${record.type}`)}
-              <li>
-                {#if record.content.kind === "uri"}
-                  <span class="label">Link</span><span class="mono">{record.content.uri}</span>
-                {:else if record.content.kind === "text"}
-                  <span class="label">Text ({record.content.language})</span><span>{record.content.text}</span>
-                {:else}
-                  <span class="label">{record.content.type}</span><span>{record.content.size} bytes</span>
-                {/if}
-              </li>
-            {/each}
-          </ul>
-        {/if}
+    <section class="scan" aria-live="polite">
+      <span class="glyph" class:active={scanner.scanning} aria-hidden="true">{mdNfcTap}</span>
+      {#if scanner.phase === Phase.Waiting}
+        <p>Hold a card to the back of the phone, near the camera.</p>
+        <p class="muted">Stops after {SCAN_SECONDS} seconds.</p>
+      {:else if scanner.phase === Phase.Reading}
+        <p>Reading the card. Keep it still.</p>
+      {:else if scanner.phase === Phase.Failed}
+        <p class="problem">{scanner.problem}</p>
+      {:else if scanner.phase === Phase.Idle}
+        <p class="muted">Scan reads an NFC card, tag or ID document.</p>
+      {/if}
+      {#if scanner.scanning}
+        <button type="button" class="action" onclick={() => scanner.stop()}>Stop</button>
+      {:else}
+        <button type="button" class="action primary" disabled={identity.pending} onclick={scan}>
+          {scanner.phase === Phase.Done ? "Scan another" : "Scan"}
+        </button>
       {/if}
     </section>
-  {/if}
-</main>
+
+    <section class="scan" aria-live="polite">
+      <span class="glyph" class:active={identity.pending} aria-hidden="true">{mdCardAccountDetails}</span>
+      {#if identity.step === Step.Finding}
+        <p>Looking for the CAN on the photo.</p>
+      {:else if identity.step === Step.Holding}
+        <p>Found CAN {identity.cans.join(" or ")}.</p>
+        <p>Hold the card to the back of the phone, near the camera, and keep it still.</p>
+      {:else if identity.step === Step.Failed}
+        <p class="problem">{identity.problem}</p>
+      {:else if identity.step === Step.Done && identity.document}
+        <p>The chip opened with CAN {identity.document.can}.</p>
+      {:else}
+        <p class="muted">Read an ID card or passport: photograph its front, then hold it to the phone.</p>
+      {/if}
+      {#if identity.step === Step.Finding || identity.step === Step.Holding}
+        <button type="button" class="action" onclick={() => identity.stop()}>Stop</button>
+      {:else}
+        <button
+          type="button"
+          class="action primary"
+          disabled={identity.pending || scanner.scanning}
+          onclick={readDocument}
+        >
+          {identity.step === Step.Idle ? "Read an ID document" : "Take another photo"}
+        </button>
+      {/if}
+    </section>
+
+    {#if identity.step === Step.Done && identity.document}
+      <section class="result">
+        <h2>Files on the chip</h2>
+        <ul class="records">
+          {#each identity.document.files as [name, bytes] (name)}
+            <li><span class="label">{name}</span><span>{bytes.length} bytes</span></li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+
+    {#if scanner.tag}
+      <section class="result">
+        <h2>Card</h2>
+        <dl>
+          <dt>Kind</dt>
+          <dd>{kindOf(scanner.tag)}</dd>
+          <dt>UID</dt>
+          <dd class="mono">{hex(scanner.tag.uid, ":")}</dd>
+          {#if scanner.card?.emrtd}
+            <dt>Chip</dt>
+            <dd>Passport or ID card (eMRTD)</dd>
+          {/if}
+        </dl>
+        {#if scanner.card}
+          <h2>NDEF</h2>
+          {#if scanner.card.ndef === undefined}
+            <p class="muted">No NDEF message on this card.</p>
+          {:else if scanner.card.ndef.length === 0}
+            <p class="muted">The NDEF message is empty.</p>
+          {:else}
+            <ul class="records">
+              {#each scanner.card.ndef as record, index (`${index}:${record.type}`)}
+                <li>
+                  {#if record.content.kind === "uri"}
+                    <span class="label">Link</span><span class="mono">{record.content.uri}</span>
+                  {:else if record.content.kind === "text"}
+                    <span class="label">Text ({record.content.language})</span><span>{record.content.text}</span>
+                  {:else}
+                    <span class="label">{record.content.type}</span><span>{record.content.size} bytes</span>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        {/if}
+      </section>
+    {/if}
+  </main>
+{/if}
 
 <style>
   .app {
@@ -155,6 +217,10 @@
   .action.primary {
     background: var(--accent);
     color: var(--ui-accent-on);
+  }
+  .action:disabled {
+    opacity: 0.4;
+    cursor: default;
   }
   .action:focus-visible {
     outline: 2px solid var(--accent);

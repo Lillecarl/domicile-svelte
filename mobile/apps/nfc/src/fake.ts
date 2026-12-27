@@ -1,7 +1,8 @@
 /** A reader with a card on it, for the tests and the demo build: a Type 4 tag's files answered by APDU. */
-import { Err, None, Ok, Some } from "@cprussin/option-result";
+import { Err, None, Ok, type Result, Some } from "@cprussin/option-result";
 
 import { AID_EMRTD, AID_NDEF, FILE_CC, SW_OK } from "./apdu";
+import { type Document, type Emrtd, type Problem, Refusal } from "./emrtd";
 import { Protocol, type Reader, type Tag, Technology } from "./reader";
 
 const NDEF_FILE = 0xe104;
@@ -102,6 +103,40 @@ export const fakeReader = (card: FakeCard | undefined): Reader & { sent: Uint8Ar
     },
   };
   return reader;
+};
+
+/**
+ * An eMRTD plugin whose photos all show `cans`, and whose chip opens with
+ * `can`: a document of two made-up files. Records the calls it was sent.
+ */
+export const fakeEmrtd = (
+  can: string,
+  cans: readonly string[] = [can],
+  read?: Problem,
+): Emrtd & { photos: Uint8Array[]; tried: (readonly string[])[] } => {
+  const document: Document = {
+    can,
+    files: new Map([
+      ["EF.COM", Uint8Array.of(0x60, 0x00)],
+      ["EF.SOD", Uint8Array.of(0x77, 0x00)],
+    ]),
+  };
+  const emrtd = {
+    photos: [] as Uint8Array[],
+    tried: [] as (readonly string[])[],
+    findCan: async (image: Uint8Array) => {
+      emrtd.photos.push(image);
+      return Ok<string[], string>([...cans]);
+    },
+    readDocument: async (tried: readonly string[]): Promise<Result<Document, Problem>> => {
+      emrtd.tried.push(tried);
+      if (read !== undefined) return Err(read);
+      return tried.includes(can)
+        ? Ok(document)
+        : Err({ refusal: Refusal.WrongCan, message: "no candidate opened the chip" });
+    },
+  };
+  return emrtd;
 };
 
 /** An NDEF message of a URI record and an English text record. */

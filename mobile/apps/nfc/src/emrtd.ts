@@ -1,0 +1,91 @@
+/**
+ * plugd's eMRTD plugin (dev.lillecarl.plugd.Emrtd1) on the system bus: it
+ * finds the CAN on a photo of an ID card, and opens the chip with it. The
+ * plugin takes the reader from the nfc plugin itself, on its own bus
+ * connection, so no scan may hold the reader while it reads.
+ */
+import { Err, Ok, type Result } from "@cprussin/option-result";
+import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
+import { Bus } from "@domicile-desktop/sdk/system";
+
+import { bytesOf, variant } from "./wire";
+
+export const SERVICE = "dev.lillecarl.plugd.Emrtd";
+export const PATH = "/dev/lillecarl/plugd/emrtd";
+export const INTERFACE = "dev.lillecarl.plugd.Emrtd1";
+const WRONG_CAN = `${INTERFACE}.Error.WrongCan`;
+// The plugin passes the nfc plugin's error on in its own message.
+const NO_TAG = "dev.lillecarl.plugd.Nfc1.Error.NoTag";
+
+/** What the chip holds, by file name (EF.COM, EF.SOD, DG1, ...). DG1 and DG2 are the holder's personal data. */
+export type Document = { can: string; files: ReadonlyMap<string, Uint8Array> };
+
+export enum Refusal {
+  /** No candidate opened the chip. */
+  WrongCan = "wrong-can",
+  /** No card came to the reader in time. */
+  NoCard = "no-card",
+  Failed = "failed",
+}
+
+export type Problem = { refusal: Refusal; message: string };
+
+export type Emrtd = {
+  /** The CAN candidates on a photo of a card's front, likeliest first; empty when none. */
+  findCan(image: Uint8Array): Promise<Result<string[], string>>;
+  /** Wait for a card on the reader and open its chip with the first candidate that works. */
+  readDocument(cans: readonly string[]): Promise<Result<Document, Problem>>;
+};
+
+/** ReadDocument's answer, an `a{sv}` of `can` and `files` (`a{say}`). */
+export const documentOf = (body: readonly unknown[]): Document | undefined => {
+  const [dict] = body;
+  const can = variant(dict, "can");
+  const held = variant(dict, "files");
+  if (typeof can !== "string" || typeof held !== "object" || held === null) return undefined;
+  const files = new Map<string, Uint8Array>();
+  for (const [name, value] of Object.entries(held)) {
+    const bytes = bytesOf(value);
+    if (bytes === undefined) return undefined;
+    files.set(name, bytes);
+  }
+  return { can, files };
+};
+
+/** FindCan's answer, an `as`. */
+export const cansOf = (body: readonly unknown[]): string[] | undefined => {
+  const [cans] = body;
+  return Array.isArray(cans) && cans.every((each) => typeof each === "string") ? cans : undefined;
+};
+
+/** A D-Bus error as a refusal: the error's name leads its message. */
+export const problemOf = (message: string): Problem => {
+  if (message.startsWith(WRONG_CAN)) return { refusal: Refusal.WrongCan, message };
+  if (message.includes(NO_TAG)) return { refusal: Refusal.NoCard, message };
+  return { refusal: Refusal.Failed, message };
+};
+
+export const plugdEmrtd = (bus: Pick<Dbus, "call">): Emrtd => {
+  const call = (member: string, signature: string, body: readonly unknown[]) =>
+    bus.call({ bus: Bus.System, destination: SERVICE, path: PATH, interface: INTERFACE, member, signature, body });
+  return {
+    findCan: async (image) =>
+      (await call("FindCan", "ay", [Array.from(image)])).match({
+        Ok: ({ body }) => {
+          const cans = cansOf(body);
+          return cans === undefined ? Err("the plugin answered FindCan with something else") : Ok(cans);
+        },
+        Err: (error) => Err(error.message),
+      }),
+    readDocument: async (cans) =>
+      (await call("ReadDocument", "as", [[...cans]])).match({
+        Ok: ({ body }) => {
+          const document = documentOf(body);
+          return document === undefined
+            ? Err({ refusal: Refusal.Failed, message: "the plugin answered ReadDocument with something else" })
+            : Ok(document);
+        },
+        Err: (error) => Err(problemOf(error.message)),
+      }),
+  };
+};
