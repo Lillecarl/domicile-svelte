@@ -1,5 +1,5 @@
 /** The ID document read's state: which step it is at and what it read. */
-import type { Document, Emrtd } from "./emrtd";
+import type { Document, Emrtd, Mrz } from "./emrtd";
 import { identify, type IdOutcome, readWith } from "./identify";
 
 export enum Step {
@@ -16,6 +16,8 @@ export enum Step {
 export class Identity {
   step = $state(Step.Idle);
   cans = $state.raw<readonly string[]>([]);
+  /** The typed MRZ a read waits with; shown on the phone only. */
+  mrz = $state.raw<Mrz>();
   document = $state.raw<Document>();
   problem = $state<string>();
   /** Whether a call to the plugin is out: it may hold the reader until it answers, stopped or not. */
@@ -37,6 +39,7 @@ export class Identity {
   frame(): void {
     this.#read += 1;
     this.cans = [];
+    this.mrz = undefined;
     this.document = undefined;
     this.problem = undefined;
     this.step = Step.Framing;
@@ -66,8 +69,21 @@ export class Identity {
   /** Open the chip with a CAN typed by hand, for a camera that can't read it. */
   typed(can: string): Promise<void> {
     this.cans = [can];
+    this.mrz = undefined;
     this.document = undefined;
-    return this.#run(Step.Holding, (current) => readWith(this.#emrtd, [can], { stopped: () => !current() }));
+    return this.#run(Step.Holding, (current) =>
+      readWith(this.#emrtd, { kind: "can", cans: [can] }, { stopped: () => !current() }),
+    );
+  }
+
+  /** Open the chip with typed MRZ details: passports and cards without a CAN. */
+  typedMrz(mrz: Mrz): Promise<void> {
+    this.cans = [];
+    this.mrz = mrz;
+    this.document = undefined;
+    return this.#run(Step.Holding, (current) =>
+      readWith(this.#emrtd, { kind: "mrz", mrz }, { stopped: () => !current() }),
+    );
   }
 
   async #run(first: Step, work: (current: () => boolean) => Promise<IdOutcome>): Promise<void> {

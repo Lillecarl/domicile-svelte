@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { Refusal } from "./emrtd";
 import { fakeEmrtd } from "./fake";
-import { canOf, identify, readWith } from "./identify";
+import { canOf, documentNumberOf, identify, mrzDateOf, mrzOf, readWith } from "./identify";
 
 const PHOTO = Uint8Array.of(0xff, 0xd8, 0xff, 0xd9);
 const running = { stopped: () => false, found: () => undefined };
@@ -12,7 +12,7 @@ describe("an ID document read", () => {
     const emrtd = fakeEmrtd("123456", ["123456", "128456"]);
     const found: (readonly string[])[] = [];
     const outcome = await identify(emrtd, PHOTO, { ...running, found: (cans) => found.push(cans) });
-    expect(outcome.kind === "read" && outcome.document.can).toBe("123456");
+    expect(outcome.kind === "read" && outcome.document.opened).toEqual({ kind: "can", can: "123456" });
     expect(emrtd.photos).toEqual([PHOTO]);
     expect(found).toEqual([["123456", "128456"]]);
     expect(emrtd.tried).toEqual([["123456", "128456"]]);
@@ -52,9 +52,41 @@ describe("a typed CAN", () => {
 
   test("opens the chip with no photo", async () => {
     const emrtd = fakeEmrtd("123456");
-    const outcome = await readWith(emrtd, ["123456"], running);
-    expect(outcome.kind === "read" && outcome.document.can).toBe("123456");
+    const outcome = await readWith(emrtd, { kind: "can", cans: ["123456"] }, running);
+    expect(outcome.kind === "read" && outcome.document.opened).toEqual({ kind: "can", can: "123456" });
     expect(emrtd.photos).toEqual([]);
     expect(emrtd.tried).toEqual([["123456"]]);
+  });
+});
+
+const MRZ = { document: "L898902C", birth: "690806", expiry: "940623" };
+
+describe("an MRZ read", () => {
+  test("typed fields become the MRZ's", () => {
+    expect(mrzOf(" l898 902c< ", "1969-08-06", "94.06.23")).toEqual(MRZ);
+    expect(mrzOf("L898902C", "690806", "19940623")).toEqual(MRZ);
+  });
+
+  test("a field that does not read is no MRZ", () => {
+    expect(documentNumberOf("L898-902C")).toBeUndefined();
+    expect(documentNumberOf("1234567890")).toBeUndefined();
+    expect(mrzDateOf("1969-13-06")).toBeUndefined();
+    expect(mrzDateOf("1969-08-00")).toBeUndefined();
+    expect(mrzDateOf("69086")).toBeUndefined();
+    expect(mrzOf("L898902C", "690806", "")).toBeUndefined();
+  });
+
+  test("opens the chip with the typed MRZ", async () => {
+    const emrtd = fakeEmrtd("123456", undefined, undefined, MRZ);
+    const outcome = await readWith(emrtd, { kind: "mrz", mrz: MRZ }, running);
+    expect(outcome.kind === "read" && outcome.document.opened).toEqual({ kind: "mrz", mrz: MRZ });
+    expect(emrtd.triedMrz).toEqual([[MRZ]]);
+    expect(emrtd.tried).toEqual([]);
+  });
+
+  test("a refused MRZ says which fields to check", async () => {
+    const emrtd = fakeEmrtd("123456", undefined, undefined, MRZ);
+    const outcome = await readWith(emrtd, { kind: "mrz", mrz: { ...MRZ, expiry: "950623" } }, running);
+    expect(outcome.kind === "failed" && outcome.problem).toContain("document number and both dates");
   });
 });

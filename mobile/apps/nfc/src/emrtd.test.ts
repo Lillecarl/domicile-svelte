@@ -19,7 +19,7 @@ const ANSWER = [
 describe("the plugin's answers", () => {
   test("a document has its CAN and every file", () => {
     const document = documentOf(ANSWER);
-    expect(document?.can).toBe("123456");
+    expect(document?.opened).toEqual({ kind: "can", can: "123456" });
     expect([...(document?.files.entries() ?? [])]).toEqual([
       ["EF.COM", Uint8Array.of(0x60, 0x00)],
       ["EF.SOD", Uint8Array.of(0x77)],
@@ -83,5 +83,33 @@ describe("the client", () => {
     });
     const read = await emrtd.readDocument(["000000"]);
     expect(read.match({ Ok: () => undefined, Err: ({ refusal }) => refusal })).toBe(Refusal.WrongCan);
+  });
+});
+
+describe("MRZ reads", () => {
+  const { can: _, ...rest } = ANSWER[0]!;
+  const MRZ_ANSWER = [{ ...rest, mrz: { signature: "(sss)", value: ["L898902C", "690806", "940623"] } }];
+
+  test("an answer names the MRZ that opened the chip", () => {
+    expect(documentOf(MRZ_ANSWER)?.opened).toEqual({
+      kind: "mrz",
+      mrz: { document: "L898902C", birth: "690806", expiry: "940623" },
+    });
+    expect(problemOf("dev.lillecarl.plugd.Emrtd1.Error.WrongMrz: none").refusal).toBe(Refusal.WrongMrz);
+  });
+
+  test("the client sends the candidates as structs", async () => {
+    const calls: DbusCall[] = [];
+    const emrtd = plugdEmrtd({
+      call: async (call) => {
+        calls.push(call);
+        return Ok({ signature: "a{sv}", body: MRZ_ANSWER });
+      },
+    });
+    const read = await emrtd.readDocumentMrz([{ document: "L898902C", birth: "690806", expiry: "940623" }]);
+    expect(read.isOk()).toBe(true);
+    expect(calls.map(({ member, signature, body }) => [member, signature, body])).toEqual([
+      ["ReadDocumentMrz", "a(sss)", [[["L898902C", "690806", "940623"]]]],
+    ]);
   });
 });

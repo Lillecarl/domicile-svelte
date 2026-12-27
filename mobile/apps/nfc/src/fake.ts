@@ -2,7 +2,7 @@
 import { Err, None, Ok, type Result, Some } from "@cprussin/option-result";
 
 import { AID_EMRTD, AID_NDEF, FILE_CC, SW_OK } from "./apdu";
-import { type Document, type Emrtd, type Problem, Refusal } from "./emrtd";
+import { type Document, type Emrtd, type Mrz, type Problem, Refusal } from "./emrtd";
 import { Protocol, type Reader, type Tag, Technology } from "./reader";
 import { Authenticity, CheckState } from "./verdict";
 
@@ -108,15 +108,17 @@ export const fakeReader = (card: FakeCard | undefined): Reader & { sent: Uint8Ar
 
 /**
  * An eMRTD plugin whose photos all show `cans`, and whose chip opens with
- * `can`: a document of two made-up files. Records the calls it was sent.
+ * `can`, or with `mrz`: a document of two made-up files. Records the calls
+ * it was sent.
  */
 export const fakeEmrtd = (
   can: string,
   cans: readonly string[] = [can],
   read?: Problem,
-): Emrtd & { photos: Uint8Array[]; tried: (readonly string[])[] } => {
+  mrz?: Mrz,
+): Emrtd & { photos: Uint8Array[]; tried: (readonly string[])[]; triedMrz: (readonly Mrz[])[] } => {
   const document: Document = {
-    can,
+    opened: { kind: "can", can },
     files: new Map([
       ["EF.COM", Uint8Array.of(0x60, 0x00)],
       ["EF.SOD", Uint8Array.of(0x77, 0x00)],
@@ -134,6 +136,7 @@ export const fakeEmrtd = (
   const emrtd = {
     photos: [] as Uint8Array[],
     tried: [] as (readonly string[])[],
+    triedMrz: [] as (readonly Mrz[])[],
     findCan: async (image: Uint8Array) => {
       emrtd.photos.push(image);
       return Ok<string[], string>([...cans]);
@@ -144,6 +147,16 @@ export const fakeEmrtd = (
       return tried.includes(can)
         ? Ok(document)
         : Err({ refusal: Refusal.WrongCan, message: "no candidate opened the chip" });
+    },
+    readDocumentMrz: async (candidates: readonly Mrz[]): Promise<Result<Document, Problem>> => {
+      emrtd.triedMrz.push(candidates);
+      if (read !== undefined) return Err(read);
+      const opener = candidates.find(
+        (each) => each.document === mrz?.document && each.birth === mrz.birth && each.expiry === mrz.expiry,
+      );
+      return opener === undefined
+        ? Err({ refusal: Refusal.WrongMrz, message: "no candidate opened the chip" })
+        : Ok({ ...document, opened: { kind: "mrz", mrz: opener } });
     },
   };
   return emrtd;

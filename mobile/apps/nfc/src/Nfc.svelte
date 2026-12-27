@@ -8,7 +8,7 @@
   import Root from "@domicile-svelte/theme/root";
 
   import { hex } from "./apdu";
-  import { canOf } from "./identify";
+  import { canOf, mrzOf } from "./identify";
   import { type Identity, Step } from "./identity.svelte";
   import { kindOf } from "./names";
   import { SCAN_SECONDS } from "./scan";
@@ -47,6 +47,17 @@
     if (typed === undefined) return;
     scanner.stop();
     void identity.typed(typed);
+  };
+  // Passports and older cards have no CAN; their MRZ opens the chip instead.
+  let mrzDocument = $state("");
+  let mrzBirth = $state("");
+  let mrzExpiry = $state("");
+  const typedMrz = $derived(mrzOf(mrzDocument, mrzBirth, mrzExpiry));
+  const readMrz = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (typedMrz === undefined) return;
+    scanner.stop();
+    void identity.typedMrz(typedMrz);
   };
 </script>
 
@@ -101,12 +112,20 @@
       {#if identity.step === Step.Finding}
         <p>Looking for the CAN on the photo.</p>
       {:else if identity.step === Step.Holding}
-        <p>CAN {identity.cans.join(" or ")}.</p>
+        {#if identity.mrz}
+          <p>Document {identity.mrz.document}.</p>
+        {:else}
+          <p>CAN {identity.cans.join(" or ")}.</p>
+        {/if}
         <p>Hold the card to the back of the phone, near the camera, and keep it still.</p>
       {:else if identity.step === Step.Failed}
         <p class="problem">{identity.problem}</p>
       {:else if identity.step === Step.Done && identity.document}
-        <p>The chip opened with CAN {identity.document.can}.</p>
+        {#if identity.document.opened.kind === "can"}
+          <p>The chip opened with CAN {identity.document.opened.can}.</p>
+        {:else}
+          <p>The chip opened with the MRZ of document {identity.document.opened.mrz.document}.</p>
+        {/if}
       {:else}
         <p class="muted">
           Read an ID card or passport: photograph its front or type its CAN, then hold it to the phone.
@@ -132,6 +151,25 @@
             </button>
           </div>
         </form>
+        <details class="mrz">
+          <summary>A passport, or a card without a CAN?</summary>
+          <form onsubmit={readMrz}>
+            <p class="muted">Type what the MRZ, the machine-readable lines, holds.</p>
+            <label for="mrz-document">Document number</label>
+            <input id="mrz-document" bind:value={mrzDocument} autocomplete="off" maxlength="12" />
+            <label for="mrz-birth">Date of birth (YYYY-MM-DD)</label>
+            <input id="mrz-birth" bind:value={mrzBirth} inputmode="numeric" autocomplete="off" maxlength="10" />
+            <label for="mrz-expiry">Date of expiry (YYYY-MM-DD)</label>
+            <input id="mrz-expiry" bind:value={mrzExpiry} inputmode="numeric" autocomplete="off" maxlength="10" />
+            <button
+              type="submit"
+              class="action"
+              disabled={typedMrz === undefined || identity.pending || scanner.scanning}
+            >
+              Read with the MRZ
+            </button>
+          </form>
+        </details>
       {/if}
     </section>
 
@@ -301,6 +339,36 @@
   .can .action {
     margin-block-start: 0;
     min-inline-size: 0;
+  }
+  .mrz {
+    inline-size: 100%;
+    margin-block-start: 0.5rem;
+    color: var(--muted);
+  }
+  .mrz summary {
+    cursor: pointer;
+  }
+  .mrz form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    margin-block-start: 0.5rem;
+  }
+  .mrz input {
+    inline-size: 12em;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--ui-border-normal);
+    border-radius: 0.5rem;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-family: monospace;
+    text-align: center;
+  }
+  .mrz input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .action:disabled {
     opacity: 0.4;
