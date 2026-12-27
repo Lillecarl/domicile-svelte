@@ -480,6 +480,8 @@
     color: var(--muted);
   }
   .idcard {
+    /* The app scrolls; without this the card shrinks to fit, and overflow: hidden clips it. */
+    flex: none;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
