@@ -80,7 +80,7 @@
   style:height="{box.height}px"
 >
   {#if choosing[0] !== undefined}
-    {@const request = choosing[0]}
+    {const request = $derived(choosing[0])}
     {#key request}
       <FileChooser body={chooserOf(request)} answer={answerFiles(request)} />
     {/key}

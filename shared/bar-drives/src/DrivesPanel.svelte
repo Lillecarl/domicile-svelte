@@ -91,8 +91,8 @@
 
       <ul>
         {#each drive.volumes as volume (volume.block)}
-          {@const pending = requests.pending(volume.block)}
-          {@const failed = requests.failed(volume.block)}
+          {const pending = $derived(requests.pending(volume.block))}
+          {const failed = $derived(requests.failed(volume.block))}
           <li>
             <div class="volume">
               <span class="icon" aria-hidden="true">{locked(volume) ? mdLock : mdHarddisk}</span>

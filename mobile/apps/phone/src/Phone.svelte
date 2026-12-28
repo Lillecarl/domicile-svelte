@@ -157,8 +157,8 @@
 
 <div class="app">
   {#if dialer.current !== undefined}
-    {@const call = dialer.current}
-    {@const name = dialer.nameOf(call.number)}
+    {const call = $derived(dialer.current)}
+    {const name = $derived(dialer.nameOf(call.number))}
     <section class={["in-call", { ended: call.state === CallState.Terminated }]}>
       <div class="who">
         <span class="avatar big" aria-hidden="true">{(name ?? "#").slice(0, 1).toUpperCase()}</span>
@@ -259,7 +259,7 @@
       {:else if tab === "recents"}
         <ul class="list">
           {#each dialer.recents as record (record.id)}
-            {@const missed = record.outcome === CallOutcome.Missed}
+            {const missed = $derived(record.outcome === CallOutcome.Missed)}
             <li>
               <div class="row">
                 <button class="pick" onclick={() => pick(record.number)}>

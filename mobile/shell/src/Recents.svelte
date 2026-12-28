@@ -92,9 +92,9 @@
   {:else}
     <div class="cards" role="list" aria-label="Running apps">
       {#each cards as card (card.key)}
-        {@const lift = held?.key === card.key ? held.lift : 0}
-        {@const icon = iconOf(card.app, card.title)}
-        {@const still = stills.get(card.key)}
+        {const lift = $derived(held?.key === card.key ? held.lift : 0)}
+        {const icon = $derived(iconOf(card.app, card.title))}
+        {const still = $derived(stills.get(card.key))}
         <div
           class={["card", { moving: lift > 0 }]}
           role="listitem"

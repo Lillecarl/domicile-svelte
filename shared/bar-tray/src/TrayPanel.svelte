@@ -70,7 +70,7 @@
             </div>
             <div class="profiles">
               {#each profiles.current.filter( (profile) => profile.extensions.includes(extension.id) ) as profile (profile.id)}
-                {@const locked = profile.lockedExtensions.includes(extension.id)}
+                {const locked = $derived(profile.lockedExtensions.includes(extension.id))}
                 <label title={locked ? "The config switches it here" : undefined}>
                   <input
                     type="checkbox"
@@ -105,7 +105,7 @@
                 </select>
               {/if}
               {#if extension.optionsUrl !== undefined}
-                {@const options = extension.optionsUrl}
+                {const options = $derived(extension.optionsUrl)}
                 <button onclick={() => browser.open(options)}>Options</button>
               {/if}
               {#if !extension.fromConfig}

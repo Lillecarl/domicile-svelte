@@ -150,8 +150,8 @@
     {/if}
     <ul class="conversations">
       {#each inbox.conversations as conversation (conversation.key)}
-        {@const last = conversation.messages.at(-1)}
-        {@const name = inbox.nameOf(conversation.number)}
+        {const last = $derived(conversation.messages.at(-1))}
+        {const name = $derived(inbox.nameOf(conversation.number))}
         <li>
           <button class="conversation" onclick={() => open({ kind: "thread", number: conversation.number })}>
             <span class="avatar" aria-hidden="true">{initial(name)}</span>
@@ -191,7 +191,7 @@
         </svg>
       </button>
       {#if view.kind === "thread"}
-        {@const name = inbox.nameOf(view.number)}
+        {const name = $derived(inbox.nameOf(view.number))}
         <div class="title">
           <h1>{name}</h1>
           {#if name !== view.number}<span class="sub">{view.number}</span>{/if}
@@ -222,11 +222,11 @@
     <div class="texts" bind:this={scroller}>
       {#if view.kind === "thread" && thread !== undefined}
         {#each thread.messages as message, at (message.id)}
-          {@const before = thread.messages[at - 1]}
+          {const before = $derived(thread.messages[at - 1])}
           {#if before === undefined || new Date(before.at).toDateString() !== new Date(message.at).toDateString()}
             <div class="day">{day(message.at)}</div>
           {/if}
-          {@const out = message.state !== MessageState.Received}
+          {const out = $derived(message.state !== MessageState.Received)}
           <div class={["bubble", { out, failed: message.state === MessageState.Failed }]}>
             <p>{message.text}</p>
             <span class="time">

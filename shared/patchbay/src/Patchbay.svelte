@@ -147,8 +147,8 @@
       {/each}
       <svg class="wires" width={size.width} height={size.height} aria-hidden="true">
         {#each graph.links as link (link.id)}
-          {@const from = dots.get(link.output)}
-          {@const to = dots.get(link.input)}
+          {const from = $derived(dots.get(link.output))}
+          {const to = $derived(dots.get(link.input))}
           {#if from !== undefined && to !== undefined}
             <path class={[carried.get(link.output) ?? Carries.Other, { paused: !link.active }]} d={wire(from, to)} />
           {/if}

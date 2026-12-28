@@ -144,7 +144,7 @@
 {/snippet}
 
 {#snippet streams(app: string, list: readonly AudioStream[], devices: readonly AudioDevice[], kind: "output" | "input")}
-  {@const [first] = list}
+  {const [first] = $derived(list)}
   {#if first !== undefined}
     <div class="stream">
       <span class="where">{kind === "output" ? "Plays on" : "Records from"}</span>

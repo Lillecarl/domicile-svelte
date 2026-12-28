@@ -67,7 +67,7 @@
 {#if open}
   <BarPanel {item} label="Power" width="240px" onclose={shut}>
     {#if pending !== undefined}
-      {@const { action, left } = pending}
+      {const { action, left } = $derived(pending)}
       <div class="pending" role="alert">
         <p>{action.doing} in {left} s</p>
         <div class="row">

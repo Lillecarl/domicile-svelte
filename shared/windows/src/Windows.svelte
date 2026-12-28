@@ -84,7 +84,7 @@
 </script>
 
 {#each host.apps as window (window.appId)}
-  {@const popups = popupsOf(host.list, window.appId)}
+  {const popups = $derived(popupsOf(host.list, window.appId))}
   {#snippet contents()}
     <div class="contents">
       <app
@@ -109,8 +109,8 @@
   {@render tile({ kind: "native", key: window.appId, menu: popups.some((popup) => popup.window.grab) }, contents)}
 {/each}
 {#each host.pages ?? [] as page (page.id)}
-  {@const key = host.keyOf(page)}
-  {@const drawn = isDrawn(page)}
+  {const key = $derived(host.keyOf(page))}
+  {const drawn = $derived(isDrawn(page))}
   {#snippet contents()}
     <BrowserWindow
       bind:this={() => host.frameOf(key), (frame) => host.setFrame(key, frame)}

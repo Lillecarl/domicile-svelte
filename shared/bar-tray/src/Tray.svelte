@@ -104,7 +104,7 @@
 </script>
 
 {#each shown as item (item.id)}
-  {@const key = statusNotifierKey(item.id)}
+  {const key = $derived(statusNotifierKey(item.id))}
   <!-- svelte-ignore a11y_no_static_element_interactions (dragging reorders; the button inside is what the keyboard reaches) -->
   <span
     bind:this={anchors[item.id]}
@@ -150,7 +150,7 @@
 {/if}
 
 {#if open !== undefined && menu !== undefined}
-  {@const { id, title, at, watched } = open}
+  {const { id, title, at, watched } = $derived(open)}
   {#key id}
     <Menu
       entries={entriesOf(menu, {

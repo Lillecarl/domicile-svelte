@@ -26,7 +26,7 @@
 {#if shown.length > 0}
   <div class="toasts" role="status">
     {#each shown as notification (keyOf(notification))}
-      {@const key = keyOf(notification)}
+      {const key = $derived(keyOf(notification))}
       <Card
         {notification}
         hidden={fromPrivate.has(notification.id)}

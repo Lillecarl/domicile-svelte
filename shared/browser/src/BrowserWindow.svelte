@@ -853,7 +853,7 @@
       />
     {/if}
     {#if asking.picking !== undefined}
-      {@const event = asking.picking}
+      {const event = $derived(asking.picking)}
       {#key event}
         <PagePicker
           bind:this={picker}
@@ -865,7 +865,7 @@
       {/key}
     {/if}
     {#if asking.queue[0] !== undefined}
-      {@const { event, ask } = asking.queue[0]}
+      {const { event, ask } = $derived(asking.queue[0])}
       {#key event}
         <PageAsk
           bind:this={shown}

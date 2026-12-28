@@ -182,7 +182,7 @@
     </section>
 
     {#if identity.step === Step.Done && identity.document && holder}
-      {@const verdict = identity.document.verdict}
+      {const verdict = $derived(identity.document.verdict)}
       <section class="idcard" aria-label="The document's holder">
         <p class="verdict {verdict.authenticity}">{HEADLINES[verdict.authenticity]}</p>
         <div class="holder">
@@ -196,7 +196,7 @@
             {#if holder.personalNumber}<p class="mono">{holder.personalNumber}</p>{/if}
             <dl>
               {#if holder.birth}
-                {@const age = ageOf(holder.birth, today)}
+                {const age = $derived(ageOf(holder.birth, today))}
                 <dt>Born</dt>
                 <dd>{holder.birth}{age === undefined ? "" : `, ${age} years`}</dd>
               {/if}

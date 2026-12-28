@@ -166,9 +166,9 @@
     {#each keyboard as keys (keys)}
       <div class="row">
         {#each keys as key (key)}
-          {@const on = bound.get(keysymOf(key, layout) ?? "") ?? []}
-          {@const modifier = MODIFIER_KEYS[key.code]}
-          {@const first = on[0]}
+          {const on = $derived(bound.get(keysymOf(key, layout) ?? "") ?? [])}
+          {const modifier = $derived(MODIFIER_KEYS[key.code])}
+          {const first = $derived(on[0])}
           <button
             class={[
               "key",

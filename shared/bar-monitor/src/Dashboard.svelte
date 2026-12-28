@@ -128,7 +128,7 @@
 
 <div class="meters">
   {#each cores as [core, percent] (core)}
-    {@const hertz = frequencies.get(core)}
+    {const hertz = $derived(frequencies.get(core))}
     <Meter
       label={core}
       value={percent}
@@ -148,7 +148,7 @@
 {#if someStalled.size > 0}
   <div class="meters wide">
     {#each someStalled as [resource, some] (resource)}
-      {@const full = fullStalled.get(resource)}
+      {const full = $derived(fullStalled.get(resource))}
       <Meter
         label={`${resource} stall`}
         value={some}

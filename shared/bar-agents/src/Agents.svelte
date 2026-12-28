@@ -46,7 +46,7 @@
 </script>
 
 {#snippet session(agent: Agent, alone: boolean)}
-  {@const used = uses(agent)}
+  {const used = $derived(uses(agent))}
   <span class="head">
     <strong>{alone ? `${agent.agent} is in control` : agent.agent}</strong>
     <span class="detail">{alone ? "It can see and use" : "Can see and use"} {reach(agent)}.</span>
@@ -54,7 +54,7 @@
   {#if used.length > 0}
     <ul class="rows" aria-label="What {agent.agent} is using">
       {#each used as { appId, how, title: named } (appId)}
-        {@const name = named === "" ? "an untitled window" : named}
+        {const name = $derived(named === "" ? "an untitled window" : named)}
         <li>
           <span class="use">
             <span class="said">{named === "" ? "Untitled window" : named}</span>
@@ -92,7 +92,7 @@
 {/snippet}
 
 {#if agents.current.length > 0}
-  {@const first = agents.current[0]}
+  {const first = $derived(agents.current[0])}
   <span class="agents" bind:this={item}>
     <BarItem
       title={several === undefined

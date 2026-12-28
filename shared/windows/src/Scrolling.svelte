@@ -1302,9 +1302,9 @@
     {/each}
     {#if overview}
       {#each workspaces.filter(isEmpty) as { id, screen } (id)}
-        {@const row = rows.get(id)}
-        {@const room = roomOf(screen)}
-        {@const lift = liftOf(screen)}
+        {const row = $derived(rows.get(id))}
+        {const room = $derived(roomOf(screen))}
+        {const lift = $derived(liftOf(screen))}
         <Room room={lensedRoom(screen)}>
           <div
             class={["empty", { shown: id === (screen === here ? shown : strip.shownOn.get(screen)) }]}

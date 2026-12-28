@@ -318,8 +318,8 @@
           >
             {#if kind === "month"}
               {#each { length: 12 }, at (at)}
-                {@const of = day(cursor.getUTCFullYear(), at + 1, 1)}
-                {@const here = at === cursor.getUTCMonth()}
+                {const of = $derived(day(cursor.getUTCFullYear(), at + 1, 1))}
+                {const here = $derived(at === cursor.getUTCMonth())}
                 <button
                   type="button"
                   class={{ first: here, chosen: same(chosen, of) }}
@@ -336,7 +336,7 @@
               {#each weeksOf(cursor) as week (week[0]?.getTime())}
                 {#if kind === "week"}<span class="name">{weekOf(week[0] ?? cursor).week}</span>{/if}
                 {#each week as of (of.getTime())}
-                  {@const here = of.getTime() === cursor.getTime()}
+                  {const here = $derived(of.getTime() === cursor.getTime())}
                   <button
                     type="button"
                     class={{

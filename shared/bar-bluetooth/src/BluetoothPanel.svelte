@@ -106,9 +106,9 @@
           </h3>
           <ul>
             {#each devices as device (device.path)}
-              {@const verb = primaryVerb(device)}
-              {@const failed = failedOf(device)}
-              {@const pending = VERBS.some((each) => requests.pending(keyOf(each, device)))}
+              {const verb = $derived(primaryVerb(device))}
+              {const failed = $derived(failedOf(device))}
+              {const pending = $derived(VERBS.some((each) => requests.pending(keyOf(each, device))))}
               <li>
                 <div class="device">
                   <span class="icon" aria-hidden="true">{mdBluetooth}</span>

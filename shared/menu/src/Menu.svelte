@@ -166,7 +166,7 @@
         {#if entry.kind === "separator"}
           <hr />
         {:else}
-          {@const lit = index === shown.length - 1 && entry.key === at}
+          {const lit = $derived(index === shown.length - 1 && entry.key === at)}
           <button
             id={itemId(index, position)}
             type="button"

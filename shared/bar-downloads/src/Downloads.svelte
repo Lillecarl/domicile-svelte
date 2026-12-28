@@ -114,7 +114,7 @@
       </header>
       <ul>
         {#each rows as download (download.id)}
-          {@const { id, path, receivedBytes, state, totalBytes } = download}
+          {const { id, path, receivedBytes, state, totalBytes } = $derived(download)}
           <li class="row">
             <span class="name">
               {fileName(path)}

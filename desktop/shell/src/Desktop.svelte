@@ -542,8 +542,8 @@
      to the bar of the screen that has the focus, so Ctrl+L edits the address
      there. -->
 {#snippet bar(screen: Screen)}
-  {@const listed = barOf(screen)}
-  {@const shown = new Set(listed)}
+  {const listed = $derived(barOf(screen))}
+  {const shown = $derived(new Set(listed))}
   <Bar>
     {#snippet left()}{@render items(sideOrder(LEFT, listed), screen, shown)}{/snippet}
     {#snippet center()}

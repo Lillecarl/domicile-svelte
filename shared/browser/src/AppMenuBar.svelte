@@ -44,7 +44,7 @@
 
 <div class="bar" role="menubar" aria-label="Application menu" bind:this={bar}>
   {#each items as item (item.id)}
-    {@const at = item.mnemonic ?? item.label.length}
+    {const at = $derived(item.mnemonic ?? item.label.length)}
     <button
       type="button"
       role="menuitem"

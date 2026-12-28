@@ -119,7 +119,7 @@
     <p class="failure" title={failure.message}>Couldn't read Wi-Fi. Close this and open it again in a moment.</p>
   </section>
 {:else if wifi !== undefined}
-  {@const device = wifi}
+  {const device = $derived(wifi)}
   <section>
     <header>
       <h2>Wi-Fi</h2>
@@ -195,7 +195,7 @@
       <p class="empty">Wi-Fi is off. Turn it on to see networks nearby.</p>
     {:else}
       {#if device.connection !== undefined}
-        {@const connection = device.connection}
+        {const connection = $derived(device.connection)}
         <div class="row connected">
           <span class="icon" aria-hidden="true">{iconOf(connection.strength)}</span>
           <span class="text">
@@ -230,8 +230,8 @@
       {#if others.length > 0}
         <ul>
           {#each others as network (network.path)}
-            {@const pending = requests.pending(network.path)}
-            {@const failed = requests.failed(network.path)}
+            {const pending = $derived(requests.pending(network.path))}
+            {const failed = $derived(requests.failed(network.path))}
             <li>
               <button
                 type="button"

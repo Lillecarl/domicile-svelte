@@ -183,7 +183,7 @@
         <p>Nothing here.</p>
       {:else if grouping === "app"}
         {#each groups as { app, notifications: sent } (app)}
-          {@const name = app === "" ? "Other apps" : app}
+          {const name = $derived(app === "" ? "Other apps" : app)}
           <section
             class="group"
             aria-label={name}

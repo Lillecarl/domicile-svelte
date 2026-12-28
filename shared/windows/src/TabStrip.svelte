@@ -62,7 +62,7 @@
   onwheel={wheel}
 >
   {#each stack.tabs as tab (tab)}
-    {@const { title, icon } = tabOf(tab)}
+    {const { title, icon } = $derived(tabOf(tab))}
     <!-- A middle click closes the tab's window, as in a browser. -->
     <div
       role="tab"

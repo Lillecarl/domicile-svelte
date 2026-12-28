@@ -116,7 +116,7 @@
 </script>
 
 {#each shown as extension (extension.id)}
-  {@const key = extensionKey(extension.id)}
+  {const key = $derived(extensionKey(extension.id))}
   <!-- svelte-ignore a11y_no_static_element_interactions (dragging reorders; the button inside is what the keyboard reaches) -->
 
   <span

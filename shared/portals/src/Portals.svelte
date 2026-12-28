@@ -104,13 +104,13 @@
 {/each}
 
 {#if shown !== undefined}
-  {@const { id, appId } = shown}
-  {@const answer = (given: PortalAnswer) => portals.answer(id, given)}
+  {const { id, appId } = $derived(shown)}
+  {const answer = $derived((given: PortalAnswer) => portals.answer(id, given))}
   {#key id}
     {#if shown.kind === PortalKind.FileChooser}
       <FileChooser body={shown.body} {answer} />
     {:else if shown.kind === PortalKind.ScreenCast}
-      {@const claim = claims.get(id)}
+      {const claim = $derived(claims.get(id))}
       <ScreenCast {appId} to={claim?.kind === CastClaimKind.Pick ? claim.to : undefined} body={shown.body} {answer} />
     {:else if shown.kind === PortalKind.AppChooser}
       <AppChooser body={shown.body} {icon} {answer} />
@@ -125,7 +125,7 @@
     {:else if shown.kind === PortalKind.Screenshot || shown.kind === PortalKind.PickColor}
       <Frozen desk={shown.body} pixel={shown.kind === PortalKind.PickColor} {answer} />
     {:else}
-      {@const question = questionOf(shown)}
+      {const question = $derived(questionOf(shown))}
       {#if question !== undefined}<YesNo {question} {answer} />{/if}
     {/if}
   {/key}
