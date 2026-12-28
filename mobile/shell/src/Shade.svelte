@@ -7,10 +7,21 @@
   import { DEFAULT_NOTIFICATION_ACTION, type Notification } from "@domicile-desktop/sdk/notification";
   import Card from "@domicile-svelte/bar-notifications/card";
   import { keyOf } from "@domicile-svelte/bar-notifications/toasting";
-  import { minutes, useDomicile, watch } from "@domicile-svelte/svelte";
+  import {
+    arrange,
+    dragToReorder,
+    minutes,
+    moveTo,
+    parseKeys,
+    tapOrHold,
+    useDomicile,
+    watch,
+  } from "@domicile-svelte/svelte";
+  import { mdPencil } from "@domicile-svelte/theme/glyphs";
 
   import { aboutLine, newestGeneration, prettyName } from "./about";
   import type { Pull } from "./pull";
+  import { QUICK_ORDER, type QuickTile } from "./quick";
   import type { Recording } from "./recording";
   import RecordingCard from "./RecordingCard.svelte";
   import { swipe } from "./swipe";
@@ -18,7 +29,8 @@
   const {
     pull,
     dragging,
-    quick,
+    tiles,
+    rows,
     recordings = [],
     onclose,
     onswipe,
@@ -28,8 +40,10 @@
     pull: number;
     /** A finger moves it, so it follows without easing. */
     dragging: boolean;
-    /** The quick settings row. */
-    quick: Snippet;
+    /** The quick settings, in their own order unless the user set one. */
+    tiles: readonly QuickTile[];
+    /** Full-width rows under the tiles, such as sliders. */
+    rows: Snippet;
     /** The shell's own screen recordings, each with its controls. */
     recordings?: readonly Recording[];
     onclose: () => void;
@@ -80,6 +94,30 @@
       onpress?.(notification);
     }
   };
+
+  // Rearranging the quick settings. Only a hold on the edit button starts
+  // it, so a stray tap does not; closing the shade ends it.
+  let editing = $state(false);
+  $effect(() => {
+    if (pull === 0) {
+      editing = false;
+    }
+  });
+  let order = $state.raw(parseKeys(localStorage.getItem(QUICK_ORDER)));
+  const shown = $derived(arrange(tiles, ({ key }) => key, order));
+  const drag = (event: PointerEvent, key: string) => {
+    if (editing) {
+      dragToReorder(event, key, "data-quick-key", (target) => {
+        order = moveTo(
+          order,
+          shown.map((tile) => tile.key),
+          key,
+          target,
+        );
+        localStorage.setItem(QUICK_ORDER, JSON.stringify(order));
+      });
+    }
+  };
 </script>
 
 {#if pull > 0}
@@ -98,13 +136,27 @@
     role="dialog"
     aria-label="Notification center"
     style:translate="0 {(pull - 1) * 100}%"
-    {@attach swipe("up", onswipe)}
+    {@attach editing ? undefined : swipe("up", onswipe)}
   >
     <header>
       <span class="time">{time}</span>
       <span class="date">{date}</span>
     </header>
-    <div class="quick">{@render quick()}</div>
+    <div class={["quick", { editing }]}>
+      {#each shown as tile (tile.key)}
+        <!-- svelte-ignore a11y_no_static_element_interactions (a drag reorders while editing; the tile's own button is what the keyboard reaches) -->
+        <div
+          class={["tile", { wide: tile.wide }]}
+          data-quick-key={tile.key}
+          onpointerdown={(event) => drag(event, tile.key)}
+        >
+          <!-- Inert while editing: a press is a drag, never the tile's own action. -->
+          <div class="body" inert={editing}>{@render tile.body()}</div>
+          <span class="caption">{tile.caption}</span>
+        </div>
+      {/each}
+      {@render rows()}
+    </div>
     <div class="list">
       {#each recordings as recording (recording.id)}
         <RecordingCard {recording} />
@@ -125,7 +177,18 @@
         </button>
       {/if}
     </div>
-    {#if about !== ""}<p class="about">{about}</p>{/if}
+    <!-- The edit button sits under the thumb of the hand the phone is set for. -->
+    <div class="foot">
+      <p class="about">{about}</p>
+      <button
+        class={["edit", { editing }]}
+        type="button"
+        aria-label={editing ? "Done rearranging" : "Hold to rearrange the quick settings"}
+        {@attach tapOrHold({ tap: () => (editing = false), hold: () => (editing = true) })}
+      >
+        {editing ? "Done" : mdPencil}
+      </button>
+    </div>
     <button class="handle" type="button" aria-label="Close the notification center" onclick={onclose}></button>
   </div>
 {/if}
@@ -204,6 +267,81 @@
     color: var(--ui-accent-on);
   }
 
+  /* Shaking while they drag, as a phone's home screen icons do. */
+  .editing .tile {
+    touch-action: none;
+    animation: wobble 300ms ease-in-out infinite alternate;
+  }
+
+  .editing .tile:nth-child(even) {
+    animation-delay: -150ms;
+  }
+
+  @keyframes wobble {
+    from {
+      rotate: -2deg;
+    }
+    to {
+      rotate: 2deg;
+    }
+  }
+
+  .tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .body {
+    display: contents;
+  }
+
+  /* Sound and Battery show their levels in the pill, two columns wide. */
+  .wide {
+    grid-column: span 2;
+    align-items: stretch;
+  }
+
+  .wide > .body > :global(*:first-child) {
+    display: flex;
+  }
+
+  /* 13px: Sound's two levels, each as wide as 100%, fit two columns (fp4:
+     139px at 14px against 129px). Two classes: beats .quick's item rule. */
+  .tile.wide :global(.item) {
+    flex: 1;
+    padding: 0 6px;
+    font-size: 13px;
+  }
+
+  .wide .caption {
+    align-self: center;
+  }
+
+  /* One column: exactly a circle, whatever the icon's width. */
+  .tile:not(.wide) :global(.item) {
+    width: var(--tile);
+    padding: 0;
+  }
+
+  /* Two lines kept for every caption, so a long one keeps its row level. */
+  .caption {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    width: calc(var(--tile) + var(--gap));
+    min-height: 2.4em;
+    font-size: 11px;
+    line-height: 1.2;
+    text-align: center;
+    color: var(--ui-global-normal-foreground);
+    opacity: 0.8;
+  }
+
   .list {
     display: flex;
     flex-direction: column;
@@ -226,11 +364,43 @@
     color: var(--ui-global-normal-foreground);
   }
 
+  .foot {
+    display: grid;
+    grid-template-columns: 56px 1fr 56px;
+    align-items: center;
+  }
+
   .about {
+    grid-column: 2;
     margin: 0;
     color: var(--ui-global-dark-foreground);
     font-size: 12px;
     text-align: center;
+  }
+
+  .edit {
+    grid-row: 1;
+    grid-column: 3;
+    justify-self: end;
+    min-width: 40px;
+    height: 32px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 16px;
+    background: var(--ui-global-light-background);
+    color: var(--ui-global-normal-foreground);
+    font-size: 16px;
+  }
+
+  :global(.phone[data-hand="left"]) .edit {
+    grid-column: 1;
+    justify-self: start;
+  }
+
+  .edit.editing {
+    background: var(--ui-accent-normal);
+    color: var(--ui-accent-on);
+    font-size: 13px;
   }
 
   .handle {
