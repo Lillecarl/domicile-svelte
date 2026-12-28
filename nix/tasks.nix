@@ -23,7 +23,8 @@ let
       ];
       text = ''
         cd "$(git rev-parse --show-toplevel)"
-        bun install --frozen-lockfile --silent
+        # Not --silent: it also hides why the install failed, such as a stale lockfile.
+        bun install --frozen-lockfile --no-summary --no-progress
         ${text}
       '';
       meta.description = description;
