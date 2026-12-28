@@ -18,7 +18,7 @@ export const swipe =
       const onSlider =
         event.target instanceof Element && event.target.closest('input[type="range"], [role="slider"]') !== null;
       if (event.isPrimary && !onSlider && (mayPull?.(event) ?? true)) {
-        drag = { id: event.pointerId, at: pressedAt(pointerAt(event).y) };
+        drag = { id: event.pointerId, at: pressedAt(pointerAt(event).y, event.timeStamp) };
       }
     };
     const moved = (event: PointerEvent) => {
@@ -26,7 +26,7 @@ export const swipe =
         return;
       }
       const was = drag.at.pulling;
-      const [at, pulls] = pullDragged(drag.at, pointerAt(event).y, toward);
+      const [at, pulls] = pullDragged(drag.at, pointerAt(event).y, event.timeStamp, toward);
       drag = { ...drag, at };
       if (!was && at.pulling) {
         element.setPointerCapture(event.pointerId);
@@ -35,7 +35,7 @@ export const swipe =
     };
     const lifted = (event: PointerEvent) => {
       if (drag?.id === event.pointerId) {
-        pullLifted(drag.at, event.type === "pointercancel").forEach(onpull);
+        pullLifted(drag.at, event.type === "pointercancel", event.timeStamp).forEach(onpull);
         drag = undefined;
       }
     };

@@ -140,6 +140,17 @@ describe("sheets", () => {
     expect(L.drawerFollowed(pushed, { ...end, canceled: true }, -500, "touch").drawer).toEqual(open());
   });
 
+  test("a fling carries a sheet to the end it flies toward, however short", () => {
+    const shown = L.shadeShown(layers());
+    const held = L.shadeFollowed(shown, begin, 400, "touch");
+    const flicked = L.shadeFollowed(held, move(-40), 400, "touch");
+    expect(L.shadeFollowed(flicked, end, 400, "touch").shade).toEqual(open());
+    expect(L.shadeFollowed(flicked, { ...end, speed: -1 }, 400, "touch").shade).toEqual(open(0));
+    expect(L.shadeFollowed(flicked, { ...end, speed: -1, canceled: true }, 400, "touch").shade).toEqual(open());
+    const drawer = L.drawerFollowed(layers(), begin, -500, "touch");
+    expect(L.drawerFollowed(drawer, { ...end, speed: -1 }, -500, "touch").drawer).toEqual(open());
+  });
+
   test("the drawer pulls up", () => {
     const held = L.drawerFollowed(layers(), begin, -500, "touch");
     expect(L.drawerFollowed(held, move(-1000), -500, "touch").drawer.pull).toBe(1);
