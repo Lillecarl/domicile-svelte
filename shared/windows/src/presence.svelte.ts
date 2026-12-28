@@ -44,6 +44,7 @@ export type PresenceHost = {
 // change to show as moving; then one page wakes at a time.
 const FIRST_WAKE_MS = 34;
 const WAKE_GAP_MS = 100;
+const STILL_LIMIT_MS = 2000;
 
 export class Presence {
   /** Whether the engine can unload a page. The desktop an older engine hands a shell has no such call. */
@@ -56,7 +57,11 @@ export class Presence {
   readonly #leaving = new Map<string, Cancel>();
   // Pages in view at the last run outside the overview. Each leaves a still
   // as it leaves view: it is awake then, and a still taken later wakes it.
-  readonly #shown = new Set<string>();
+  // Reactive: a cover comes in the same flush as the page's view goes, and
+  // the page must still be drawn when its still is asked for.
+  readonly #shown = new SvelteSet<string>();
+  // Pages out of view whose still is being taken, each until it comes.
+  readonly #stilling = new SvelteSet<string>();
   readonly #asleep = new SvelteSet<string>();
   #waking: Cancel | undefined;
 
@@ -144,7 +149,17 @@ export class Presence {
     if (!this.#shown.delete(key)) {
       return;
     }
-    void this.#host.stills.take(key);
+    const taking = this.#host.stills.take(key);
+    if (taking === undefined) {
+      return;
+    }
+    this.#stilling.add(key);
+    // A capture that never answers would keep a covered page running, its camera too.
+    const limit = this.#timers.after(STILL_LIMIT_MS, () => this.#stilling.delete(key));
+    void taking.finally(() => {
+      limit();
+      this.#stilling.delete(key);
+    });
   }
 
   /**
@@ -194,6 +209,7 @@ export class Presence {
     const key = host.keyOf(page);
     return presenceOf({
       captured: page.isCaptured,
+      stilling: this.#shown.has(key) || this.#stilling.has(key),
       covered: host.covered(),
       inView: this.#inView(key),
       overview: host.overview(),

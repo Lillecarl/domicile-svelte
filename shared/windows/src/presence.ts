@@ -24,6 +24,12 @@ export type PresenceState = "shown" | "occluded" | "asleep" | "released" | "unlo
 export type PresenceFacts = {
   /** A screen cast or picker takes its frames: it draws whatever else holds. */
   captured: boolean;
+  /**
+   * It left view and its still is being taken. A capture needs a drawn
+   * page, and a covered page draws nothing, so without this a phone's
+   * Recents never gets a still of a page.
+   */
+  stilling: boolean;
   /** The shell draws over every window, as a phone's home screen does. */
   covered: boolean;
   /** Its tile, or its workspace when it floats, shows on a screen. */
@@ -40,7 +46,7 @@ export type PresenceFacts = {
 
 export const presenceOf = (facts: PresenceFacts): PresenceState => {
   if (facts.covered) {
-    return facts.captured ? "shown" : "released";
+    return facts.captured || facts.stilling ? "shown" : "released";
   }
   if (facts.captured) {
     return "shown";

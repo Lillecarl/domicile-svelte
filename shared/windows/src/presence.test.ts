@@ -4,6 +4,7 @@ import { isDrawnIn, motionIn, nextToWake, type PresenceFacts, presenceOf } from 
 
 const facts = (over: Partial<PresenceFacts> = {}): PresenceFacts => ({
   captured: false,
+  stilling: false,
   covered: false,
   inView: false,
   overview: false,
@@ -41,6 +42,11 @@ test("a captured page draws, covered or not; under a cover nothing else does", (
   expect(presenceOf(facts({ captured: true, asleep: true }))).toBe("shown");
   expect(presenceOf(facts({ covered: true, inView: true }))).toBe("released");
   expect(presenceOf(facts({ covered: true, captured: true }))).toBe("shown");
+});
+
+test("a page going under a cover draws until its still is taken, and is released after", () => {
+  expect(presenceOf(facts({ covered: true, stilling: true }))).toBe("shown");
+  expect(presenceOf(facts({ covered: true, stilling: false }))).toBe("released");
 });
 
 test("a view draws a shown, occluded or sleeping page, and hides only a sleeping one", () => {
