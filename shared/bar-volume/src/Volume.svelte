@@ -10,7 +10,7 @@
 -->
 <script lang="ts">
   import { soundServer } from "@domicile-desktop/system-audio/sound-server";
-  import { BarItem, BarPanel } from "@domicile-svelte/bar";
+  import { BarItem, BarPanel, Readout } from "@domicile-svelte/bar";
   import { failed, listen, quickFade, useDomicile, useTimers } from "@domicile-svelte/svelte";
   import { faMicrophone, faMicrophoneSlash } from "@domicile-svelte/theme/glyphs";
 
@@ -162,14 +162,14 @@
     >
       <span>
         <span role="img" aria-label={output.muted ? "Volume, muted" : "Volume"}>{output.muted ? "🔇" : "🔊"}</span>
-        {percent(shown)}
+        <Readout text={percent(shown)} />
       </span>
       {#if input !== undefined}
         <span title={input.description}>
           <span role="img" aria-label={input.muted ? "Microphone, muted" : "Microphone"}>
             {input.muted ? faMicrophoneSlash : faMicrophone}
           </span>
-          {percent(input.volume)}
+          <Readout text={percent(input.volume)} />
         </span>
       {/if}
     </BarItem>
@@ -182,7 +182,7 @@
       {#if !level.microphone}{level.muted ? "🔇" : "🔊"}{:else}{level.muted ? faMicrophoneSlash : faMicrophone}{/if}
     </span>
     <span class="label">{level.muted ? `${level.label} muted` : level.label}</span>
-    <span class="percent">{percent(level.level)}</span>
+    <span class="percent"><Readout text={percent(level.level)} /></span>
     <span class={["meter", { muted: level.muted }]}>
       <span style:width="{Math.min(100, level.level * 100)}%"></span>
     </span>

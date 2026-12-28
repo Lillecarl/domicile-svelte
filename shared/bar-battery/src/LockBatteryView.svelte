@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import type { Battery } from "@domicile-desktop/system-battery/battery";
+  import { Readout } from "@domicile-svelte/bar";
 
   import { iconOf, isLow, labelOf, percentOf } from "./battery";
 
@@ -13,7 +14,7 @@
 {#if battery !== undefined}
   <p class={["battery", { low: isLow(battery) }]} data-solid title={labelOf(battery)}>
     <span class="icon" aria-hidden="true">{iconOf(battery)}</span>
-    {percentOf(battery)}%
+    <Readout text={`${percentOf(battery)}%`} />
   </p>
 {/if}
 

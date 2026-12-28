@@ -10,7 +10,7 @@
 <script lang="ts">
   import { Bus } from "@domicile-desktop/sdk/system";
   import type { Battery } from "@domicile-desktop/system-battery/battery";
-  import { BarItem, BarPanel } from "@domicile-svelte/bar";
+  import { BarItem, BarPanel, Readout } from "@domicile-svelte/bar";
   import { useDomicile, failed } from "@domicile-svelte/svelte";
   import { mdDevices } from "@domicile-svelte/theme/glyphs";
   import type { Snippet } from "svelte";
@@ -96,7 +96,7 @@
       {:else}
         <span class={{ low: isLow(battery), critical: isCritical(battery) }}>
           <span role="img" aria-label="Battery">{iconOf(battery)}</span>
-          {percentOf(battery)}%
+          <Readout text={`${percentOf(battery)}%`} />
         </span>
       {/if}
     </BarItem>
