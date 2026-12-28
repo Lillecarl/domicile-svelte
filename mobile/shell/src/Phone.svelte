@@ -54,7 +54,9 @@
   import {
     deskArea,
     failed,
+    fromListening,
     grabGestures,
+    listen,
     minutes,
     payOwed,
     provideBack,
@@ -272,10 +274,16 @@
   });
   $effect(() => {
     const touched = () => {
-      power = P.touched(power);
+      power = P.relit(power);
     };
     window.addEventListener("pointerdown", touched, { capture: true, passive: true });
     return () => window.removeEventListener("pointerdown", touched, { capture: true });
+  });
+  const displaysAsleep = listen(fromListening(() => domicile.displays.asleep(), "whether the displays sleep"));
+  $effect(() => {
+    if (displaysAsleep.current === false) {
+      power = P.relit(untrack(() => power));
+    }
   });
   const powerKey = () => {
     power = P.pressed(power, performance.now());

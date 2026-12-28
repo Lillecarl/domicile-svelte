@@ -43,7 +43,7 @@ describe("power", () => {
   test("lighting the screen before the delay ends keeps the session open", () => {
     const dark = P.pressed(lit(), 10_000);
     expect(P.lockAt(P.pressed(dark, 12_000), 5_000)).toBeUndefined();
-    expect(P.lockAt(P.touched(dark), 5_000)).toBeUndefined();
+    expect(P.lockAt(P.relit(dark), 5_000)).toBeUndefined();
   });
 
   test("idle blanking starts the delay, and its end stops it", () => {
@@ -80,9 +80,9 @@ describe("power", () => {
 
   test("a touch ends the shell's sleep without a wake", () => {
     const asleep = P.pressed(lit(), 10_000);
-    expect(P.touched(asleep)).toMatchObject({ slept: false, owed: ["sleep"] });
+    expect(P.relit(asleep)).toMatchObject({ slept: false, darkSince: undefined, owed: ["sleep"] });
     const awake = lit();
-    expect(P.touched(awake)).toBe(awake);
+    expect(P.relit(awake)).toBe(awake);
   });
 
   test("told drops what was done, not what came after", () => {

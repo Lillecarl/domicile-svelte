@@ -63,9 +63,12 @@ export const reported = (power: Power, report: Report, now: number): Power => {
 
 export const woken = (power: Power): Power => owe({ ...power, slept: false, darkSince: undefined }, "wake");
 
-/** A touch lights the screen, so it is no longer the shell's sleep. */
-export const touched = (power: Power): Power =>
-  power.slept ? { ...power, slept: false, darkSince: undefined } : power;
+/**
+ * The desktop lit the screen on input the shell did not act on: a touch, or
+ * the key the compositor took to wake the displays, which never reaches the
+ * page. It is no longer the shell's sleep, and no lock waits.
+ */
+export const relit = (power: Power): Power => (power.slept ? { ...power, slept: false, darkSince: undefined } : power);
 
 /** When the session locks, `delayMs` after the screen went dark; undefined when nothing waits. */
 export const lockAt = (power: Power, delayMs: number): number | undefined =>
