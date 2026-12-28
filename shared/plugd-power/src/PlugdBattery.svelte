@@ -1,6 +1,6 @@
 <!--
-  The battery on the bar as plugd reads it: its estimate, charging while the
-  charger is in, and its rows in the panel. Other devices' batteries still
+  The battery on the bar as plugd reads it: its estimate, whether it charges,
+  rests on the charger or supplies power, and its rows in the panel. Other devices' batteries still
   come from UPower. See bar-battery's BatteryItem.svelte.
 -->
 <script lang="ts">
@@ -8,7 +8,7 @@
   import { type Power, watchPower } from "@domicile-svelte/bar-battery/upower";
   import { acrossLocks, listen, useDomicile } from "@domicile-svelte/svelte";
 
-  import { batteryOf, type PowerDetails, watchPlugd } from "./plugd";
+  import { batteryOf, flowOf, type PowerDetails, watchPlugd } from "./plugd";
   import PlugdDetails from "./PlugdDetails.svelte";
 
   const {
@@ -29,6 +29,7 @@
   secondsToFull={undefined}
   devices={power.current?.devices ?? []}
   {warn}
+  flow={reading === undefined ? undefined : flowOf(reading)}
 >
   {#snippet details()}
     {#if reading !== undefined}

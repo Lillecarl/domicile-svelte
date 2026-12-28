@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { batteryOf, detailsOf, rowsOf } from "./plugd";
+import { batteryOf, detailsOf, flowOf, rowsOf } from "./plugd";
 
 const v = (signature: string, value: unknown) => ({ signature, value });
 
@@ -84,4 +84,21 @@ test("a phone supplying power says so, with the current out", () => {
   expect(rows.Charger).toBe("not connected");
   expect(rows["Power bank"]).toBe("on");
   expect(rows["USB PD"]).toBeUndefined();
+});
+
+test("plugd's mode decides the flow; a held battery counts as fed", () => {
+  const at = (mode: string, online: boolean) => {
+    const details = detailsOf({
+      Percentage: v("d", 82),
+      Details: v("a{sv}", { battery_mode: v("s", mode), charger_online: v("b", online) }),
+    });
+    if (details === undefined) throw new Error("no details");
+    return details;
+  };
+  expect(flowOf(at("resting", true))).toBe("held");
+  expect(batteryOf(at("resting", true))).toEqual({ charge: 0.82, charging: true });
+  expect(flowOf(at("draining", true))).toBe("draining");
+  expect(batteryOf(at("draining", true))).toEqual({ charge: 0.82, charging: false });
+  expect(flowOf(at("supplying", false))).toBe("supplying");
+  expect(flowOf(at("charging", true))).toBe("charging");
 });

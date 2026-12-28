@@ -6,7 +6,7 @@
   import type { Battery } from "@domicile-desktop/system-battery/battery";
   import type { Snippet } from "svelte";
 
-  import { iconOf, labelOf } from "./battery";
+  import { type Flow, iconOf, labelOf } from "./battery";
   import type { Device } from "./devices";
 
   const {
@@ -14,17 +14,21 @@
     secondsToFull,
     devices,
     details,
+    flow,
   }: {
     battery: Battery | undefined;
     secondsToFull: number | undefined;
     devices: readonly Device[];
     /** The battery source's own rows, such as a charger's numbers. */
     details?: Snippet;
+    flow?: Flow;
   } = $props();
 </script>
 
 {#if battery !== undefined}
-  <p class="own"><span class="icon" aria-hidden="true">{iconOf(battery)}</span>{labelOf(battery, secondsToFull)}</p>
+  <p class="own">
+    <span class="icon" aria-hidden="true">{iconOf(battery, flow)}</span>{labelOf(battery, secondsToFull, flow)}
+  </p>
 {/if}
 {@render details?.()}
 {#if devices.length > 0}

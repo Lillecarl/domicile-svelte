@@ -4,9 +4,12 @@ import type { Battery } from "@domicile-desktop/system-battery/battery";
 import {
   mdBattery,
   mdBattery50,
+  mdBattery80,
+  mdBatteryArrowUp,
   mdBatteryCharging100,
   mdBatteryCharging50,
   mdBatteryOutline,
+  mdPowerPlugOutline,
 } from "@domicile-svelte/theme/glyphs";
 
 import { durationOf, iconOf, isCritical, isLow, labelOf, percentOf, warningOf } from "./battery";
@@ -67,4 +70,13 @@ test("isCritical: draining at 5% or less", () => {
   expect(isCritical(battery(0.05))).toBe(true);
   expect(isCritical(battery(0.06))).toBe(false);
   expect(isCritical(battery(0.01, { charging: true }))).toBe(false);
+});
+
+test("a held battery shows its level and a plug, a supplying one an arrow up", () => {
+  const fed = battery(0.82, { charging: true });
+  expect(iconOf(fed, "held")).toBe(`${mdBattery80}${mdPowerPlugOutline}`);
+  expect(labelOf(fed, undefined, "held")).toBe("Battery 82%, plugged in, not charging");
+  expect(iconOf(battery(0.5), "supplying")).toBe(mdBatteryArrowUp);
+  expect(labelOf(battery(0.5), undefined, "supplying")).toBe("Battery 50%, supplying power over USB");
+  expect(iconOf(fed)).toBe(iconOf(fed, "charging"));
 });

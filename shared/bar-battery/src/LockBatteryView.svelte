@@ -6,14 +6,14 @@
   import type { Battery } from "@domicile-desktop/system-battery/battery";
   import { Readout } from "@domicile-svelte/bar";
 
-  import { iconOf, isLow, labelOf, percentOf } from "./battery";
+  import { type Flow, iconOf, isLow, labelOf, percentOf } from "./battery";
 
-  const { battery }: { battery: Battery | undefined } = $props();
+  const { battery, flow }: { battery: Battery | undefined; flow?: Flow } = $props();
 </script>
 
 {#if battery !== undefined}
-  <p class={["battery", { low: isLow(battery) }]} data-solid title={labelOf(battery)}>
-    <span class="icon" aria-hidden="true">{iconOf(battery)}</span>
+  <p class={["battery", { low: isLow(battery) }]} data-solid title={labelOf(battery, undefined, flow)}>
+    <span class="icon" aria-hidden="true">{iconOf(battery, flow)}</span>
     <Readout text={`${percentOf(battery)}%`} />
   </p>
 {/if}

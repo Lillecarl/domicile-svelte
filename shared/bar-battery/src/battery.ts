@@ -11,6 +11,7 @@ import {
   mdBattery70,
   mdBattery80,
   mdBattery90,
+  mdBatteryArrowUp,
   mdBatteryCharging10,
   mdBatteryCharging100,
   mdBatteryCharging20,
@@ -23,6 +24,7 @@ import {
   mdBatteryCharging90,
   mdBatteryChargingOutline,
   mdBatteryOutline,
+  mdPowerPlugOutline,
 } from "@domicile-svelte/theme/glyphs";
 
 /** At or under this charge, a draining battery shows as low. */
@@ -56,6 +58,16 @@ const CHARGING = [
   mdBatteryCharging100,
 ];
 
+/**
+ * Where the charge goes. `held`: a charger is in but the battery neither
+ * charges nor drains, as at a charge limit (UPower's "pending charge").
+ * `supplying`: the battery powers another device over USB.
+ */
+export type Flow = "charging" | "draining" | "held" | "supplying";
+
+/** The flow of a source that only says whether it charges. */
+export const flowOf = ({ charging }: Battery): Flow => (charging ? "charging" : "draining");
+
 /** The charge in whole percent. */
 export const percentOf = ({ charge }: Battery): number => Math.round(charge * 100);
 
@@ -82,9 +94,19 @@ export const warningOf = (before: Battery | undefined, now: Battery): "low" | "c
   return crossed(LOW) ? "low" : undefined;
 };
 
-export const iconOf = (battery: Battery): string => {
+// No glyph shows a battery with a plug, so a held battery is its level and a plug.
+export const iconOf = (battery: Battery, flow: Flow = flowOf(battery)): string => {
   const tenth = Math.round(Math.min(Math.max(battery.charge, 0), 1) * 10);
-  return (battery.charging ? CHARGING : DRAINING)[tenth] ?? "";
+  switch (flow) {
+    case "charging":
+      return CHARGING[tenth] ?? "";
+    case "held":
+      return `${DRAINING[tenth] ?? ""}${mdPowerPlugOutline}`;
+    case "supplying":
+      return mdBatteryArrowUp;
+    case "draining":
+      return DRAINING[tenth] ?? "";
+  }
 };
 
 /** How long the charge lasts, to the minute: "2 h 05 min", "45 min". */
@@ -96,9 +118,15 @@ export const durationOf = (seconds: number): string => {
 };
 
 /** The tooltip: the charge, then how long to full or how long it lasts. */
-export const labelOf = (battery: Battery, secondsToFull?: number): string => {
+export const labelOf = (battery: Battery, secondsToFull?: number, flow: Flow = flowOf(battery)): string => {
   const percent = `Battery ${percentOf(battery)}%`;
-  if (battery.charging) {
+  if (flow === "held") {
+    return `${percent}, plugged in, not charging`;
+  }
+  if (flow === "supplying") {
+    return `${percent}, supplying power over USB`;
+  }
+  if (flow === "charging") {
     return secondsToFull === undefined ? `${percent}, charging` : `${percent}, ${durationOf(secondsToFull)} to full`;
   }
   return battery.secondsLeft === undefined ? percent : `${percent}, ${durationOf(battery.secondsLeft)} left`;

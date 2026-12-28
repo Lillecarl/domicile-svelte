@@ -15,7 +15,7 @@
   import { mdDevices } from "@domicile-svelte/theme/glyphs";
   import type { Snippet } from "svelte";
 
-  import { iconOf, isCritical, isLow, labelOf, percentOf, warningOf } from "./battery";
+  import { type Flow, flowOf, iconOf, isCritical, isLow, labelOf, percentOf, warningOf } from "./battery";
   import type { Device } from "./devices";
   import DevicesPanel from "./DevicesPanel.svelte";
 
@@ -25,6 +25,7 @@
     devices,
     warn = false,
     details,
+    flow,
   }: {
     battery: Battery | undefined;
     secondsToFull: number | undefined;
@@ -33,7 +34,11 @@
     warn?: boolean;
     /** The source's own rows in the panel, under the battery's line. */
     details?: Snippet;
+    /** Where the charge goes, for a source that knows more than charging or not. */
+    flow?: Flow;
   } = $props();
+
+  const shown = $derived(flow ?? (battery === undefined ? "draining" : flowOf(battery)));
 
   const domicile = useDomicile();
 
@@ -87,7 +92,7 @@
 {#if battery !== undefined || devices.length > 0}
   <span class="battery" bind:this={item}>
     <BarItem
-      title={battery === undefined ? "Device batteries" : labelOf(battery, secondsToFull)}
+      title={battery === undefined ? "Device batteries" : labelOf(battery, secondsToFull, shown)}
       expanded={open}
       onclick={() => (open = !open)}
     >
@@ -95,7 +100,7 @@
         <span role="img" aria-label="Device batteries">{mdDevices}</span>
       {:else}
         <span class={{ low: isLow(battery), critical: isCritical(battery) }}>
-          <span role="img" aria-label="Battery">{iconOf(battery)}</span>
+          <span role="img" aria-label="Battery">{iconOf(battery, shown)}</span>
           <Readout text={`${percentOf(battery)}%`} />
         </span>
       {/if}
@@ -103,7 +108,7 @@
   </span>
   {#if open}
     <BarPanel {item} label="Batteries" width="320px" onclose={() => (open = false)}>
-      <DevicesPanel {battery} {secondsToFull} {devices} {details} />
+      <DevicesPanel {battery} {secondsToFull} {devices} {details} flow={shown} />
     </BarPanel>
   {/if}
 {/if}

@@ -19,6 +19,7 @@
       "svelte": "./src/LockBatteryView.svelte",
       "default": "./src/LockBatteryView.svelte"
     },
+    "./battery": "./src/battery.ts",
     "./upower": "./src/upower.ts"
   },
   "scripts": {

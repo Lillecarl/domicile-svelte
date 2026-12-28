@@ -6,6 +6,7 @@
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
 import type { Battery } from "@domicile-desktop/system-battery/battery";
+import type { Flow } from "@domicile-svelte/bar-battery/battery";
 import { failed, watchService } from "@domicile-svelte/svelte";
 
 export const SERVICE = "dev.lillecarl.plugd.Power";
@@ -82,11 +83,27 @@ export const detailsOf = (all: unknown): PowerDetails | undefined => {
   };
 };
 
-/** The battery as the bar shows it: plugd's estimate, and charging while the charger is in. */
-export const batteryOf = (details: PowerDetails): Battery | undefined =>
-  details.percentage === undefined
-    ? undefined
-    : { charge: details.percentage / 100, charging: details.chargerOnline === true };
+const FLOWS: Record<BatteryMode, Flow> = {
+  charging: "charging",
+  discharging: "draining",
+  resting: "held",
+  draining: "draining",
+  supplying: "supplying",
+};
+
+/** Where the charge goes; without plugd's mode, charging while the charger is in. */
+export const flowOf = (details: PowerDetails): Flow =>
+  details.mode === undefined ? (details.chargerOnline === true ? "charging" : "draining") : FLOWS[details.mode];
+
+/**
+ * The battery as the bar shows it: plugd's estimate. `charging` means fed by
+ * the charger, held included, so the low warnings fire only while it drains.
+ */
+export const batteryOf = (details: PowerDetails): Battery | undefined => {
+  if (details.percentage === undefined) return undefined;
+  const flow = flowOf(details);
+  return { charge: details.percentage / 100, charging: flow === "charging" || flow === "held" };
+};
 
 const amps = (ua: number) => `${(ua / 1e6).toFixed(2)} A`;
 const volts = (uv: number) => `${(uv / 1e6).toFixed(2)} V`;
