@@ -17,7 +17,9 @@ import {
 } from "@domicile-svelte/theme/glyphs";
 import { SCHEMES } from "@domicile-svelte/theme/schemes";
 
+import type { About } from "../about";
 import { LARGEST, SMALLEST, STEP } from "../display-size";
+import { decimalBytes } from "../hardware";
 import { options } from "../options";
 import type { Choice, Control, Entry, Page, Value } from "./registry";
 import { ROOT } from "./registry";
@@ -34,7 +36,7 @@ export type SettingsContext = {
   /** The screen's scale; undefined until the compositor names the screen. */
   readonly scale: number | undefined;
   readonly rescale: (to: number) => void;
-  readonly about: { readonly os?: string; readonly generation?: number; readonly kernel?: string };
+  readonly about: About;
   /** Whether Developer options show, after seven taps on the generation. */
   readonly developer: boolean;
   readonly tapGeneration: () => void;
@@ -72,7 +74,7 @@ export const PAGES: readonly Page[] = [
     title: "About phone",
     parent: ROOT,
     icon: mdInformationOutline,
-    about: "Software, generation, kernel",
+    about: "Software, generation, hardware",
   },
   {
     id: "developer",
@@ -345,6 +347,45 @@ const vibration = (context: SettingsContext): Entry[] =>
         },
       ];
 
+/** One row per part of the hardware that could be read, under its own header. */
+const hardwareEntries = (about: About): Entry[] =>
+  (
+    [
+      ["model", "Model", "phone device name", about.model],
+      ["chip", "Chip", "soc processor cpu snapdragon", about.chip],
+      ["cores", "Processor cores", "cpu", about.cores?.toString()],
+      ["memory", "Memory", "ram", about.memoryBytes === undefined ? undefined : decimalBytes(about.memoryBytes)],
+      [
+        "storage",
+        "Storage",
+        "disk ufs flash",
+        about.storageBytes === undefined ? undefined : decimalBytes(about.storageBytes),
+      ],
+      ["screen", "Screen", "display resolution", about.screen],
+      [
+        "battery",
+        "Battery",
+        "capacity mah",
+        about.batteryMah === undefined ? undefined : `${about.batteryMah.toString()} mAh`,
+      ],
+      ["cameras", "Cameras", "camera sensor", about.cameras],
+    ] as const
+  ).flatMap(([key, title, words, value]) =>
+    value === undefined
+      ? []
+      : [
+          {
+            key: `about.${key}`,
+            page: "about",
+            section: "Hardware",
+            title,
+            words,
+            control: { kind: "info" },
+            value: () => value,
+          },
+        ],
+  );
+
 const ownEntries = (context: SettingsContext): Entry[] => [
   ...vibration(context),
   {
@@ -396,6 +437,7 @@ const ownEntries = (context: SettingsContext): Entry[] => [
     control: { kind: "info" },
     value: () => (context.about.kernel === undefined ? "Unknown" : `Linux ${context.about.kernel}`),
   },
+  ...hardwareEntries(context.about),
   {
     key: "desktopSettings",
     page: "developer",
