@@ -240,6 +240,8 @@ class Desk:
             self.env["DOMICILE_SOCK"] = self._socket()
             self._ready()
             self.add_monitors()
+            # New screens can reload the shell: on the FP4 its commands are gone for a moment.
+            self._ready()
         except BaseException:
             self.stop(root)
             raise
