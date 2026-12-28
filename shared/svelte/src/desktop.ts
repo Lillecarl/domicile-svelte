@@ -1,19 +1,20 @@
 import type { Domicile, Shell } from "@domicile-desktop/sdk/shell";
-import { type Component, getContext, mount } from "svelte";
+import { type Component, createContext, mount } from "svelte";
+import { Retained, setRetained } from "./retained.svelte";
 
-const desktopKey = Symbol("domicile");
+const [getDomicile, setDomicile, hasDomicile] = createContext<Domicile>();
 
 /** The desktop API, for any component under {@link mountShell}'s root. */
 export const useDomicile = (): Domicile => {
-  const domicile = getContext<Domicile | undefined>(desktopKey);
-  if (domicile === undefined) {
+  if (!hasDomicile()) {
     throw new Error("useDomicile called outside a shell mounted with mountShell");
   }
-  return domicile;
+  return getDomicile();
 };
 
 /**
- * A domicile `Shell` that mounts `root` with the desktop in context.
+ * A domicile `Shell` that mounts `root` with the desktop and the shell's
+ * retained values in context.
  *
  * It mounts into a container of its own: domicile reports load errors by
  * appending to the page's `root`.
@@ -23,6 +24,12 @@ export const mountShell =
   (page, domicile) => {
     const target = document.createElement("div");
     page.append(target);
-    mount(root, { target, context: new Map([[desktopKey, domicile]]) });
+    const retained = new Retained(domicile);
+    const shell: Component = (...args) => {
+      setDomicile(domicile);
+      setRetained(retained);
+      return root(...args);
+    };
+    mount(shell, { target });
     start?.(domicile);
   };
