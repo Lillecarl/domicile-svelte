@@ -6,37 +6,25 @@
      a drag pans what is under it, and its circle went while the finger moved
      on. Touch events go on through the pan. -->
 <script lang="ts">
-  import { type Point, offsetIn, pointerAt, rectOf } from "@domicile-svelte/svelte";
+  import { type Point, rectOf } from "@domicile-svelte/svelte";
+  import { fingers } from "./touches";
 
   let layer = $state<HTMLElement>();
   /** Each finger, from the layer's corner. */
   let points = $state<ReadonlyMap<number, Point>>(new Map());
 
   const follow = (event: TouchEvent) => {
-    if (layer === undefined) {
-      return;
+    if (layer !== undefined) {
+      points = fingers(event.touches, rectOf(layer));
     }
-    const box = rectOf(layer);
-    const next = new Map(points);
-    for (const touch of event.changedTouches) {
-      next.set(touch.identifier, offsetIn(box, pointerAt(touch)));
-    }
-    points = next;
-  };
-  const lift = (event: TouchEvent) => {
-    const next = new Map(points);
-    for (const touch of event.changedTouches) {
-      next.delete(touch.identifier);
-    }
-    points = next;
   };
 </script>
 
 <svelte:window
   ontouchstartcapture={follow}
   ontouchmovecapture={follow}
-  ontouchendcapture={lift}
-  ontouchcancelcapture={lift}
+  ontouchendcapture={follow}
+  ontouchcancelcapture={follow}
 />
 
 <div class="touches" aria-hidden="true" bind:this={layer}>
