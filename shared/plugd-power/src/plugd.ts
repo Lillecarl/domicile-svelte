@@ -15,6 +15,10 @@ export const INTERFACE = "dev.lillecarl.plugd.Power1";
 
 export type BatteryMode = "charging" | "discharging" | "resting" | "draining" | "supplying";
 
+export type PortMode = "sink" | "dual" | "source";
+
+const PORT_MODES: readonly PortMode[] = ["sink", "dual", "source"];
+
 export type Contract = { pps: boolean; voltageUv?: number; currentUa?: number; ppsOffered: boolean };
 
 export type PowerDetails = {
@@ -32,6 +36,8 @@ export type PowerDetails = {
   chargeCurrentUa?: number;
   contract?: Contract;
   powerBank: boolean;
+  /** Undefined from a plugd too old to have port modes, unless it is a power bank. */
+  portMode?: PortMode;
   heatLevel?: number;
 };
 
@@ -79,6 +85,9 @@ export const detailsOf = (all: unknown): PowerDetails | undefined => {
           }
         : undefined,
     powerBank: variant(all, "PowerBank") === true || variant(details, "power_bank") === true,
+    portMode:
+      PORT_MODES.find((each) => each === variant(all, "PortMode")) ??
+      (variant(all, "PowerBank") === true ? "source" : undefined),
     heatLevel: number(details, "heat_level"),
   };
 };
@@ -190,5 +199,22 @@ export const setPowerBank = async (domicile: PlugdDesktop, on: boolean): Promise
       path: PATH,
       interface: INTERFACE,
       member: on ? "StartPowerBank" : "StopPowerBank",
+    })
+  ).match({ Ok: () => undefined, Err: (error) => error });
+
+/**
+ * The USB-C port's role: receive only, both ways (a USB device may also
+ * draw power), or supply as a power bank.
+ */
+export const setPortMode = async (domicile: PlugdDesktop, mode: PortMode): Promise<SystemError | undefined> =>
+  (
+    await domicile.dbus.call({
+      bus: Bus.System,
+      destination: SERVICE,
+      path: PATH,
+      interface: INTERFACE,
+      member: "SetPortMode",
+      signature: "s",
+      body: [mode],
     })
   ).match({ Ok: () => undefined, Err: (error) => error });

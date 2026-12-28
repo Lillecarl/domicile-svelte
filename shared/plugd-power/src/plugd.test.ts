@@ -102,3 +102,9 @@ test("plugd's mode decides the flow; a held battery counts as fed", () => {
   expect(flowOf(at("supplying", false))).toBe("supplying");
   expect(flowOf(at("charging", true))).toBe("charging");
 });
+
+test("plugd's port mode is read, and power bank mode without it is the source", () => {
+  expect(detailsOf({ ...all, PortMode: v("s", "dual") })?.portMode).toBe("dual");
+  expect(detailsOf({ ...all, PortMode: v("s", "both") })?.portMode).toBeUndefined();
+  expect(detailsOf({ ...all, PowerBank: v("b", true) })?.portMode).toBe("source");
+});

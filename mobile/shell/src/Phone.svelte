@@ -889,7 +889,7 @@
     { key: "do-not-disturb", caption: "Do not disturb", body: doNotDisturbTile },
     { key: "stay-awake", caption: "Stay awake", body: stayAwakeTile },
     { key: "battery", caption: "Battery", wide: true, body: batteryTile },
-    { key: "power-bank", caption: "Power bank", body: powerBankTile },
+    { key: "power-bank", caption: "USB-C power", body: powerBankTile },
     { key: "touchpad", caption: "Touchpad", body: touchpadModesTile },
     { key: "power", caption: "Power", body: powerTile },
   ];
