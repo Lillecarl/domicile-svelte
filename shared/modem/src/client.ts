@@ -80,27 +80,42 @@ const each = async <T extends NonNullable<unknown>>(
     },
   });
 
+/** ModemManager's modem now; undefined while there is none. */
+const readModemOnly = async (bus: ModemBus): Promise<Result<{ modem: Modem | undefined }, SystemError>> =>
+  (await call(bus, ROOT, "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")).andThen(({ body }) => {
+    const objects = objectsOf(body);
+    return objects === undefined
+      ? Err(failed("ModemManager answered GetManagedObjects with something else"))
+      : Ok({ modem: modemOf(objects) });
+  });
+
+const callsOf = async (bus: ModemBus, modem: Modem): Promise<Result<Call[], SystemError>> =>
+  modem.voice ? await each(bus, await call(bus, modem.path, VOICE, "ListCalls"), CALL, callOf) : Ok([]);
+
 /** ModemManager's modem, texts and calls now. */
 export const readModem = async (bus: ModemBus): Promise<Result<ModemSnapshot, SystemError>> =>
-  (await call(bus, ROOT, "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")).match({
+  (await readModemOnly(bus)).match({
     Err: async (error) => Err(error),
-    Ok: async ({ body }) => {
-      const objects = objectsOf(body);
-      if (objects === undefined) {
-        return Err(failed("ModemManager answered GetManagedObjects with something else"));
-      }
-      const modem = modemOf(objects);
+    Ok: async ({ modem }) => {
       if (modem === undefined) {
         return Ok({ modem, texts: [], calls: [] });
       }
       const texts = modem.messaging
         ? await each(bus, await call(bus, modem.path, MESSAGING, "List"), SMS, smsOf)
         : Ok<Sms[], SystemError>([]);
-      const calls = modem.voice
-        ? await each(bus, await call(bus, modem.path, VOICE, "ListCalls"), CALL, callOf)
-        : Ok<Call[], SystemError>([]);
+      const calls = await callsOf(bus, modem);
       return texts.andThen((t) => calls.map((c): ModemSnapshot => ({ modem, texts: t, calls: c })));
     },
+  });
+
+/**
+ * ModemManager's calls now, and nothing of its texts: what a locked desk
+ * still reads (domicile's lock screen readouts), so a call shows over the lock.
+ */
+export const readCalls = async (bus: ModemBus): Promise<Result<Call[], SystemError>> =>
+  (await readModemOnly(bus)).match({
+    Err: async (error) => Err(error),
+    Ok: async ({ modem }) => (modem === undefined ? Ok([]) : await callsOf(bus, modem)),
   });
 
 /**
@@ -123,6 +138,23 @@ export const watchModem = (
     // nothing may signal for a long while after.
     failed: (snapshot) => snapshot.isErr(),
     tag: "modem",
+    retryMs,
+  });
+
+/** As {@link watchModem}, with the calls alone: it keeps reading while the desk is locked. */
+export const watchCalls = (
+  bus: ModemBus,
+  onCalls: (calls: Result<Call[], SystemError>) => void,
+  retryMs = RETRY_MS,
+): (() => void) =>
+  watchService({
+    dbus: bus,
+    sender: SERVICE,
+    read: () => readCalls(bus),
+    onValue: onCalls,
+    onRefused: (error) => onCalls(Err(error)),
+    failed: (calls) => calls.isErr(),
+    tag: "calls",
     retryMs,
   });
 

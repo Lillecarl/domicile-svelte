@@ -8,10 +8,10 @@ import {
 } from "@domicile-desktop/sdk/system";
 import { expect, test } from "bun:test";
 
-import { dial, hangup, readModem, sendText, watchModem } from "./client";
+import { accept, dial, hangup, type ModemBus, readCalls, readModem, sendText, watchCalls, watchModem } from "./client";
 import { contactFor, parseVcards } from "./contacts";
 import { FakeModem } from "./fake";
-import { accessOf } from "./mm";
+import { accessOf, CALL, ROOT, VOICE } from "./mm";
 import {
   CallOutcome,
   conversations,
@@ -214,6 +214,48 @@ test("a watch refused at first, as while the desk is locked, listens again", asy
   stop();
   expect(seen[0]).toBe("err");
   expect(seen).toContain("ok");
+});
+
+/**
+ * `fake` as a locked desk shows it: only the ModemManager calls domicile's
+ * lock screen readouts list (platform/core/host/src/lock_screen_readouts.rs).
+ */
+const lockedDesk = (fake: FakeModem): ModemBus => ({
+  call: async (request) => {
+    const { path, interface: iface, member } = request;
+    const call = /^\/org\/freedesktop\/ModemManager1\/Call\/\d+$/.test(path);
+    const allowed =
+      (path === ROOT && member === "GetManagedObjects") ||
+      (iface === VOICE && member === "ListCalls") ||
+      (call && member === "GetAll" && request.body?.[0] === CALL) ||
+      (call && iface === CALL && (member === "Accept" || member === "Hangup"));
+    return allowed ? fake.call(request) : Err({ kind: SystemErrorKind.Locked, message: "the desktop is locked" });
+  },
+  match: fake.match.bind(fake),
+});
+
+test("a locked desk reads the calls, not the texts, and answers a call", async () => {
+  const fake = new FakeModem({ step: 1 });
+  fake.receive("+46701234567", "hello");
+  const ringing = fake.ring("+46701234567");
+  const locked = lockedDesk(fake);
+  expect((await readModem(locked)).isErr()).toBe(true);
+  const calls = (await readCalls(locked)).unwrapOr([]);
+  expect(calls.map(({ path, state }) => [path, state])).toEqual([[ringing, CallState.RingingIn]]);
+  expect((await accept(locked, ringing)).isOk()).toBe(true);
+  expect((await readCalls(locked)).unwrapOr([])[0]?.state).toBe(CallState.Active);
+});
+
+test("the calls watch sees a call ring in while the desk is locked", async () => {
+  const fake = new FakeModem({ step: 1 });
+  const seen: CallState[][] = [];
+  const stop = watchCalls(lockedDesk(fake), (calls) => seen.push(calls.unwrapOr([]).map(({ state }) => state)), 5);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  fake.ring("+46701234567");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  stop();
+  expect(seen[0]).toEqual([]);
+  expect(seen.at(-1)).toEqual([CallState.RingingIn]);
 });
 
 test("ModemManager's hour-only zone reads as a time", () => {
