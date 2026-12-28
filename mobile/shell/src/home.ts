@@ -61,39 +61,6 @@ const OWN_ITEMS: ReadonlySet<string> = new Set(["browser", "files"]);
 /** Whether a launcher item runs an Android app: Waydroid names its desktop entries `waydroid.<package>`. */
 export const isAndroid = (itemKey: string): boolean => itemKey.startsWith("app:waydroid.");
 
-/** A finger moving up, on home or the notification center: where it went down and last was, and whether it pulls yet. */
-export type UpDrag = { readonly startY: number; readonly lastY: number; readonly pulling: boolean };
-
-/** How far up, in CSS pixels, a finger moves before it pulls rather than taps. */
-export const PULL_SLOP = 12;
-
-/** A step of a swipe up, as an edge gesture sends. */
-export type UpSwipe = { readonly phase: "begin" | "update" | "end"; readonly dy: number; readonly canceled: boolean };
-
-/**
- * The finger moved to `y`. Past PULL_SLOP up it begins to pull, and each move
- * after pulls by what it moved since the last.
- */
-export const upDragged = (drag: UpDrag, y: number): [UpDrag, UpSwipe[]] => {
-  if (drag.pulling) {
-    return [{ ...drag, lastY: y }, [{ phase: "update", dy: y - drag.lastY, canceled: false }]];
-  }
-  if (drag.startY - y < PULL_SLOP) {
-    return [drag, []];
-  }
-  return [
-    { ...drag, lastY: y, pulling: true },
-    [
-      { phase: "begin", dy: 0, canceled: false },
-      { phase: "update", dy: y - drag.startY, canceled: false },
-    ],
-  ];
-};
-
-/** The finger lifted, or the page took it: a pull that began ends. */
-export const upLifted = (drag: UpDrag, canceled: boolean): UpSwipe[] =>
-  drag.pulling ? [{ phase: "end", dy: 0, canceled }] : [];
-
 /** What decides where the keys go: the windows, and who the layers give them to. */
 export type HomeKeys = { readonly count: number; readonly to: KeysTo };
 

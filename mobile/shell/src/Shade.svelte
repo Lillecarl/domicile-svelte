@@ -10,10 +10,10 @@
   import { minutes, useDomicile, watch } from "@domicile-svelte/svelte";
 
   import { aboutLine, newestGeneration, prettyName } from "./about";
-  import type { UpSwipe } from "./home";
+  import type { Pull } from "./pull";
   import type { Recording } from "./recording";
   import RecordingCard from "./RecordingCard.svelte";
-  import { swipeUp } from "./swipe-up";
+  import { swipe } from "./swipe";
 
   const {
     pull,
@@ -34,7 +34,7 @@
     recordings?: readonly Recording[];
     onclose: () => void;
     /** A finger pushing it back up from anywhere on it, a step at a time. */
-    onswipe: (swipe: UpSwipe) => void;
+    onswipe: (pull: Pull) => void;
     /** A press on a page's notification: show its browser window. */
     onshow: (id: string) => void;
     /** A press on any other notification's body. */
@@ -99,7 +99,7 @@
     role="dialog"
     aria-label="Notification center"
     style:translate="0 {(pull - 1) * 100}%"
-    {@attach swipeUp(onswipe)}
+    {@attach swipe("up", onswipe)}
   >
     <header>
       <span class="time">{time}</span>

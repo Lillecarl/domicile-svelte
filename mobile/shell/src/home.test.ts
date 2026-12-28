@@ -1,41 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  keysMove,
-  browserHome,
-  upDragged,
-  upLifted,
-  isAndroid,
-  keepSlots,
-  openWindowOf,
-  PULL_SLOP,
-  readSlots,
-} from "./home";
-
-describe("a finger on home", () => {
-  const down = { startY: 600, lastY: 600, pulling: false };
-
-  test("a small move is a tap, and pulls nothing", () => {
-    const [drag, swipes] = upDragged(down, 600 - PULL_SLOP + 1);
-    expect(swipes).toEqual([]);
-    expect(upLifted(drag, false)).toEqual([]);
-  });
-
-  test("past the slop up it pulls the drawer, then by each move", () => {
-    const [pulling, begun] = upDragged(down, 580);
-    expect(begun).toEqual([
-      { phase: "begin", dy: 0, canceled: false },
-      { phase: "update", dy: -20, canceled: false },
-    ]);
-    const [, moved] = upDragged(pulling, 500);
-    expect(moved).toEqual([{ phase: "update", dy: -80, canceled: false }]);
-    expect(upLifted(pulling, true)).toEqual([{ phase: "end", dy: 0, canceled: true }]);
-  });
-
-  test("a move down never begins a pull", () => {
-    expect(upDragged(down, 700)[1]).toEqual([]);
-  });
-});
+import { keysMove, browserHome, isAndroid, keepSlots, openWindowOf, readSlots } from "./home";
 
 test("a Waydroid entry is an Android app; the phone's own apps are not", () => {
   expect(isAndroid("app:waydroid.com.google.android.apps.messaging.desktop")).toBe(true);

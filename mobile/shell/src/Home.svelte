@@ -6,8 +6,8 @@
   import type { Item } from "@domicile-svelte/launcher";
   import { minutes } from "@domicile-svelte/svelte";
 
-  import type { UpSwipe } from "./home";
-  import { swipeUp } from "./swipe-up";
+  import type { Pull } from "./pull";
+  import { swipe } from "./swipe";
 
   const {
     dock,
@@ -32,7 +32,7 @@
     onkeypad: () => void;
     onapps: () => void;
     /** A finger pulling the drawer up from anywhere on home, a step at a time. */
-    onswipe: (swipe: UpSwipe) => void;
+    onswipe: (pull: Pull) => void;
     /** A picture drawn whole in the middle, as a URL; none for the theme's colour alone. */
     wallpaper?: string;
   } = $props();
@@ -49,7 +49,7 @@
   style:padding-top="{top + 24}px"
   style:padding-bottom="{bottom + 16}px"
   style:--wallpaper={wallpaper === undefined ? undefined : `url("${wallpaper}")`}
-  {@attach swipeUp(onswipe)}
+  {@attach swipe("up", onswipe)}
 >
   <div class="glance">
     <time>{time}</time>
