@@ -1,5 +1,6 @@
 import { getContext, setContext } from "svelte";
 import type { Attachment } from "svelte/attachments";
+import { createSubscriber } from "svelte/reactivity";
 
 /** Steps the window back one place; false when it has nowhere to go back to. */
 export type GoBack = () => boolean;
@@ -15,6 +16,13 @@ export type GoBack = () => boolean;
 export class Back {
   #current: GoBack | undefined;
   readonly #covers: (() => void)[] = [];
+  #changed: (() => void) | undefined;
+  readonly #heard = createSubscriber((update) => {
+    this.#changed = update;
+    return () => {
+      this.#changed = undefined;
+    };
+  });
 
   /** Go back with `goBack` until the answer is called. */
   take(goBack: GoBack): () => void {
@@ -35,10 +43,12 @@ export class Back {
   cover(close: () => void): () => void {
     const own = () => close();
     this.#covers.push(own);
+    this.#changed?.();
     return () => {
       const at = this.#covers.lastIndexOf(own);
       if (at !== -1) {
         this.#covers.splice(at, 1);
+        this.#changed?.();
       }
     };
   }
@@ -48,14 +58,16 @@ export class Back {
     return () => this.cover(close);
   }
 
-  /** How many covers are open. */
+  /** How many covers are open; a template or `$derived` that reads it follows it. */
   get covers(): number {
+    this.#heard();
     return this.#covers.length;
   }
 
   /** Close the newest cover; false when nothing covers the windows. */
   uncover(): boolean {
     const close = this.#covers.pop();
+    this.#changed?.();
     close?.();
     return close !== undefined;
   }

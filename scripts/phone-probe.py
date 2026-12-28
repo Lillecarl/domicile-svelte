@@ -11,6 +11,8 @@ reads `send-shell state` after each step:
   the keypad with home, so the next Back reaches the app, not a hidden keypad;
 - Back closes the extensions sheet before the app behind it;
 - Back closes a quick-settings panel before the shade it opened in;
+- while the keyboard shows over an app, the Back key says it hides the
+  keyboard, and a press hides it;
 - the extensions sheet and the shade hold the keys over an app, and give
   them back to it when they close;
 - Home closes whatever covers it;
@@ -103,6 +105,16 @@ def open_quick_panel(desk: Any) -> dict[str, Any]:  # Any: as above
     return {**state(desk), "pressed": pressed["result"].get("value")}
 
 
+def evaluate(desk: Any, expression: str) -> Any:  # Any: as above
+    answer = desk.cdp(
+        "Runtime.evaluate", {"expression": expression, "returnByValue": True}
+    )
+    return answer["result"].get("value")
+
+
+BACK_LABEL = "document.querySelector('.nav button')?.getAttribute('aria-label')"
+
+
 def shows(read: dict[str, Any], **wanted: Any) -> bool:
     return all(read.get(key) == value for key, value in wanted.items())
 
@@ -154,8 +166,8 @@ def cases(desk: Any) -> list[dict[str, Any]]:
     case(
         "Back closes a quick-settings panel, then the shade",
         panel["pressed"] is not None
-        and shows(panel, shade=1, covers=1)
-        and shows(panel_backed, shade=1, covers=0)
+        and shows(panel, shade=1, covers=1, back="popup")
+        and shows(panel_backed, shade=1, covers=0, back="shade")
         and shows(shade_backed, shade=0, covers=0),
         panel=panel,
         panel_backed=panel_backed,
@@ -183,6 +195,19 @@ def cases(desk: Any) -> list[dict[str, Any]]:
         },
         keys=keys,
         shade=shade,
+    )
+
+    evaluate(desk, "document.querySelector('.nav .keys')?.click()")
+    time.sleep(SHOWN_S)
+    typing = {**state(desk), "label": evaluate(desk, BACK_LABEL)}
+    send(desk, "back")
+    hidden = {**state(desk), "label": evaluate(desk, BACK_LABEL)}
+    case(
+        "the Back key hides the keyboard over an app, and says so",
+        shows(typing, back="keyboard", label="Back: hide the keyboard")
+        and shows(hidden, back="app", label="Back", home=False),
+        typing=typing,
+        hidden=hidden,
     )
 
     send(desk, "recents")

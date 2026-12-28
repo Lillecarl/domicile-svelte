@@ -458,6 +458,8 @@
   };
 
   let keyboard = $state<ReturnType<typeof ScreenKeyboard>>();
+  // What the next Back closes, so its key can say so.
+  const backCloses = $derived(backButton.covers > 0 ? "popup" : L.backed(layers, keyboardHeight > 0)[0]);
   const back = () => {
     // A popup, such as a quick-settings panel, closes before the shade under it.
     if (backButton.uncover()) {
@@ -630,6 +632,7 @@
       shade: layers.shade.pull,
       drawer: layers.drawer.pull,
       covers: backButton.covers,
+      back: backCloses,
       windows: layout.listing().map(({ key }) => key),
       focused: domicile.windows.focused,
       slept: power.slept,
@@ -936,7 +939,13 @@
     <div style:height="{keyboardHeight}px"></div>
     <!-- Presses take no focus, so a field keeps its keyboard. -->
     <nav class="nav" style:height="{NAV_HEIGHT}px">
-      <button aria-label="Back" onpointerdown={(event) => event.preventDefault()} onclick={back}>◁</button>
+      <button
+        aria-label={backCloses === "keyboard" ? "Back: hide the keyboard" : "Back"}
+        onpointerdown={(event) => event.preventDefault()}
+        onclick={back}
+      >
+        {backCloses === "keyboard" ? "▽" : "◁"}
+      </button>
       <button
         aria-label="Home, or hold for extensions"
         onpointerdown={(event) => {
