@@ -342,6 +342,9 @@
   .slide {
     display: grid;
     flex: none;
+    /* An auto track ignores max-height: 100%: a portrait video then runs under
+       the footer and hides its own controls. */
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     place-items: center;
     width: 100%;
     height: 100%;
