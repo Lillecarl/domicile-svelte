@@ -9,7 +9,6 @@
 
   import { hex } from "./apdu";
   import { ageOf, expired, jpegUrl, nameCase, SEXES } from "./holder";
-  import { aboveKeyboard } from "./keyboard";
   import { canOf, mrzOf } from "./identify";
   import { type Identity, Step } from "./identity.svelte";
   import { kindOf } from "./names";
@@ -155,7 +154,7 @@
         >
           {identity.step === Step.Idle ? "Read an ID document" : "Take another photo"}
         </button>
-        <form class="can" onsubmit={readTyped} {@attach aboveKeyboard}>
+        <form class="can" onsubmit={readTyped}>
           <label for="can">Or type the CAN, the six digits on the card's front</label>
           <div class="row">
             <input id="can" bind:value={typedCan} inputmode="numeric" autocomplete="off" maxlength="7" />
@@ -166,7 +165,7 @@
         </form>
         <details class="mrz">
           <summary>A passport, or a card without a CAN?</summary>
-          <form onsubmit={readMrz} {@attach aboveKeyboard}>
+          <form onsubmit={readMrz}>
             <p class="muted">Type what the MRZ, the machine-readable lines, holds.</p>
             <label for="mrz-document">Document number</label>
             <input id="mrz-document" bind:value={mrzDocument} autocomplete="off" maxlength="12" />

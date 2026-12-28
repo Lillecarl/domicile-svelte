@@ -25,6 +25,8 @@ export { deskArea, elementAt, fixedHost, observeScreen, pointerAt, rectOf, scree
 export { Back, type GoBack, provideBack, useBack } from "./back";
 export { Keyboard, type KeyboardHome, provideKeyboard, useKeyboard, windowsHome } from "./keyboard";
 export { mountShell, useDomicile } from "./desktop";
+export { mountApp } from "./app";
+export { KEYBOARD_GROUP, keepFieldsAboveKeyboard } from "./above-keyboard";
 export { watch } from "./watch.svelte";
 export { fromListening, listen, type Watch } from "./listen.svelte";
 export { acrossLocks } from "./across-locks";
