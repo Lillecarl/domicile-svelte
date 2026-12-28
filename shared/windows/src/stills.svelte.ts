@@ -7,24 +7,14 @@
 
 import { SvelteMap } from "svelte/reactivity";
 
-/** Where stills outlive the shell page, so a restored window has a picture before it draws. */
-export type KeptStills = {
-  get: (key: string) => Promise<string | undefined>;
-  put: (key: string, still: string) => void;
-  delete: (key: string) => void;
-  keys: () => Promise<readonly string[]>;
-};
-
 export class Stills {
   readonly #capture: (key: string) => Promise<string | undefined> | undefined;
-  readonly #kept: KeptStills | undefined;
   readonly #latest = new SvelteMap<string, string>();
   readonly #taking = new Map<string, Promise<string | undefined>>();
 
-  /** `capture` takes a still of a window as it draws now, if one can be taken; `kept` keeps each window's latest. */
-  constructor(capture: (key: string) => Promise<string | undefined> | undefined, kept?: KeptStills) {
+  /** `capture` takes a still of a window as it draws now, if one can be taken. */
+  constructor(capture: (key: string) => Promise<string | undefined> | undefined) {
     this.#capture = capture;
-    this.#kept = kept;
   }
 
   /** A still of `key` as it draws now. Asked again before it comes, the same one. */
@@ -43,21 +33,11 @@ export class Stills {
       }
       if (still !== undefined) {
         this.#latest.set(key, still);
-        this.#kept?.put(key, still);
       }
       return still;
     });
     this.#taking.set(key, taking);
     return taking;
-  }
-
-  /**
-   * A still of `key` as it draws now, or else the latest, kept ones too: a
-   * Recents card wants any picture. Not for a crossfade, where an old one
-   * shows the wrong frame.
-   */
-  async picture(key: string): Promise<string | undefined> {
-    return (await this.take(key)) ?? this.#recall(key);
   }
 
   /** The still being taken of `key`, or else the latest. */
@@ -71,7 +51,7 @@ export class Stills {
     return this.#latest.get(key);
   }
 
-  /** Forgets the stills of every window but `open`'s, here only: a window may still come back from the last session. */
+  /** Forgets the stills of every window but `open`'s. */
   keepOnly(open: ReadonlySet<string>) {
     for (const key of [...this.#latest.keys(), ...this.#taking.keys()]) {
       if (!open.has(key)) {
@@ -79,38 +59,5 @@ export class Stills {
         this.#taking.delete(key);
       }
     }
-  }
-
-  /** Forgets the stills of every window but `open`'s, kept ones too. `open` must hold the last session's windows. */
-  async prune(open: ReadonlySet<string>) {
-    this.keepOnly(open);
-    for (const key of (await this.#kept?.keys()) ?? []) {
-      if (!open.has(key)) {
-        this.#kept?.delete(key);
-      }
-    }
-  }
-
-  /** `from`'s still is `to`'s now: a window of the last session opened again under a new key. */
-  async rename(from: string, to: string) {
-    const still = this.#latest.get(from) ?? (await this.#kept?.get(from));
-    this.#latest.delete(from);
-    this.#kept?.delete(from);
-    if (still !== undefined) {
-      this.#latest.set(to, still);
-      this.#kept?.put(to, still);
-    }
-  }
-
-  async #recall(key: string): Promise<string | undefined> {
-    const latest = this.#latest.get(key);
-    if (latest !== undefined) {
-      return latest;
-    }
-    const kept = await this.#kept?.get(key);
-    if (kept !== undefined && !this.#latest.has(key)) {
-      this.#latest.set(key, kept);
-    }
-    return kept;
   }
 }

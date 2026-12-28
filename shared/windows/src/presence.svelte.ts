@@ -165,16 +165,15 @@ export class Presence {
   /**
    * A still of `key` for whoever asks, as a phone's Recents card: a new one
    * of a window that draws anyway or has just left view, and of a page out
-   * of view the one it left, unless it has none. With no new one, the
-   * latest, kept from the last session too.
+   * of view the one it left, unless it has none.
    */
   stillFor(key: string): Promise<string | undefined> | undefined {
     const stills = this.#host.stills;
     const page = this.#host.pages()?.find((each) => this.#host.keyOf(each) === key);
     if (page === undefined || this.#shown.has(key) || this.stateOf(page) === "shown") {
-      return stills.picture(key);
+      return stills.take(key);
     }
-    return stills.newest(key) ?? stills.picture(key);
+    return stills.newest(key) ?? stills.take(key);
   }
 
   // Sleeping pages in view whose tiles have settled, outside the overview.
