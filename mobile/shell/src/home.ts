@@ -55,6 +55,22 @@ export const openWindowOf = (
     : windows.find(({ app }) => app !== undefined && app.replace(/\.desktop$/, "") === id)?.key;
 };
 
+/**
+ * The apps run most recently that have no window open, as many as `count`:
+ * what Recents offers to open again once their windows are closed. `recent`
+ * is newest first; a key no item has any more is skipped.
+ */
+export const closedRecent = <T extends { readonly key: string }>(
+  recent: readonly string[],
+  items: readonly T[],
+  windows: readonly { readonly key: string; readonly app: string | undefined }[],
+  count: number,
+): T[] =>
+  recent
+    .filter((key) => openWindowOf(windows, key) === undefined)
+    .flatMap((key) => items.filter((item) => item.key === key))
+    .slice(0, count);
+
 /** The items whose key is their windows' `app`: a launch shows the one open, as a phone's does. */
 const OWN_ITEMS: ReadonlySet<string> = new Set(["browser", "files"]);
 

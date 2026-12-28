@@ -20,7 +20,15 @@
   import Toasts from "@domicile-svelte/bar-notifications/toasts";
   import Volume from "@domicile-svelte/bar-volume";
   import { Files } from "@domicile-svelte/files";
-  import { byUse, installedSource, type Item, readUses, used } from "@domicile-svelte/launcher";
+  import {
+    byUse,
+    installedSource,
+    type Item,
+    ranRecently,
+    readRecent,
+    readUses,
+    used,
+  } from "@domicile-svelte/launcher";
   import { Lock, sendLockReadouts } from "@domicile-svelte/lock";
   import { type Contact, dialable, loadContacts, type Sms, watchModem } from "@domicile-svelte/modem";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
@@ -69,7 +77,16 @@
   import Power from "./Power.svelte";
   import Touches from "./Touches.svelte";
   import Recents from "./Recents.svelte";
-  import { browserHome, type HomeKeys, isAndroid, keysMove, keepSlots, openWindowOf, readSlots } from "./home";
+  import {
+    browserHome,
+    closedRecent,
+    type HomeKeys,
+    isAndroid,
+    keysMove,
+    keepSlots,
+    openWindowOf,
+    readSlots,
+  } from "./home";
   import { atScale, readScale } from "./display-size";
   import Brightness from "./Brightness.svelte";
   import DisplaySize from "./DisplaySize.svelte";
@@ -329,6 +346,10 @@
   });
   const dock = $derived(dockKeys.flatMap((key) => allApps.filter((item) => item.key === key)));
   const frequent = $derived(byUse(allApps, launches, ["browser"]).slice(0, 4));
+  // The apps launched last, which Recents offers once their windows close.
+  const RECENT = "phone.recent";
+  let recent = $state.raw(readRecent(localStorage.getItem(RECENT)));
+  const recentClosed = $derived(closedRecent(recent, allApps, layout.recent(), 5));
 
   const web = (query: string): Item | undefined => {
     const address = addressOf(query, search.engine);
@@ -394,6 +415,8 @@
     if (item.key !== "web") {
       launches = used(launches, item.key);
       localStorage.setItem(LAUNCHES, JSON.stringify(launches));
+      recent = ranRecently(recent, item.key);
+      localStorage.setItem(RECENT, JSON.stringify(recent));
     }
     const open = openWindowOf(layout.recent(), item.key);
     if (open === undefined) {
@@ -887,6 +910,7 @@
   {#if showingRecents}
     <Recents
       cards={layout.recent()}
+      recent={recentClosed}
       {iconOf}
       preview={stillOf}
       top={statusHeight}
@@ -894,6 +918,7 @@
       onshow={showApp}
       onclose={(key) => layout.closeWindow(key)}
       oncloseall={closeAll}
+      onrun={run}
     />
   {:else if showingHome}
     <Home

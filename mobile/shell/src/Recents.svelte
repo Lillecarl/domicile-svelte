@@ -1,13 +1,18 @@
 <!-- The running apps as cards, newest first, side by side: a tap shows one, a
-     swipe up closes it, and Close all closes every one. -->
+     swipe up closes it, and Close all closes every one. Under them, the apps
+     used last whose windows are closed, to open again. -->
 <script lang="ts">
+  import type { Item } from "@domicile-svelte/launcher";
   import { type DeskPoint, between, pointerAt } from "@domicile-svelte/svelte";
   import { SvelteMap } from "svelte/reactivity";
+
+  import AppTile from "./AppTile.svelte";
 
   type Card = { key: string; title: string; app: string; private: boolean };
 
   const {
     cards,
+    recent,
     iconOf,
     preview,
     top,
@@ -15,8 +20,11 @@
     onshow,
     onclose,
     oncloseall,
+    onrun,
   }: {
     cards: readonly Card[];
+    /** Apps used last, with no window open. */
+    recent: readonly Item[];
     iconOf: (app: string, title?: string) => string | undefined;
     /** A still of the window's last frame, as an image URL; none for one asleep or drawn by the shell. */
     preview: (key: string) => Promise<string | undefined> | undefined;
@@ -27,7 +35,9 @@
     onshow: (key: string) => void;
     onclose: (key: string) => void;
     oncloseall: () => void;
+    onrun: (item: Item) => void;
   } = $props();
+  const recentHeading = $props.id();
 
   // Taken once each while Recents shows: a still of a window behind does not change.
   // A capture changes the window list, so `cards` changes under each one;
@@ -133,6 +143,14 @@
       {/each}
     </div>
     <button class="all" type="button" onclick={oncloseall}>Close all</button>
+  {/if}
+  {#if recent.length > 0}
+    <section class="recent" aria-labelledby={recentHeading}>
+      <h2 id={recentHeading}>Recently used</h2>
+      <div class="row">
+        {#each recent as item (item.key)}<AppTile {item} {onrun} />{/each}
+      </div>
+    </section>
   {/if}
 </div>
 
@@ -264,6 +282,23 @@
     background: var(--ui-accent-normal);
     color: var(--ui-accent-on);
     font-size: 44px;
+  }
+
+  .recent {
+    padding: 0 16px;
+  }
+
+  h2 {
+    margin: 0 0 8px;
+    color: var(--ui-global-dark-foreground);
+    font-size: 13px;
+    font-weight: normal;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
   }
 
   .all {
