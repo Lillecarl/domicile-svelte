@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { type Entry, fitted, type Page, ROOT, search, shown, trail } from "./registry";
+import { type Entry, fitted, type Page, ROOT, search, sections, shown, trail } from "./registry";
 
 const pages: Page[] = [
   { id: ROOT, title: "Settings" },
@@ -27,6 +27,22 @@ describe("trail", () => {
   test("names the pages from the root down, the root left out", () => {
     expect(trail(pages, "pin")).toEqual(["Lock screen", "PIN"]);
     expect(trail(pages, ROOT)).toEqual([]);
+  });
+});
+
+describe("sections", () => {
+  test("groups a page's entries under their headers, in the order each header first comes", () => {
+    const grouped = sections([
+      entry("a", "p", "A"),
+      entry("b", "p", "B", { section: "Two" }),
+      entry("c", "p", "C"),
+      entry("d", "p", "D", { section: "Two" }),
+    ]);
+    expect(grouped.map(({ title, entries }) => [title, entries.map(({ key }) => key)])).toEqual([
+      [undefined, ["a", "c"]],
+      ["Two", ["b", "d"]],
+    ]);
+    expect(sections([])).toEqual([]);
   });
 });
 

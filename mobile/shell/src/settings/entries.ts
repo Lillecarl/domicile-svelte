@@ -49,7 +49,7 @@ export const PAGES: readonly Page[] = [
   { id: ROOT, title: "Settings" },
   { id: "display", title: "Display", parent: ROOT, icon: mdMonitor, about: "Size, colours, font, wallpaper" },
   { id: "statusBar", title: "Status bar", parent: "display", about: "Height and the camera notch" },
-  { id: "sound", title: "Sound & vibration", parent: ROOT, icon: mdVibrate, about: "Vibration strength" },
+  { id: "sound", title: "Sound & vibration", parent: ROOT, icon: mdVibrate, about: "Volume, vibration strength" },
   { id: "lock", title: "Lock screen", parent: ROOT, icon: mdLockOutline, about: "PIN pad, calls while locked" },
   { id: "keyboard", title: "Keyboard", parent: ROOT, icon: mdKeyboardOutline, about: "Language, long press" },
   { id: "buttons", title: "Buttons", parent: ROOT, icon: mdGestureTapButton, about: "Volume and Power together" },
@@ -294,6 +294,7 @@ const vibration = (context: SettingsContext): Entry[] =>
         {
           key: "vibration",
           page: "sound",
+          section: "Vibration",
           title: "Vibration strength",
           about: "Key taps, rings and notifications alike",
           words: "haptics buzz vibrate motor",

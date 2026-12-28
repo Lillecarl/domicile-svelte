@@ -21,6 +21,7 @@
   } from "@domicile-svelte/bar-notifications/toasting";
   import Toasts from "@domicile-svelte/bar-notifications/toasts";
   import Volume from "@domicile-svelte/bar-volume";
+  import MixerPanel from "@domicile-svelte/bar-volume/mixer";
   import { Files } from "@domicile-svelte/files";
   import {
     byUse,
@@ -1106,7 +1107,13 @@
         {#if window.kind === "files"}
           <Files start={window.start} touch {...hooks} />
         {:else if window.kind === "settings"}
-          <Settings pages={settings.pages} entries={settings.entries} active={hooks.active} ontitle={hooks.ontitle} />
+          <Settings
+            pages={settings.pages}
+            entries={settings.entries}
+            active={hooks.active}
+            ontitle={hooks.ontitle}
+            panels={{ sound: { title: "Sound", body: mixerPanel } }}
+          />
         {/if}
       {/snippet}
     </Single>
@@ -1278,6 +1285,7 @@
 {#snippet mobileTile()}<Mobile />{/snippet}
 {#snippet bluetoothTile()}<Bluetooth />{/snippet}
 {#snippet soundTile()}<Volume />{/snippet}
+{#snippet mixerPanel()}<MixerPanel />{/snippet}
 {#snippet torchTile()}<Flashlight />{/snippet}
 {#snippet doNotDisturbTile()}<DoNotDisturb on={quiet} ontoggle={toggleQuiet} />{/snippet}
 {#snippet stayAwakeTile()}<Idle />{/snippet}

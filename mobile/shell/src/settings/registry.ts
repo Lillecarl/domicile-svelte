@@ -63,6 +63,8 @@ export type Entry = {
   readonly reset?: () => void;
   /** Shown under the row: a caveat, such as the greeter keeping the config's value. */
   readonly note?: string;
+  /** The header it sits under on its page; entries without one come first, under none. */
+  readonly section?: string;
 };
 
 export type Page = {
@@ -76,6 +78,17 @@ export type Page = {
 };
 
 export const ROOT = "root";
+
+/** A page's entries by header, in the order each header first comes. */
+export const sections = (entries: readonly Entry[]): { title: string | undefined; entries: Entry[] }[] => {
+  const grouped = new Map<string | undefined, Entry[]>(
+    entries.some((entry) => entry.section === undefined) ? [[undefined, []]] : [],
+  );
+  for (const entry of entries) {
+    grouped.set(entry.section, [...(grouped.get(entry.section) ?? []), entry]);
+  }
+  return [...grouped].map(([title, entries]) => ({ title, entries }));
+};
 
 /** The titles from the root down to `page`, the root left out. */
 export const trail = (pages: readonly Page[], page: string): string[] => {

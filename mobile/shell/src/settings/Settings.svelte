@@ -4,9 +4,9 @@
 <script lang="ts">
   import { useBack } from "@domicile-svelte/svelte";
   import { mdArrowLeft, mdCheck, mdMagnify } from "@domicile-svelte/theme/glyphs";
-  import { untrack } from "svelte";
+  import { type Snippet, untrack } from "svelte";
 
-  import { type Entry, type Page, ROOT, search, trail } from "./registry";
+  import { type Entry, type Page, ROOT, search, sections, trail } from "./registry";
   import SettingRow from "./SettingRow.svelte";
 
   const {
@@ -14,11 +14,14 @@
     entries,
     active,
     ontitle,
+    panels = {},
   }: {
     pages: readonly Page[];
     entries: readonly Entry[];
     active: boolean;
     ontitle: (title: string) => void;
+    /** A control the shell draws itself, under its own header at the top of a page, by page id. */
+    panels?: Readonly<Partial<Record<string, { readonly title: string; readonly body: Snippet }>>>;
   } = $props();
 
   /** A page of entries, the list of one choice setting, or the editor of a text one. */
@@ -146,11 +149,19 @@
       {:else}
         {const about = $derived(pageOf(view.page)?.about)}
         {#if view.page !== ROOT && about !== undefined}<p class="about">{about}</p>{/if}
-        <div class="group">
-          {#each onPage as entry (entry.key)}
-            <SettingRow {entry} icon={iconOf(entry)} {onopen} />
-          {/each}
-        </div>
+        {const panel = $derived(panels[view.page])}
+        {#if panel !== undefined}
+          <h2 class="section">{panel.title}</h2>
+          <div class="group panel">{@render panel.body()}</div>
+        {/if}
+        {#each sections(onPage) as section (section.title)}
+          {#if section.title !== undefined}<h2 class="section">{section.title}</h2>{/if}
+          <div class="group">
+            {#each section.entries as entry (entry.key)}
+              <SettingRow {entry} icon={iconOf(entry)} {onopen} />
+            {/each}
+          </div>
+        {/each}
       {/if}
     {:else if opened !== undefined && "choose" in view}
       {const entry = $derived(opened)}
@@ -285,6 +296,18 @@
     overflow-y: auto;
     padding: 4px 0 24px;
     overscroll-behavior: contain;
+  }
+
+  .panel {
+    padding: 8px 4px;
+  }
+
+  .section {
+    margin: 20px 28px 8px;
+    color: var(--ui-accent-normal);
+    font-size: 12px;
+    font-weight: bold;
+    text-transform: uppercase;
   }
 
   .group {

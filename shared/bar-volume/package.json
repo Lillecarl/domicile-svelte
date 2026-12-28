@@ -6,6 +6,10 @@
     ".": {
       "svelte": "./src/Volume.svelte",
       "default": "./src/Volume.svelte"
+    },
+    "./mixer": {
+      "svelte": "./src/MixerPanel.svelte",
+      "default": "./src/MixerPanel.svelte"
     }
   },
   "scripts": {
