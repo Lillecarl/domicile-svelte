@@ -8,6 +8,8 @@
   import LockBattery from "@domicile-svelte/bar-battery/lock";
   import Network from "@domicile-svelte/bar-network";
   import Bluetooth from "@domicile-svelte/bar-bluetooth";
+  import Idle from "@domicile-svelte/bar-idle";
+  import { readPause, writePause } from "@domicile-svelte/bar-notifications/pause";
   import Microphone from "@domicile-svelte/bar-privacy";
   import { appCaptures, captureName } from "@domicile-svelte/bar-privacy/captures";
   import {
@@ -42,7 +44,7 @@
     watchModem,
   } from "@domicile-svelte/modem";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
-  import { endFeedback, triggerFeedback } from "@domicile-svelte/screen-keyboard/feedback";
+  import { endFeedback, setFeedbackProfile, triggerFeedback } from "@domicile-svelte/screen-keyboard/feedback";
   import {
     deskArea,
     failed,
@@ -78,6 +80,7 @@
   import { mdBell, mdKeyboard } from "@domicile-svelte/theme/glyphs";
 
   import Drawer from "./Drawer.svelte";
+  import DoNotDisturb from "./DoNotDisturb.svelte";
   import Flashlight from "./Flashlight.svelte";
   import PowerBank from "./PowerBank.svelte";
   import Touchpad from "./Touchpad.svelte";
@@ -839,6 +842,19 @@
 
   const clock = minutes();
   const listed = watch(domicile.notifications, "change", () => domicile.notifications.list);
+  // Do not disturb: the desktop's notification pause, until resumed, and
+  // feedbackd silent with it. A reloaded shell keeps it.
+  const PAUSED = "notifications.paused";
+  let quiet = $state(readPause(localStorage.getItem(PAUSED)) !== undefined);
+  const toggleQuiet = () => {
+    quiet = !quiet;
+    if (quiet) {
+      localStorage.setItem(PAUSED, writePause({ until: undefined }));
+    } else {
+      localStorage.removeItem(PAUSED);
+    }
+    setFeedbackProfile(domicile.dbus, quiet ? "silent" : "full");
+  };
   // Heads-up toasts while the shade is shut: opening it, or the lock, takes them down.
   let heads = $state.raw(initialHeads);
   $effect(() => {
@@ -847,7 +863,7 @@
       list: listed.current,
       toasting: showing,
       down: !showing,
-      paused: false,
+      paused: quiet,
       isPrivate: (id: string) => (domicile.browser.windows ?? []).some((each) => each.id === id && each.isPrivate),
     };
     heads = heardHeads(
@@ -1070,6 +1086,10 @@
       <span class="tile"><Bluetooth /><span class="caption">Bluetooth</span></span>
       <span class="tile"><Volume /><span class="caption">Sound</span></span>
       <span class="tile"><Flashlight /><span class="caption">Torch</span></span>
+      <span class="tile">
+        <DoNotDisturb on={quiet} ontoggle={toggleQuiet} /><span class="caption">Do not disturb</span>
+      </span>
+      <span class="tile"><Idle /><span class="caption">Stay awake</span></span>
       <span class="tile"><Battery /><span class="caption">Battery</span></span>
       <span class="tile"><PowerBank /><span class="caption">Power bank</span></span>
       <span class="tile">

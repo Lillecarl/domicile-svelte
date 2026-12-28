@@ -11,6 +11,10 @@
       "svelte": "./src/Card.svelte",
       "default": "./src/Card.svelte"
     },
+    "./pause": {
+      "svelte": "./src/pause.ts",
+      "default": "./src/pause.ts"
+    },
     "./toasting": {
       "svelte": "./src/toasting.ts",
       "default": "./src/toasting.ts"
