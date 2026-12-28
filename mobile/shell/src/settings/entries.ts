@@ -13,6 +13,7 @@ import {
   mdLockOutline,
   mdMonitor,
   mdShieldLockOutline,
+  mdVibrate,
 } from "@domicile-svelte/theme/glyphs";
 import { SCHEMES } from "@domicile-svelte/theme/schemes";
 
@@ -39,12 +40,16 @@ export type SettingsContext = {
   readonly tapGeneration: () => void;
   /** Opens the desktop's own Settings app; false when it is not installed. */
   readonly openDesktopSettings: () => boolean;
+  /** Every vibration's strength in percent; undefined without plugd's haptics. */
+  readonly vibration: number | undefined;
+  readonly setVibration: (percent: number) => void;
 };
 
 export const PAGES: readonly Page[] = [
   { id: ROOT, title: "Settings" },
   { id: "display", title: "Display", parent: ROOT, icon: mdMonitor, about: "Size, colours, font, wallpaper" },
   { id: "statusBar", title: "Status bar", parent: "display", about: "Height and the camera notch" },
+  { id: "sound", title: "Sound & vibration", parent: ROOT, icon: mdVibrate, about: "Vibration strength" },
   { id: "lock", title: "Lock screen", parent: ROOT, icon: mdLockOutline, about: "PIN pad, calls while locked" },
   { id: "keyboard", title: "Keyboard", parent: ROOT, icon: mdKeyboardOutline, about: "Language, long press" },
   { id: "buttons", title: "Buttons", parent: ROOT, icon: mdGestureTapButton, about: "Volume and Power together" },
@@ -234,7 +239,39 @@ const optionEntry = (context: SettingsContext, key: Key): Entry => {
   };
 };
 
+const vibration = (context: SettingsContext): Entry[] =>
+  context.vibration === undefined
+    ? []
+    : [
+        {
+          key: "vibration",
+          page: "sound",
+          title: "Vibration strength",
+          about: "Key taps, rings and notifications alike",
+          words: "haptics buzz vibrate motor",
+          control: {
+            kind: "slider",
+            min: 0,
+            max: 100,
+            step: 5,
+            marks: [
+              { value: 0, label: "Off" },
+              { value: 50, label: "Medium" },
+              { value: 100, label: "Full" },
+            ],
+            format: (value) => (value === 0 ? "Off" : `${value.toString()} %`),
+          },
+          value: () => context.vibration,
+          set: (value) => {
+            if (typeof value === "number") {
+              context.setVibration(value);
+            }
+          },
+        },
+      ];
+
 const ownEntries = (context: SettingsContext): Entry[] => [
+  ...vibration(context),
   {
     key: "displaySize",
     page: "display",

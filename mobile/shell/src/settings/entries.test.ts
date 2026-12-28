@@ -29,6 +29,8 @@ const context = (extra: Partial<SettingsContext> = {}) => {
       opened.push("desktop");
       return true;
     },
+    vibration: undefined,
+    setVibration: () => undefined,
     ...extra,
   };
   return { context: base, opened, overrides: () => overrides };
@@ -80,6 +82,18 @@ describe("phoneSettings", () => {
   test("labels choices for people, not by their config word", () => {
     const chord = phoneSettings(context().context).entries.find((entry) => entry.key === "volumeUpPower");
     expect(chord?.control.kind === "choice" && chord.control.choices.map((choice) => choice.label)).toContain("Recent apps");
+  });
+
+  test("offers vibration strength only where plugd answers for it", () => {
+    const without = phoneSettings(context().context).entries;
+    expect(without.some((entry) => entry.key === "vibration" || entry.key === "page:sound")).toBe(false);
+    const set: number[] = [];
+    const { entries } = phoneSettings(context({ vibration: 60, setVibration: (percent) => set.push(percent) }).context);
+    const strength = entries.find((entry) => entry.key === "vibration");
+    expect(strength?.value()).toBe(60);
+    strength?.set?.(30);
+    expect(set).toEqual([30]);
+    expect(entries.some((entry) => entry.key === "page:sound")).toBe(true);
   });
 
   test("finds a setting by a word that is not in its title", () => {

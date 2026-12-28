@@ -97,6 +97,7 @@
   import Touches from "./Touches.svelte";
   import Recents from "./Recents.svelte";
   import { type About, readAbout } from "./about";
+  import { setStrength, watchStrength } from "./haptics";
   import { phoneSettings } from "./settings/entries";
   import { OVERRIDES, overlaid, readOverrides, withOverride } from "./settings/overrides";
   import Settings from "./settings/Settings.svelte";
@@ -388,6 +389,12 @@
   let developer = $state(localStorage.getItem(DEVELOPER) === "1");
   let generationTaps = 0;
   let about = $state.raw<About>({});
+  let vibration = $state<number>();
+  $effect(() =>
+    watchStrength(domicile, (percent) => {
+      vibration = percent;
+    }),
+  );
   const settingsContext = {
     get values() {
       return optionValues;
@@ -413,6 +420,16 @@
       }
     },
     openDesktopSettings: () => apps.launch("domicile-settings"),
+    get vibration() {
+      return vibration;
+    },
+    // A tap at the new strength, so the slider is felt as it is let go.
+    setVibration: (percent: number) => {
+      vibration = percent;
+      void setStrength(domicile, percent).then((error) =>
+        error === undefined ? tapFeedback(domicile.dbus, "org.domicile.Settings") : failed("[phone] vibration strength")(error),
+      );
+    },
   };
   const settings = $derived(phoneSettings(settingsContext));
   const settingsApp: Item = {
