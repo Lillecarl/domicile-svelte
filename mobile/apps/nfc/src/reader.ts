@@ -1,8 +1,7 @@
 /**
  * The reader: plugd's NFC plugin (dev.lillecarl.plugd.Nfc1) on the system
- * bus. The holder is the caller's bus connection, and an app's calls go
- * out on the desktop's connection: an app that opens the reader must
- * release it, or the reader stays taken while the desktop runs.
+ * bus. The holder is the caller's bus connection. Each app document has
+ * its own, so plugd frees the reader when the app closes.
  */
 import { Err, None, Ok, type Option, type Result, Some } from "@cprussin/option-result";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
