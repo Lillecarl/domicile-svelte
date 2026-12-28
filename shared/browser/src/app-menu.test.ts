@@ -40,6 +40,7 @@ test("an app's menu", () => {
 const box = (more: object = {}) =>
   messageBox(
     JSON.stringify({
+      id: 1,
       type: "question",
       title: "App",
       message: "Save?",
