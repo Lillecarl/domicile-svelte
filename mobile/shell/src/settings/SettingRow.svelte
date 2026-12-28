@@ -104,8 +104,7 @@
         {#if typing}
           <input
             class="number"
-            type="text"
-            inputmode="numeric"
+            type="number"
             value={numeric}
             aria-label={entry.title}
             {@attach focus}
@@ -128,8 +127,8 @@
       {#if control.precise && typing}
         <input
           class="number"
-          type="text"
-          inputmode="decimal"
+          type="number"
+          step="any"
           value={numeric}
           aria-label={entry.title}
           {@attach focus}
@@ -349,6 +348,11 @@
   input.number {
     width: 88px;
     outline: 2px solid var(--ui-accent-normal);
+    appearance: textfield;
+  }
+
+  input.number::-webkit-inner-spin-button {
+    appearance: none;
   }
 
   .stepper .number {
