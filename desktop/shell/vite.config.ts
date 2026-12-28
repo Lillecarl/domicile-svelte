@@ -11,8 +11,6 @@ const optionsJson: Plugin = {
   },
 };
 
-// Domicile's document has no <link> for a stylesheet, so components inject
-// their own <style> instead of Vite extracting a CSS file.
 export default defineConfig({
   base: "./",
   build: {
@@ -23,5 +21,5 @@ export default defineConfig({
       preserveEntrySignatures: "exports-only",
     },
   },
-  plugins: [svelte({ compilerOptions: { css: "injected" } }), optionsJson],
+  plugins: [svelte({ configFile: "../../svelte.config.js" }), optionsJson],
 });

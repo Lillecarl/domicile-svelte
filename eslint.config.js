@@ -3,6 +3,8 @@ import svelte from "eslint-plugin-svelte";
 import globals from "globals";
 import ts from "typescript-eslint";
 
+import svelteConfig from "./svelte.config.js";
+
 export default ts.config(
   { ignores: ["**/node_modules/", "**/dist/", ".fork-sdk/", "shell/"] },
   js.configs.recommended,
@@ -67,7 +69,7 @@ export default ts.config(
   },
   {
     files: ["**/*.svelte", "**/*.svelte.ts"],
-    languageOptions: { parserOptions: { parser: ts.parser, extraFileExtensions: [".svelte"] } },
+    languageOptions: { parserOptions: { parser: ts.parser, extraFileExtensions: [".svelte"], svelteConfig } },
   },
   {
     files: ["extensions/**/*.js"],

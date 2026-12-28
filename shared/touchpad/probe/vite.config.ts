@@ -14,5 +14,5 @@ export default defineConfig({
       preserveEntrySignatures: "exports-only",
     },
   },
-  plugins: [svelte({ compilerOptions: { css: "injected" } })],
+  plugins: [svelte({ configFile: "../../../svelte.config.js" })],
 });
