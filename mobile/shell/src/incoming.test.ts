@@ -10,7 +10,7 @@ import {
   SmsState,
 } from "@domicile-svelte/modem";
 
-import { inCall, newRing, newTexts, ringingIn, senderOf } from "./incoming";
+import { inCall, newRing, newTexts, ringingIn, senderOf, shownOverLock } from "./incoming";
 
 const call = (path: string, state: CallState): Call => ({
   path,
@@ -45,6 +45,15 @@ describe("incoming calls", () => {
     expect(newRing(new Set(), new Set(["/a"]))).toBe(true);
     expect(newRing(new Set(["/a"]), new Set(["/a"]))).toBe(false);
     expect(newRing(new Set(["/a"]), new Set())).toBe(false);
+  });
+
+  test("the lock screen shows a ringing call before one in progress, and no ended one", () => {
+    const active = call("/a", CallState.Active);
+    const ringing = call("/b", CallState.RingingIn);
+    expect(shownOverLock([active, ringing])).toBe(ringing);
+    expect(shownOverLock([active, call("/c", CallState.Terminated)])).toBe(active);
+    expect(shownOverLock([call("/c", CallState.Terminated)])).toBeUndefined();
+    expect(shownOverLock([])).toBeUndefined();
   });
 });
 

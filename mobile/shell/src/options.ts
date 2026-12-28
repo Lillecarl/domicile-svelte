@@ -61,6 +61,10 @@ export const options = defineOptions({
     "Whether the lock screen draws a number pad, for a PIN; without it only a hardware keyboard types the passphrase",
     false,
   ),
+  answerLocked: option.toggle(
+    "Whether a call is answered, declined and hung up on the lock screen; off, the lock screen shows who calls and the phone must be unlocked first",
+    true,
+  ),
   pinLength: option.number("Unlock as soon as the PIN is this long; 0 waits for the unlock key", 0, {
     min: 0,
     max: 64,

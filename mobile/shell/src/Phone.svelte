@@ -30,7 +30,17 @@
     used,
   } from "@domicile-svelte/launcher";
   import { Lock } from "@domicile-svelte/lock";
-  import { type Contact, dialable, loadContacts, type Sms, watchModem } from "@domicile-svelte/modem";
+  import {
+    accept,
+    type Call,
+    type Contact,
+    dialable,
+    hangup,
+    loadContacts,
+    type Sms,
+    watchCalls,
+    watchModem,
+  } from "@domicile-svelte/modem";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
   import { endFeedback, triggerFeedback } from "@domicile-svelte/screen-keyboard/feedback";
   import {
@@ -94,6 +104,7 @@
   import ExtensionsSheet from "./ExtensionsSheet.svelte";
   import { EXPLODE, EXPLODE_FRAMES, EXPLODE_MS, explode } from "./explode";
   import { inCall, newRing, newTexts, ringingIn, senderOf } from "./incoming";
+  import LockCall from "./LockCall.svelte";
   import * as L from "./layers";
   import * as P from "./power";
   import * as R from "./ringer";
@@ -128,6 +139,7 @@
       insetsAtScale = values.insetsAtScale;
       pinPad = values.pinPad;
       pinLength = values.pinLength;
+      answerLocked = values.answerLocked;
       keyboardLanguage = values.keyboardLanguage;
       keyboardLongPress = values.keyboardLongPressMs;
       showTouches = values.showTouches;
@@ -143,6 +155,7 @@
   const NOTCH_MARGIN = 6;
   let pinPad = $state(options.pinPad.default);
   let pinLength = $state(options.pinLength.default);
+  let answerLocked = $state(options.answerLocked.default);
   let keyboardLanguage = $state(options.keyboardLanguage.default);
   let keyboardLongPress = $state(options.keyboardLongPressMs.default);
   let showTouches = $state(options.showTouches.default);
@@ -163,6 +176,13 @@
   provideKeyboardStandIns();
   let keyboardHeight = $state(0);
   const locked = watch(domicile.session, "lockchange", () => domicile.session.locked);
+  $effect(() => {
+    if (locked.current === false) {
+      loadContacts(domicile.files)
+        .then((read) => (contacts = read))
+        .catch(failed("[phone] contacts:"));
+    }
+  });
   const idle = watch(domicile.session, "idlechange", () => domicile.session.idle);
   let power = $state.raw(P.initialPower);
   $effect(() => {
@@ -363,7 +383,9 @@
         };
   };
 
-  // The contacts the T9 keypad searches, read on each open.
+  // The contacts the T9 keypad searches, read on each open, and the lock
+  // screen's call names, read at start and on each unlock: a locked desk
+  // reads no files.
   let contacts = $state<Contact[]>([]);
   const openT9 = () => {
     reloadApps();
@@ -517,9 +539,18 @@
   };
   // A call ringing in while Phone is closed or behind: the screen lights, Phone
   // comes up and shows it, and the phone rings through feedbackd until the
-  // call stops ringing. While locked, Phone waits behind the lock screen.
+  // call stops ringing. While locked, Phone waits behind the lock screen and
+  // the lock screen shows the call. The calls are watched apart from the
+  // texts, which a locked desk does not read.
   let ringing = new Set<string>();
   let calling = $state(false);
+  let calls = $state.raw<readonly Call[]>([]);
+  const answerOverLock = (path: string) =>
+    void accept(domicile.dbus, path).then((done) => done.match({ Ok: () => undefined, Err: failed("[phone] answer") }));
+  const endOverLock = (path: string) =>
+    void hangup(domicile.dbus, path).then((done) =>
+      done.match({ Ok: () => undefined, Err: failed("[phone] hang up") }),
+    );
   let ringer = $state.raw(R.initialRinger);
   payOwed(
     () => ringer,
@@ -582,7 +613,7 @@
   $effect(() =>
     watchModem(domicile.dbus, (read) =>
       read.match({
-        Ok: ({ calls, texts }) => {
+        Ok: ({ texts }) => {
           if (textsSeen === undefined) {
             textsSeen = new Set(texts.map(({ path }) => path));
           } else {
@@ -591,18 +622,28 @@
               void notifyText(text);
             }
           }
-          calling = inCall(calls);
-          const now = ringingIn(calls);
-          if (newRing(ringing, now)) {
+        },
+        Err: () => undefined,
+      }),
+    ),
+  );
+  $effect(() =>
+    watchCalls(domicile.dbus, (read) =>
+      read.match({
+        Ok: (now) => {
+          calls = now;
+          calling = inCall(now);
+          const rung = ringingIn(now);
+          if (newRing(ringing, rung)) {
             wake();
             layers = L.rang(layers);
             layout.refocus();
             showPhone();
             ringer = R.rang(ringer);
-          } else if (now.size === 0) {
+          } else if (rung.size === 0) {
             ringer = R.hushed(ringer);
           }
-          ringing = now;
+          ringing = rung;
         },
         Err: () => undefined,
       }),
@@ -1052,6 +1093,7 @@
 
   <Lock {pinPad} {pinLength}>
     <LockBattery />
+    <LockCall {calls} {contacts} {answerLocked} onanswer={answerOverLock} onend={endOverLock} />
   </Lock>
 
   <!-- The on-screen keyboard is drawn over everything: no window, popup,

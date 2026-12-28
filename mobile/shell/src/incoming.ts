@@ -21,3 +21,7 @@ export const inCall = (calls: readonly Call[]): boolean =>
 /** Whether `now` holds a ringing call `before` did not: one to answer. */
 export const newRing = (before: ReadonlySet<string>, now: ReadonlySet<string>): boolean =>
   [...now].some((path) => !before.has(path));
+
+/** The call a lock screen shows: one ringing in first, else one in progress. */
+export const shownOverLock = (calls: readonly Call[]): Call | undefined =>
+  calls.find(({ state }) => state === CallState.RingingIn) ?? calls.find((each) => inCall([each]));
