@@ -88,6 +88,7 @@
   import Home from "./Home.svelte";
   import Mobile from "./Mobile.svelte";
   import Power from "./Power.svelte";
+  import PowerSheet from "./PowerSheet.svelte";
   import Touches from "./Touches.svelte";
   import Recents from "./Recents.svelte";
   import {
@@ -219,6 +220,18 @@
   const powerKey = () => {
     power = P.pressed(power, performance.now());
   };
+  let powerSheet = $state(false);
+  // A long press on a dark screen only lights it, as a press does.
+  const longPowerKey = () => {
+    if (locked.current !== true && P.lit(power, performance.now())) {
+      powerSheet = true;
+    } else {
+      powerKey();
+    }
+  };
+  $effect(() => {
+    if (locked.current === true) powerSheet = false;
+  });
 
   // A phone has one screen; the first display is it.
   const displays = watch(domicile.displays, "change", () => domicile.displays.list);
@@ -804,13 +817,15 @@
       volumeKeys?.[effect.key]();
     } else if (effect.kind === "power") {
       powerKey();
+    } else if (effect.kind === "long") {
+      longPowerKey();
     } else {
       CHORDS[chords[effect.key]]();
     }
   };
   $effect(() => {
     const keys = sideKeys();
-    return grabChords(
+    const ungrab = grabChords(
       domicile.keyboard,
       Object.keys(SIDE_KEYS).map((chord) => ({ chord, whileInhibited: true })),
       (chord) => {
@@ -818,6 +833,13 @@
         if (key !== undefined) keys.press(key, performance.now()).forEach(sideEffect(keys));
       },
     );
+    const unrelease = domicile.keyboard.on("shortcutrelease", ({ chord }) => {
+      if (SIDE_KEYS[chord] === "power") keys.release().forEach(sideEffect(keys));
+    });
+    return () => {
+      unrelease();
+      ungrab();
+    };
   });
   // While locked no grab fires: the page keeps every key instead
   // (docs/LOCK.md), so the same keys are heard as the page's own.
@@ -1096,11 +1118,14 @@
         <TouchpadTile onchosen={closeShade} onstart={(mode) => void touchpad?.start(mode)} />
         <span class="caption">Touchpad</span>
       </span>
-      <span class="tile"><Power onchosen={closeShade} /><span class="caption">Power</span></span>
+      <span class="tile">
+        <Power open={powerSheet} ontoggle={() => (powerSheet = !powerSheet)} /><span class="caption">Power</span>
+      </span>
       <Brightness />
       <DisplaySize {scale} onchange={rescale} />
     {/snippet}
   </Shade>
+  <PowerSheet bind:open={powerSheet} onchosen={closeShade} />
 
   <div class="volume-keys" style:--volume-level-bottom="{NAV_HEIGHT + keyboardHeight + 16}px">
     <Volume bare call={calling} bind:this={volumeKeys} />

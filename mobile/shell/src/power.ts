@@ -49,7 +49,8 @@ export const woken = (power: Power): Power => owe({ ...power, slept: false }, "w
 /** A touch lights the screen, so it is no longer the shell's sleep. */
 export const touched = (power: Power): Power => (power.slept ? { ...power, slept: false } : power);
 
-export const pressed = (power: Power, now: number): Power =>
-  power.slept || power.report?.idle === true || now - power.idleEnded < IDLE_WAKE_MS
-    ? woken(power)
-    : slept(power, "lock");
+/** Whether the screen shows, and showed before this moment's input lit it. */
+export const lit = (power: Power, now: number): boolean =>
+  !power.slept && power.report?.idle !== true && now - power.idleEnded >= IDLE_WAKE_MS;
+
+export const pressed = (power: Power, now: number): Power => (lit(power, now) ? slept(power, "lock") : woken(power));

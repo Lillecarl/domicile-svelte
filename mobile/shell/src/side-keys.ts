@@ -1,9 +1,9 @@
 /**
  * The phone's side keys, and their chords: a volume key and Power pressed
- * together, as Android's Volume Down and Power screenshot. Presses only: the
- * shell hears no release of a key pressed on its own page. Power waits
- * `CHORD_MS` for a volume key before it acts; a volume key acts at once, and
- * Power within `CHORD_MS` after it takes that step back and makes the chord.
+ * together, as Android's Volume Down and Power screenshot. A volume key acts at
+ * once, and Power within `CHORD_MS` after it takes that step back and makes the
+ * chord. Power waits `CHORD_MS` for a volume key, then acts on its release; held
+ * `LONG_MS`, it is a long press instead, as Android's power menu.
  */
 
 export type SideKey = "up" | "down" | "power";
@@ -11,16 +11,18 @@ export type SideKey = "up" | "down" | "power";
 export type SideEffect =
   | { kind: "volume"; key: "up" | "down" }
   | { kind: "power" }
+  | { kind: "long" }
   | { kind: "chord"; key: "up" | "down" }
   /** Call `expire(press)` after this many milliseconds. */
   | { kind: "wait"; ms: number; press: number };
 
 export const CHORD_MS = 300;
+export const LONG_MS = 500;
 
 const opposite = { up: "down", down: "up" } as const;
 
 export const sideKeys = () => {
-  let power: number | undefined;
+  let power: { at: number; released: boolean; waited: boolean } | undefined;
   let volume: { key: "up" | "down"; at: number } | undefined;
 
   const press = (key: SideKey, now: number): SideEffect[] => {
@@ -33,10 +35,10 @@ export const sideKeys = () => {
           { kind: "chord", key: chord },
         ];
       }
-      power = now;
+      power = { at: now, released: false, waited: false };
       return [{ kind: "wait", ms: CHORD_MS, press: now }];
     }
-    if (power !== undefined && now - power <= CHORD_MS) {
+    if (power !== undefined && now - power.at <= CHORD_MS) {
       power = undefined;
       return [{ kind: "chord", key }];
     }
@@ -45,18 +47,37 @@ export const sideKeys = () => {
   };
 
   /**
-   * The wait of the Power press at `press` is over: it acts, unless a chord
-   * took it or a later press started its own wait.
+   * A wait of the Power press at `press` is over, unless a chord took it or a
+   * later press started its own. Released, it acts; still held after the chord
+   * wait, it waits for the long press; still held after that, it is one.
    */
   const expire = (press: number): SideEffect[] => {
-    if (power !== press) {
+    if (power?.at !== press) {
+      return [];
+    }
+    if (!power.released && !power.waited) {
+      power = { ...power, waited: true };
+      return [{ kind: "wait", ms: LONG_MS - CHORD_MS, press }];
+    }
+    const { released } = power;
+    power = undefined;
+    return [released ? { kind: "power" } : { kind: "long" }];
+  };
+
+  /** Power came up. Inside the chord wait it acts when that ends; after it, at once. */
+  const release = (): SideEffect[] => {
+    if (power === undefined || power.released) {
+      return [];
+    }
+    if (!power.waited) {
+      power = { ...power, released: true };
       return [];
     }
     power = undefined;
     return [{ kind: "power" }];
   };
 
-  return { press, expire };
+  return { press, expire, release };
 };
 
 /** What a side-key chord does; `shell_options` picks one per chord. */

@@ -37,6 +37,16 @@ describe("power", () => {
     expect(P.pressed(woke, 5_000 + P.IDLE_WAKE_MS).owed).toEqual(["lock", "sleep"]);
   });
 
+  test("a screen is lit when it shows and the moment's input did not light it", () => {
+    expect(P.lit(lit(), 10_000)).toBe(true);
+    expect(P.lit({ ...lit(), slept: true }, 10_000)).toBe(false);
+    const idle = P.reported(lit(), { locked: false, idle: true }, 100);
+    expect(P.lit(idle, 10_000)).toBe(false);
+    const woke = P.reported(idle, { locked: false, idle: false }, 5_000);
+    expect(P.lit(woke, 5_000 + P.IDLE_WAKE_MS - 1)).toBe(false);
+    expect(P.lit(woke, 5_000 + P.IDLE_WAKE_MS)).toBe(true);
+  });
+
   test("a touch ends the shell's sleep without a wake", () => {
     const asleep = P.pressed(lit(), 10_000);
     expect(P.touched(asleep)).toMatchObject({ slept: false, owed: ["lock", "sleep"] });
