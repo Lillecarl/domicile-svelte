@@ -186,7 +186,7 @@ rec {
 
   # The tree checks and bundles build from. Path-based, not gitTracked: it
   # works without `.git` (a flake input), and sees files jj has not put in
-  # the git index.
+  # the git index. Local secrets and editor files stay out of the store.
   source = lib.cleanSourceWith {
     name = "domicile-svelte-source";
     src = root;
@@ -194,6 +194,7 @@ rec {
       path: _type:
       let
         name = baseNameOf path;
+        atRoot = dirOf path == toString root;
       in
       !(
         lib.elem name [
@@ -204,8 +205,12 @@ rec {
           ".direnv"
           ".ruff_cache"
           "__pycache__"
+          # Written by Claude Code on a permission grant; not the project's.
+          "settings.local.json"
         ]
-        || lib.hasPrefix "result" name
+        || lib.hasPrefix ".env" name
+        || lib.hasSuffix ".swp" name
+        || (atRoot && (name == "result" || lib.hasPrefix "result-" name))
       );
   };
 

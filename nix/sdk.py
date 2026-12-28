@@ -44,23 +44,35 @@ def main() -> None:
         tree = Path(scratch) / "tree"
         packed = Path(scratch) / "packed"
         tree.mkdir()
-        archive = subprocess.Popen(
+        with subprocess.Popen(
             ["git", "-C", str(checkout), "archive", rev], stdout=subprocess.PIPE
-        )
-        subprocess.run(["tar", "-x", "-C", str(tree)], stdin=archive.stdout, check=True)
-        if archive.wait() != 0:
+        ) as archive:
+            subprocess.run(["tar", "-x", "-C", str(tree)], stdin=archive.stdout, check=True)
+        if archive.returncode != 0:
             raise RuntimeError(f"git archive {rev} failed")
         run("bun", "install", "--frozen-lockfile", cwd=tree)
         core = tree / "platform/sdk/core"
         run("bun", "run", "build", cwd=core)
         run("bun", "pm", "pack", "--destination", str(packed), cwd=core)
-        (tarball,) = packed.glob("*.tgz")
-        (here / ".fork-sdk").mkdir(exist_ok=True)
-        shutil.move(tarball, here / ".fork-sdk/sdk.tgz")
-
-    # The tarball keeps its name and version across rebuilds, and a plain
-    # install reuses the copy bun.lock's old hash names; --force reads the new one.
-    run("bun", "install", "--force", cwd=here)
+        tarballs = list(packed.glob("*.tgz"))
+        if len(tarballs) != 1:
+            raise RuntimeError(f"bun pm pack left {len(tarballs)} tarballs, not one")
+        target = here / ".fork-sdk/sdk.tgz"
+        old = Path(scratch) / "old.tgz"
+        target.parent.mkdir(exist_ok=True)
+        if target.exists():
+            shutil.copy2(target, old)
+        shutil.move(tarballs[0], target)
+        # The tarball keeps its name and version across rebuilds, and a plain
+        # install reuses the copy bun.lock's old hash names; --force reads the
+        # new one. If it fails, the old tarball goes back: bun.lock still names
+        # it, and every task starts with a frozen install.
+        try:
+            run("bun", "install", "--force", cwd=here)
+        except subprocess.CalledProcessError:
+            if old.exists():
+                shutil.copy2(old, target)
+            raise
 
 
 if __name__ == "__main__":

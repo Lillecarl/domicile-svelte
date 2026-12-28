@@ -42,14 +42,14 @@ in
 {
   fmt = task "fmt" "Format the tree: prettier, then nixfmt" ''
     bun x prettier --write --log-level warn .
-    git ls-files --cached --others --exclude-standard -z '*.nix' | xargs -0 nixfmt
+    find . -name node_modules -prune -o -name '*.nix' -print0 | xargs -0 nixfmt
   '';
   lint =
-    task "lint" "ESLint the tree; arguments pass through, e.g. --fix"
+    task "lint" "ESLint the whole tree; arguments (e.g. --fix) pass through, paths from the root"
       ''exec bun x eslint . "$@"'';
   check = task "check" "Prettier, ESLint and svelte-check in the tree" "exec bun run check";
   test =
-    task "test" "Run the unit tests in the tree; arguments pass to bun test"
+    task "test" "Run the unit tests in the tree; arguments pass to bun test, paths from the root"
       ''exec bun test "$@"'';
   build = task "build" "Build the desktop and mobile bundles into each dist/" "exec bun run build";
   sdk =

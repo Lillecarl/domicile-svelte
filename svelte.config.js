@@ -16,9 +16,7 @@ export default {
     // differently. Hash the path inside the repository instead.
     cssHash: ({ hash, css, filename }) =>
       `svelte-${hash(filename && filename !== "(unknown)" ? relative(root, filename) : css)}`,
-  },
-  vitePlugin: {
     // Runes only, for our components; a dependency keeps its own mode.
-    dynamicCompileOptions: ({ filename }) => (filename.includes("/node_modules/") ? undefined : { runes: true }),
+    runes: ({ filename }) => (filename.includes("/node_modules/") ? undefined : true),
   },
 };

@@ -40,15 +40,7 @@ and overrides. Overrides:
 
 ## Checks before a commit
 
-From the repository root, through `pynix shell --file '<nixpkgs>' bun --command sh -c '…'`:
-
-| Command                             | Proves                                                                      |
-| ----------------------------------- | --------------------------------------------------------------------------- |
-| `bun x prettier --write <paths>`    | formatting (printWidth 120)                                                 |
-| `bun run check`                     | prettier on everything + svelte-check in every package, 0 errors 0 warnings |
-| `bun test`                          | every `*.test.ts`                                                           |
-| `bun run --cwd desktop/shell build` | the desktop shell bundles (`dist/shell.js`)                                 |
-| `bun run --cwd mobile/shell build`  | the phone shell bundles (`dist/shell.js`)                                   |
+The command table in `AGENTS.md`: `pynix build --file . --attr checks` proves a change (test, types, lint, format, bundles); `pynix task fmt` formats; `pynix task build` writes each `dist/`.
 
 A change to behaviour on the desk is proven only on the desk:
 `domicile load-shell <checkout>/desktop/shell/dist/shell.js`, exercise it,
