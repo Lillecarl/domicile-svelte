@@ -132,6 +132,7 @@
         "@domicile-svelte/keybinds": "workspace:*",
         "@domicile-svelte/launcher": "workspace:*",
         "@domicile-svelte/lock": "workspace:*",
+        "@domicile-svelte/media": "workspace:*",
         "@domicile-svelte/modem": "workspace:*",
         "@domicile-svelte/plugd-power": "workspace:*",
         "@domicile-svelte/portals": "workspace:*",
@@ -527,6 +528,18 @@
         "svelte": "^5.63.0",
       },
     },
+    "shared/media": {
+      "name": "@domicile-svelte/media",
+      "dependencies": {
+        "@domicile-svelte/files": "workspace:*",
+        "@domicile-svelte/svelte": "workspace:*",
+        "@domicile-svelte/theme": "workspace:*",
+      },
+      "peerDependencies": {
+        "@domicile-desktop/sdk": "^2.2.0",
+        "svelte": "^5.63.0",
+      },
+    },
     "shared/menu": {
       "name": "@domicile-svelte/menu",
       "dependencies": {
@@ -746,6 +759,8 @@
     "@domicile-svelte/launcher": ["@domicile-svelte/launcher@workspace:shared/launcher"],
 
     "@domicile-svelte/lock": ["@domicile-svelte/lock@workspace:shared/lock"],
+
+    "@domicile-svelte/media": ["@domicile-svelte/media@workspace:shared/media"],
 
     "@domicile-svelte/menu": ["@domicile-svelte/menu@workspace:shared/menu"],
 

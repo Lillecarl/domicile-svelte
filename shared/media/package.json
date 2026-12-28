@@ -1,0 +1,24 @@
+{
+  "name": "@domicile-svelte/media",
+  "description": "The photos and videos in the home, by day: a grid, a full-screen viewer to swipe through, video playback and the trash.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "svelte": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@domicile-svelte/files": "workspace:*",
+    "@domicile-svelte/svelte": "workspace:*",
+    "@domicile-svelte/theme": "workspace:*"
+  },
+  "peerDependencies": {
+    "@domicile-desktop/sdk": "^2.2.0",
+    "svelte": "^5.63.0"
+  }
+}

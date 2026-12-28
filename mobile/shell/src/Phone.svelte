@@ -23,6 +23,7 @@
   import Volume from "@domicile-svelte/bar-volume";
   import MixerPanel from "@domicile-svelte/bar-volume/mixer";
   import { Files } from "@domicile-svelte/files";
+  import { Media } from "@domicile-svelte/media";
   import {
     byUse,
     installedSource,
@@ -418,6 +419,15 @@
     },
     run: () => layout.openOwn("files", "", "Files"),
   };
+  const mediaIcon = () => apps.icon("multimedia-photo-viewer") ?? apps.icon("image-x-generic");
+  const media: Item = {
+    key: "media",
+    label: "Media",
+    get icon() {
+      return mediaIcon();
+    },
+    run: () => layout.openOwn("media", "", "Media"),
+  };
   // The phone's own Settings; the desktop's is reached from its Developer options.
   const DEVELOPER = "phone.developer";
   const TAPS_TO_DEVELOP = 7;
@@ -482,7 +492,7 @@
       layout.openOwn("settings", "", "Settings");
     },
   };
-  const builtIn = [browser, files, settingsApp];
+  const builtIn = [browser, files, media, settingsApp];
   const allApps = $derived([...apps.search(""), ...builtIn].sort((one, other) => one.label.localeCompare(other.label)));
 
   // How often each app was launched, which fills the dock and the drawer's
@@ -1066,9 +1076,11 @@
       ? browserIcon()
       : app === "files"
         ? filesIcon()
-        : // An app module's window carries domicile's own app ID, and its
-          // mark; its title names the app.
-          ((title === undefined ? undefined : apps.iconNamed(title)) ?? apps.appIcon(app));
+        : app === "media"
+          ? mediaIcon()
+          : // An app module's window carries domicile's own app ID, and its
+            // mark; its title names the app.
+            ((title === undefined ? undefined : apps.iconNamed(title)) ?? apps.appIcon(app));
 </script>
 
 <Root touch />
@@ -1124,6 +1136,8 @@
       {#snippet drawOwn(window, hooks)}
         {#if window.kind === "files"}
           <Files start={window.start} touch {...hooks} />
+        {:else if window.kind === "media"}
+          <Media {...hooks} />
         {:else if window.kind === "settings"}
           <Settings
             pages={settings.pages}
