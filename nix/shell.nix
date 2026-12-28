@@ -1,11 +1,11 @@
 {
   bun,
   mkShell,
-  tasks,
+  nixfmt,
 }:
 mkShell {
   packages = [
     bun
-    tasks
+    nixfmt
   ];
 }

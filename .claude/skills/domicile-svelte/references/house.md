@@ -62,9 +62,8 @@ tags: prettier, svelte-check, bun
 
 tags: sdk, fork-sdk
 
-`@domicile-desktop/sdk` resolves to `.fork-sdk/sdk.tgz`, which is gitignored.
-A new workspace needs it before `bun install`: `scripts/fork-sdk` builds it,
-or copy it from another checkout of this repository.
+`@domicile-desktop/sdk` resolves to `.fork-sdk/sdk.tgz`, committed; `bun.lock` pins its sha512.
+`pynix task sdk [REF]` rebuilds it from `../domicile` at REF (default `octopus`) and refreshes the lock.
 
 ### HS-07 Parity with manganese
 

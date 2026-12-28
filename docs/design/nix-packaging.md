@@ -9,15 +9,15 @@
 
 ## What exists
 
-| thing | where | serves? |
-|---|---|---|
-| tasks `ds-format`, `ds-check`, `ds-test`, `ds-build*` | `nix/tasks.nix` (`writeShellApplication`: `cd` to the top, `bun install`, then the command) | partly: they write the tree, but `pynix task` finds no `tasks.nix` at the root, and nothing is sandboxed |
-| `default.nix` | `pkgs ? import <nixpkgs>` | no: impure, depends on the caller's `NIX_PATH` |
-| `shell.nix` | bun + the tasks | yes |
-| lockfile-driven npm fetch | domicile `distro/nix/workspace.nix` (`tarballs`, `serveTarballs`, `nodeModules`, `configure`, `bunAsNode`) | yes: each tarball is fetched against `bun.lock`'s own integrity hash and served on loopback to `bun install --frozen-lockfile`; no second hash to bump |
-| bun2nix | domicile `flake.nix` input (2.1.2) | not used for the workspace; a generated `bun.nix` is a second file to keep in step |
-| the forked SDK | `.fork-sdk/sdk.tgz`, gitignored, made by `scripts/fork-sdk` (bash) from `../domicile` at bookmark `octopus` | no: Nix cannot see it. `bun.lock` pins it by sha512 (matches the file today) |
-| bundles on fp4 | copied by hand from `dist/` into croshome `hosts/fp4/` | works, but a copy can be stale or from a dirty tree |
+| thing                                                 | where                                                                                                       | serves?                                                                                                                                                |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| tasks `ds-format`, `ds-check`, `ds-test`, `ds-build*` | `nix/tasks.nix` (`writeShellApplication`: `cd` to the top, `bun install`, then the command)                 | partly: they write the tree, but `pynix task` finds no `tasks.nix` at the root, and nothing is sandboxed                                               |
+| `default.nix`                                         | `pkgs ? import <nixpkgs>`                                                                                   | no: impure, depends on the caller's `NIX_PATH`                                                                                                         |
+| `shell.nix`                                           | bun + the tasks                                                                                             | yes                                                                                                                                                    |
+| lockfile-driven npm fetch                             | domicile `distro/nix/workspace.nix` (`tarballs`, `serveTarballs`, `nodeModules`, `configure`, `bunAsNode`)  | yes: each tarball is fetched against `bun.lock`'s own integrity hash and served on loopback to `bun install --frozen-lockfile`; no second hash to bump |
+| bun2nix                                               | domicile `flake.nix` input (2.1.2)                                                                          | not used for the workspace; a generated `bun.nix` is a second file to keep in step                                                                     |
+| the forked SDK                                        | `.fork-sdk/sdk.tgz`, gitignored, made by `scripts/fork-sdk` (bash) from `../domicile` at bookmark `octopus` | no: Nix cannot see it. `bun.lock` pins it by sha512 (matches the file today)                                                                           |
+| bundles on fp4                                        | copied by hand from `dist/` into croshome `hosts/fp4/`                                                      | works, but a copy can be stale or from a dirty tree                                                                                                    |
 
 none found for: a `checks` output, a Svelte bump command, `flake.lock` pins (searched `*.nix`, `package.json`, AGENTS.md, issues #87 #119 #125 #126).
 
@@ -39,22 +39,22 @@ none found for: a `checks` output, a Svelte bump command, `flake.lock` pins (sea
 6. **Checks.** `nix/checks.nix`, one `mkCheck name command` per check over the source: `test` (`bun test`), `types` (`bun run --filter '*' check`), `lint` (`eslint .`), `format` (`prettier --check .`), `nix-format` (nixfmt `--check` of `*.nix`), plus `mobile` and `desktop`. `pynix build --file . --attr checks` builds all; a failure names its check.
 7. **Tasks.** `tasks.nix` at the root is `(import ./. { }).tasks`. Each task `cd`s to `git rev-parse --show-toplevel`, so it acts on the whole tree from any subdirectory, then runs `bun install --frozen-lockfile`.
    - `fmt` (prettier `--write .`, nixfmt `*.nix`; also the `formatter` output), `lint` (eslint, arguments passed through, so `lint --fix`), `check` and `test` (fast, in the tree), `build`, `sdk`.
-   - `bump-svelte`: `bun update --latest` of svelte, svelte-check, @sveltejs/vite-plugin-svelte, prettier-plugin-svelte and eslint-plugin-svelte (the list is one Nix variable). `prettier-plugin-svelte` stays exactly pinned (98fb6ad pinned it so formatting cannot drift); the task writes the new exact version. Then it prints `bun outdated` for the rest.
+   - `bump-svelte`: `bun update --latest --recursive` (every workspace's `package.json` names svelte) of svelte, svelte-check, @sveltejs/vite-plugin-svelte, prettier-plugin-svelte, eslint-plugin-svelte and vite (the list is one Nix variable). `prettier-plugin-svelte` stays exactly pinned (98fb6ad pinned it so formatting cannot drift); the task writes the new exact version. Then it prints `bun outdated` for the rest.
    - The `ds-*` names go in the same change.
 8. **AGENTS.md.** The line `pynix shell --file '<nixpkgs>' bun` goes. A command table: proof is `pynix build --file . --attr checks`; tree edits are `pynix task fmt|lint --fix`; bun runs only in tasks or `pynix develop --file shell.nix`.
 9. **Later, its own change in croshome:** croshome takes domicile-svelte as an input and copies from `mobile`, in place of the hand copies.
 
 ## Alternatives
 
-| choice | for | against |
-|---|---|---|
-| SDK committed (chosen) | simple; reviewable by hash; no domicile workspace build in Nix | a 268 KB binary in git per SDK update |
-| SDK built in Nix from a pinned domicile rev, fixed-output with `bun.lock`'s sha512 | no binary in git; provenance | builds domicile's whole bun workspace; needs `bun pm pack` to be byte-reproducible (unmeasured) |
-| share domicile's `workspace.nix` through an input | one copy | pulls an 8.5 GB tree to evaluate one file; the SDK filter and fileset differ anyway |
-| bun2nix `bun.nix` | maintained upstream | a generated file to keep in step |
-| fixed-output `bun install` (opencode's `fetchBunDeps`) | short | a hash to bump on every lock change |
-| `gitTracked` source | exact tree | throws without `.git`; may miss files jj has not put in the index |
-| checks as one derivation | one build | a failure does not name the tool; no parallelism |
+| choice                                                                             | for                                                            | against                                                                                         |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| SDK committed (chosen)                                                             | simple; reviewable by hash; no domicile workspace build in Nix | a 268 KB binary in git per SDK update                                                           |
+| SDK built in Nix from a pinned domicile rev, fixed-output with `bun.lock`'s sha512 | no binary in git; provenance                                   | builds domicile's whole bun workspace; needs `bun pm pack` to be byte-reproducible (unmeasured) |
+| share domicile's `workspace.nix` through an input                                  | one copy                                                       | pulls an 8.5 GB tree to evaluate one file; the SDK filter and fileset differ anyway             |
+| bun2nix `bun.nix`                                                                  | maintained upstream                                            | a generated file to keep in step                                                                |
+| fixed-output `bun install` (opencode's `fetchBunDeps`)                             | short                                                          | a hash to bump on every lock change                                                             |
+| `gitTracked` source                                                                | exact tree                                                     | throws without `.git`; may miss files jj has not put in the index                               |
+| checks as one derivation                                                           | one build                                                      | a failure does not name the tool; no parallelism                                                |
 
 ## Tests
 
@@ -74,36 +74,36 @@ Two fresh reviews, 2026-12-28. All findings accepted and folded into the steps a
 
 Faults:
 
-| # | finding | where it went |
-|---|---|---|
-| F1 | Parse throws on the SDK entry (`[spec, {deps}, sha]`) | step 2: string filter, throw on other shapes |
-| F2 | `nodeModules` cannot see the tarball; fileset names absent `bunfig.toml`, `patches/` | step 2 |
-| F3 | Integrity refusal untested; `scripts/fork-sdk` says bun caches local tarballs by lock hash | Tests: changed byte must fail |
-| F4 | Source fileset unspecified; `gitTracked` throws without `.git`, may miss new jj files | step 4 |
-| F5 | bump cannot reach latest: `^` ranges, exact `prettier-plugin-svelte` | step 7 |
-| F6 | bump test accepted both outcomes | Tests |
-| F7 | byte compare covered only `shell.js` | step 5, Tests |
-| F8 | tasks run in the caller's directory | step 7 |
-| F9 | `bunAsNode` not named | step 2 |
-| F10 | planted faults could land in ignored paths | Tests: `shared/*/src` |
-| F11 | layout departs from the skill (files take `pkgs`, `packages.*`) | steps 1, 2 |
+| #   | finding                                                                                    | where it went                                |
+| --- | ------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| F1  | Parse throws on the SDK entry (`[spec, {deps}, sha]`)                                      | step 2: string filter, throw on other shapes |
+| F2  | `nodeModules` cannot see the tarball; fileset names absent `bunfig.toml`, `patches/`       | step 2                                       |
+| F3  | Integrity refusal untested; `scripts/fork-sdk` says bun caches local tarballs by lock hash | Tests: changed byte must fail                |
+| F4  | Source fileset unspecified; `gitTracked` throws without `.git`, may miss new jj files      | step 4                                       |
+| F5  | bump cannot reach latest: `^` ranges, exact `prettier-plugin-svelte`                       | step 7                                       |
+| F6  | bump test accepted both outcomes                                                           | Tests                                        |
+| F7  | byte compare covered only `shell.js`                                                       | step 5, Tests                                |
+| F8  | tasks run in the caller's directory                                                        | step 7                                       |
+| F9  | `bunAsNode` not named                                                                      | step 2                                       |
+| F10 | planted faults could land in ignored paths                                                 | Tests: `shared/*/src`                        |
+| F11 | layout departs from the skill (files take `pkgs`, `packages.*`)                            | steps 1, 2                                   |
 
 Simplicity:
 
-| # | finding | where it went |
-|---|---|---|
-| S1 | fixed `root`, absent files in the copy | step 2 |
-| S2 | SDK: skip `file:` and read it from the source, simpler than placing it | step 2 |
-| S3 | copy, not share | Alternatives |
-| S4 | no generic bun fetcher in nixpkgs | Alternatives |
-| S5 | bun version unstated | step 1 |
-| S6 | plant a changed `sdk.tgz` | Tests |
-| S7 | one `mkCheck`; checks also hold packages and nixfmt | step 6 |
-| S8 | `callPackages`; flake maps checks, devShells, formatter | step 1 |
-| S9 | formatter is the `fmt` task, prettier from the lock | step 7 |
-| S10 | `tasks.nix` must not pin a second nixpkgs | step 7 |
-| S11 | no `ds-*` aliases | step 7 |
-| S12 | `bun update --latest` | step 7 |
-| S13 | keep packages: the compare and checks use them | step 5 |
-| S14 | replace the AGENTS.md bun line | step 8 |
-| S15 | checks may need `dist/`, a display or D-Bus | Tests: clean source |
+| #   | finding                                                                | where it went       |
+| --- | ---------------------------------------------------------------------- | ------------------- |
+| S1  | fixed `root`, absent files in the copy                                 | step 2              |
+| S2  | SDK: skip `file:` and read it from the source, simpler than placing it | step 2              |
+| S3  | copy, not share                                                        | Alternatives        |
+| S4  | no generic bun fetcher in nixpkgs                                      | Alternatives        |
+| S5  | bun version unstated                                                   | step 1              |
+| S6  | plant a changed `sdk.tgz`                                              | Tests               |
+| S7  | one `mkCheck`; checks also hold packages and nixfmt                    | step 6              |
+| S8  | `callPackages`; flake maps checks, devShells, formatter                | step 1              |
+| S9  | formatter is the `fmt` task, prettier from the lock                    | step 7              |
+| S10 | `tasks.nix` must not pin a second nixpkgs                              | step 7              |
+| S11 | no `ds-*` aliases                                                      | step 7              |
+| S12 | `bun update --latest`                                                  | step 7              |
+| S13 | keep packages: the compare and checks use them                         | step 5              |
+| S14 | replace the AGENTS.md bun line                                         | step 8              |
+| S15 | checks may need `dist/`, a display or D-Bus                            | Tests: clean source |

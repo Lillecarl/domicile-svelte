@@ -1,0 +1,49 @@
+# Offline checks over the source, one derivation each, so a failure names
+# its tool.
+{
+  stdenvNoCC,
+  bun,
+  nixfmt,
+  workspace,
+  desktop,
+  mobile,
+}:
+let
+  check =
+    name: command:
+    stdenvNoCC.mkDerivation {
+      name = "domicile-svelte-check-${name}";
+      src = workspace.source;
+      nativeBuildInputs = [
+        bun
+        workspace.bunAsNode
+      ];
+      configurePhase = workspace.configure;
+      buildPhase = ''
+        runHook preBuild
+        ${command}
+        runHook postBuild
+      '';
+      installPhase = "touch $out";
+      dontFixup = true;
+    };
+in
+{
+  inherit desktop mobile;
+  inherit (workspace) nodeModules;
+  test = check "test" "bun test";
+  types = check "types" "bun run --filter '*' check";
+  lint = check "lint" "bun x eslint .";
+  format = check "format" "bun x prettier --check --log-level warn .";
+  nix-format = stdenvNoCC.mkDerivation {
+    name = "domicile-svelte-check-nix-format";
+    src = workspace.source;
+    nativeBuildInputs = [ nixfmt ];
+    dontConfigure = true;
+    buildPhase = ''
+      find . -name '*.nix' -print0 | xargs -0 nixfmt --check
+    '';
+    installPhase = "touch $out";
+    dontFixup = true;
+  };
+}

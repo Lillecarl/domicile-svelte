@@ -4,11 +4,21 @@ Svelte 5 shells for Domicile: `desktop/` (shell, greeter), `mobile/` (shell, gre
 
 ## Checks
 
-Run in `pynix shell --file '<nixpkgs>' bun --command sh -c '…'`.
+Design: `docs/design/nix-packaging.md`. Nixpkgs comes from `flake.lock`; never `<nixpkgs>`.
 
-- `bun test`: unit tests. Logic lives in plain `.ts` next to a `.test.ts`; components stay thin.
-- `bun run check`: prettier, ESLint, svelte-check in every package. Must exit 0 before a commit.
-- `bun x prettier --write .` formats.
+| job                                                                              | command                                                             |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| proof before landing (sandboxed: test, types, lint, format, nix-format, bundles) | `pynix build --file . --attr checks`                                |
+| one check                                                                        | `pynix build --file . --attr checks.types`                          |
+| format the tree                                                                  | `pynix task fmt`                                                    |
+| lint, fix                                                                        | `pynix task lint [--fix]`                                           |
+| fast loop in the tree                                                            | `pynix task test [ARGS]`, `pynix task check`                        |
+| bundles into each `dist/`                                                        | `pynix task build`; sandboxed: `pynix build --file . --attr mobile` |
+| latest Svelte and tooling                                                        | `pynix task bump-svelte`, then the checks                           |
+| SDK from `../domicile`                                                           | `pynix task sdk [REF]`                                              |
+| anything else with bun                                                           | `pynix develop --file shell.nix -- bun …`                           |
+
+- Logic lives in plain `.ts` next to a `.test.ts`; components stay thin.
 - A new `workspace:*` dependency needs `bun install` (updates `bun.lock`).
 
 ## Desk checks
