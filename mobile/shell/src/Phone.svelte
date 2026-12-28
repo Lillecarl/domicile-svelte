@@ -1106,13 +1106,13 @@
       <span class="tile"><Network /><span class="caption">Wi-Fi</span></span>
       <span class="tile"><Mobile /><span class="caption">Mobile</span></span>
       <span class="tile"><Bluetooth /><span class="caption">Bluetooth</span></span>
-      <span class="tile"><Volume /><span class="caption">Sound</span></span>
+      <span class="tile wide"><Volume /><span class="caption">Sound</span></span>
       <span class="tile"><Flashlight /><span class="caption">Torch</span></span>
       <span class="tile">
         <DoNotDisturb on={quiet} ontoggle={toggleQuiet} /><span class="caption">Do not disturb</span>
       </span>
       <span class="tile"><Idle /><span class="caption">Stay awake</span></span>
-      <span class="tile"><Battery /><span class="caption">Battery</span></span>
+      <span class="tile wide"><Battery /><span class="caption">Battery</span></span>
       <span class="tile"><PowerBank /><span class="caption">Power bank</span></span>
       <span class="tile">
         <TouchpadTile onchosen={closeShade} onstart={(mode) => void touchpad?.start(mode)} />
@@ -1121,8 +1121,8 @@
       <span class="tile">
         <Power open={powerSheet} ontoggle={() => (powerSheet = !powerSheet)} /><span class="caption">Power</span>
       </span>
-      <Brightness />
-      <DisplaySize {scale} onchange={rescale} />
+      <div class="row"><Brightness /></div>
+      <div class="row"><DisplaySize {scale} onchange={rescale} /></div>
     {/snippet}
   </Shade>
   <PowerSheet bind:open={powerSheet} onchosen={closeShade} />
@@ -1164,16 +1164,60 @@
 
 <style>
   .tile {
-    display: inline-flex;
+    display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2px;
+    gap: 4px;
+    min-width: 0;
   }
 
+  /* Sound and Battery show their levels in the pill, two columns wide. */
+  .wide {
+    grid-column: span 2;
+    align-items: stretch;
+  }
+
+  .wide > :global(*:first-child) {
+    display: flex;
+  }
+
+  /* 13px: Sound's two levels, each as wide as 100%, fit two columns (fp4:
+     139px at 14px against 129px). Two classes: the shade's own item rule
+     comes later in the bundle. */
+  .tile.wide :global(.item) {
+    flex: 1;
+    padding: 0 6px;
+    font-size: 13px;
+  }
+
+  .wide .caption {
+    align-self: center;
+  }
+
+  /* One column: exactly a circle, whatever the icon's width. */
+  .tile:not(.wide) :global(.item) {
+    width: var(--tile);
+    padding: 0;
+  }
+
+  /* Two lines kept for every caption, so a long one keeps its row level. */
   .caption {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    width: calc(var(--tile) + var(--gap));
+    min-height: 2.4em;
     font-size: 11px;
+    line-height: 1.2;
+    text-align: center;
     color: var(--ui-global-normal-foreground);
     opacity: 0.8;
+  }
+
+  .row {
+    grid-column: 1 / -1;
   }
 
   .phone {

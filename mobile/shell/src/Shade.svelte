@@ -173,17 +173,26 @@
     color: var(--ui-global-dark-foreground);
   }
 
-  /* The bar's items as finger-sized pills, level with the round flashlight
-     and power buttons; BarItem takes its height from --bar-height. */
+  /* Five tiles a row, each column as wide as a round button, the rest of the
+     width spread between them: a tile that spans two columns lines up with
+     the circles above and below. --tile and --gap are for the tiles' own
+     captions. BarItem takes its height from --bar-height. An item that shows
+     only an icon is as wide as it is tall: a circle. */
   .quick {
     --bar-height: 52px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
+    --tile: calc(var(--bar-height) - 8px);
+    --gap: calc((100cqw - 5 * var(--tile)) / 4);
+    container-type: inline-size;
+    display: grid;
+    grid-template-columns: repeat(5, var(--tile));
+    justify-content: space-between;
+    align-items: start;
+    row-gap: 12px;
   }
 
   .quick :global(.item) {
+    justify-content: center;
+    min-width: calc(var(--bar-height) - 8px);
     padding: 0 14px;
     border-radius: 22px;
     background: var(--ui-global-light-background);
