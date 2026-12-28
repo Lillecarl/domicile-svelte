@@ -1,5 +1,6 @@
-// The screen's power, as a phone's: locking darkens it, and the power key
-// locks a lit screen and lights a dark one.
+// The screen's power, as a phone's: locking darkens it, the power key darkens
+// a lit screen and lights a dark one, and a screen dark for the lock delay
+// locks the session.
 
 import { owe } from "@domicile-svelte/svelte";
 
@@ -22,6 +23,8 @@ export type Power = {
    * just after that is the press that lit it.
    */
   idleEnded: number;
+  /** When the unlocked screen went dark, by the key or idle blanking; undefined while lit or locked. */
+  darkSince: number | undefined;
   /** The last report, to tell a change from a repeat. */
   report: Report | undefined;
   owed: readonly Owed[];
@@ -29,9 +32,15 @@ export type Power = {
 
 export const IDLE_WAKE_MS = 1000;
 
-export const initialPower: Power = { slept: false, idleEnded: -Infinity, report: undefined, owed: [] };
+export const initialPower: Power = {
+  slept: false,
+  idleEnded: -Infinity,
+  darkSince: undefined,
+  report: undefined,
+  owed: [],
+};
 
-const slept = (power: Power, ...owed: Owed[]): Power => owe({ ...power, slept: true }, ...owed, "sleep");
+const slept = (power: Power): Power => owe({ ...power, slept: true }, "sleep");
 
 /** Locking turns the screen off. The first report is the state at start, not a lock. */
 export const reported = (power: Power, report: Report, now: number): Power => {
@@ -40,17 +49,34 @@ export const reported = (power: Power, report: Report, now: number): Power => {
     return power;
   }
   const heard = { ...power, report };
-  const lit = before?.idle === true && !report.idle ? { ...heard, idleEnded: now } : heard;
-  return before?.locked === false && report.locked ? slept(lit) : lit;
+  const idleEnded = before?.idle === true && !report.idle;
+  const lit = idleEnded ? { ...heard, idleEnded: now } : heard;
+  if (report.locked) {
+    const unlit = { ...lit, darkSince: undefined };
+    return before?.locked === false ? slept(unlit) : unlit;
+  }
+  if (report.idle && before?.idle !== true) {
+    return { ...lit, darkSince: lit.darkSince ?? now };
+  }
+  return idleEnded && !lit.slept ? { ...lit, darkSince: undefined } : lit;
 };
 
-export const woken = (power: Power): Power => owe({ ...power, slept: false }, "wake");
+export const woken = (power: Power): Power => owe({ ...power, slept: false, darkSince: undefined }, "wake");
 
 /** A touch lights the screen, so it is no longer the shell's sleep. */
-export const touched = (power: Power): Power => (power.slept ? { ...power, slept: false } : power);
+export const touched = (power: Power): Power =>
+  power.slept ? { ...power, slept: false, darkSince: undefined } : power;
+
+/** When the session locks, `delayMs` after the screen went dark; undefined when nothing waits. */
+export const lockAt = (power: Power, delayMs: number): number | undefined =>
+  power.darkSince === undefined ? undefined : power.darkSince + delayMs;
+
+export const lockDue = (power: Power): Power =>
+  power.darkSince === undefined ? power : owe({ ...power, darkSince: undefined }, "lock");
 
 /** Whether the screen shows, and showed before this moment's input lit it. */
 export const lit = (power: Power, now: number): boolean =>
   !power.slept && power.report?.idle !== true && now - power.idleEnded >= IDLE_WAKE_MS;
 
-export const pressed = (power: Power, now: number): Power => (lit(power, now) ? slept(power, "lock") : woken(power));
+export const pressed = (power: Power, now: number): Power =>
+  lit(power, now) ? { ...slept(power), darkSince: now } : woken(power);

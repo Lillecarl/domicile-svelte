@@ -50,7 +50,13 @@ export const PAGES: readonly Page[] = [
   { id: "display", title: "Display", parent: ROOT, icon: mdMonitor, about: "Size, colours, font, wallpaper" },
   { id: "statusBar", title: "Status bar", parent: "display", about: "Height and the camera notch" },
   { id: "sound", title: "Sound & vibration", parent: ROOT, icon: mdVibrate, about: "Volume, vibration strength" },
-  { id: "lock", title: "Lock screen", parent: ROOT, icon: mdLockOutline, about: "PIN pad, calls while locked" },
+  {
+    id: "lock",
+    title: "Lock screen",
+    parent: ROOT,
+    icon: mdLockOutline,
+    about: "Lock delay, PIN pad, calls while locked",
+  },
   { id: "keyboard", title: "Keyboard", parent: ROOT, icon: mdKeyboardOutline, about: "Language, long press" },
   { id: "buttons", title: "Buttons", parent: ROOT, icon: mdGestureTapButton, about: "Volume and Power together" },
   { id: "home", title: "Home screen", parent: ROOT, icon: mdHomeOutline, about: "Hand, hidden apps, search" },
@@ -157,6 +163,26 @@ const META: Record<Key, Meta> = {
     words: "code digits",
     control: { kind: "stepper", min: 0, max: 64, step: 1 },
     note: GREETER,
+  },
+  lockDelaySeconds: {
+    page: "lock",
+    title: "Lock after screen off",
+    about: "A power key press within this time brings back the open session",
+    words: "timeout delay sleep auto lock",
+    control: {
+      kind: "slider",
+      min: 0,
+      max: 300,
+      step: 5,
+      stops: [0, 5, 15, 30, 60, 120, 300],
+      marks: [
+        { value: 0, label: "At once" },
+        { value: 30, label: "30 s" },
+        { value: 300, label: "5 min" },
+      ],
+      format: (value) =>
+        value === 0 ? "At once" : value < 60 ? `${value.toString()} s` : `${Math.round(value / 60).toString()} min`,
+    },
   },
   answerLocked: {
     page: "lock",

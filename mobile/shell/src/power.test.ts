@@ -22,8 +22,39 @@ describe("power", () => {
     expect(P.reported(start, { locked: false, idle: false }, 5)).toBe(start);
   });
 
-  test("the key locks a lit screen", () => {
-    expect(P.pressed(lit(), 10_000)).toMatchObject({ slept: true, owed: ["lock", "sleep"] });
+  test("the key darkens a lit screen and starts the lock delay", () => {
+    expect(P.pressed(lit(), 10_000)).toMatchObject({ slept: true, darkSince: 10_000, owed: ["sleep"] });
+  });
+
+  test("the lock comes the delay after the screen went dark", () => {
+    const dark = P.pressed(lit(), 10_000);
+    expect(P.lockAt(dark, 5_000)).toBe(15_000);
+    expect(P.lockAt(dark, 0)).toBe(10_000);
+    expect(P.lockAt(lit(), 5_000)).toBeUndefined();
+  });
+
+  test("a lock that comes due is owed once", () => {
+    const due = P.lockDue(P.pressed(lit(), 10_000));
+    expect(due).toMatchObject({ darkSince: undefined, owed: ["sleep", "lock"] });
+    expect(P.lockAt(due, 5_000)).toBeUndefined();
+    expect(P.lockDue(lit())).toEqual(lit());
+  });
+
+  test("lighting the screen before the delay ends keeps the session open", () => {
+    const dark = P.pressed(lit(), 10_000);
+    expect(P.lockAt(P.pressed(dark, 12_000), 5_000)).toBeUndefined();
+    expect(P.lockAt(P.touched(dark), 5_000)).toBeUndefined();
+  });
+
+  test("idle blanking starts the delay, and its end stops it", () => {
+    const idle = P.reported(lit(), { locked: false, idle: true }, 100);
+    expect(P.lockAt(idle, 5_000)).toBe(5_100);
+    expect(P.lockAt(P.reported(idle, { locked: false, idle: false }, 3_000), 5_000)).toBeUndefined();
+  });
+
+  test("a locked screen waits for no lock", () => {
+    const locked = P.reported(P.pressed(lit(), 10_000), { locked: true, idle: false }, 10_500);
+    expect(P.lockAt(locked, 5_000)).toBeUndefined();
   });
 
   test("the key lights a screen the shell darkened", () => {
@@ -34,7 +65,7 @@ describe("power", () => {
     const idle = P.reported(lit(), { locked: false, idle: true }, 100);
     const woke = P.reported(idle, { locked: false, idle: false }, 5_000);
     expect(P.pressed(woke, 5_000 + P.IDLE_WAKE_MS - 1).owed).toEqual(["wake"]);
-    expect(P.pressed(woke, 5_000 + P.IDLE_WAKE_MS).owed).toEqual(["lock", "sleep"]);
+    expect(P.pressed(woke, 5_000 + P.IDLE_WAKE_MS).owed).toEqual(["sleep"]);
   });
 
   test("a screen is lit when it shows and the moment's input did not light it", () => {
@@ -49,7 +80,7 @@ describe("power", () => {
 
   test("a touch ends the shell's sleep without a wake", () => {
     const asleep = P.pressed(lit(), 10_000);
-    expect(P.touched(asleep)).toMatchObject({ slept: false, owed: ["lock", "sleep"] });
+    expect(P.touched(asleep)).toMatchObject({ slept: false, owed: ["sleep"] });
     const awake = lit();
     expect(P.touched(awake)).toBe(awake);
   });

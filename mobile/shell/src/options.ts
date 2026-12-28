@@ -77,6 +77,11 @@ export const options = defineOptions({
     "Whether the lock screen draws a number pad, for a PIN; without it only a hardware keyboard types the passphrase",
     false,
   ),
+  lockDelaySeconds: option.number(
+    "How long the screen stays dark, by the power key or idle blanking, before the session locks, in seconds: a press within it brings back the open session",
+    5,
+    { min: 0, max: 300 },
+  ),
   answerLocked: option.toggle(
     "Whether a call is answered, declined and hung up on the lock screen; off, the lock screen shows who calls and the phone must be unlocked first",
     true,

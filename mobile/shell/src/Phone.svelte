@@ -180,6 +180,7 @@
       pinPad = values.pinPad;
       pinLength = values.pinLength;
       answerLocked = values.answerLocked;
+      lockDelaySeconds = values.lockDelaySeconds;
       keyboardLanguage = values.keyboardLanguage;
       keyboardLongPress = values.keyboardLongPressMs;
       showTouches = values.showTouches;
@@ -198,6 +199,7 @@
   let pinPad = $state(options.pinPad.default);
   let pinLength = $state(options.pinLength.default);
   let answerLocked = $state(options.answerLocked.default);
+  let lockDelaySeconds = $state(options.lockDelaySeconds.default);
   let keyboardLanguage = $state(options.keyboardLanguage.default);
   let keyboardLongPress = $state(options.keyboardLongPressMs.default);
   let showTouches = $state(options.showTouches.default);
@@ -260,6 +262,14 @@
   const wake = () => {
     power = P.woken(power);
   };
+  $effect(() => {
+    const at = P.lockAt(power, lockDelaySeconds * 1000);
+    if (at !== undefined) {
+      return timers.after(Math.max(0, at - performance.now()), () => {
+        power = P.lockDue(power);
+      });
+    }
+  });
   $effect(() => {
     const touched = () => {
       power = P.touched(power);
