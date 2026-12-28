@@ -18,6 +18,7 @@
     autocomplete = "current-password",
     describedby,
     onenter,
+    ontap,
   }: {
     value?: string;
     /** The input, for the parent to focus; null once it unmounts. */
@@ -36,6 +37,8 @@
     describedby?: string;
     /** The pad's Enter, or a fixed-length PIN reached its length. Enter on a keyboard submits the parent's form. */
     onenter: () => void;
+    /** Each PIN pad key pressed, such as for a vibration. */
+    ontap?: () => void;
   } = $props();
 
   const id = $props.id();
@@ -57,6 +60,7 @@
     if (pending) {
       return;
     }
+    ontap?.();
     if (key === "enter") {
       onenter();
     } else if (key === "erase") {

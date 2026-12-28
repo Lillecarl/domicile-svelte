@@ -44,7 +44,12 @@
     watchModem,
   } from "@domicile-svelte/modem";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
-  import { endFeedback, setFeedbackProfile, triggerFeedback } from "@domicile-svelte/screen-keyboard/feedback";
+  import {
+    endFeedback,
+    setFeedbackProfile,
+    tapFeedback,
+    triggerFeedback,
+  } from "@domicile-svelte/screen-keyboard/feedback";
   import {
     deskArea,
     failed,
@@ -1207,7 +1212,7 @@
 
   <Touchpad bind:this={touchpad} />
 
-  <Lock {pinPad} {pinLength}>
+  <Lock {pinPad} {pinLength} ontap={() => tapFeedback(domicile.dbus, "org.domicile.Lock")}>
     <LockBattery />
     <LockCall {calls} {contacts} {answerLocked} onanswer={answerOverLock} onend={endOverLock} />
   </Lock>

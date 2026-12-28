@@ -67,8 +67,13 @@
 
   // Holding 0 types "+", as on any phone.
   const pressed = (key: string) =>
-    tapOrHold({ tap: () => type(key), hold: () => (key === "0" ? (number += "+") : type(key)) });
+    tapOrHold({ tap: () => type(key), hold: () => (key === "0" ? plus() : type(key)) });
+  const plus = () => {
+    dialer.tapped();
+    number += "+";
+  };
   const type = (key: string) => {
+    dialer.tapped();
     const call = dialer.current;
     if (tones && call !== undefined) {
       void dialer.tone(call, key);
@@ -246,7 +251,10 @@
               class="erase"
               aria-label="Delete"
               disabled={number === ""}
-              onclick={() => (number = number.slice(0, -1))}
+              onclick={() => {
+                dialer.tapped();
+                number = number.slice(0, -1);
+              }}
               oncontextmenu={(event) => {
                 event.preventDefault();
                 number = "";

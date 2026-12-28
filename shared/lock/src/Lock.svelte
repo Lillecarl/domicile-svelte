@@ -17,6 +17,7 @@
     onrefused,
     pinPad = false,
     pinLength = 0,
+    ontap,
     children,
   }: {
     /**
@@ -30,6 +31,8 @@
     pinPad?: boolean;
     /** Unlock as soon as the passphrase is this long, for a PIN of fixed length; 0 waits for Enter. */
     pinLength?: number;
+    /** Each PIN pad key pressed, such as for a vibration. */
+    ontap?: () => void;
     /** Drawn under the field while locked, such as the battery; it must not take the keyboard. Mark what others must keep off with `data-solid`. */
     children?: Snippet;
   } = $props();
@@ -141,6 +144,7 @@
           {pending}
           {pinPad}
           {pinLength}
+          {ontap}
           enterLabel="Unlock"
           describedby="{id}-message"
           onenter={send}

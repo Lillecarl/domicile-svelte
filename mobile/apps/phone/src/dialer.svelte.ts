@@ -4,6 +4,7 @@
  * dropped from ModemManager. Call audio follows the calls.
  */
 import type { Files } from "@domicile-desktop/sdk/desktop/files";
+import { tapFeedback } from "@domicile-svelte/screen-keyboard/feedback";
 import {
   accept,
   AudioMode,
@@ -101,6 +102,11 @@ export class Dialer {
         return false;
       },
     });
+  }
+
+  /** A keypad key's tap: a vibration, as feedbackd's profile allows. */
+  tapped(): void {
+    tapFeedback(this.#desktop.bus, "org.domicile.Phone");
   }
 
   /** Watch the modem until the answer is called. */

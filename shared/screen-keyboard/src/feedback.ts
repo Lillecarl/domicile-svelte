@@ -63,9 +63,10 @@ export const setFeedbackProfile = (dbus: Caller, profile: FeedbackProfile): void
     .catch(failed("[feedback] profile"));
 };
 
-/** A key's tap. A desk with no feedbackd answers an error, which a tap ignores. */
-export const tapFeedback = (dbus: Caller): void => {
-  call(dbus, "TriggerFeedback", "ssa{sv}i", ["org.domicile.ScreenKeyboard", "button-pressed", {}, -1]).catch(
-    () => undefined,
-  );
+/**
+ * A key's tap, as `app`'s: feedbackd's profile and the vibration strength
+ * apply. A desk with no feedbackd answers an error, which a tap ignores.
+ */
+export const tapFeedback = (dbus: Caller, app = "org.domicile.ScreenKeyboard"): void => {
+  call(dbus, "TriggerFeedback", "ssa{sv}i", [app, "button-pressed", {}, -1]).catch(() => undefined);
 };

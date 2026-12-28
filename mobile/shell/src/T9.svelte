@@ -4,7 +4,8 @@
 <script lang="ts">
   import type { Item } from "@domicile-svelte/launcher";
   import type { Contact } from "@domicile-svelte/modem";
-  import { tapOrHold } from "@domicile-svelte/svelte";
+  import { tapFeedback } from "@domicile-svelte/screen-keyboard/feedback";
+  import { tapOrHold, useDomicile } from "@domicile-svelte/svelte";
 
   import { DIGIT_ROWS, t9 } from "./t9";
 
@@ -40,10 +41,13 @@
   const DIAL_FROM = 3;
   const dial = $derived(typed.length >= DIAL_FROM ? typed : undefined);
 
+  const { dbus } = useDomicile();
   const press = (digit: string) => {
+    tapFeedback(dbus, "org.domicile.Phone");
     typed += digit;
   };
   const erase = () => {
+    tapFeedback(dbus, "org.domicile.Phone");
     typed = typed.slice(0, -1);
   };
 </script>

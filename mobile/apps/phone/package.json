@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@domicile-svelte/modem": "workspace:*",
+    "@domicile-svelte/screen-keyboard": "workspace:*",
     "@domicile-svelte/svelte": "workspace:*",
     "@domicile-svelte/theme": "workspace:*"
   }
