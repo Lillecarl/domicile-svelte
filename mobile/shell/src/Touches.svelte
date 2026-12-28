@@ -7,21 +7,31 @@
      on. Touch events go on through the pan. -->
 <script lang="ts">
   import { type Point, rectOf } from "@domicile-svelte/svelte";
-  import { fingers } from "./touches";
+  import { fingers, untilLifted } from "./touches";
 
   let layer = $state<HTMLElement>();
   /** Each finger, from the layer's corner. */
-  let points = $state<ReadonlyMap<number, Point>>(new Map());
+  let points = $state.raw<ReadonlyMap<number, Point>>(new Map());
 
-  const follow = (event: TouchEvent) => {
+  const follow = (event: { readonly touches: Parameters<typeof fingers>[0] }) => {
     if (layer !== undefined) {
       points = fingers(event.touches, rectOf(layer));
+    }
+  };
+  const start = (event: TouchEvent) => {
+    follow(event);
+    if (event.target !== null) {
+      untilLifted(
+        event.target,
+        Array.from(event.changedTouches, (touch) => touch.identifier),
+        follow,
+      );
     }
   };
 </script>
 
 <svelte:window
-  ontouchstartcapture={follow}
+  ontouchstartcapture={start}
   ontouchmovecapture={follow}
   ontouchendcapture={follow}
   ontouchcancelcapture={follow}

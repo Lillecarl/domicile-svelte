@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { deskRect } from "@domicile-svelte/svelte";
-import { fingers } from "./touches";
+import { fingers, untilLifted } from "./touches";
 
 const layer = deskRect({ x: 10, y: 20, width: 400, height: 900 });
 const touch = (identifier: number, clientX: number, clientY: number) => ({ identifier, clientX, clientY });
@@ -22,5 +22,21 @@ describe("fingers", () => {
     expect(before.has(1)).toBe(true);
     expect([...fingers([touch(2, 50, 60)], layer).keys()]).toEqual([2]);
     expect(fingers([], layer).size).toBe(0);
+  });
+});
+
+describe("untilLifted", () => {
+  const touchEvent = (type: string, down: number[]) =>
+    Object.assign(new Event(type), { touches: down.map((id) => touch(id, 0, 0)) });
+
+  test("hears the start element's touchend, then lets go once its fingers are up", () => {
+    // A detached element still gets its touches' events; the window does not.
+    const element = new EventTarget();
+    const heard: number[][] = [];
+    untilLifted(element, [1, 2], (event) => heard.push(Array.from(event.touches, (t) => t.identifier)));
+    element.dispatchEvent(touchEvent("touchend", [2, 3]));
+    element.dispatchEvent(touchEvent("touchcancel", [3]));
+    element.dispatchEvent(touchEvent("touchend", []));
+    expect(heard).toEqual([[2, 3], [3]]);
   });
 });
