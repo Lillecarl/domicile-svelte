@@ -23,6 +23,8 @@ export type InstalledSource = Source & {
    * --app <module>#<fragment>` takes it; false when no such app is installed.
    */
   runAt: (id: string, fragment: string) => boolean;
+  /** Runs app `id`, left out of the list or not; false when no such app is installed. */
+  launch: (id: string) => boolean;
   /**
    * The icon of the app named `name`, for a window that names its app only
    * by title: an app module's window has no desktop file ID.
@@ -120,6 +122,15 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
     return true;
   };
 
+  const launch = (id: string) => {
+    const command = entryOf(id)?.command;
+    if (command === undefined || command.length === 0) {
+      return false;
+    }
+    void domicile.processes.launch(command);
+    return true;
+  };
+
   const item = (entry: DesktopEntry): Item => ({
     key: `app:${entry.id}`,
     label: entry.name,
@@ -133,6 +144,7 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
     icon,
     appIcon,
     runAt,
+    launch,
     iconNamed,
     get omit() {
       return omitPatterns;
