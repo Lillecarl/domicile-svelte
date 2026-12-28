@@ -1,0 +1,40 @@
+<!--
+  The battery on the lock screen, in its top right corner as a phone shows
+  it, from whatever source reads it. Nothing without a battery.
+-->
+<script lang="ts">
+  import type { Battery } from "@domicile-desktop/system-battery/battery";
+
+  import { iconOf, isLow, labelOf, percentOf } from "./battery";
+
+  const { battery }: { battery: Battery | undefined } = $props();
+</script>
+
+{#if battery !== undefined}
+  <p class={["battery", { low: isLow(battery) }]} data-solid title={labelOf(battery)}>
+    <span class="icon" aria-hidden="true">{iconOf(battery)}</span>
+    {percentOf(battery)}%
+  </p>
+{/if}
+
+<style>
+  .battery {
+    position: absolute;
+    top: 16px;
+    right: 24px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: var(--ui-global-dark-foreground);
+    font-size: 16px;
+  }
+
+  .icon {
+    font-size: 20px;
+  }
+
+  .low {
+    color: var(--ui-status-error);
+  }
+</style>
