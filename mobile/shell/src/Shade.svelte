@@ -24,7 +24,7 @@
   } from "@domicile-svelte/svelte";
   import { mdPencil } from "@domicile-svelte/theme/glyphs";
 
-  import { aboutLine, newestGeneration, prettyName } from "./about";
+  import { aboutLine, readAbout } from "./about";
   import type { Pull } from "./pull";
   import { GRID, LOT, QUICK_HIDDEN, QUICK_ORDER, type QuickLayout, type QuickTile, relocate } from "./quick";
   import type { Recording } from "./recording";
@@ -68,19 +68,8 @@
     if (pull === 0) {
       return;
     }
-    const text = async (path: string) => (await files.readText(path)).unwrapOr("");
-    void Promise.all([
-      text("/etc/os-release"),
-      files.readDir("/nix/var/nix/profiles"),
-      text("/proc/sys/kernel/osrelease"),
-    ]).then(([osRelease, profiles, kernel]) => {
-      about = aboutLine({
-        os: prettyName(osRelease),
-        generation: newestGeneration(
-          profiles.match({ Ok: (entries) => entries.map(({ name }) => name), Err: () => [] }),
-        ),
-        kernel: kernel.trim() || undefined,
-      });
+    void readAbout(files).then((parts) => {
+      about = aboutLine(parts);
     });
   });
   const list = watch(notifications, "change", () => notifications.list);

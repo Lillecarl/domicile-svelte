@@ -1,4 +1,5 @@
 /** What the phone runs, as the notification center's last line names it. */
+import type { useDomicile } from "@domicile-svelte/svelte";
 
 /** `PRETTY_NAME` from an os-release file, such as "NixOS 26.11 (Zokor)". */
 export const prettyName = (osRelease: string): string | undefined => {
@@ -28,3 +29,23 @@ export const aboutLine = (parts: { os?: string; generation?: number; kernel?: st
   ]
     .filter((part) => part !== undefined)
     .join(" · ");
+
+/** What the phone runs; each part unknown when its file reads nothing. */
+export type About = { readonly os?: string; readonly generation?: number; readonly kernel?: string };
+
+type Files = ReturnType<typeof useDomicile>["files"];
+
+/** Reads what the phone runs now: a switch moves the generation. */
+export const readAbout = async (files: Files): Promise<About> => {
+  const text = async (path: string) => (await files.readText(path)).unwrapOr("");
+  const [osRelease, profiles, kernel] = await Promise.all([
+    text("/etc/os-release"),
+    files.readDir("/nix/var/nix/profiles"),
+    text("/proc/sys/kernel/osrelease"),
+  ]);
+  return {
+    os: prettyName(osRelease),
+    generation: newestGeneration(profiles.match({ Ok: (entries) => entries.map(({ name }) => name), Err: () => [] })),
+    kernel: kernel.trim() || undefined,
+  };
+};
