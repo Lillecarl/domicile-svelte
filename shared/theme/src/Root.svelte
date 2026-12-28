@@ -1,10 +1,36 @@
 <!-- The desk's base rules and the tokens that do not change with the scheme.
      `paint` sets the scheme's colours and `--ui-font` on the root; this
      cascades them into every element. Render it once at the top of a shell. -->
-<!-- Without a TypeScript script block, svelte-check types an import of it as `any`. -->
-<script lang="ts"></script>
+<script lang="ts">
+  /** A touch screen's sizes in place of a desk's: a phone's shell and apps pass it. */
+  const { touch = false }: { touch?: boolean } = $props();
+
+  $effect(() => {
+    document.documentElement.toggleAttribute("data-touch", touch);
+  });
+</script>
 
 <style>
+  :global(:root) {
+    /* Sizes every component takes, so a phone gets its own without asking. */
+    --ui-text: 13px;
+    --ui-text-small: 12px;
+    --ui-icon: 13px;
+    /* The least height and width of something to press. */
+    --ui-target: 24px;
+    /* The least height of one entry in a list. */
+    --ui-row: 20px;
+  }
+
+  /* A finger needs 44px; the phone's text is 16px, as Android's and iOS's. */
+  :global(:root[data-touch]) {
+    --ui-text: 16px;
+    --ui-text-small: 14px;
+    --ui-icon: 20px;
+    --ui-target: 44px;
+    --ui-row: 48px;
+  }
+
   :global(:root) {
     /* A shell sets its own on the element that holds its bar. Nothing here
        derives from it: a var() resolves where it is declared, so a derived

@@ -73,7 +73,7 @@
   };
 </script>
 
-<Root />
+<Root touch />
 {#if identity.step === Step.Framing}
   <Viewfinder
     hint={identity.problem}

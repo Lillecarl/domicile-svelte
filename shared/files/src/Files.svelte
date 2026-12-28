@@ -620,7 +620,7 @@
     border-radius: 8px;
     background: var(--ui-global-normal-background);
     color: var(--ui-global-normal-foreground);
-    font: 13px var(--ui-font);
+    font: var(--ui-text) var(--ui-font);
   }
 
   header,
@@ -642,6 +642,8 @@
   }
 
   button {
+    min-width: var(--ui-target);
+    min-height: var(--ui-target);
     padding: 4px 8px;
     border: 0;
     border-radius: 6px;
@@ -723,6 +725,8 @@
   li {
     display: flex;
     gap: 8px;
+    min-height: var(--ui-row);
+    box-sizing: border-box;
     align-items: center;
     padding: 2px 6px;
     border-radius: 6px;
@@ -749,6 +753,7 @@
 
   .icon {
     flex: none;
+    font-size: var(--ui-icon);
     color: var(--ui-accent-normal);
   }
 
@@ -791,40 +796,11 @@
     }
   }
 
-  /* The phone shell's text is 16px and its targets 44px; the desktop's text is 13px. */
-  .files.touch {
-    font-size: 16px;
-  }
-
-  .touch header,
-  .touch footer {
-    padding: 4px 6px;
-  }
-
-  .touch header button {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  .touch header > button {
-    font-size: 20px;
-  }
-
-  .touch input {
-    min-height: 40px;
-  }
-
-  .touch footer {
-    min-height: 36px;
+  header > button {
+    font-size: var(--ui-icon);
   }
 
   .touch li {
-    min-height: 48px;
     padding: 0 10px;
-    gap: 12px;
-  }
-
-  .touch .icon {
-    font-size: 20px;
   }
 </style>

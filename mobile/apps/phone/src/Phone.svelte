@@ -158,7 +158,7 @@
 
 <svelte:head><title>Phone</title></svelte:head>
 
-<Root />
+<Root touch />
 
 <div class="app">
   {#if dialer.current !== undefined}

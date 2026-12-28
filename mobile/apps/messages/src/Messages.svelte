@@ -137,7 +137,7 @@
 
 <svelte:head><title>Messages</title></svelte:head>
 
-<Root />
+<Root touch />
 
 <div class="app">
   {#if view.kind === "list"}

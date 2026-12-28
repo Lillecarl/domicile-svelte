@@ -149,7 +149,7 @@
 
   .preview pre {
     margin: 0;
-    font: 12px var(--ui-font);
+    font: var(--ui-text-small) var(--ui-font);
     white-space: pre-wrap;
     word-break: break-all;
   }

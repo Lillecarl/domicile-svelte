@@ -1036,7 +1036,7 @@
           ((title === undefined ? undefined : apps.iconNamed(title)) ?? apps.appIcon(app));
 </script>
 
-<Root />
+<Root touch />
 
 <div class="phone" data-hand={hand} bind:this={screenBox}>
   <!-- A press anywhere on it pulls the notification center down. -->
