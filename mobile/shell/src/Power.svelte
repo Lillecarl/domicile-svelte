@@ -3,12 +3,13 @@
      question, as Android's power menu is. -->
 <script lang="ts">
   import { type Action, actionsOf, perform } from "@domicile-svelte/bar-power/power";
-  import { useDomicile } from "@domicile-svelte/svelte";
+  import { useBack, useDomicile } from "@domicile-svelte/svelte";
   import { mdPower } from "@domicile-svelte/theme/glyphs";
 
   const { onchosen }: { /** The sheet closed on a choice: close what opened it. */ onchosen: () => void } = $props();
 
   const domicile = useDomicile();
+  const back = useBack();
   let open = $state(false);
 
   // As Android's power menu: no Suspend.
@@ -27,7 +28,7 @@
 
 {#if open}
   <div class="scrim" role="presentation" onclick={() => (open = false)}></div>
-  <div class="sheet" role="menu" aria-label="Power">
+  <div class="sheet" role="menu" aria-label="Power" {@attach back?.covering(() => (open = false))}>
     {#each CHOICES as choice (choice.id)}
       <button type="button" role="menuitem" onclick={() => choose(choice)}>
         <span class="icon" aria-hidden="true">{choice.icon}</span>

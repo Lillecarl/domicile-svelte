@@ -10,6 +10,7 @@ reads `send-shell state` after each step:
 - a window that opens while the keypad shows comes to the front and closes
   the keypad with home, so the next Back reaches the app, not a hidden keypad;
 - Back closes the extensions sheet before the app behind it;
+- Back closes a quick-settings panel before the shade it opened in;
 - the extensions sheet and the shade hold the keys over an app, and give
   them back to it when they close;
 - Home closes whatever covers it;
@@ -85,6 +86,23 @@ def window_id(desk: Any, title: str) -> str:  # Any: as above
     return next(row["id"] for row in rows if row.get("title") == title)
 
 
+def open_quick_panel(desk: Any) -> dict[str, Any]:  # Any: as above
+    """Press the first quick-settings tile that opens a panel; the caption it pressed, or none."""
+    pressed = desk.cdp(
+        "Runtime.evaluate",
+        {
+            "expression": """(() => {
+                const item = document.querySelector('.quick .tile button.item[aria-expanded]');
+                item?.click();
+                return item?.closest('.tile')?.querySelector('.caption')?.textContent ?? null;
+            })()""",
+            "returnByValue": True,
+        },
+    )
+    time.sleep(SHOWN_S)
+    return {**state(desk), "pressed": pressed["result"].get("value")}
+
+
 def shows(read: dict[str, Any], **wanted: Any) -> bool:
     return all(read.get(key) == value for key, value in wanted.items())
 
@@ -129,6 +147,21 @@ def cases(desk: Any) -> list[dict[str, Any]]:
         sheet=sheet,
         backed=backed,
     )
+    send(desk, "shade", "open")
+    panel = open_quick_panel(desk)
+    panel_backed = send(desk, "back")
+    shade_backed = send(desk, "back")
+    case(
+        "Back closes a quick-settings panel, then the shade",
+        panel["pressed"] is not None
+        and shows(panel, shade=1, covers=1)
+        and shows(panel_backed, shade=1, covers=0)
+        and shows(shade_backed, shade=0, covers=0),
+        panel=panel,
+        panel_backed=panel_backed,
+        shade_backed=shade_backed,
+    )
+
     shade = send(desk, "shade", "open")
     keys_on_shade = focused(desk)
     send(desk, "shade", "close")

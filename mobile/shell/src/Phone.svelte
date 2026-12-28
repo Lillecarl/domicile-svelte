@@ -459,6 +459,10 @@
 
   let keyboard = $state<ReturnType<typeof ScreenKeyboard>>();
   const back = () => {
+    // A popup, such as a quick-settings panel, closes before the shade under it.
+    if (backButton.uncover()) {
+      return;
+    }
     const [closed, after] = L.backed(layers, keyboardHeight > 0);
     layers = after;
     if (closed === "keyboard") {
@@ -625,6 +629,7 @@
       ...L.viewOf(layers),
       shade: layers.shade.pull,
       drawer: layers.drawer.pull,
+      covers: backButton.covers,
       windows: layout.listing().map(({ key }) => key),
       focused: domicile.windows.focused,
       slept: power.slept,

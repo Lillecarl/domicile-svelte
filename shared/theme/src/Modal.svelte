@@ -1,7 +1,7 @@
 <!--
   A dialog over the whole desk: a scrim, and a card in its middle. Mount it
   while open. It holds the keyboard while mounted and asks to cancel on
-  Escape; other keys go to `onkeydown`.
+  Escape and on a phone's Back; other keys go to `onkeydown`.
 
   It is the one keyboard claim of what it holds. Svelte attaches a child
   before its parent, so a claim inside the card would sit under this one and
@@ -9,7 +9,7 @@
   after the content mounted, so it can look the element up in `card`.
 -->
 <script lang="ts">
-  import { useKeyboard } from "@domicile-svelte/svelte";
+  import { useBack, useKeyboard } from "@domicile-svelte/svelte";
   import type { Snippet } from "svelte";
 
   const {
@@ -41,6 +41,7 @@
   } = $props();
 
   const keyboard = useKeyboard();
+  const back = useBack();
 
   const keydown = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
@@ -64,6 +65,7 @@
     style:height={height === undefined ? undefined : `min(${height}, calc(100cqh - 64px))`}
     style:--max-height={maxHeight}
     {@attach keyboard.focusing(focus)}
+    {@attach back?.covering(() => oncancel())}
     onkeydown={keydown}
   >
     {@render children()}

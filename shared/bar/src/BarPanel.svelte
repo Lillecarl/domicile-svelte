@@ -2,11 +2,21 @@
   A panel that drops down from a bar item, under its right edge. Mount it
   while open: it holds the keyboard while mounted, and asks to close on
   Escape, on a press outside it and its item, and on a page taking focus.
+  A phone's Back closes it first.
   A `quiet` panel is one the desk opened, not the person: it leaves the
   keyboard where it is, and a page taking focus leaves it up.
 -->
 <script lang="ts">
-  import { bottomOf, onPressOutside, rectOf, rightOf, screenOf, toScreen, useKeyboard } from "@domicile-svelte/svelte";
+  import {
+    bottomOf,
+    onPressOutside,
+    rectOf,
+    rightOf,
+    screenOf,
+    toScreen,
+    useBack,
+    useKeyboard,
+  } from "@domicile-svelte/svelte";
   import type { Snippet } from "svelte";
 
   const {
@@ -31,6 +41,7 @@
   } = $props();
 
   const keyboard = useKeyboard();
+  const back = useBack();
   let panel = $state<HTMLElement>();
 
   // Read once, when it opens: the bar does not move under an open panel.
@@ -73,6 +84,7 @@
   style:--width={width}
   bind:this={panel}
   {@attach !quiet && keyboard.take}
+  {@attach back?.covering(() => onclose())}
   onkeydown={(event) => event.key === "Escape" && onclose()}
 >
   {@render children()}
