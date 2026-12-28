@@ -4,10 +4,9 @@
      that names no app searches the web, or opens the address it is. -->
 <script lang="ts">
   import { type Item, matching } from "@domicile-svelte/launcher";
-  import { mdAndroid } from "@domicile-svelte/theme/glyphs";
   import { tick } from "svelte";
 
-  import { isAndroid } from "./home";
+  import AppTile from "./AppTile.svelte";
   import type { Pull } from "./pull";
   import { swipe } from "./swipe";
 
@@ -76,26 +75,9 @@
   let listAtTop = $state(true);
   const mayPull = (event: PointerEvent) =>
     !(event.target instanceof Element && event.target.closest(".list") !== null) || listAtTop;
-
-  // An app with no icon shows its first letter.
-  const letterOf = (item: Item) => item.label.charAt(0).toLocaleUpperCase();
 </script>
 
-{#snippet tile(item: Item)}
-  <button class="tile" type="button" onclick={() => run(item)}>
-    <span class="art">
-      {#if item.icon !== undefined}
-        <img class="icon" src={item.icon} alt="" />
-      {:else}
-        <span class="icon letter" aria-hidden="true">{letterOf(item)}</span>
-      {/if}
-      {#if isAndroid(item.key)}
-        <span class="android" role="img" aria-label="Android app">{mdAndroid}</span>
-      {/if}
-    </span>
-    <span class="label">{item.label}</span>
-  </button>
-{/snippet}
+{#snippet tile(item: Item)}<AppTile {item} onrun={run} />{/snippet}
 
 {#if pull > 0}
   <div
@@ -220,68 +202,6 @@
     padding-bottom: 14px;
     margin-bottom: 8px;
     border-bottom: 1px solid var(--ui-border-normal);
-  }
-
-  .tile {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    padding: 4px 0;
-    border: none;
-    border-radius: 12px;
-    background: none;
-    color: inherit;
-    font: inherit;
-  }
-
-  .tile:active {
-    background: var(--ui-global-light-background);
-  }
-
-  .icon {
-    width: 52px;
-    height: 52px;
-    object-fit: contain;
-  }
-
-  .art {
-    position: relative;
-    display: grid;
-  }
-
-  /* Waydroid's apps share names with the phone's own, such as Messages. */
-  .android {
-    position: absolute;
-    right: -4px;
-    bottom: -4px;
-    display: grid;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: var(--palette-green);
-    color: var(--palette-green-on);
-    font-size: 14px;
-    line-height: 1;
-  }
-
-  .letter {
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--ui-accent-normal);
-    color: var(--ui-accent-on);
-    font-size: 22px;
-  }
-
-  .label {
-    max-width: 100%;
-    overflow: hidden;
-    font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .web {
