@@ -47,3 +47,9 @@ export const paint = (root: HTMLElement, theme: Theme, font = DESK_FONT): void =
   root.style.setProperty("--ui-font", font);
   root.style.colorScheme = theme.variant;
 };
+
+/** The root's attribute `<Root touch />` sets: the page has a touch screen's sizes. */
+export const TOUCH_ATTRIBUTE = "data-touch";
+
+/** Whether `<Root touch />` set the page up for touch, where a keyboard is on screen only when asked for. */
+export const isTouch = (): boolean => document.documentElement.hasAttribute(TOUCH_ATTRIBUTE);

@@ -7,6 +7,7 @@
   import { type FileChooserBody, FileChooserMode, PortalAnswer } from "@domicile-desktop/sdk/portal";
   import { FileType } from "@domicile-desktop/sdk/system";
   import { failed, useDomicile } from "@domicile-svelte/svelte";
+  import { isTouch } from "@domicile-svelte/theme/css";
   import Modal from "@domicile-svelte/theme/modal";
   import { untrack } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
@@ -217,7 +218,7 @@
   label={asked.title || accept}
   width="760px"
   height="560px"
-  focus={() => input && focusSelected(input)}
+  focus={() => input && !isTouch() && focusSelected(input)}
   oncancel={cancel}
   onkeydown={keydown}
 >
@@ -344,6 +345,7 @@
 
   button,
   select {
+    min-height: var(--ui-target);
     padding: 4px 12px;
     border: 0;
     border-radius: 6px;
@@ -373,6 +375,8 @@
   .row {
     display: flex;
     gap: 10px;
+    align-items: center;
+    min-height: var(--ui-row);
     width: 100%;
     background: transparent;
     text-align: left;

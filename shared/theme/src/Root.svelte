@@ -2,11 +2,13 @@
      `paint` sets the scheme's colours and `--ui-font` on the root; this
      cascades them into every element. Render it once at the top of a shell. -->
 <script lang="ts">
+  import { TOUCH_ATTRIBUTE } from "./css";
+
   /** A touch screen's sizes in place of a desk's: a phone's shell and apps pass it. */
   const { touch = false }: { touch?: boolean } = $props();
 
   $effect(() => {
-    document.documentElement.toggleAttribute("data-touch", touch);
+    document.documentElement.toggleAttribute(TOUCH_ATTRIBUTE, touch);
   });
 </script>
 
