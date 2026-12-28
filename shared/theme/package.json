@@ -20,6 +20,10 @@
       "svelte": "./src/Switch.svelte",
       "default": "./src/Switch.svelte"
     },
+    "./slider": {
+      "svelte": "./src/Slider.svelte",
+      "default": "./src/Slider.svelte"
+    },
     "./schemes": "./src/schemes.ts",
     "./glyphs": "./src/glyphs.ts"
   },

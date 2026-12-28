@@ -2,6 +2,8 @@
      right. The screen rescales on release, not while the finger moves, as a
      rescale lays every window out again. -->
 <script lang="ts">
+  import Slider from "@domicile-svelte/theme/slider";
+
   import { LARGEST, SMALLEST, STEP } from "./display-size";
 
   const { scale, onchange }: { scale: number | undefined; onchange: (scale: number) => void } = $props();
@@ -9,15 +11,14 @@
 
 <label class="size">
   <span class="small" aria-hidden="true">A</span>
-  <input
-    type="range"
-    aria-label="Display size"
+  <Slider
+    label="Display size"
     min={SMALLEST}
     max={LARGEST}
     step={STEP}
     value={scale ?? SMALLEST}
     disabled={scale === undefined}
-    onchange={(event) => onchange(Number(event.currentTarget.value))}
+    {onchange}
   />
   <span class="large" aria-hidden="true">A</span>
 </label>
@@ -32,10 +33,6 @@
     padding: 0 14px;
     border-radius: 22px;
     background: var(--ui-global-light-background);
-  }
-  input {
-    flex: 1;
-    accent-color: currentColor;
   }
   .small {
     font-size: 13px;
