@@ -15,6 +15,7 @@ import {
   mdShieldLockOutline,
   mdVibrate,
 } from "@domicile-svelte/theme/glyphs";
+import { PICTURE_EXTENSIONS } from "@domicile-svelte/portals";
 import { SCHEMES } from "@domicile-svelte/theme/schemes";
 
 import type { About } from "../about";
@@ -127,7 +128,7 @@ const META: Record<Key, Meta> = {
     title: "Wallpaper",
     about: "A picture for the home screen, by its path",
     words: "background picture image",
-    control: { kind: "text", placeholder: "/home/user/Pictures/wallpaper.jpg" },
+    control: { kind: "file", filter: { name: "Images", extensions: PICTURE_EXTENSIONS } },
   },
   statusHeight: { page: "statusBar", title: "Height", about: "At least the camera notch's", control: px(16, 120) },
   cornerInset: { page: "statusBar", title: "Side margin", about: "Clear of the rounded corners", control: px(0, 80) },

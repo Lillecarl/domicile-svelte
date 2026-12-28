@@ -2,6 +2,9 @@ import { failed, useDomicile } from "@domicile-svelte/svelte";
 
 const TYPES: Readonly<Record<string, string>> = { svg: "image/svg+xml", png: "image/png", webp: "image/webp" };
 
+/** The picture files `picture` shows: what Chromium decodes in an `<img>`, the type sniffed where `TYPES` has none. */
+export const PICTURE_EXTENSIONS: readonly string[] = ["jpg", "jpeg", "png", "webp", "avif", "gif", "bmp", "svg"];
+
 /** A URL of the picture at the path `read` gives, once it is read; `undefined` before, and for none. */
 export const picture = (read: () => string | undefined): { readonly url: string | undefined } => {
   const { files } = useDomicile();

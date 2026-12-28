@@ -96,6 +96,9 @@ describe("shown", () => {
     expect(shown({ kind: "toggle" }, true)).toBe("On");
     expect(shown({ kind: "choice", choices: [{ value: "left", label: "Left hand" }] }, "left")).toBe("Left hand");
     expect(shown({ kind: "stepper", min: 0, max: 9, step: 1, unit: "px" }, 4)).toBe("4 px");
+    const images = { kind: "file", filter: { name: "Images", extensions: ["png"] } } as const;
+    expect(shown(images, "/home/me/Pictures/sea.png")).toBe("sea.png");
+    expect(shown(images, "")).toBe("None");
     expect(shown({ kind: "slider", min: 0, max: 1, step: 0.1, format: (v) => `${v * 100} %` }, 0.5)).toBe("50 %");
     expect(shown({ kind: "lines" }, [])).toBe("None");
     expect(shown({ kind: "lines" }, ["a", "b"])).toBe("2 set");

@@ -2,6 +2,7 @@
      A control too big for a row (a long list, text) opens a page of its own
      through `onopen`. -->
 <script lang="ts">
+  import { picture } from "@domicile-svelte/portals";
   import { mdChevronRight, mdMinus, mdPlus, mdRestore } from "@domicile-svelte/theme/glyphs";
   import Slider from "@domicile-svelte/theme/slider";
   import Switch from "@domicile-svelte/theme/switch";
@@ -46,6 +47,9 @@
     }
   };
   const readout = $derived(shown(control, moving ?? value));
+  const still = picture(() =>
+    control.kind === "file" && typeof value === "string" && value !== "" ? value : undefined,
+  );
   const percent = (at: number, min: number, max: number) => `${(((at - min) / (max - min)) * 100).toString()}%`;
   const focus = (node: HTMLInputElement) => {
     node.focus();
@@ -215,6 +219,14 @@
         {@render text(value === undefined ? entry.about : shown(control, value))}
       </button>
     </div>
+  {:else if control.kind === "file"}
+    <div class="row">
+      <button class="main" type="button" onclick={() => onopen(entry)}>
+        {@render text(readout || entry.about)}
+      </button>
+      {#if still.url !== undefined}<img class="still" src={still.url} alt="" />{/if}
+      {@render reset()}
+    </div>
   {:else}
     <div class="row">
       <button class="main" type="button" onclick={() => onopen(entry)}>
@@ -231,6 +243,14 @@
 </div>
 
 <style>
+  .still {
+    flex: none;
+    height: var(--ui-row);
+    aspect-ratio: 1;
+    border-radius: 8px;
+    object-fit: cover;
+  }
+
   .setting {
     display: flex;
     flex-direction: column;

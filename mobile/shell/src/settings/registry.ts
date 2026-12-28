@@ -4,6 +4,8 @@
  * entries, so every setting is found the same way.
  */
 
+import type { FileChooserFilter } from "@domicile-desktop/sdk/portal";
+
 /** A value one of the choices names, with how the list shows it. */
 export type Choice = { readonly value: string; readonly label: string; readonly about?: string };
 
@@ -24,6 +26,8 @@ export type Control =
     }
   | SliderControl
   | { readonly kind: "text"; readonly placeholder?: string }
+  /** A file's path, chosen in the shell's file chooser among the files `filter` takes. */
+  | { readonly kind: "file"; readonly filter: FileChooserFilter }
   /** One entry a line, such as globs or permission lines. */
   | { readonly kind: "lines" }
   | { readonly kind: "action"; readonly run: () => void }
@@ -167,6 +171,8 @@ export const shown = (control: Control, value: Value): string => {
       return `${String(value)}${control.unit === undefined ? "" : ` ${control.unit}`}`;
     case "lines":
       return Array.isArray(value) ? (value.length === 0 ? "None" : `${value.length.toString()} set`) : "";
+    case "file":
+      return value === "" ? "None" : String(value).slice(String(value).lastIndexOf("/") + 1);
     default:
       return Array.isArray(value) ? value.join(", ") : String(value);
   }

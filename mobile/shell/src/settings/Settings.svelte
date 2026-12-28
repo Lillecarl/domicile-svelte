@@ -2,7 +2,14 @@
      what the shell reaches. Pages open on one another; Back closes the one on
      top. Search on the first page finds a setting on any page. -->
 <script lang="ts">
-  import { useBack } from "@domicile-svelte/svelte";
+  import {
+    type FileChooserFilter,
+    FileChooserMode,
+    type PortalAnswer,
+    PortalAnswerKind,
+  } from "@domicile-desktop/sdk/portal";
+  import { FileChooser } from "@domicile-svelte/portals";
+  import { failed, useBack, useDomicile } from "@domicile-svelte/svelte";
   import { mdArrowLeft, mdCheck, mdMagnify } from "@domicile-svelte/theme/glyphs";
   import { type Snippet, untrack } from "svelte";
 
@@ -34,6 +41,20 @@
   let query = $state("");
   let filter = $state("");
   let draft = $state("");
+  /** The entry whose file the chooser picks, the files it takes, and the home it starts in. */
+  let picking = $state<{ entry: Entry; filter: FileChooserFilter; home: string }>();
+  const { files } = useDomicile();
+  const pick = async (entry: Entry, filter: FileChooserFilter) => {
+    const home = (await files.stat(".")).match({ Ok: ({ realPath }) => realPath ?? "/", Err: () => "/" });
+    picking = { entry, filter, home };
+  };
+  const chosen = (entry: Entry, answer: PortalAnswer) => {
+    picking = undefined;
+    const path = answer.kind === PortalAnswerKind.FileChooser ? answer.chosen.paths[0] : undefined;
+    if (path !== undefined) {
+      entry.set?.(path);
+    }
+  };
 
   const view = $derived(views.at(-1) ?? { page: ROOT });
   const pageOf = (id: string) => pages.find((page) => page.id === id);
@@ -74,6 +95,8 @@
       open({ page: entry.control.page });
     } else if (entry.control.kind === "choice") {
       open({ choose: entry.key });
+    } else if (entry.control.kind === "file") {
+      pick(entry, entry.control.filter).catch(failed("[settings] home"));
     } else {
       const value = entry.value();
       draft = Array.isArray(value) ? value.join("\n") : String(value ?? "");
@@ -218,6 +241,27 @@
     {/if}
   </div>
 </div>
+
+{#if picking !== undefined}
+  {const asked = $derived(picking)}
+  <FileChooser
+    body={{
+      acceptLabel: "Choose",
+      choices: [],
+      currentFilter: 0,
+      currentFolder: undefined,
+      currentName: undefined,
+      directory: false,
+      files: [],
+      filters: [asked.filter],
+      home: asked.home,
+      mode: FileChooserMode.Open,
+      multiple: false,
+      title: asked.entry.title,
+    }}
+    answer={(answer) => chosen(asked.entry, answer)}
+  />
+{/if}
 
 <style>
   .settings {
