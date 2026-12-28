@@ -8,6 +8,10 @@ import { DEFAULT_SEARCH } from "@domicile-svelte/browser/address";
 
 import { CHORD_ACTIONS } from "./side-keys";
 
+/** The thumb the one-sided controls sit under. */
+export const HANDS = ["right", "left"] as const;
+export type Hand = (typeof HANDS)[number];
+
 /** What `shell_options` in the config sets, such as `{ "theme": "nord" }`. */
 export const options = defineOptions({
   theme: option.text(
@@ -46,6 +50,11 @@ export const options = defineOptions({
     "The screen scale statusHeight, cornerInset and notchWidth are measured at; they keep their size on the screen at any display size. 0 takes them as they are",
     0,
     { min: 0, max: 8 },
+  ),
+  hand: option.choice(
+    "Which thumb the one-sided controls sit under: the home screen's keypad and all-apps buttons, and the shade's edit button",
+    HANDS,
+    "right",
   ),
   keyboardLanguage: option.choice("The on-screen keyboard's letters: swedish adds å, ä and ö", LANGUAGES, "english"),
   keyboardLongPressMs: option.number(

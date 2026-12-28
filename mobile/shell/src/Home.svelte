@@ -162,6 +162,11 @@
     margin-top: 14px;
   }
 
+  /* Left-handed: the round buttons go to the left edge, the keypad still next to the search. */
+  :global(.phone[data-hand="left"]) .pill {
+    flex-direction: row-reverse;
+  }
+
   .search {
     flex: 1;
     padding: 12px 18px;

@@ -147,6 +147,7 @@
       keyboardLanguage = values.keyboardLanguage;
       keyboardLongPress = values.keyboardLongPressMs;
       showTouches = values.showTouches;
+      hand = values.hand;
       chords = { up: values.volumeUpPower, down: values.volumeDownPower };
       wallpaperPath = values.wallpaper;
     }),
@@ -163,6 +164,7 @@
   let keyboardLanguage = $state(options.keyboardLanguage.default);
   let keyboardLongPress = $state(options.keyboardLongPressMs.default);
   let showTouches = $state(options.showTouches.default);
+  let hand = $state(options.hand.default);
   let wallpaperPath = $state(options.wallpaper.default);
   const wallpaperPicture = picture(() => (wallpaperPath === "" ? undefined : wallpaperPath));
   let chords = $state<Record<"up" | "down", ChordAction>>({
@@ -929,7 +931,7 @@
 
 <Root />
 
-<div class="phone" bind:this={screenBox}>
+<div class="phone" data-hand={hand} bind:this={screenBox}>
   <!-- A press anywhere on it pulls the notification center down. -->
   <button
     class="status"
