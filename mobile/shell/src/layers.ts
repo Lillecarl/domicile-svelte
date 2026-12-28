@@ -10,6 +10,8 @@ export type Sheet = {
   pull: number;
   /** The finger that holds it. Only its moves count, so two fingers never fight over one sheet. */
   holder: Holder | undefined;
+  /** The pull where that finger took it. */
+  from: number;
 };
 
 /** A desktop report. */
@@ -50,7 +52,7 @@ export type Layers = {
   report: Report;
 };
 
-const shut: Sheet = { pull: 0, holder: undefined };
+const shut: Sheet = { pull: 0, holder: undefined, from: 0 };
 
 export const initialLayers: Layers = {
   base: "home",
@@ -85,9 +87,13 @@ export const problemsOf = (layers: Layers): string[] => [
   ...(layers.over === "t9" && layers.base !== "home" ? ["the keypad shows without home"] : []),
   ...(layers.shade.pull < 0 || layers.shade.pull > 1 ? ["shade pull out of range"] : []),
   ...(layers.drawer.pull < 0 || layers.drawer.pull > 1 ? ["drawer pull out of range"] : []),
+  ...[layers.shade, layers.drawer]
+    .filter((sheet) => sheet.holder === undefined && sheet.from !== sheet.pull)
+    .map(() => "a sheet no finger holds remembers another pull"),
 ];
 
-const pulled = (sheet: Sheet, pull: number): Sheet => (sheet.pull === pull ? sheet : { ...sheet, pull });
+const pulled = (sheet: Sheet, pull: number): Sheet =>
+  sheet.pull === pull ? sheet : { ...sheet, pull, from: sheet.holder === undefined ? pull : sheet.from };
 const settled = (sheet: Sheet): Sheet => (sheet.pull === 0 && sheet.holder === undefined ? sheet : shut);
 
 /**
@@ -240,20 +246,34 @@ export const backed = (layers: Layers, keyboardShown: boolean): [Backed, Layers]
 export type Swipe = { phase: "begin" | "update" | "end"; dy: number; canceled: boolean };
 
 /**
+ * Where a finger lets a sheet go: the other end once it moved the sheet past
+ * SETTLE of the way from the end it took it at, back there otherwise. Measured
+ * from that end, so pushing an open sheet shut takes as little as pulling it
+ * open.
+ */
+const SETTLE = 0.3;
+const settledAt = (sheet: Sheet, canceled: boolean): number => {
+  const start = sheet.from >= 0.5 ? 1 : 0;
+  return !canceled && Math.abs(sheet.pull - start) > SETTLE ? 1 - start : start;
+};
+
+/**
  * A finger moves a sheet `span` pixels for a full pull, settling at either
  * end. A begin takes the sheet only while no other finger holds it, and only
  * the holder's moves and end count.
  */
 const followed = (sheet: Sheet, swipe: Swipe, span: number, by: Holder): Sheet => {
   if (swipe.phase === "begin") {
-    return sheet.holder === undefined ? { ...sheet, holder: by } : sheet;
+    return sheet.holder === undefined ? { ...sheet, holder: by, from: sheet.pull } : sheet;
   }
   if (sheet.holder !== by) {
     return sheet;
   }
-  return swipe.phase === "update"
-    ? pulled(sheet, Math.min(1, Math.max(0, sheet.pull + swipe.dy / span)))
-    : { pull: !swipe.canceled && sheet.pull > 0.3 ? 1 : 0, holder: undefined };
+  if (swipe.phase === "update") {
+    return pulled(sheet, Math.min(1, Math.max(0, sheet.pull + swipe.dy / span)));
+  }
+  const pull = settledAt(sheet, swipe.canceled);
+  return { pull, holder: undefined, from: pull };
 };
 
 export const shadeFollowed = (layers: Layers, swipe: Swipe, span: number, by: Holder): Layers => {

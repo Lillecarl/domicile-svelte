@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import * as L from "./layers";
 
 const layers = (over: Partial<L.Layers> = {}): L.Layers => ({ ...L.initialLayers, restoring: false, ...over });
-const open = (pull = 1): L.Sheet => ({ pull, holder: undefined });
+const open = (pull = 1): L.Sheet => ({ pull, holder: undefined, from: pull });
 const begin: L.Swipe = { phase: "begin", dy: 0, canceled: false };
 const move = (dy: number): L.Swipe => ({ phase: "update", dy, canceled: false });
 const end: L.Swipe = { phase: "end", dy: 0, canceled: false };
@@ -117,7 +117,7 @@ describe("sheets", () => {
   test("a finger pulls a sheet and lets it settle", () => {
     const held = L.shadeFollowed(layers(), begin, 400, "edge");
     const moved = L.shadeFollowed(held, move(200), 400, "edge");
-    expect(moved.shade).toEqual({ pull: 0.5, holder: "edge" });
+    expect(moved.shade).toEqual({ pull: 0.5, holder: "edge", from: 0 });
     expect(L.shadeFollowed(moved, end, 400, "edge").shade).toEqual(open());
     expect(L.shadeFollowed(moved, { ...end, canceled: true }, 400, "edge").shade).toEqual(open(0));
   });
@@ -127,6 +127,17 @@ describe("sheets", () => {
     const other = L.shadeFollowed(L.shadeFollowed(held, begin, 400, "touch"), move(-400), 400, "touch");
     expect(other).toBe(held);
     expect(L.shadeFollowed(other, end, 400, "touch")).toBe(held);
+  });
+
+  test("an open sheet pushed past the same share of the way settles shut", () => {
+    const shown = L.drawerShown(layers());
+    const held = L.drawerFollowed(shown, begin, -500, "touch");
+    const pushed = L.drawerFollowed(held, move(200), -500, "touch");
+    expect(pushed.drawer.pull).toBeCloseTo(0.6);
+    expect(L.drawerFollowed(pushed, end, -500, "touch").drawer).toEqual(open(0));
+    const nudged = L.drawerFollowed(held, move(100), -500, "touch");
+    expect(L.drawerFollowed(nudged, end, -500, "touch").drawer).toEqual(open());
+    expect(L.drawerFollowed(pushed, { ...end, canceled: true }, -500, "touch").drawer).toEqual(open());
   });
 
   test("the drawer pulls up", () => {
