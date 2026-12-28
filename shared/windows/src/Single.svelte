@@ -310,8 +310,15 @@
     domicile,
   );
 
-  /** Open a window the shell draws, of `kind`, at `start`; it shows once placed. */
-  const openOwn = (kind: string, start = "", title = kind) => act(S.want, host.addOwn(kind, start, title));
+  /** Open a window the shell draws, of `kind`, at `start`; it shows once placed. One already open shows instead. */
+  const openOwn = (kind: string, start = "", title = kind) => {
+    const open = S.ownToReuse(host.own, kind, start);
+    if (open === undefined) {
+      act(S.want, host.addOwn(kind, start, title));
+    } else {
+      show(open);
+    }
+  };
 
   /** Give the keyboard back to the shown window, or to the shell when none shows. */
   const refocus = () => act(S.refocus);

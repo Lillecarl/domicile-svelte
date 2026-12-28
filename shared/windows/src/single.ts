@@ -339,6 +339,13 @@ export const hide = (single: Single, env: Env, key = single.shown): Single =>
 /** `key` is shown once it opens. */
 export const want = (single: Single, _env: Env, key: string): Single => ({ ...single, wanted: key });
 
+/** The open window of the shell's own app `kind` at `start`, if any: a phone keeps one per app, as Android does. */
+export const ownToReuse = (
+  own: readonly { readonly key: string; readonly kind: string; readonly start: string }[],
+  kind: string,
+  start: string,
+): string | undefined => own.find((each) => each.kind === kind && each.start === start)?.key;
+
 /** A page the shell opens again, which is not shown when it opens. */
 export const quieted = (single: Single, _env: Env, key: string): Single => ({
   ...single,

@@ -424,3 +424,19 @@ describe("the other actions", () => {
     expect(step(full, envOf([{ key: "a", alreadyOpen: true }])).fullscreen).toEqual([]);
   });
 });
+
+describe("ownToReuse", () => {
+  const own = [
+    { key: "own:files:1", kind: "files", start: "" },
+    { key: "own:media:2", kind: "media", start: "" },
+  ];
+
+  test("an app opened again shows its open window", () => {
+    expect(S.ownToReuse(own, "media", "")).toBe("own:media:2");
+  });
+
+  test("another start, or an app not open, opens a new window", () => {
+    expect(S.ownToReuse(own, "files", "Pictures")).toBeUndefined();
+    expect(S.ownToReuse(own, "settings", "")).toBeUndefined();
+  });
+});
