@@ -159,6 +159,11 @@ export class LastSession {
     }
   }
 
+  /** Whether the last session is back: before, a window of it may not be listed yet. */
+  get resumed(): boolean {
+    return this.#resumed;
+  }
+
   isAsleep(key: string): boolean {
     return this.asleep.some((each) => each.key === key);
   }
