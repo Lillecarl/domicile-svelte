@@ -61,6 +61,7 @@
 
   import Drawer from "./Drawer.svelte";
   import Flashlight from "./Flashlight.svelte";
+  import PowerBank from "./PowerBank.svelte";
   import Touchpad from "./Touchpad.svelte";
   import TouchpadTile from "./TouchpadTile.svelte";
   import Home from "./Home.svelte";
@@ -987,6 +988,7 @@
       <span class="tile"><Volume /><span class="caption">Sound</span></span>
       <span class="tile"><Flashlight /><span class="caption">Torch</span></span>
       <span class="tile"><Battery /><span class="caption">Battery</span></span>
+      <span class="tile"><PowerBank /><span class="caption">Power bank</span></span>
       <span class="tile">
         <TouchpadTile onchosen={closeShade} onstart={(mode) => void touchpad?.start(mode)} />
         <span class="caption">Touchpad</span>
