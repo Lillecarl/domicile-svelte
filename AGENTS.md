@@ -37,10 +37,16 @@ Nested desks (`scripts/screens-probe.py SHELL --hold N` prints a socket for `DOM
 
 ## Svelte 5
 
-- Runes only: `$state`, `$state.raw` (values replaced whole), `$derived`, `$props`, `$effect`. No `export let`, `$:`, `on:event`, `<slot>`, `createEventDispatcher`.
+- Runes only: `$state.raw` for anything only reassigned (arrays, maps, records), `$state` only where code mutates in place, `$derived`, `$props`, `$effect`. No `export let`, `$:`, `on:event`, `<slot>`, `createEventDispatcher`.
 - Events as attributes (`onclick`); callbacks as props; content as snippets (`{#snippet}`, `{@render}`).
-- Computed values: `$derived`, never an `$effect` that writes `$state`.
-- `$effect` only for side effects (D-Bus, timers, DOM); return its cleanup. Read untracked state with `untrack`.
+- Follow svelte.dev/docs/svelte/best-practices (no SSR here: skip its SSR advice). Audit and open work: #126.
+- Computed values: `$derived`, never an `$effect` that writes `$state`. A value reset when its source changes, or an optimistic value the host later confirms: writable `$derived` (assign it; it resets on change). A fold over the previous value: in the SDK callback (`listen`/`watch`), not an effect.
+- `$effect` only for side effects (D-Bus, timers, DOM); return its cleanup. `untrack` is a last resort, not the fix for an effect that writes what it reads.
+- DOM or library setup on an element, focus on mount: `{@attach}`, not `bind:this` + `$effect` or `onMount`.
+- window/document listeners: `<svelte:window>`/`<svelte:document>`; passive or custom events: `on()` from `svelte/events`. No `addEventListener` on them in an effect.
+- Context: `createContext` (export its `[get, set]` from the `.svelte.ts`). No new `setContext(key)`/`getContext(key)`.
+- A ticking value reads `now()`/`minutes()` (`@domicile-svelte/svelte`), not an effect that sets `now`.
+- Declaration tags `{const x = $derived(…)}`, not `{@const}`. Classes: object/array form, not `class:`.
 - Never mutate a prop. Two-way only through `$bindable`, and only when the parent owns the value.
 - Every `{#each}` is keyed by a stable id, never the index.
 - `SvelteMap`/`SvelteSet`/`SvelteDate` only where a template or `$derived` reads the collection itself. Bookkeeping inside an effect (what was told, asked, timed) stays a plain `Map`/`Set`: a reactive one makes the effect depend on its own writes. ESLint's `prefer-svelte-reactivity` is off for this reason.
