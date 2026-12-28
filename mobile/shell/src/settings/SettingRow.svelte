@@ -356,7 +356,7 @@
   }
 
   .stepper .number {
-    width: auto;
+    width: 64px;
     border-radius: 12px;
   }
 
