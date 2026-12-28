@@ -31,6 +31,18 @@
     --ui-row: 48px;
   }
 
+  /* A control drawn smaller than --ui-target keeps its look and takes a
+     press over the whole target: the box grows around it, never shrinks. */
+  :global(.hit) {
+    position: relative;
+  }
+
+  :global(.hit::after) {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--ui-target)) / 2));
+  }
+
   :global(:root) {
     /* A shell sets its own on the element that holds its bar. Nothing here
        derives from it: a var() resolves where it is declared, so a derived

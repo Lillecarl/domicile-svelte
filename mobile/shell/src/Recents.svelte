@@ -120,7 +120,7 @@
               {card.private ? "Private window" : card.title}
             </button>
             <button
-              class="close"
+              class="close hit"
               type="button"
               aria-label="Close {card.private ? 'the private window' : card.title}"
               onpointerdown={(event) => event.stopPropagation()}

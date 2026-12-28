@@ -12,6 +12,8 @@ const RULES: { what: string; marker: string; owner: string; also?: string[] }[] 
   { what: "text for a screen reader alone", marker: "clip-path: inset(50%)", owner: OWNER },
   // An element with role="tooltip" takes the look; its owner only places it.
   { what: "a tooltip's look", marker: "--ui-tooltip-", owner: OWNER },
+  // A small control takes the `hit` class instead.
+  { what: "a press area larger than the control", marker: "(100% - var(--ui-target))", owner: OWNER },
   { what: "an on/off switch", marker: 'role="switch"', owner: SWITCH },
   { what: "an on/off switch", marker: "input:checked + ", owner: SWITCH },
   // A card's own claim would sit under Modal's and lose the keys to it.

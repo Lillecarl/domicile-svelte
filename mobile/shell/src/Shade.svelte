@@ -279,7 +279,7 @@
     <div class="foot">
       <p class="about">{about}</p>
       <button
-        class={["edit", { editing }]}
+        class={["edit", "hit", { editing }]}
         type="button"
         aria-label={editing ? "Done rearranging" : "Hold to rearrange the quick settings"}
         {@attach tapOrHold({ tap: () => (editing = false), hold: () => (editing = true) })}

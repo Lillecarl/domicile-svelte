@@ -81,7 +81,7 @@ Shared and coherent, phone and desktop alike: a new component gets the house loo
 - No `outline: none` without a `:focus-visible` style in its place. No `!important`.
 - Motion respects `prefers-reduced-motion`.
 - Sizes in `rem`/`em` or theme variables; layout with grid/flex, logical properties (`inline`, `block`).
-- Text, icon, press-target and list-row sizes come from the theme's size tokens (`--ui-text`, `--ui-text-small`, `--ui-icon`, `--ui-target`, `--ui-row`, in `shared/theme/src/Root.svelte`), never a component's own px. The phone renders `<Root touch />`, which sets touch sizes: a component on the tokens fits phone and desktop with no `touch` rule of its own.
+- Text, icon, press-target and list-row sizes come from the theme's size tokens (`--ui-text`, `--ui-text-small`, `--ui-icon`, `--ui-target`, `--ui-row`, in `shared/theme/src/Root.svelte`), never a component's own px. The phone renders `<Root touch />`, which sets touch sizes: a component on the tokens fits phone and desktop with no `touch` rule of its own. A control drawn smaller than `--ui-target` (an icon button, a pill) takes the `hit` class: its press area grows to the target, its look stays.
 - A look two components share belongs to the theme (`Root.svelte`, `Switch.svelte`, `Slider.svelte`, `Modal.svelte`); `root-rules.test.ts` holds each to one owner. A second copy of a look moves into the theme first; a missing token is added to `Root.svelte`, not written as a literal.
 - Reuse the theme's controls (`Switch`, `Slider`, `Modal`, `role="tooltip"`) before writing one.
 
