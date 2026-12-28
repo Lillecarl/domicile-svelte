@@ -16,6 +16,8 @@ reads `send-shell state` after each step:
 - the extensions sheet and the shade hold the keys over an app, and give
   them back to it when they close;
 - Home closes whatever covers it;
+- a drag down on the app drawer pushes it shut, but not from inside its list
+  while the list is scrolled away from its top;
 - one app shows at a time: a hidden window that asks for the keys gets no
   front place, and closing the shown app shows home.
 
@@ -111,6 +113,42 @@ def evaluate(desk: Any, expression: str) -> Any:  # Any: as above
     )
     return answer["result"].get("value")
 
+
+def drag(
+    desk: Any, x: float, y0: float, y1: float, steps: int = 12
+) -> None:  # Any: as above
+    """A primary-button mouse drag, which the shell's pulls take as a finger's."""
+
+    def mouse(kind: str, y: float, buttons: int) -> None:
+        desk.cdp(
+            "Input.dispatchMouseEvent",
+            {
+                "type": kind,
+                "x": x,
+                "y": y,
+                "button": "left",
+                "buttons": buttons,
+                "clickCount": 1,
+            },
+        )
+
+    mouse("mousePressed", y0, 1)
+    for step in range(1, steps + 1):
+        mouse("mouseMoved", y0 + (y1 - y0) * step / steps, 1)
+    mouse("mouseReleased", y1, 0)
+    time.sleep(SHOWN_S)
+
+
+LIST_TOP = (
+    "document.querySelector('.drawer .list')?.getBoundingClientRect().top ?? null"
+)
+SCROLL_LIST = """(() => {
+    const list = document.querySelector('.drawer .list');
+    list.style.maxHeight = '120px';
+    list.scrollTop = list.scrollHeight;
+    list.dispatchEvent(new Event('scroll'));
+    return list.scrollTop;
+})()"""
 
 BACK_LABEL = "document.querySelector('.nav button')?.getAttribute('aria-label')"
 
@@ -208,6 +246,28 @@ def cases(desk: Any) -> list[dict[str, Any]]:
         and shows(hidden, back="app", label="Back", home=False),
         typing=typing,
         hidden=hidden,
+    )
+
+    send(desk, "home")
+    send(desk, "drawer", "open")
+    top = evaluate(desk, LIST_TOP)
+    drag(desk, 200, top + 20, top + 340)
+    pushed = state(desk)
+    send(desk, "drawer", "open")
+    scrolled = evaluate(desk, SCROLL_LIST)
+    drag(desk, 200, top + 20, top + 340)
+    kept = state(desk)
+    evaluate(desk, "document.querySelector('.drawer .list').style.maxHeight = ''")
+    case(
+        "a drag down pushes the drawer shut, unless it starts in a scrolled list",
+        top is not None
+        and shows(pushed, drawer=0)
+        and scrolled > 0
+        and shows(kept, drawer=1),
+        list_top=top,
+        pushed=pushed,
+        scrolled=scrolled,
+        kept=kept,
     )
 
     send(desk, "recents")

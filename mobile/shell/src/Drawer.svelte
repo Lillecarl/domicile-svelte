@@ -1,13 +1,15 @@
 <!-- Every app, pulled up from the bottom edge: a search field, the most used,
      then the rest A to Z. `pull` is how far it is up, from 0 (gone) to 1
-     (open); a finger moves it, and it settles at either end. Text that names
-     no app searches the web, or opens the address it is. -->
+     (open); a finger moves it either way, and it settles at either end. Text
+     that names no app searches the web, or opens the address it is. -->
 <script lang="ts">
   import { type Item, matching } from "@domicile-svelte/launcher";
   import { mdAndroid } from "@domicile-svelte/theme/glyphs";
   import { tick } from "svelte";
 
   import { isAndroid } from "./home";
+  import type { Pull } from "./pull";
+  import { swipe } from "./swipe";
 
   const {
     pull,
@@ -18,6 +20,7 @@
     bottom,
     onrun,
     onclose,
+    onswipe,
   }: {
     pull: number;
     dragging: boolean;
@@ -31,6 +34,8 @@
     bottom: number;
     onrun: (item: Item) => void;
     onclose: () => void;
+    /** A finger pushing it back down, a step at a time. */
+    onswipe: (pull: Pull) => void;
   } = $props();
 
   let query = $state("");
@@ -66,6 +71,12 @@
     }
   };
 
+  // The list scrolls under a finger until it is back at its top; only then
+  // does a finger moving down in it push the drawer.
+  let listAtTop = $state(true);
+  const mayPull = (event: PointerEvent) =>
+    !(event.target instanceof Element && event.target.closest(".list") !== null) || listAtTop;
+
   // An app with no icon shows its first letter.
   const letterOf = (item: Item) => item.label.charAt(0).toLocaleUpperCase();
 </script>
@@ -96,6 +107,7 @@
     style:bottom="{bottom}px"
     style:translate="0 {(1 - pull) * 100}%"
     onkeydown={(event) => event.key === "Escape" && onclose()}
+    {@attach swipe("down", onswipe, mayPull)}
   >
     <button class="handle" type="button" aria-label="Close the apps" onclick={onclose}></button>
     <form onsubmit={submit}>
@@ -108,7 +120,7 @@
         autocomplete="off"
       />
     </form>
-    <div class="list">
+    <div class="list" class:top={listAtTop} onscroll={(event) => (listAtTop = event.currentTarget.scrollTop <= 0)}>
       {#if query.trim() === ""}
         {#if frequent.length > 0}
           <div class="grid frequent" role="group" aria-label="Most used">
@@ -151,7 +163,7 @@
     color: var(--ui-global-normal-foreground);
     border-radius: 20px 20px 0 0;
     transition: translate 200ms ease-out;
-    touch-action: pan-y;
+    touch-action: none;
   }
 
   .dragging {
@@ -190,6 +202,12 @@
     min-height: 0;
     overflow-y: auto;
     padding-bottom: 12px;
+    touch-action: pan-y;
+  }
+
+  /* At its top the engine pans only a finger moving up; one moving down is the drawer's. */
+  .list.top {
+    touch-action: pan-down;
   }
 
   .grid {

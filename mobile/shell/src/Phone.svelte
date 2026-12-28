@@ -382,6 +382,9 @@
   const closeDrawer = () => {
     layers = L.drawerShut(layers);
   };
+  const pushDrawer = (pull: L.Swipe) => {
+    layers = L.drawerFollowed(layers, pull, -DRAWER_PULL, "touch");
+  };
   const searchApps = () => {
     openDrawer();
     void drawer?.search();
@@ -929,6 +932,7 @@
     bottom={NAV_HEIGHT + keyboardHeight}
     onrun={run}
     onclose={closeDrawer}
+    onswipe={pushDrawer}
   />
 
   <div class="bottom">
