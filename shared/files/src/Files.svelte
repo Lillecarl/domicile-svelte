@@ -791,8 +791,40 @@
     }
   }
 
-  .touch li {
+  /* The phone shell's text is 16px and its targets 44px; the desktop's text is 13px. */
+  .files.touch {
+    font-size: 16px;
+  }
+
+  .touch header,
+  .touch footer {
+    padding: 4px 6px;
+  }
+
+  .touch header button {
+    min-width: 44px;
     min-height: 44px;
+  }
+
+  .touch header > button {
+    font-size: 20px;
+  }
+
+  .touch input {
+    min-height: 40px;
+  }
+
+  .touch footer {
+    min-height: 36px;
+  }
+
+  .touch li {
+    min-height: 48px;
     padding: 0 10px;
+    gap: 12px;
+  }
+
+  .touch .icon {
+    font-size: 20px;
   }
 </style>
