@@ -3,7 +3,9 @@
      0 (gone) to 1 (open); a finger moves it either way, and it settles at
      either end. -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { type Snippet, flushSync } from "svelte";
+  import { flip } from "svelte/animate";
+  import { cubicOut } from "svelte/easing";
   import { DEFAULT_NOTIFICATION_ACTION, type Notification } from "@domicile-desktop/sdk/notification";
   import Card from "@domicile-svelte/bar-notifications/card";
   import { keyOf } from "@domicile-svelte/bar-notifications/toasting";
@@ -11,8 +13,11 @@
     arrange,
     dragToReorder,
     minutes,
-    moveTo,
+    motionMs,
     parseKeys,
+    quickSlide,
+    type Point,
+    rectOf,
     tapOrHold,
     useDomicile,
     watch,
@@ -21,7 +26,7 @@
 
   import { aboutLine, newestGeneration, prettyName } from "./about";
   import type { Pull } from "./pull";
-  import { QUICK_ORDER, type QuickTile } from "./quick";
+  import { GRID, LOT, QUICK_HIDDEN, QUICK_ORDER, type QuickLayout, type QuickTile, relocate } from "./quick";
   import type { Recording } from "./recording";
   import RecordingCard from "./RecordingCard.svelte";
   import { swipe } from "./swipe";
@@ -103,21 +108,88 @@
       editing = false;
     }
   });
-  let order = $state.raw(parseKeys(localStorage.getItem(QUICK_ORDER)));
-  const shown = $derived(arrange(tiles, ({ key }) => key, order));
-  const drag = (event: PointerEvent, key: string) => {
-    if (editing) {
-      dragToReorder(event, key, "data-quick-key", (target) => {
-        order = moveTo(
-          order,
-          shown.map((tile) => tile.key),
-          key,
-          target,
-        );
-        localStorage.setItem(QUICK_ORDER, JSON.stringify(order));
-      });
+  let layout: QuickLayout = $state.raw({
+    order: parseKeys(localStorage.getItem(QUICK_ORDER)),
+    hidden: parseKeys(localStorage.getItem(QUICK_HIDDEN)),
+  });
+  const keyOfTile = ({ key }: QuickTile) => key;
+  const shown = $derived(
+    arrange(
+      tiles.filter(({ key }) => !layout.hidden.includes(key)),
+      keyOfTile,
+      layout.order,
+    ),
+  );
+  const parked = $derived(
+    arrange(
+      tiles.filter(({ key }) => layout.hidden.includes(key)),
+      keyOfTile,
+      layout.hidden,
+    ),
+  );
+
+  // The held tile follows the finger: its translate is where the finger took
+  // it, less where the grid now lays it out. The others slide to their places.
+  let held: string | undefined = $state();
+  let shade: HTMLElement | undefined = $state();
+  let start: Point | undefined;
+  const moved = new WeakMap<HTMLElement, Point>();
+  const tileOf = (key: string) => {
+    const found = shade?.querySelector(`[data-quick-key="${CSS.escape(key)}"]`);
+    return found instanceof HTMLElement ? found : undefined;
+  };
+  const follow = (key: string, offset: Point) => {
+    if (held !== key) {
+      held = key;
+      flushSync();
+    }
+    const tile = tileOf(key);
+    if (tile === undefined) {
+      return;
+    }
+    const shift = moved.get(tile) ?? { x: 0, y: 0 };
+    const { left, top } = rectOf(tile);
+    const laid = { x: left - shift.x, y: top - shift.y };
+    start ??= laid;
+    const next = { x: start.x + offset.x - laid.x, y: start.y + offset.y - laid.y };
+    moved.set(tile, next);
+    tile.style.transition = "none";
+    tile.style.translate = `${next.x}px ${next.y}px`;
+  };
+  const drop = (key: string) => {
+    const tile = tileOf(key);
+    held = undefined;
+    start = undefined;
+    if (tile !== undefined) {
+      moved.delete(tile);
+      tile.style.transition = "translate 180ms ease-out, scale 150ms ease-out";
+      tile.style.translate = "";
     }
   };
+  const drag = (event: PointerEvent, key: string) => {
+    if (!editing) {
+      return;
+    }
+    dragToReorder(
+      event,
+      key,
+      "data-quick-key",
+      (target) => {
+        const next = relocate(layout, shown.map(keyOfTile), parked.map(keyOfTile), key, target);
+        if (next === layout) {
+          return;
+        }
+        layout = next;
+        localStorage.setItem(QUICK_ORDER, JSON.stringify(next.order));
+        localStorage.setItem(QUICK_HIDDEN, JSON.stringify(next.hidden));
+        flushSync();
+      },
+      { follow: (offset) => follow(key, offset), drop: () => drop(key) },
+    );
+  };
+  // The held tile keeps to the finger, not to a slide of its own.
+  const settle = (node: Element, rects: { from: DOMRect; to: DOMRect }, { still }: { still: boolean }) =>
+    still ? { duration: 0 } : flip(node, rects, { duration: motionMs(220), easing: cubicOut });
 </script>
 
 {#if pull > 0}
@@ -136,6 +208,7 @@
     role="dialog"
     aria-label="Notification center"
     style:translate="0 {(pull - 1) * 100}%"
+    bind:this={shade}
     {@attach editing ? undefined : swipe("up", onswipe)}
   >
     <header>
@@ -143,18 +216,37 @@
       <span class="date">{date}</span>
     </header>
     <div class={["quick", { editing }]}>
-      {#each shown as tile (tile.key)}
-        <!-- svelte-ignore a11y_no_static_element_interactions (a drag reorders while editing; the tile's own button is what the keyboard reaches) -->
-        <div
-          class={["tile", { wide: tile.wide }]}
-          data-quick-key={tile.key}
-          onpointerdown={(event) => drag(event, tile.key)}
-        >
-          <!-- Inert while editing: a press is a drag, never the tile's own action. -->
-          <div class="body" inert={editing}>{@render tile.body()}</div>
-          <span class="caption">{tile.caption}</span>
+      <div class="tiles" data-quick-key={GRID}>
+        {#each shown as tile (tile.key)}
+          <!-- svelte-ignore a11y_no_static_element_interactions (a drag reorders while editing; the tile's own button is what the keyboard reaches) -->
+          <div
+            class={["tile", { wide: tile.wide, held: held === tile.key }]}
+            data-quick-key={tile.key}
+            onpointerdown={(event) => drag(event, tile.key)}
+            animate:settle={{ still: held === tile.key }}
+          >
+            {@render tileView(tile)}
+          </div>
+        {/each}
+      </div>
+      {#if editing}
+        <div class="lot" data-quick-key={LOT} transition:quickSlide>
+          <p class="lot-label">{parked.length === 0 ? "Drag a tile here to hide it" : "Hidden"}</p>
+          <div class="tiles">
+            {#each parked as tile (tile.key)}
+              <!-- svelte-ignore a11y_no_static_element_interactions (a drag reorders while editing; the tile's own button is what the keyboard reaches) -->
+              <div
+            class={["tile", { wide: tile.wide, held: held === tile.key }]}
+            data-quick-key={tile.key}
+            onpointerdown={(event) => drag(event, tile.key)}
+            animate:settle={{ still: held === tile.key }}
+          >
+                {@render tileView(tile)}
+              </div>
+            {/each}
+          </div>
         </div>
-      {/each}
+      {/if}
       {@render rows()}
     </div>
     <div class="list">
@@ -192,6 +284,12 @@
     <button class="handle" type="button" aria-label="Close the notification center" onclick={onclose}></button>
   </div>
 {/if}
+
+{#snippet tileView(tile: QuickTile)}
+  <!-- Inert while editing: a press is a drag, never the tile's own action. -->
+  <div class="body" inert={editing}>{@render tile.body()}</div>
+  <span class="caption">{tile.caption}</span>
+{/snippet}
 
 <style>
   .scrim {
@@ -246,11 +344,39 @@
     --tile: calc(var(--bar-height) - 8px);
     --gap: calc((100cqw - 5 * var(--tile)) / 4);
     container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Dense: a later one-column tile fills the cell a wide one left empty at
+     the end of a row. */
+  .tiles {
     display: grid;
     grid-template-columns: repeat(5, var(--tile));
+    grid-auto-flow: row dense;
     justify-content: space-between;
     align-items: start;
     row-gap: 12px;
+  }
+
+  /* Where tiles go to be hidden, there only while rearranging. */
+  .lot {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 64px;
+    padding: 8px 12px;
+    margin: 0 -12px;
+    border: 1px dashed var(--ui-border-normal);
+    border-radius: 16px;
+  }
+
+  .lot-label {
+    margin: 0;
+    font-size: 12px;
+    text-align: center;
+    color: var(--ui-global-dark-foreground);
   }
 
   .quick :global(.item) {
@@ -275,6 +401,19 @@
 
   .editing .tile:nth-child(even) {
     animation-delay: -150ms;
+  }
+
+  /* Lifted under the finger; the tiles under it are what it lands on. */
+  .editing .tile.held {
+    z-index: 1;
+    scale: 1.15;
+    animation: none;
+    pointer-events: none;
+    filter: drop-shadow(0 4px 8px rgb(0 0 0 / 50%));
+  }
+
+  .editing .tile {
+    transition: scale 150ms ease-out;
   }
 
   @keyframes wobble {
