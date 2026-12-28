@@ -193,15 +193,14 @@
 </script>
 
 {#if pull > 0}
-  <!-- The scrim closes it on a press. -->
+  <!-- A touch on the scrim reaches nothing behind it and leaves the shade
+       open; a swipe up on it pushes the shade shut. -->
   <div
     class="scrim"
     style:opacity={pull * 0.6}
     role="presentation"
-    onpointerdown={(event) => {
-      event.preventDefault();
-      onclose();
-    }}
+    onpointerdown={(event) => event.preventDefault()}
+    {@attach swipe("up", onswipe)}
   ></div>
   <div
     class={["shade", { dragging }]}
