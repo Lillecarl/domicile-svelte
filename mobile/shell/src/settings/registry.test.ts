@@ -1,0 +1,63 @@
+import { describe, expect, test } from "bun:test";
+
+import { type Entry, fitted, type Page, ROOT, search, shown, trail } from "./registry";
+
+const pages: Page[] = [
+  { id: ROOT, title: "Settings" },
+  { id: "display", title: "Display", parent: ROOT },
+  { id: "lock", title: "Lock screen", parent: ROOT },
+  { id: "pin", title: "PIN", parent: "lock" },
+];
+const entry = (key: string, page: string, title: string, extra: Partial<Entry> = {}): Entry => ({
+  key,
+  page,
+  title,
+  control: { kind: "toggle" },
+  value: () => false,
+  ...extra,
+});
+const entries = [
+  entry("touches", "display", "Touch circle", { words: "finger indicator" }),
+  entry("size", "display", "Display size", { words: "scale zoom text" }),
+  entry("pad", "pin", "Number pad"),
+  entry("go-display", ROOT, "Display", { control: { kind: "page", page: "display" } }),
+];
+
+describe("trail", () => {
+  test("names the pages from the root down, the root left out", () => {
+    expect(trail(pages, "pin")).toEqual(["Lock screen", "PIN"]);
+    expect(trail(pages, ROOT)).toEqual([]);
+  });
+});
+
+describe("search", () => {
+  test("finds by title, words and page, title matches first, page links left out", () => {
+    expect(search(entries, pages, "display").map(({ key }) => key)).toEqual(["size", "touches"]);
+    expect(search(entries, pages, "finger").map(({ key }) => key)).toEqual(["touches"]);
+    expect(search(entries, pages, "lock pad").map(({ key }) => key)).toEqual(["pad"]);
+    expect(search(entries, pages, "  ")).toEqual([]);
+  });
+
+  test("ignores case and accents", () => {
+    expect(search(entries, pages, "TÖUCH").map(({ key }) => key)).toEqual(["touches"]);
+  });
+});
+
+describe("shown", () => {
+  test("reads each kind of value", () => {
+    expect(shown({ kind: "toggle" }, true)).toBe("On");
+    expect(shown({ kind: "choice", choices: [{ value: "left", label: "Left hand" }] }, "left")).toBe("Left hand");
+    expect(shown({ kind: "stepper", min: 0, max: 9, step: 1, unit: "px" }, 4)).toBe("4 px");
+    expect(shown({ kind: "slider", min: 0, max: 1, step: 0.1, format: (v) => `${v * 100} %` }, 0.5)).toBe("50 %");
+    expect(shown({ kind: "lines" }, [])).toBe("None");
+    expect(shown({ kind: "lines" }, ["a", "b"])).toBe("2 set");
+  });
+});
+
+describe("fitted", () => {
+  test("holds a typed number to the limits and the step", () => {
+    expect(fitted({ min: 0, max: 100, step: 5 }, 42)).toBe(40);
+    expect(fitted({ min: 0, max: 100, step: 5 }, 130)).toBe(100);
+    expect(fitted({ min: 0, max: 1, step: 0.05 }, 0.333)).toBe(0.35);
+  });
+});

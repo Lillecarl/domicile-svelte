@@ -1,0 +1,139 @@
+/**
+ * The phone's Settings app as data: pages in a tree, and entries on them,
+ * each with the control that suits its value. Search is a filter over the
+ * entries, so every setting is found the same way.
+ */
+
+/** A value one of the choices names, with how the list shows it. */
+export type Choice = { readonly value: string; readonly label: string; readonly about?: string };
+
+/** A labelled stop on a slider's track. */
+export type Mark = { readonly value: number; readonly label: string };
+
+export type Control =
+  | { readonly kind: "toggle" }
+  /** Up to three choices show as buttons in the row; more open a list. */
+  | { readonly kind: "choice"; readonly choices: readonly Choice[] }
+  /** A whole number between limits: minus and plus, and the number typed. */
+  | { readonly kind: "stepper"; readonly min: number; readonly max: number; readonly step: number; readonly unit?: string }
+  /**
+   * A number on a track. With marks it snaps to them and names them; with
+   * `precise` it also nudges by `step` and takes a typed value.
+   */
+  | {
+      readonly kind: "slider";
+      readonly min: number;
+      readonly max: number;
+      readonly step: number;
+      readonly unit?: string;
+      readonly marks?: readonly Mark[];
+      readonly precise?: boolean;
+      /** How the value reads, such as "130 %"; the number with its unit otherwise. */
+      readonly format?: (value: number) => string;
+    }
+  | { readonly kind: "text"; readonly placeholder?: string }
+  /** One entry a line, such as globs or permission lines. */
+  | { readonly kind: "lines" }
+  | { readonly kind: "action"; readonly run: () => void }
+  /** A value to read, not to change. */
+  | { readonly kind: "info" }
+  | { readonly kind: "page"; readonly page: string };
+
+export type Value = boolean | number | string | readonly string[] | undefined;
+
+export type Entry = {
+  /** Unique across the app; a shell option's key for one. */
+  readonly key: string;
+  readonly page: string;
+  readonly title: string;
+  readonly about?: string;
+  /** More words search finds it by. */
+  readonly words?: string;
+  readonly control: Control;
+  readonly value: () => Value;
+  readonly set?: (value: Value) => void;
+  /** Whether a value set here hides the config's, which `reset` hands back. */
+  readonly overridden?: () => boolean;
+  readonly reset?: () => void;
+  /** Shown under the row: a caveat, such as the greeter keeping the config's value. */
+  readonly note?: string;
+};
+
+export type Page = {
+  readonly id: string;
+  readonly title: string;
+  readonly parent?: string;
+  /** What the page holds, under its link. */
+  readonly about?: string;
+  /** A glyph beside its link. */
+  readonly icon?: string;
+};
+
+export const ROOT = "root";
+
+/** The titles from the root down to `page`, the root left out. */
+export const trail = (pages: readonly Page[], page: string): string[] => {
+  const byId = new Map(pages.map((each) => [each.id, each]));
+  const titles: string[] = [];
+  for (let at = byId.get(page); at !== undefined && at.id !== ROOT; at = at.parent === undefined ? undefined : byId.get(at.parent)) {
+    titles.unshift(at.title);
+  }
+  return titles;
+};
+
+const fold = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+
+/**
+ * Entries every word of `query` is in, by title, words, about or page trail;
+ * a title match first. Page links are left out: their entries are found
+ * themselves.
+ */
+export const search = (entries: readonly Entry[], pages: readonly Page[], query: string): Entry[] => {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) {
+    return [];
+  }
+  const scored = entries.flatMap((entry) => {
+    if (entry.control.kind === "page") {
+      return [];
+    }
+    const title = fold(entry.title);
+    const text = fold([entry.title, entry.words, entry.about, ...trail(pages, entry.page)].join(" "));
+    if (!words.every((word) => text.includes(word))) {
+      return [];
+    }
+    const inTitle = words.filter((word) => title.includes(word)).length;
+    return [{ entry, score: inTitle * 2 + (title.startsWith(words[0] ?? "") ? 1 : 0) }];
+  });
+  return scored.toSorted((a, b) => b.score - a.score).map(({ entry }) => entry);
+};
+
+/** How a value reads in a row. */
+export const shown = (control: Control, value: Value): string => {
+  if (value === undefined) {
+    return "";
+  }
+  switch (control.kind) {
+    case "toggle":
+      return value === true ? "On" : "Off";
+    case "choice":
+      return control.choices.find((choice) => choice.value === value)?.label ?? String(value);
+    case "slider":
+      return typeof value === "number" && control.format !== undefined
+        ? control.format(value)
+        : `${String(value)}${control.unit === undefined ? "" : ` ${control.unit}`}`;
+    case "stepper":
+      return `${String(value)}${control.unit === undefined ? "" : ` ${control.unit}`}`;
+    case "lines":
+      return Array.isArray(value) ? (value.length === 0 ? "None" : `${value.length.toString()} set`) : "";
+    default:
+      return Array.isArray(value) ? value.join(", ") : String(value);
+  }
+};
+
+/** `value` held to the control's limits and step, so a typed number lands on the track. */
+export const fitted = (control: { min: number; max: number; step: number }, value: number): number => {
+  const stepped = Math.round((value - control.min) / control.step) * control.step + control.min;
+  const decimals = (control.step.toString().split(".")[1] ?? "").length;
+  return Number(Math.min(control.max, Math.max(control.min, stepped)).toFixed(decimals));
+};
