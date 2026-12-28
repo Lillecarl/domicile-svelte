@@ -545,7 +545,7 @@
     font-size: 16px;
   }
 
-  :global(.phone[data-hand="left"]) .edit {
+  :global(:root[data-hand="left"]) .edit {
     grid-column: 1;
     justify-self: start;
   }

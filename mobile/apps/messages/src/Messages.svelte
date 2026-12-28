@@ -467,6 +467,10 @@
     font-weight: 600;
     box-shadow: var(--ui-shadow-md);
   }
+  :global(:root[data-hand="left"]) .new {
+    right: auto;
+    left: 16px;
+  }
   .to {
     display: flex;
     align-items: center;

@@ -163,7 +163,7 @@
   }
 
   /* Left-handed: the round buttons go to the left edge, the keypad still next to the search. */
-  :global(.phone[data-hand="left"]) .pill {
+  :global(:root[data-hand="left"]) .pill {
     flex-direction: row-reverse;
   }
 

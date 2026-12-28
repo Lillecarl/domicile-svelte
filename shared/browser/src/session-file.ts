@@ -9,9 +9,10 @@
 import type { Files } from "@domicile-desktop/sdk/desktop/files";
 import type { Session } from "@domicile-desktop/sdk/desktop/session";
 import { type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
+import { STATE_DIRECTORY } from "@domicile-svelte/svelte";
 
 // Each made in turn: a call makes one directory.
-const DIRECTORIES = [".local", ".local/state", ".local/state/domicile-svelte"];
+const DIRECTORIES = [".local", ".local/state", STATE_DIRECTORY];
 const pathOf = (name: string) => `${DIRECTORIES.at(-1)}/${name}`;
 
 type Kept = Pick<Files, "createDir" | "readText" | "write">;

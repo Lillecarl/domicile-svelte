@@ -111,13 +111,13 @@ defaults; a read only changes an attribute later.
 
 ## Waits
 
-| Wait | Ended by | Other side fails |
-|---|---|---|
-| `watch()` call | its answer | Err (NotFound before the shell's first write, Locked): no watch; the next `visible` tries again. A read is still made. |
-| Watch stream | `stop()` | `Missed`: read again. Ends with `Err`: log once; the next `visible` starts it again. |
-| A read | its answer | Err (Locked, NotFound, other): keep the current values, log once per kind. The next event or `visible` reads again. |
-| A read when `stop()` came first | its answer | Dropped: nothing is set after stop. |
-| Shell's write | `stateWriter` (waits for unlock) | Fails: logged by the shell, retried at the next change. Apps keep the last values. |
+| Wait                            | Ended by                         | Other side fails                                                                                                       |
+| ------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `watch()` call                  | its answer                       | Err (NotFound before the shell's first write, Locked): no watch; the next `visible` tries again. A read is still made. |
+| Watch stream                    | `stop()`                         | `Missed`: read again. Ends with `Err`: log once; the next `visible` starts it again.                                   |
+| A read                          | its answer                       | Err (Locked, NotFound, other): keep the current values, log once per kind. The next event or `visible` reads again.    |
+| A read when `stop()` came first | its answer                       | Dropped: nothing is set after stop.                                                                                    |
+| Shell's write                   | `stateWriter` (waits for unlock) | Fails: logged by the shell, retried at the next change. Apps keep the last values.                                     |
 
 There is no timer and no retry loop. Each retry is caused by an event: a
 change, `Missed`, or the page being shown.
@@ -162,19 +162,31 @@ change, `Missed`, or the page being shown.
 
 ## Reviews
 
-| Finding | Verdict | Reason |
-|---|---|---|
-| Writes are atomic: drop the half-written-file handling | Accepted | `files.d.ts`, `written_atomically` (temp file, then rename) |
-| A directory watch hears every file there | Accepted | Filter on the file's absolute path |
-| Watching a missing directory fails at once | Accepted | Retry the watch on `visible` |
+| Finding                                                                   | Verdict  | Reason                                                                           |
+| ------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------- |
+| Writes are atomic: drop the half-written-file handling                    | Accepted | `files.d.ts`, `written_atomically` (temp file, then rename)                      |
+| A directory watch hears every file there                                  | Accepted | Filter on the file's absolute path                                               |
+| Watching a missing directory fails at once                                | Accepted | Retry the watch on `visible`                                                     |
 | A locked desk refuses app reads and watches, and apps cannot see the lock | Accepted | Measured: lock hides the page and unlock shows it; read and restart on `visible` |
-| Read before watch loses a write; reads can answer out of order | Accepted | Watch first; one read in flight with a "read again" flag |
-| `Missed` must still read after the name filter | Accepted | Step 2 |
-| `mountApp` has no `files`, and nothing unmounts | Accepted | Each `main` calls it; it returns `stop` |
-| Watch the directory, not the file: give the reason | Accepted | Rename replaces the inode |
-| A write at start with the default flips open apps | Accepted | Write first after the config values |
-| Share the relative path from one module | Accepted | Design |
-| Move `data-hand` to the root; two selectors change | Accepted | Design |
-| Cite `theme.json` as precedent | Accepted | What exists |
-| Read on show only, with no watch (simpler) | Refused | Measured: Settings over the app leaves it `visible` |
-| An engine-wide preference push | Deferred | Engine work; way 5 |
+| Read before watch loses a write; reads can answer out of order            | Accepted | Watch first; one read in flight with a "read again" flag                         |
+| `Missed` must still read after the name filter                            | Accepted | Step 2                                                                           |
+| `mountApp` has no `files`, and nothing unmounts                           | Accepted | Each `main` calls it; it returns `stop`                                          |
+| Watch the directory, not the file: give the reason                        | Accepted | Rename replaces the inode                                                        |
+| A write at start with the default flips open apps                         | Accepted | Write first after the config values                                              |
+| Share the relative path from one module                                   | Accepted | Design                                                                           |
+| Move `data-hand` to the root; two selectors change                        | Accepted | Design                                                                           |
+| Cite `theme.json` as precedent                                            | Accepted | What exists                                                                      |
+| Read on show only, with no watch (simpler)                                | Refused  | Measured: Settings over the app leaves it `visible`                              |
+| An engine-wide preference push                                            | Deferred | Engine work; way 5                                                               |
+
+### Review of the code
+
+| Finding                                                                                                   | Verdict         | Reason                                                           |
+| --------------------------------------------------------------------------------------------------------- | --------------- | ---------------------------------------------------------------- |
+| The shell's first write carries the default: `shell.options` is `undefined` until the compositor sends it | Accepted, fixed | `preferencesSaver` saves only once the options are known; tested |
+| The shell test in the list does not exist                                                                 | Accepted, fixed | The `preferencesSaver` test                                      |
+| A `visible` during the first `watch()` call reads before the watch is up                                  | Accepted, fixed | `startWatch` returns the watch still starting; tested            |
+| The logger throws on a `null` or `undefined` error                                                        | Accepted, fixed | `kindOf`; tested                                                 |
+| `await started.ended` has no catch                                                                        | Accepted, fixed | try/catch                                                        |
+| The state directory has two sources                                                                       | Accepted, fixed | `STATE_DIRECTORY`, imported by `session-file.ts`                 |
+| Log-once has no test                                                                                      | Accepted, fixed | `failedOnce` test                                                |

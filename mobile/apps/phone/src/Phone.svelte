@@ -488,6 +488,13 @@
   .erase:disabled {
     visibility: hidden;
   }
+  /* Left-handed: erase goes under the left thumb, the call button stays in the middle. */
+  :global(:root[data-hand="left"]) .erase {
+    grid-area: 1 / 1;
+  }
+  :global(:root[data-hand="left"]) .dial-row > span {
+    grid-area: 1 / 3;
+  }
   ul {
     list-style: none;
     margin: 0;

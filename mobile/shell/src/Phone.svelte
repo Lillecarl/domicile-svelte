@@ -65,6 +65,9 @@
     useTimers,
     watch,
     windowsHome,
+    applyPreferences,
+    PREFERENCES_FILE,
+    preferencesSaver,
   } from "@domicile-svelte/svelte";
   import { grabChords } from "@domicile-svelte/keybinds";
   import { followDeskTheme } from "@domicile-svelte/theme";
@@ -76,6 +79,7 @@
     providePageBar,
     provideGrants,
     provideSearch,
+    stateWriter,
   } from "@domicile-svelte/browser";
   import { frameTrace, provideWindowManager, Single } from "@domicile-svelte/windows";
   import { traceCommand } from "@domicile-svelte/windows/trace-command";
@@ -196,6 +200,16 @@
   let keyboardLongPress = $state(options.keyboardLongPressMs.default);
   let showTouches = $state(options.showTouches.default);
   let hand = $state(options.hand.default);
+  // On the root, as the apps set it from ~/.local/state/domicile-svelte/preferences.json,
+  // which this shell writes: an app's page gets no shell options.
+  const savePreferences = preferencesSaver(
+    stateWriter(domicile.files, domicile.session, PREFERENCES_FILE, failed("[preferences]")),
+  );
+  $effect(() => {
+    const preferences = { hand };
+    applyPreferences(document.documentElement, preferences);
+    savePreferences(given !== undefined, preferences);
+  });
   let wallpaperPath = $state(options.wallpaper.default);
   const wallpaperPicture = picture(() => (wallpaperPath === "" ? undefined : wallpaperPath));
   let chords = $state<Record<"up" | "down", ChordAction>>({
@@ -1038,7 +1052,7 @@
 
 <Root touch />
 
-<div class="phone" data-hand={hand} bind:this={screenBox}>
+<div class="phone" bind:this={screenBox}>
   <!-- A press anywhere on it pulls the notification center down. -->
   <button
     class="status"
