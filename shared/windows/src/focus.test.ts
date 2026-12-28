@@ -1,14 +1,13 @@
 import { expect, test } from "bun:test";
 
-import { FakeDomicileHost } from "@domicile-desktop/sdk/fake-host";
+import { FakeDesktop } from "@domicile-desktop/sdk/fake-desktop";
 
 import { focusNewWindows } from "./focus";
 
-const focused = (fake: FakeDomicileHost) =>
-  fake.calls.filter(([name]) => name === "focusApp").map(([, appId]) => appId);
+const focused = (fake: FakeDesktop) => fake.calls.flatMap((call) => (call[0] === "windows.focus" ? [call[1]] : []));
 
 test("a window that opens takes the keyboard", () => {
-  const fake = new FakeDomicileHost();
+  const fake = new FakeDesktop();
   const stop = focusNewWindows(fake.domicile.windows);
   fake.appear("term");
   expect(focused(fake)).toEqual(["term"]);
@@ -18,7 +17,7 @@ test("a window that opens takes the keyboard", () => {
 test("a window open before the shell started keeps the keyboard where it is", () => {
   // After a reload the compositor tells the page of every open window again,
   // one by one: focusing each hands the keyboard to the last.
-  const fake = new FakeDomicileHost();
+  const fake = new FakeDesktop();
   const stop = focusNewWindows(fake.domicile.windows);
   fake.appear("term", { alreadyOpen: true });
   fake.appear("agents", { alreadyOpen: true, heldBy: "agent-1" });
@@ -28,13 +27,13 @@ test("a window open before the shell started keeps the keyboard where it is", ()
 
 // Waydroid closes an Android app's window as the shell hides it, and opens a new one.
 test("a window that replaces one the user left does not take the keyboard", () => {
-  const fake = new FakeDomicileHost();
+  const fake = new FakeDesktop();
   let clock = 0;
   const stop = focusNewWindows(fake.domicile.windows, () => clock);
   fake.appear("app-1", { desktopId: "waydroid.bank" });
-  fake.set({ focusedWindow: "app-1" });
+  fake.set({ windows: { focused: "app-1" } });
   clock = 100;
-  fake.set({ focusedWindow: null });
+  fake.set({ windows: { focused: undefined } });
   clock = 700;
   fake.close("app-1");
   fake.appear("app-2", { desktopId: "waydroid.bank" });
@@ -46,14 +45,14 @@ test("a window that replaces one the user left does not take the keyboard", () =
 });
 
 test("a window that replaces the focused one takes the keyboard", () => {
-  const fake = new FakeDomicileHost();
+  const fake = new FakeDesktop();
   let clock = 0;
   const stop = focusNewWindows(fake.domicile.windows, () => clock);
   fake.appear("app-1", { desktopId: "waydroid.bank" });
-  fake.set({ focusedWindow: "app-1" });
+  fake.set({ windows: { focused: "app-1" } });
   clock = 500;
   // The keyboard leaves as the window closes, before the list says so.
-  fake.set({ focusedWindow: null });
+  fake.set({ windows: { focused: undefined } });
   clock = 510;
   fake.close("app-1");
   fake.appear("app-2", { desktopId: "waydroid.bank" });
@@ -62,11 +61,11 @@ test("a window that replaces the focused one takes the keyboard", () => {
 });
 
 test("an app opened again later takes the keyboard", () => {
-  const fake = new FakeDomicileHost();
+  const fake = new FakeDesktop();
   let clock = 0;
   const stop = focusNewWindows(fake.domicile.windows, () => clock);
   fake.appear("app-1", { desktopId: "waydroid.bank" });
-  fake.set({ focusedWindow: null });
+  fake.set({ windows: { focused: undefined } });
   fake.close("app-1");
   clock = 5000;
   fake.appear("app-2", { desktopId: "waydroid.bank" });
@@ -75,7 +74,7 @@ test("an app opened again later takes the keyboard", () => {
 });
 
 test("a window an agent started is the agent's", () => {
-  const fake = new FakeDomicileHost();
+  const fake = new FakeDesktop();
   const stop = focusNewWindows(fake.domicile.windows);
   fake.appear("smoke", { heldBy: "agent-1" });
   expect(focused(fake)).toEqual([]);
