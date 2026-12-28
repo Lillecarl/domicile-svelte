@@ -22,21 +22,7 @@ export type Control =
       readonly step: number;
       readonly unit?: string;
     }
-  /**
-   * A number on a track. With marks it snaps to them and names them; with
-   * `precise` it also nudges by `step` and takes a typed value.
-   */
-  | {
-      readonly kind: "slider";
-      readonly min: number;
-      readonly max: number;
-      readonly step: number;
-      readonly unit?: string;
-      readonly marks?: readonly Mark[];
-      readonly precise?: boolean;
-      /** How the value reads, such as "130 %"; the number with its unit otherwise. */
-      readonly format?: (value: number) => string;
-    }
+  | SliderControl
   | { readonly kind: "text"; readonly placeholder?: string }
   /** One entry a line, such as globs or permission lines. */
   | { readonly kind: "lines" }
@@ -44,6 +30,24 @@ export type Control =
   /** A value to read, not to change. */
   | { readonly kind: "info" }
   | { readonly kind: "page"; readonly page: string };
+
+/**
+ * A number on a track. Marks name points on it, and a tap on one sets it; with
+ * `precise` it also nudges by `step` and takes a typed value.
+ */
+export type SliderControl = {
+  readonly kind: "slider";
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  readonly unit?: string;
+  readonly marks?: readonly Mark[];
+  readonly precise?: boolean;
+  /** The only values it takes, evenly spaced on the track, for a range whose useful values are not. */
+  readonly stops?: readonly number[];
+  /** How the value reads, such as "130 %"; the number with its unit otherwise. */
+  readonly format?: (value: number) => string;
+};
 
 export type Value = boolean | number | string | readonly string[] | undefined;
 
@@ -78,6 +82,20 @@ export type Page = {
 };
 
 export const ROOT = "root";
+
+/** The limits of a slider's track: its values, or the indexes of its stops. */
+export const track = ({ min, max, step, stops }: SliderControl) =>
+  stops === undefined ? { min, max, step } : { min: 0, max: stops.length - 1, step: 1 };
+
+/** Where `value` sits on the track: itself, or the index of its nearest stop. */
+export const onTrack = ({ stops }: SliderControl, value: number): number =>
+  stops === undefined
+    ? value
+    : stops.reduce((best, stop, index) => (Math.abs(stop - value) < Math.abs(stops[best] - value) ? index : best), 0);
+
+/** The value at a point on the track. */
+export const offTrack = ({ stops }: SliderControl, at: number): number =>
+  stops === undefined ? at : (stops[at] ?? at);
 
 /** A page's entries by header, in the order each header first comes. */
 export const sections = (entries: readonly Entry[]): { title: string | undefined; entries: Entry[] }[] => {

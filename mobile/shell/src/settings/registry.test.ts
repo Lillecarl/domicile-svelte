@@ -1,6 +1,18 @@
 import { describe, expect, test } from "bun:test";
 
-import { type Entry, fitted, type Page, ROOT, search, sections, shown, trail } from "./registry";
+import {
+  type Entry,
+  fitted,
+  offTrack,
+  onTrack,
+  type Page,
+  ROOT,
+  search,
+  sections,
+  shown,
+  track,
+  trail,
+} from "./registry";
 
 const pages: Page[] = [
   { id: ROOT, title: "Settings" },
@@ -43,6 +55,26 @@ describe("sections", () => {
       ["Two", ["b", "d"]],
     ]);
     expect(sections([])).toEqual([]);
+  });
+});
+
+describe("track", () => {
+  const plain = { kind: "slider", min: 0, max: 100, step: 5 } as const;
+  const stopped = { ...plain, max: 300, stops: [0, 5, 30, 300] } as const;
+
+  test("a plain slider's track is its values", () => {
+    expect(track(plain)).toEqual({ min: 0, max: 100, step: 5 });
+    expect(onTrack(plain, 40)).toBe(40);
+    expect(offTrack(plain, 40)).toBe(40);
+  });
+
+  test("with stops the track steps over them evenly, a value at its nearest stop", () => {
+    expect(track(stopped)).toEqual({ min: 0, max: 3, step: 1 });
+    expect(onTrack(stopped, 30)).toBe(2);
+    expect(onTrack(stopped, 20)).toBe(2);
+    expect(onTrack(stopped, 1000)).toBe(3);
+    expect(offTrack(stopped, 1)).toBe(5);
+    expect(offTrack(stopped, 3)).toBe(300);
   });
 });
 

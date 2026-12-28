@@ -6,7 +6,7 @@
   import Slider from "@domicile-svelte/theme/slider";
   import Switch from "@domicile-svelte/theme/switch";
 
-  import { type Entry, fitted, shown } from "./registry";
+  import { type Entry, fitted, offTrack, onTrack, shown, track } from "./registry";
 
   const {
     entry,
@@ -168,28 +168,30 @@
         <button type="button" aria-label="Less" onclick={() => nudge(limits, -1)}>{mdMinus}</button>
       {/if}
       <div class="slider">
+        {const along = $derived(track(control))}
         <Slider
           label={entry.title}
-          min={control.min}
-          max={control.max}
-          step={control.step}
-          value={moving ?? numeric ?? control.min}
+          min={along.min}
+          max={along.max}
+          step={along.step}
+          value={onTrack(control, moving ?? numeric ?? control.min)}
           disabled={numeric === undefined}
-          oninput={(next) => (moving = next)}
+          oninput={(next) => (moving = offTrack(limits, next))}
           onchange={(next) => {
             moving = undefined;
-            set(next);
+            set(offTrack(limits, next));
           }}
         />
         {#if control.marks !== undefined}
           <div class="marks" aria-hidden="true">
             {#each control.marks as mark (mark.value)}
+              {const at = $derived(onTrack(control, mark.value))}
               <button
                 type="button"
                 tabindex="-1"
                 class="mark"
-                style:left={percent(mark.value, control.min, control.max)}
-                style:translate={mark.value <= control.min ? "0" : mark.value >= control.max ? "-100%" : "-50%"}
+                style:left={percent(at, along.min, along.max)}
+                style:translate={at <= along.min ? "0" : at >= along.max ? "-100%" : "-50%"}
                 onclick={() => set(mark.value)}
               >
                 {mark.label}
