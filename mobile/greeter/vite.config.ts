@@ -6,6 +6,9 @@ export default defineConfig({
   base: "./",
   build: {
     outDir: "dist",
+    // One file, loaded from disk, never split: load-shell and croshome take a
+    // single file. The limit sits above today's size, to catch growth.
+    chunkSizeWarningLimit: 768,
     rollupOptions: {
       input: "src/index.ts",
       output: { entryFileNames: "greeter.js" },
