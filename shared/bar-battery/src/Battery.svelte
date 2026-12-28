@@ -15,6 +15,7 @@
 
   import { iconOf, isCritical, isLow, labelOf, percentOf, warningOf } from "./battery";
   import DevicesPanel from "./DevicesPanel.svelte";
+  import { type PowerDetails, watchPlugd } from "./plugd";
   import { type Power, watchPower } from "./upower";
 
   const {
@@ -30,6 +31,7 @@
   const power = listen(acrossLocks<Power>(domicile.session, (on) => watchPower(domicile, on)));
   const devices = $derived(power.current?.devices ?? []);
   const secondsToFull = $derived(power.current?.timeToFull);
+  const plugd = listen(acrossLocks<PowerDetails>(domicile.session, (on) => watchPlugd(domicile, on)));
 
   let open = $state(false);
   let item = $state<HTMLElement>();
@@ -97,7 +99,7 @@
   </span>
   {#if open}
     <BarPanel {item} label="Batteries" width="320px" onclose={() => (open = false)}>
-      <DevicesPanel {battery} {secondsToFull} {devices} />
+      <DevicesPanel {battery} {secondsToFull} {devices} details={plugd.current} />
     </BarPanel>
   {/if}
 {/if}

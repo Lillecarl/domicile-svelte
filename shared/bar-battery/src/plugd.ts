@@ -1,0 +1,166 @@
+/**
+ * plugd's power plugin (dev.lillecarl.plugd.Power1) on the system bus: the
+ * charger and USB PD numbers UPower leaves out, and power bank mode. Absent
+ * on a machine without plugd; nothing is called then.
+ */
+import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
+import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
+import { failed, watchService } from "@domicile-svelte/svelte";
+
+export const SERVICE = "dev.lillecarl.plugd.Power";
+export const PATH = "/dev/lillecarl/plugd/power";
+export const INTERFACE = "dev.lillecarl.plugd.Power1";
+
+export type BatteryMode = "charging" | "discharging" | "resting" | "draining" | "supplying";
+
+export type Contract = { pps: boolean; voltageUv?: number; currentUa?: number; ppsOffered: boolean };
+
+export type PowerDetails = {
+  batteryCurrentUa?: number;
+  batteryVoltageUv?: number;
+  batteryTempDc?: number;
+  chargeUah?: number;
+  chargeFullUah?: number;
+  chargeEstimated: boolean;
+  mode?: BatteryMode;
+  chargerOnline?: boolean;
+  inputCurrentUa?: number;
+  chargeCurrentUa?: number;
+  contract?: Contract;
+  powerBank: boolean;
+  heatLevel?: number;
+};
+
+/** The `v` of an `a{sv}` entry, which the bridge writes as `{ signature, value }`. */
+const variant = (dict: unknown, key: string): unknown => {
+  if (typeof dict !== "object" || dict === null || !(key in dict)) return undefined;
+  const entry: unknown = (dict as Record<string, unknown>)[key];
+  return typeof entry === "object" && entry !== null && "value" in entry ? entry.value : undefined;
+};
+
+const number = (dict: unknown, key: string): number | undefined => {
+  const value = variant(dict, key);
+  return typeof value === "number" ? value : undefined;
+};
+
+const MODES: readonly BatteryMode[] = ["charging", "discharging", "resting", "draining", "supplying"];
+
+/** The details from a `GetAll` of the interface; undefined without them. */
+export const detailsOf = (all: unknown): PowerDetails | undefined => {
+  const details = variant(all, "Details");
+  if (typeof details !== "object" || details === null) return undefined;
+  const mode = variant(details, "battery_mode");
+  const pdMode = variant(details, "pd_mode");
+  const online = variant(details, "charger_online");
+  return {
+    batteryCurrentUa: number(details, "battery_current_ua"),
+    batteryVoltageUv: number(details, "battery_voltage_uv"),
+    batteryTempDc: number(details, "battery_temp_dc"),
+    chargeUah: number(details, "charge_uah"),
+    chargeFullUah: number(details, "charge_full_uah"),
+    chargeEstimated: variant(details, "charge_estimated") === true,
+    mode: MODES.find((each) => each === mode),
+    chargerOnline: typeof online === "boolean" ? online : undefined,
+    inputCurrentUa: number(details, "input_current_ua"),
+    chargeCurrentUa: number(details, "charge_current_ua"),
+    contract:
+      pdMode === "fixed" || pdMode === "pps"
+        ? {
+            pps: pdMode === "pps",
+            voltageUv: number(details, "pd_voltage_uv"),
+            currentUa: number(details, "pd_current_ua"),
+            ppsOffered: variant(details, "pps_offered") === true,
+          }
+        : undefined,
+    powerBank: variant(all, "PowerBank") === true || variant(details, "power_bank") === true,
+    heatLevel: number(details, "heat_level"),
+  };
+};
+
+const amps = (ua: number) => `${(ua / 1e6).toFixed(2)} A`;
+const volts = (uv: number) => `${(uv / 1e6).toFixed(2)} V`;
+const mah = (uah: number) => Math.round(uah / 1000).toLocaleString("en");
+
+const MODE_WORDS: Record<BatteryMode, string> = {
+  charging: "Charging",
+  discharging: "Discharging",
+  resting: "Resting, the phone runs from the charger",
+  draining: "Draining with the charger in",
+  supplying: "Supplying power over USB-C",
+};
+
+const HEAT_WORDS = ["cool", "warm: charging slower", "hot: charging slowest"];
+
+/** The panel's rows, label then value; a value the hardware does not report has no row. */
+export const rowsOf = (details: PowerDetails): [string, string][] => {
+  const rows: [string, string][] = [];
+  if (details.mode !== undefined) rows.push(["Battery", MODE_WORDS[details.mode]]);
+  const { batteryCurrentUa: current, batteryVoltageUv: voltage } = details;
+  if (current !== undefined) {
+    const flow = current >= 0 ? `in ${amps(current)}` : `out ${amps(-current)}`;
+    rows.push(["Current", voltage === undefined ? flow : `${flow} at ${volts(voltage)}`]);
+  }
+  if (details.chargeUah !== undefined) {
+    const full = details.chargeFullUah === undefined ? "" : ` of ${mah(details.chargeFullUah)}`;
+    rows.push(["Charge", `${details.chargeEstimated ? "about " : ""}${mah(details.chargeUah)}${full} mAh`]);
+  }
+  if (details.batteryTempDc !== undefined) rows.push(["Temperature", `${(details.batteryTempDc / 10).toFixed(1)} °C`]);
+  if (details.chargerOnline !== undefined) {
+    const input =
+      details.inputCurrentUa === undefined || !details.chargerOnline ? "" : `, input ${amps(details.inputCurrentUa)}`;
+    rows.push(["Charger", details.chargerOnline ? `connected${input}` : "not connected"]);
+  }
+  if (details.contract !== undefined) {
+    const { pps, voltageUv, currentUa, ppsOffered } = details.contract;
+    const parts = [
+      pps ? "PPS" : "fixed",
+      voltageUv === undefined ? "" : volts(voltageUv),
+      currentUa === undefined ? "" : amps(currentUa),
+    ];
+    const offered = !pps && ppsOffered ? ", PPS offered" : "";
+    rows.push(["USB PD", `${parts.filter((part) => part !== "").join(" ")}${offered}`]);
+  }
+  if (details.chargeCurrentUa !== undefined) rows.push(["Charge current limit", amps(details.chargeCurrentUa)]);
+  if (details.heatLevel !== undefined)
+    rows.push(["Heat", HEAT_WORDS[details.heatLevel] ?? `level ${details.heatLevel}`]);
+  rows.push(["Power bank", details.powerBank ? "on" : "off"]);
+  return rows;
+};
+
+type PlugdDesktop = { readonly dbus: Pick<Dbus, "call" | "match"> };
+
+const read = async (domicile: PlugdDesktop): Promise<PowerDetails | undefined> =>
+  (
+    await domicile.dbus.call({
+      bus: Bus.System,
+      destination: SERVICE,
+      path: PATH,
+      interface: "org.freedesktop.DBus.Properties",
+      member: "GetAll",
+      signature: "s",
+      body: [INTERFACE],
+    })
+  ).match({ Ok: ({ body: [all] }) => detailsOf(all), Err: () => undefined });
+
+/** Calls `onDetails` now and after each plugd signal, and returns a function that stops. */
+export const watchPlugd = (domicile: PlugdDesktop, onDetails: (details: PowerDetails) => void): (() => void) =>
+  watchService({
+    dbus: domicile.dbus,
+    sender: SERVICE,
+    read: () => read(domicile),
+    onValue: (details) => details !== undefined && onDetails(details),
+    onRefused: failed("[battery] watching plugd"),
+    tag: "plugd-power",
+  });
+
+/** Start or stop power bank mode; the error says why plugd refused. */
+export const setPowerBank = async (domicile: PlugdDesktop, on: boolean): Promise<SystemError | undefined> =>
+  (
+    await domicile.dbus.call({
+      bus: Bus.System,
+      destination: SERVICE,
+      path: PATH,
+      interface: INTERFACE,
+      member: on ? "StartPowerBank" : "StopPowerBank",
+    })
+  ).match({ Ok: () => undefined, Err: (error) => error });

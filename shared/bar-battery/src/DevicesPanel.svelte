@@ -7,16 +7,32 @@
 
   import { iconOf, labelOf } from "./battery";
   import type { Device } from "./devices";
+  import { type PowerDetails, rowsOf } from "./plugd";
 
   const {
     battery,
     secondsToFull,
     devices,
-  }: { battery: Battery | undefined; secondsToFull: number | undefined; devices: readonly Device[] } = $props();
+    details,
+  }: {
+    battery: Battery | undefined;
+    secondsToFull: number | undefined;
+    devices: readonly Device[];
+    /** plugd's charger and USB PD numbers, where plugd runs. */
+    details?: PowerDetails | undefined;
+  } = $props();
 </script>
 
 {#if battery !== undefined}
   <p class="own"><span class="icon" aria-hidden="true">{iconOf(battery)}</span>{labelOf(battery, secondsToFull)}</p>
+{/if}
+{#if details !== undefined}
+  <dl class="details">
+    {#each rowsOf(details) as [label, value] (label)}
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    {/each}
+  </dl>
 {/if}
 {#if devices.length > 0}
   <h2>Devices</h2>
@@ -95,5 +111,21 @@
 
   .none {
     color: var(--ui-global-dark-foreground);
+  }
+
+  .details {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 12px;
+    margin: 0 0 12px;
+  }
+
+  dt {
+    color: var(--ui-global-dark-foreground);
+  }
+
+  dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
   }
 </style>

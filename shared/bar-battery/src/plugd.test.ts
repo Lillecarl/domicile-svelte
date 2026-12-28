@@ -1,0 +1,70 @@
+import { expect, test } from "bun:test";
+
+import { detailsOf, rowsOf } from "./plugd";
+
+const v = (signature: string, value: unknown) => ({ signature, value });
+
+// As plugd's power plugin answered on the FP4, charging over PPS (2026-12-28).
+const all = {
+  PowerBank: v("b", false),
+  Details: v("a{sv}", {
+    battery_current_ua: v("i", 974121),
+    battery_voltage_uv: v("i", 4062852),
+    battery_temp_dc: v("i", 307),
+    charge_full_uah: v("i", 3916000),
+    charge_uah: v("i", 2075480),
+    charge_estimated: v("b", true),
+    battery_mode: v("s", "charging"),
+    charger_online: v("b", true),
+    input_current_ua: v("i", 1173980),
+    charge_current_ua: v("i", 1950000),
+    pd_mode: v("s", "pps"),
+    pd_voltage_uv: v("i", 8600000),
+    pd_current_ua: v("i", 2000000),
+    pps_offered: v("b", true),
+    power_bank: v("b", false),
+    heat_level: v("i", 0),
+  }),
+};
+
+test("the details parse from GetAll", () => {
+  const details = detailsOf(all);
+  expect(details?.mode).toBe("charging");
+  expect(details?.contract).toEqual({ pps: true, voltageUv: 8600000, currentUa: 2000000, ppsOffered: true });
+  expect(details?.chargeEstimated).toBe(true);
+  expect(detailsOf({ PowerBank: v("b", false) })).toBeUndefined();
+});
+
+test("the rows say what the battery and the charger do", () => {
+  const details = detailsOf(all);
+  if (details === undefined) throw new Error("no details");
+  expect(Object.fromEntries(rowsOf(details))).toEqual({
+    Battery: "Charging",
+    Current: "in 0.97 A at 4.06 V",
+    Charge: "about 2,075 of 3,916 mAh",
+    Temperature: "30.7 °C",
+    Charger: "connected, input 1.17 A",
+    "USB PD": "PPS 8.60 V 2.00 A",
+    "Charge current limit": "1.95 A",
+    Heat: "cool",
+    "Power bank": "off",
+  });
+});
+
+test("a phone supplying power says so, with the current out", () => {
+  const supplying = detailsOf({
+    PowerBank: v("b", true),
+    Details: v("a{sv}", {
+      battery_mode: v("s", "supplying"),
+      battery_current_ua: v("i", -474243),
+      charger_online: v("b", false),
+    }),
+  });
+  if (supplying === undefined) throw new Error("no details");
+  const rows = Object.fromEntries(rowsOf(supplying));
+  expect(rows.Battery).toBe("Supplying power over USB-C");
+  expect(rows.Current).toBe("out 0.47 A");
+  expect(rows.Charger).toBe("not connected");
+  expect(rows["Power bank"]).toBe("on");
+  expect(rows["USB PD"]).toBeUndefined();
+});

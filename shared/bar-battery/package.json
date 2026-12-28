@@ -10,7 +10,8 @@
     "./lock": {
       "svelte": "./src/LockBattery.svelte",
       "default": "./src/LockBattery.svelte"
-    }
+    },
+    "./plugd": "./src/plugd.ts"
   },
   "scripts": {
     "check": "svelte-check --tsconfig ./tsconfig.json"
