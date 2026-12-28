@@ -118,7 +118,6 @@
       "name": "@domicile-svelte/mobile",
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
-        "@domicile-svelte/bar-battery": "workspace:*",
         "@domicile-svelte/bar-bluetooth": "workspace:*",
         "@domicile-svelte/bar-extensions": "workspace:*",
         "@domicile-svelte/bar-idle": "workspace:*",
@@ -133,6 +132,7 @@
         "@domicile-svelte/launcher": "workspace:*",
         "@domicile-svelte/lock": "workspace:*",
         "@domicile-svelte/modem": "workspace:*",
+        "@domicile-svelte/plugd-power": "workspace:*",
         "@domicile-svelte/portals": "workspace:*",
         "@domicile-svelte/screen-keyboard": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
@@ -568,6 +568,18 @@
         "svelte": "^5.63.0",
       },
     },
+    "shared/plugd-power": {
+      "name": "@domicile-svelte/plugd-power",
+      "dependencies": {
+        "@domicile-svelte/bar-battery": "workspace:*",
+        "@domicile-svelte/svelte": "workspace:*",
+      },
+      "peerDependencies": {
+        "@domicile-desktop/sdk": "^2.2.0",
+        "@domicile-desktop/system-battery": "^1.1.3",
+        "svelte": "^5.63.0",
+      },
+    },
     "shared/portals": {
       "name": "@domicile-svelte/portals",
       "dependencies": {
@@ -751,6 +763,8 @@
     "@domicile-svelte/phone": ["@domicile-svelte/phone@workspace:mobile/apps/phone"],
 
     "@domicile-svelte/pip": ["@domicile-svelte/pip@workspace:shared/pip"],
+
+    "@domicile-svelte/plugd-power": ["@domicile-svelte/plugd-power@workspace:shared/plugd-power"],
 
     "@domicile-svelte/portals": ["@domicile-svelte/portals@workspace:shared/portals"],
 

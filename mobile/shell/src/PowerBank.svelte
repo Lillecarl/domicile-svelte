@@ -2,7 +2,7 @@
      over USB-C. plugd stops it at its battery floor or when hot. Hidden
      where plugd's power plugin does not run. -->
 <script lang="ts">
-  import { type PowerDetails, setPowerBank, watchPlugd } from "@domicile-svelte/bar-battery/plugd";
+  import { type PowerDetails, setPowerBank, watchPlugd } from "@domicile-svelte/plugd-power/plugd";
   import { acrossLocks, failed, listen, useDomicile } from "@domicile-svelte/svelte";
   import { mdBatteryArrowUp, mdBatteryArrowUpOutline } from "@domicile-svelte/theme/glyphs";
 

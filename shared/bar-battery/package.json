@@ -11,7 +11,15 @@
       "svelte": "./src/LockBattery.svelte",
       "default": "./src/LockBattery.svelte"
     },
-    "./plugd": "./src/plugd.ts"
+    "./item": {
+      "svelte": "./src/BatteryItem.svelte",
+      "default": "./src/BatteryItem.svelte"
+    },
+    "./lock-view": {
+      "svelte": "./src/LockBatteryView.svelte",
+      "default": "./src/LockBatteryView.svelte"
+    },
+    "./upower": "./src/upower.ts"
   },
   "scripts": {
     "check": "svelte-check --tsconfig ./tsconfig.json"

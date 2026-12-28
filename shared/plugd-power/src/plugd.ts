@@ -5,6 +5,7 @@
  */
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
+import type { Battery } from "@domicile-desktop/system-battery/battery";
 import { failed, watchService } from "@domicile-svelte/svelte";
 
 export const SERVICE = "dev.lillecarl.plugd.Power";
@@ -16,6 +17,8 @@ export type BatteryMode = "charging" | "discharging" | "resting" | "draining" | 
 export type Contract = { pps: boolean; voltageUv?: number; currentUa?: number; ppsOffered: boolean };
 
 export type PowerDetails = {
+  /** plugd's charge estimate in percent; undefined while it has none, as just after boot. */
+  percentage?: number;
   batteryCurrentUa?: number;
   batteryVoltageUv?: number;
   batteryTempDc?: number;
@@ -52,7 +55,9 @@ export const detailsOf = (all: unknown): PowerDetails | undefined => {
   const mode = variant(details, "battery_mode");
   const pdMode = variant(details, "pd_mode");
   const online = variant(details, "charger_online");
+  const percentage = number(all, "Percentage");
   return {
+    percentage: percentage !== undefined && percentage >= 0 ? percentage : undefined,
     batteryCurrentUa: number(details, "battery_current_ua"),
     batteryVoltageUv: number(details, "battery_voltage_uv"),
     batteryTempDc: number(details, "battery_temp_dc"),
@@ -76,6 +81,12 @@ export const detailsOf = (all: unknown): PowerDetails | undefined => {
     heatLevel: number(details, "heat_level"),
   };
 };
+
+/** The battery as the bar shows it: plugd's estimate, and charging while the charger is in. */
+export const batteryOf = (details: PowerDetails): Battery | undefined =>
+  details.percentage === undefined
+    ? undefined
+    : { charge: details.percentage / 100, charging: details.chargerOnline === true };
 
 const amps = (ua: number) => `${(ua / 1e6).toFixed(2)} A`;
 const volts = (uv: number) => `${(uv / 1e6).toFixed(2)} V`;

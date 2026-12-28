@@ -4,8 +4,8 @@
   import { DEFAULT_NOTIFICATION_ACTION, type Notification } from "@domicile-desktop/sdk/notification";
   import { watchShellOptions } from "@domicile-desktop/sdk/options";
   import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
-  import Battery from "@domicile-svelte/bar-battery";
-  import LockBattery from "@domicile-svelte/bar-battery/lock";
+  import Battery from "@domicile-svelte/plugd-power";
+  import LockBattery from "@domicile-svelte/plugd-power/lock";
   import Network from "@domicile-svelte/bar-network";
   import Bluetooth from "@domicile-svelte/bar-bluetooth";
   import Idle from "@domicile-svelte/bar-idle";

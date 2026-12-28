@@ -1,0 +1,29 @@
+{
+  "name": "@domicile-svelte/plugd-power",
+  "description": "The battery as plugd's power plugin reads it, for a phone that runs plugd: its estimate, the charger, USB PD and power bank mode.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "svelte": "./src/PlugdBattery.svelte",
+      "default": "./src/PlugdBattery.svelte"
+    },
+    "./lock": {
+      "svelte": "./src/PlugdLockBattery.svelte",
+      "default": "./src/PlugdLockBattery.svelte"
+    },
+    "./plugd": "./src/plugd.ts"
+  },
+  "scripts": {
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@domicile-svelte/bar-battery": "workspace:*",
+    "@domicile-svelte/svelte": "workspace:*"
+  },
+  "peerDependencies": {
+    "@domicile-desktop/sdk": "^2.2.0",
+    "@domicile-desktop/system-battery": "^1.1.3",
+    "svelte": "^5.63.0"
+  }
+}

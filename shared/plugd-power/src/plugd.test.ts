@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { detailsOf, rowsOf } from "./plugd";
+import { batteryOf, detailsOf, rowsOf } from "./plugd";
 
 const v = (signature: string, value: unknown) => ({ signature, value });
 
@@ -33,6 +33,23 @@ test("the details parse from GetAll", () => {
   expect(details?.contract).toEqual({ pps: true, voltageUv: 8600000, currentUa: 2000000, ppsOffered: true });
   expect(details?.chargeEstimated).toBe(true);
   expect(detailsOf({ PowerBank: v("b", false) })).toBeUndefined();
+});
+
+test("the battery is plugd's estimate, charging while the charger is in", () => {
+  // fp4 2026-12-28: plugd said 76.9 % where UPower said 92 % and "discharging".
+  const charging = detailsOf({ ...all, Percentage: v("d", 76.9) });
+  if (charging === undefined) throw new Error("no details");
+  expect(batteryOf(charging)).toEqual({ charge: 0.769, charging: true });
+  const dropped = detailsOf({
+    Percentage: v("d", 76.9),
+    Details: v("a{sv}", { charger_online: v("b", false) }),
+  });
+  if (dropped === undefined) throw new Error("no details");
+  expect(batteryOf(dropped)).toEqual({ charge: 0.769, charging: false });
+  // -1: no estimate yet, as in the first minute after boot.
+  const unknown = detailsOf({ ...all, Percentage: v("d", -1) });
+  if (unknown === undefined) throw new Error("no details");
+  expect(batteryOf(unknown)).toBeUndefined();
 });
 
 test("the rows say what the battery and the charger do", () => {
