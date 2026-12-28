@@ -252,10 +252,14 @@
         <button
           type="button"
           tabindex="-1"
-          class="row"
-          class:chosen={index === at && !saving}
-          class:marked={marked.has(joined(folder, entry.name))}
-          class:dim={saving && !entry.folder && !accepts(filter, entry.name)}
+          class={[
+            "row",
+            {
+              chosen: index === at && !saving,
+              marked: marked.has(joined(folder, entry.name)),
+              dim: saving && !entry.folder && !accepts(filter, entry.name),
+            },
+          ]}
           onclick={() => click(entry, index)}
         >
           {#if marked.has(joined(folder, entry.name))}
@@ -298,7 +302,7 @@
       {:else if marked.size > 0}{marked.size} marked{/if}
     </span>
     <button type="button" onclick={cancel}>Cancel</button>
-    <button type="button" class="accept" class:replace={replacing !== undefined} onclick={confirm}>{accept}</button>
+    <button type="button" class={["accept", { replace: replacing !== undefined }]} onclick={confirm}>{accept}</button>
   </footer>
 </Modal>
 

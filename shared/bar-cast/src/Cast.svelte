@@ -105,7 +105,7 @@
 
 <span class="cast" bind:this={item}>
   <BarItem title={label} expanded={open} onclick={toggle}>
-    <span class:live={isCasting} role="img" aria-label={label}>{isCasting ? mdCastConnected : mdCast}</span>
+    <span class={{ live: isCasting }} role="img" aria-label={label}>{isCasting ? mdCastConnected : mdCast}</span>
   </BarItem>
 </span>
 

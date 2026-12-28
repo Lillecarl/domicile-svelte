@@ -46,16 +46,8 @@
 </script>
 
 <div
-  class="tile"
+  class={["tile", { native, own, floating, hidden, covering, menu, active, dragged }]}
   data-solid
-  class:native
-  class:own
-  class:floating
-  class:hidden
-  class:covering
-  class:menu
-  class:active
-  class:dragged
   bind:this={element}
   style:translate
   style:width="{box?.width ?? 0}px"

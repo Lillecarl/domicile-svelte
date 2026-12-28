@@ -9,10 +9,10 @@
 
 <!-- 24-hour, as the bar's clock: the engine's locale comes from LANG
      (en_US, AM/PM), and it does not read LC_TIME. -->
-<time class:small data-solid>
+<time class={{ small }} data-solid>
   {clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
 </time>
-<p class="date" class:small data-solid>
+<p class={["date", { small }]} data-solid>
   {clock.current.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}
 </p>
 

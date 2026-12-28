@@ -179,7 +179,7 @@
             aria-haspopup={entry.submenu === undefined ? undefined : "menu"}
             aria-expanded={entry.submenu === undefined ? undefined : open[index] === entry.key}
             aria-disabled={!entry.enabled}
-            class:lit={lit || open[index] === entry.key}
+            class={{ lit: lit || open[index] === entry.key }}
             tabindex="-1"
             onpointerenter={() => hover(index, entry)}
             onclick={() => choose(index, entry)}

@@ -26,8 +26,7 @@
 
 {#if plugd.current !== undefined}
   <button
-    class="bank"
-    class:on
+    class={["bank", { on }]}
     type="button"
     aria-pressed={on}
     aria-label="Power bank"

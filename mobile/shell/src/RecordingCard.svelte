@@ -15,7 +15,7 @@
 </script>
 
 <section class="recording" aria-label="Screen recording">
-  <span class="state" class:paused>
+  <span class={["state", { paused }]}>
     <span aria-hidden="true">{mdRecordRec}</span>
     {paused ? "Paused" : "Recording"} · {recorded}
   </span>

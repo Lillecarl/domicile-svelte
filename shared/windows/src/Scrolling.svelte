@@ -1236,8 +1236,7 @@
   onpointercancel={dragging.metaCancel}
 >
   <div
-    class="strip"
-    class:grabbing={meta.held && !overview}
+    class={["strip", { grabbing: meta.held && !overview }]}
     bind:this={stripElement}
     style:transform={lens}
     style:--zoom={overview ? zoom : 1}
@@ -1308,8 +1307,7 @@
         {@const lift = liftOf(screen)}
         <Room room={lensedRoom(screen)}>
           <div
-            class="empty"
-            class:shown={id === (screen === here ? shown : strip.shownOn.get(screen))}
+            class={["empty", { shown: id === (screen === here ? shown : strip.shownOn.get(screen)) }]}
             bind:this={settling.riders[`empty:${id}`]}
             style:translate="{room.x - scroll + lift.x}px {room.y + (row?.y ?? 0) + lift.y}px"
             style:width="{room.width}px"
@@ -1320,8 +1318,7 @@
     {/if}
     {#if (overview || dragging.drag !== undefined) && mark !== undefined}
       <div
-        class="mark"
-        class:into={typeof dragging.dropping === "object" && dragging.dropping.side === "into"}
+        class={["mark", { into: typeof dragging.dropping === "object" && dragging.dropping.side === "into" }]}
         style:translate="{mark.x - scroll}px {mark.y}px"
         style:width="{mark.width}px"
         style:height="{mark.height}px"

@@ -57,7 +57,7 @@
   <span class="mobile" bind:this={item}>
     <button
       type="button"
-      class:lit
+      class={{ lit }}
       aria-label="Mobile network"
       aria-expanded={open}
       onclick={() => (open ? shut() : (open = true))}

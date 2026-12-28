@@ -55,8 +55,7 @@
 
 <div class="cover">
   <div
-    class="card"
-    class:danger
+    class={["card", { danger }]}
     role="dialog"
     aria-modal="true"
     aria-label={label}

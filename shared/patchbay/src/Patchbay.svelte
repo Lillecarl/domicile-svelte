@@ -134,7 +134,7 @@
                 </ul>
                 <ul class="outputs">
                   {#each node.outputs as port (port.id)}
-                    <li class={port.carries} class:monitor={port.monitor} title={port.name}>
+                    <li class={[port.carries, { monitor: port.monitor }]} title={port.name}>
                       <span class="label">{port.name}</span><span class="dot" data-port={port.id} aria-hidden="true"
                       ></span>
                     </li>
@@ -150,7 +150,7 @@
           {@const from = dots.get(link.output)}
           {@const to = dots.get(link.input)}
           {#if from !== undefined && to !== undefined}
-            <path class={carried.get(link.output) ?? Carries.Other} class:paused={!link.active} d={wire(from, to)} />
+            <path class={[carried.get(link.output) ?? Carries.Other, { paused: !link.active }]} d={wire(from, to)} />
           {/if}
         {/each}
       </svg>

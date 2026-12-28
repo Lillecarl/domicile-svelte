@@ -16,7 +16,7 @@
     aria-valuenow={value}
     aria-valuetext={text}
   >
-    <span class="fill" class:warm={share >= 75} class:hot={share >= 90} style:width="{share}%"></span>
+    <span class={["fill", { warm: share >= 75, hot: share >= 90 }]} style:width="{share}%"></span>
   </span>
   <span class="text">{text}</span>
 </div>

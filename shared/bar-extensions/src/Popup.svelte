@@ -126,7 +126,7 @@
   });
 </script>
 
-<div class="panel" bind:this={panel} style:right="{right}px" class:withheld={!shown}></div>
+<div class={["panel", { withheld: !shown }]} bind:this={panel} style:right="{right}px"></div>
 
 <style>
   .panel {

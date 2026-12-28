@@ -159,7 +159,7 @@
   {#if dialer.current !== undefined}
     {@const call = dialer.current}
     {@const name = dialer.nameOf(call.number)}
-    <section class="in-call" class:ended={call.state === CallState.Terminated}>
+    <section class={["in-call", { ended: call.state === CallState.Terminated }]}>
       <div class="who">
         <span class="avatar big" aria-hidden="true">{(name ?? "#").slice(0, 1).toUpperCase()}</span>
         <h1>{name ?? call.number}</h1>
@@ -186,8 +186,7 @@
         {:else}
           <div class="controls">
             <button
-              class="control"
-              class:on={dialer.muted}
+              class={["control", { on: dialer.muted }]}
               aria-pressed={dialer.muted}
               onclick={() => void dialer.toggleMute()}
             >
@@ -197,8 +196,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={DIALPAD} /></svg>Keypad
             </button>
             <button
-              class="control"
-              class:on={dialer.speaker}
+              class={["control", { on: dialer.speaker }]}
               aria-pressed={dialer.speaker}
               onclick={() => void dialer.toggleSpeaker()}
             >
@@ -219,7 +217,7 @@
   {:else}
     <header>
       <h1>Phone</h1>
-      <span class="network" class:offline={dialer.heard && !online}>{network}</span>
+      <span class={["network", { offline: dialer.heard && !online }]}>{network}</span>
     </header>
     {#if dialer.problem !== undefined}
       <button class="problem" onclick={() => dialer.dismissProblem()}>{dialer.problem}</button>
@@ -265,11 +263,11 @@
             <li>
               <div class="row">
                 <button class="pick" onclick={() => pick(record.number)}>
-                  <span class="direction" class:missed>
+                  <span class={["direction", { missed }]}>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d={record.incoming ? INCOMING : OUTGOING} /></svg>
                   </span>
                   <span class="lines">
-                    <span class="name" class:missed>{nameOrNumber(record.number)}</span>
+                    <span class={["name", { missed }]}>{nameOrNumber(record.number)}</span>
                     <span class="sub">
                       {when(record.at, now)}{record.seconds > 0 ? ` · ${duration(record.seconds)}` : ""}{outcomeText[
                         record.outcome
@@ -313,7 +311,7 @@
 
     <nav>
       {#each [["keypad", "Keypad", DIALPAD], ["recents", "Recents", CLOCK], ["contacts", "Contacts", PERSON]] as const as [key, label, icon] (key)}
-        <button class:on={tab === key} aria-current={tab === key ? "page" : undefined} onclick={() => (tab = key)}>
+        <button class={{ on: tab === key }} aria-current={tab === key ? "page" : undefined} onclick={() => (tab = key)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
           {label}
         </button>

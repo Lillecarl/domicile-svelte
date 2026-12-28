@@ -105,7 +105,7 @@
   </header>
   <ul bind:this={list} role="listbox" aria-label="Visited pages">
     {#each rows as visit, index (visit.url)}
-      <li class:highlighted={index === highlighted} role="option" aria-selected={index === highlighted}>
+      <li class={{ highlighted: index === highlighted }} role="option" aria-selected={index === highlighted}>
         <button type="button" class="open" title={visit.url} onclick={() => onopen(visit.url)}>
           <span class="title">{visit.title === "" ? shownUrl(visit.url) : visit.title}</span>
           <span class="url">{shownUrl(visit.url)}</span>
@@ -122,7 +122,7 @@
   <footer>
     <span>Clear:</span>
     {#each spans as span (span.label)}
-      <button type="button" class:armed={armed === span.label} onclick={() => clear(span)}>
+      <button type="button" class={{ armed: armed === span.label }} onclick={() => clear(span)}>
         {armed === span.label ? `${span.label}: sure?` : span.label}
       </button>
     {/each}

@@ -145,8 +145,7 @@
 </script>
 
 <div
-  class="touchpad"
-  class:unusable={unusable !== undefined}
+  class={["touchpad", { unusable: unusable !== undefined }]}
   role="application"
   aria-label={label}
   aria-roledescription="touchpad"

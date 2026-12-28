@@ -131,8 +131,7 @@
   <header>
     {#each MODIFIERS as modifier (modifier)}
       <button
-        class="modifier"
-        class:on={modifiers.has(modifier)}
+        class={["modifier", { on: modifiers.has(modifier) }]}
         aria-pressed={pinned.has(modifier)}
         tabindex="-1"
         onclick={() => toggle(modifier)}
@@ -171,10 +170,14 @@
           {@const modifier = MODIFIER_KEYS[key.code]}
           {@const first = on[0]}
           <button
-            class="key"
-            class:bound={first !== undefined}
-            class:held={modifier !== undefined && modifiers.has(modifier)}
-            class:picked={isPicked(on)}
+            class={[
+              "key",
+              {
+                bound: first !== undefined,
+                held: modifier !== undefined && modifiers.has(modifier),
+                picked: isPicked(on),
+              },
+            ]}
             style:--width={key.width ?? 1}
             style:--color={first === undefined ? undefined : COLORS[first.group]}
             title={on.map(({ chord, label }) => `${shownChord(chord)}: ${label}`).join("\n")}
@@ -203,7 +206,7 @@
     {#each listed as binding (binding)}
       <li>
         <button
-          class:picked={picked.includes(binding)}
+          class={{ picked: picked.includes(binding) }}
           tabindex="-1"
           onpointerenter={() => (picked = [binding])}
           onclick={() => {

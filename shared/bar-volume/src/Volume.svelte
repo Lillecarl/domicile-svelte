@@ -183,7 +183,9 @@
     </span>
     <span class="label">{level.muted ? `${level.label} muted` : level.label}</span>
     <span class="percent">{percent(level.level)}</span>
-    <span class="meter" class:muted={level.muted}><span style:width="{Math.min(100, level.level * 100)}%"></span></span>
+    <span class={["meter", { muted: level.muted }]}>
+      <span style:width="{Math.min(100, level.level * 100)}%"></span>
+    </span>
   </div>
 {/if}
 

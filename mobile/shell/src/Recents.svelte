@@ -96,8 +96,7 @@
         {@const icon = iconOf(card.app, card.title)}
         {@const still = stills.get(card.key)}
         <div
-          class="card"
-          class:moving={lift > 0}
+          class={["card", { moving: lift > 0 }]}
           role="listitem"
           aria-label={card.private ? "Private window" : card.title}
           style:translate="0 {-lift}px"
@@ -130,7 +129,7 @@
               ✕
             </button>
           </div>
-          <div class="face" class:shot={still !== undefined}>
+          <div class={["face", { shot: still !== undefined }]}>
             {#if still !== undefined}
               <img class="still" src={still} alt="" />
             {:else if icon !== undefined}

@@ -83,7 +83,7 @@
     onclicked?.();
   }}
 >
-  <span class:on role="img" aria-label="Night light">{mdWeatherNight}</span>
+  <span class={{ on }} role="img" aria-label="Night light">{mdWeatherNight}</span>
 </BarItem>
 
 <style>

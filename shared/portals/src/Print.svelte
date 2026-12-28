@@ -122,7 +122,9 @@
       <label>Copies <input type="number" min="1" max={printer.copiesMax} bind:value={options.copies} /></label>
     {/if}
     {#if printer.pageRanges}
-      <label>Pages <input bind:value={pages} placeholder="all, or 1-3, 5" class:bad={ranges === undefined} /></label>
+      <label>
+        Pages <input bind:value={pages} placeholder="all, or 1-3, 5" class={{ bad: ranges === undefined }} />
+      </label>
     {/if}
     {#if printer.media.length > 0}
       <label>

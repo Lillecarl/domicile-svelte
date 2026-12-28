@@ -76,7 +76,7 @@
   };
 </script>
 
-<div class="cover" class:aside={ask.aside}>
+<div class={["cover", { aside: ask.aside }]}>
   <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role (the form is the question: Enter submits it) -->
   <form bind:this={form} role="alertdialog" aria-label={ask.title} tabindex="-1" onsubmit={submit} onkeydown={keydown}>
     <header>

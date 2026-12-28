@@ -14,7 +14,7 @@
 
 {#each workspaces as { id, shown, empty }, at (id)}
   <BarItem title="Workspace {at + 1}" onclick={() => onpick(at + 1)}>
-    <span class:shown class:empty aria-current={shown}>{at + 1}</span>
+    <span class={{ shown, empty }} aria-current={shown}>{at + 1}</span>
   </BarItem>
 {/each}
 

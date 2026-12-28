@@ -531,7 +531,7 @@
 {#snippet items(names: readonly string[], screen: Screen, shown: ReadonlySet<string>)}
   {#each names as name (name)}
     {#if screen.role === "main"}
-      <span class="slot" class:gone={!shown.has(name)}>{@render item(name, screen.name, true)}</span>
+      <span class={["slot", { gone: !shown.has(name) }]}>{@render item(name, screen.name, true)}</span>
     {:else if shown.has(name)}
       {@render item(name, screen.name, false)}
     {/if}

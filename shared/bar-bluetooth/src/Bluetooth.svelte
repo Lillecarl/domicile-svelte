@@ -46,7 +46,7 @@
       onclick={() => (open ? shut() : (open = true))}
     >
       <span
-        class:off={!on}
+        class={{ off: !on }}
         role="img"
         aria-label={!on ? "Bluetooth off" : connected.length > 0 ? "Bluetooth connected" : "Bluetooth on"}
       >

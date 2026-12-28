@@ -81,8 +81,7 @@
 
 {#if pull > 0}
   <div
-    class="drawer"
-    class:dragging
+    class={["drawer", { dragging }]}
     role="dialog"
     aria-label="Apps"
     tabindex="-1"
@@ -102,7 +101,7 @@
         autocomplete="off"
       />
     </form>
-    <div class="list" class:top={listAtTop} onscroll={(event) => (listAtTop = event.currentTarget.scrollTop <= 0)}>
+    <div class={["list", { top: listAtTop }]} onscroll={(event) => (listAtTop = event.currentTarget.scrollTop <= 0)}>
       {#if query.trim() === ""}
         {#if frequent.length > 0}
           <div class="grid frequent" role="group" aria-label="Most used">

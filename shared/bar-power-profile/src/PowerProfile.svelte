@@ -39,8 +39,7 @@
 {#if profiles !== undefined}
   <BarItem title={`Power profile: ${labelOf(profiles.active)}`} onclick={() => void step()}>
     <span
-      class:saver={profiles.active === "power-saver"}
-      class:performance={profiles.active === "performance"}
+      class={{ saver: profiles.active === "power-saver", performance: profiles.active === "performance" }}
       role="img"
       aria-label="Power profile: {labelOf(profiles.active)}"
     >

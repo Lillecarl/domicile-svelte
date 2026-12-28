@@ -33,8 +33,7 @@
         <tr>
           {#each week as of (of.getTime())}
             <td
-              class:other={of.getUTCMonth() !== shown.getUTCMonth()}
-              class:today={of.getTime() === todays.getTime()}
+              class={{ other: of.getUTCMonth() !== shown.getUTCMonth(), today: of.getTime() === todays.getTime() }}
               aria-current={of.getTime() === todays.getTime() ? "date" : undefined}
             >
               {of.getUTCDate()}

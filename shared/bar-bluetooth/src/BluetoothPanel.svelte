@@ -118,8 +118,7 @@
                   </span>
                   <button
                     type="button"
-                    class="action"
-                    class:primary={device.connected}
+                    class={["action", { primary: device.connected }]}
                     disabled={pending}
                     onclick={() => ask(verb, device)}
                   >

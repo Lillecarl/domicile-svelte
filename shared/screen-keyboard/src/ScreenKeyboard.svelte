@@ -278,9 +278,7 @@
       <div class="row">
         {#each row as key (key)}
           <button
-            class="key"
-            class:wide={key.kind !== "text"}
-            class:on={key.kind === "shift" && shift !== "off"}
+            class={["key", { wide: key.kind !== "text", on: key.kind === "shift" && shift !== "off" }]}
             aria-label={key.kind === "shift" ? "Shift" : key.kind === "tap" ? key.key : undefined}
             aria-pressed={key.kind === "shift" ? shift !== "off" : undefined}
             style:flex-grow={key.width ?? 1}
@@ -303,8 +301,7 @@
       <div class="popup" style:left="{popupBox.left}px" style:top="{popupBox.top}px" style:height="{popupBox.height}px">
         {#each held.popup.choices as choice, at (choice)}
           <span
-            class="choice"
-            class:selected={at === held.popup.selected}
+            class={["choice", { selected: at === held.popup.selected }]}
             style:width="{popupBox.cell}px"
             bind:this={cells[at]}
           >

@@ -83,7 +83,7 @@
   kind: "output" | "input",
   meter: number | undefined,
 )}
-  <div class="level" class:muted>
+  <div class={["level", { muted }]}>
     <button
       type="button"
       class="mute"

@@ -131,7 +131,7 @@
         {/if}
         {#if device.enabled}
           <button type="button" class="ghost" title="Scan" aria-label="Scan" disabled={scanning} onclick={scan}>
-            <span class:spinning={scanning} aria-hidden="true">⟳</span>
+            <span class={{ spinning: scanning }} aria-hidden="true">⟳</span>
           </button>
         {/if}
         <Switch

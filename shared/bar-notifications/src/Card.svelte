@@ -89,7 +89,7 @@
 
 <article
   data-domicile-private={hidden ? "" : undefined}
-  class:critical={notification.urgency === "critical"}
+  class={{ critical: notification.urgency === "critical" }}
   onpointerenter={() => (hovered = true)}
   onpointerleave={() => (hovered = false)}
 >

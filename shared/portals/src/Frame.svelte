@@ -48,7 +48,7 @@
 </script>
 
 <Modal label={title} width="560px" {danger} focus={focusFirst} {oncancel}>
-  <form class:danger onsubmit={submit}>
+  <form class={{ danger }} onsubmit={submit}>
     <header>{title}</header>
     {#if children !== undefined}<main>{@render children()}</main>{/if}
     <footer>

@@ -127,7 +127,7 @@
 </script>
 
 {#if locked.current !== false}
-  <div bind:this={cover} class="lock" class:pictured={background !== undefined} role="dialog" aria-label="Locked">
+  <div bind:this={cover} class={["lock", { pictured: background !== undefined }]} role="dialog" aria-label="Locked">
     {#if background !== undefined}
       <div class="picture" style:background-image={`url("${background}")`}></div>
     {/if}

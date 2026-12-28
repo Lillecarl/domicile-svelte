@@ -50,8 +50,7 @@
 </script>
 
 <div
-  class="tabs"
-  class:hidden
+  class={["tabs", { hidden }]}
   role="tablist"
   tabindex="-1"
   bind:this={element}
@@ -68,10 +67,8 @@
     <div
       role="tab"
       tabindex="-1"
-      class="tab"
+      class={["tab", { front: tab === stack.front, focused: tab === active }]}
       data-domicile-private={isPrivate(tab) ? "" : undefined}
-      class:front={tab === stack.front}
-      class:focused={tab === active}
       aria-selected={tab === stack.front}
       {title}
       onmousedown={(event) => event.preventDefault()}

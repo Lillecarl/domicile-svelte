@@ -199,8 +199,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions (a press outside the card cancels; Escape does it by keyboard) -->
 <div
-  class="layer"
-  class:list={kind === "list"}
+  class={["layer", { list: kind === "list" }]}
   bind:this={layer}
   bind:clientWidth={layerWidth}
   bind:clientHeight={layerHeight}
@@ -230,7 +229,7 @@
             type="button"
             role="option"
             aria-selected="false"
-            class:first={at === 0}
+            class={{ first: at === 0 }}
             onclick={() => onchoose(option)}
           >
             {option}{#if request.labels[at]}<small>{request.labels[at]}</small>{/if}
@@ -312,9 +311,7 @@
             <button type="button" aria-label="After" onclick={() => turn(kind === "month" ? 12 : 1)}>›</button>
           </header>
           <div
-            class="grid"
-            class:months={kind === "month"}
-            class:weeks={kind === "week"}
+            class={["grid", { months: kind === "month", weeks: kind === "week" }]}
             role="grid"
             tabindex="-1"
             onkeydown={gridKeys}
@@ -325,8 +322,7 @@
                 {@const here = at === cursor.getUTCMonth()}
                 <button
                   type="button"
-                  class:first={here}
-                  class:chosen={same(chosen, of)}
+                  class={{ first: here, chosen: same(chosen, of) }}
                   tabindex={here ? 0 : -1}
                   disabled={!canTake(of)}
                   onclick={() => take(of)}
@@ -343,10 +339,12 @@
                   {@const here = of.getTime() === cursor.getTime()}
                   <button
                     type="button"
-                    class:first={here}
-                    class:chosen={same(chosen, of)}
-                    class:today={of.getTime() === today.getTime()}
-                    class:outside={of.getUTCMonth() !== cursor.getUTCMonth()}
+                    class={{
+                      first: here,
+                      chosen: same(chosen, of),
+                      today: of.getTime() === today.getTime(),
+                      outside: of.getUTCMonth() !== cursor.getUTCMonth(),
+                    }}
                     tabindex={here ? 0 : -1}
                     disabled={!canTake(of)}
                     onclick={() => take(of)}
@@ -363,7 +361,7 @@
             {#each parts as _, at (NAMES[at])}
               {#if at > 0}:{/if}
               <input
-                class:first={kind === "time" && at === 0}
+                class={{ first: kind === "time" && at === 0 }}
                 type="number"
                 min="0"
                 max={LIMITS[at]}

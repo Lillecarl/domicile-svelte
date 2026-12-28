@@ -57,7 +57,7 @@
 </script>
 
 {#if full.length > 0}
-  <button class="flashlight" class:on type="button" aria-pressed={on} aria-label="Flashlight" onclick={toggle}>
+  <button class={["flashlight", { on }]} type="button" aria-pressed={on} aria-label="Flashlight" onclick={toggle}>
     {on ? mdFlashlight : mdFlashlightOff}
   </button>
 {/if}

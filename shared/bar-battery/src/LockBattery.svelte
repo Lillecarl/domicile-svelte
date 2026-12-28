@@ -15,7 +15,7 @@
 </script>
 
 {#if battery !== undefined}
-  <p class="battery" data-solid class:low={isLow(battery)} title={labelOf(battery)}>
+  <p class={["battery", { low: isLow(battery) }]} data-solid title={labelOf(battery)}>
     <span class="icon" aria-hidden="true">{iconOf(battery)}</span>
     {percentOf(battery)}%
   </p>

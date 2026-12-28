@@ -31,7 +31,9 @@
       <button type="button" class="yes" onclick={() => view.reload()}>Reload</button>
     {/if}
     {#if view.canGoBack}
-      <button type="button" class:yes={problem.warning !== undefined} onclick={() => view.goBack()}>Go back</button>
+      <button type="button" class={{ yes: problem.warning !== undefined }} onclick={() => view.goBack()}>
+        Go back
+      </button>
     {/if}
     {#if problem.canProceed && !open}
       <button type="button" onclick={() => (open = true)}>Details</button>

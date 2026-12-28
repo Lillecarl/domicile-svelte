@@ -101,8 +101,7 @@
 </script>
 
 <div
-  class="video"
-  class:drawn
+  class={["video", { drawn }]}
   role="group"
   aria-label="Picture in picture"
   {@attach (node) => observeScreen(node, ({ area: { width, height } }) => (screen = { width, height }))}
@@ -116,8 +115,7 @@
        element is made in, and Svelte makes those in a template's. -->
   <svelte:element this={"app"} class="app" picture-in-picture={id} {@attach shows}></svelte:element>
   <div
-    class="controls"
-    class:hovered
+    class={["controls", { hovered }]}
     role="presentation"
     onpointerdown={press()}
     onpointermove={follow}
@@ -174,9 +172,7 @@
   </div>
   {#each CORNERS as corner (corner)}
     <div
-      class="corner"
-      class:left={corner.left}
-      class:top-edge={corner.top}
+      class={["corner", { left: corner.left, "top-edge": corner.top }]}
       role="presentation"
       onpointerdown={press(corner)}
       onpointermove={follow}

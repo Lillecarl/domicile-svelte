@@ -86,9 +86,7 @@
 
     <section class="scan" aria-live="polite">
       <span
-        class="glyph"
-        class:active={scanner.scanning}
-        class:pulse={scanner.scanning && !reducedMotion()}
+        class={["glyph", { active: scanner.scanning, pulse: scanner.scanning && !reducedMotion() }]}
         aria-hidden="true"
       >
         {mdNfcTap}
@@ -114,9 +112,7 @@
 
     <section class="scan" aria-live="polite">
       <span
-        class="glyph"
-        class:active={identity.pending}
-        class:pulse={identity.pending && !reducedMotion()}
+        class={["glyph", { active: identity.pending, pulse: identity.pending && !reducedMotion() }]}
         aria-hidden="true"
       >
         {mdCardAccountDetails}

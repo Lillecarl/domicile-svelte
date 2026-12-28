@@ -682,8 +682,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions (keys bubble here from the address field and buttons) -->
   <form
     data-domicile-private={hidden}
-    class:in-bar={pageBar !== undefined}
-    class:private={browserWindow.isPrivate}
+    class={{ "in-bar": pageBar !== undefined, private: browserWindow.isPrivate }}
     onkeydown={pageBar === undefined ? undefined : keydown}
     onsubmit={(event) => {
       event.preventDefault();
@@ -701,7 +700,7 @@
       type="button"
       title={site?.secure === false ? "Not secure · site permissions" : "Site permissions"}
       aria-label="Site permissions"
-      class:insecure={site?.secure === false}
+      class={{ insecure: site?.secure === false }}
       onmousedown={(event) => event.preventDefault()}
       onclick={showPermissions}
     >
@@ -714,8 +713,7 @@
           ? "Ads, trackers and privacy"
           : `Ads, trackers and privacy · ${shield.popups.length} popup${shield.popups.length === 1 ? "" : "s"} blocked`}
         aria-label="Ads, trackers and privacy: {shield.blocked} blocked"
-        class:off={shield.mode === "off"}
-        class:popups={shield.popups.length > 0}
+        class={{ off: shield.mode === "off", popups: shield.popups.length > 0 }}
         onmousedown={(event) => event.preventDefault()}
         onclick={showShield}
       >
@@ -759,7 +757,7 @@
               type="button"
               role="option"
               tabindex="-1"
-              class:highlighted={index === highlighted}
+              class={{ highlighted: index === highlighted }}
               aria-selected={index === highlighted}
               title={row.url}
               onmousedown={(event) => event.preventDefault()}
@@ -780,7 +778,7 @@
     {#if bookmarks !== undefined && recordable(url)}
       <button
         type="button"
-        class:starred
+        class={{ starred }}
         title={starred ? "Remove the bookmark (Ctrl+Shift+D)" : "Bookmark this page (Ctrl+Shift+D)"}
         aria-label={starred ? "Remove the bookmark" : "Bookmark this page"}
         aria-pressed={starred}

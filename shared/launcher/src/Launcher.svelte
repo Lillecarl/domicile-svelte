@@ -145,7 +145,7 @@
           id="{id}-{index}"
           role="option"
           aria-selected={index === chosen}
-          class:chosen={index === chosen}
+          class={{ chosen: index === chosen }}
           tabindex="-1"
           onpointermove={() => (launch = pointed(launch, index))}
           onclick={() => run(item)}

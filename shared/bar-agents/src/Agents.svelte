@@ -87,7 +87,7 @@
   {/if}
   <span class="buttons">
     <button class="outline" onclick={() => portals.changeAgent(agent.id)}>Change</button>
-    <button class="danger" class:quiet={!alone} onclick={() => portals.stopCapturing(agent.id)}>Stop</button>
+    <button class={["danger", { quiet: !alone }]} onclick={() => portals.stopCapturing(agent.id)}>Stop</button>
   </span>
 {/snippet}
 
@@ -101,7 +101,7 @@
       expanded={open}
       onclick={() => (open ? shut() : (open = true))}
     >
-      <span class="pill" class:paused>
+      <span class={["pill", { paused }]}>
         <span aria-hidden="true">{paused ? mdPause : mdRobot}</span>
         {paused ? `${label} · Paused` : label}
         {#if several !== undefined}<span class="count">{agents.current.length}</span>{/if}

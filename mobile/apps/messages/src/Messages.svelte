@@ -143,7 +143,7 @@
   {#if view.kind === "list"}
     <header>
       <h1>Messages</h1>
-      <span class="network" class:offline={inbox.heard && !online}>{network}</span>
+      <span class={["network", { offline: inbox.heard && !online }]}>{network}</span>
     </header>
     {#if inbox.problem !== undefined}
       <button class="problem" onclick={() => inbox.dismissProblem()}>{inbox.problem}</button>
@@ -157,11 +157,11 @@
             <span class="avatar" aria-hidden="true">{initial(name)}</span>
             <span class="lines">
               <span class="top">
-                <span class="name" class:unread={conversation.unread > 0}>{name}</span>
+                <span class={["name", { unread: conversation.unread > 0 }]}>{name}</span>
                 <span class="when">{last === undefined ? "" : when(last.at, now)}</span>
               </span>
               <span class="bottom">
-                <span class="preview" class:unread={conversation.unread > 0}>
+                <span class={["preview", { unread: conversation.unread > 0 }]}>
                   {last?.state === MessageState.Received ? "" : "You: "}{last?.text ?? ""}
                 </span>
                 {#if conversation.unread > 0}<span class="badge" role="img" aria-label="{conversation.unread} unread">
@@ -227,7 +227,7 @@
             <div class="day">{day(message.at)}</div>
           {/if}
           {@const out = message.state !== MessageState.Received}
-          <div class="bubble" class:out class:failed={message.state === MessageState.Failed}>
+          <div class={["bubble", { out, failed: message.state === MessageState.Failed }]}>
             <p>{message.text}</p>
             <span class="time">
               {new Date(message.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}

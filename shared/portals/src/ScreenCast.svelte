@@ -120,9 +120,7 @@
         <button
           type="button"
           tabindex="-1"
-          class="row"
-          class:chosen={index === at}
-          class:picked={picked.has(index)}
+          class={["row", { chosen: index === at, picked: picked.has(index) }]}
           aria-pressed={picked.has(index)}
           onclick={() => pick(index)}
         >

@@ -90,7 +90,7 @@
       {#if battery === undefined}
         <span role="img" aria-label="Device batteries">{mdDevices}</span>
       {:else}
-        <span class:low={isLow(battery)} class:critical={isCritical(battery)}>
+        <span class={{ low: isLow(battery), critical: isCritical(battery) }}>
           <span role="img" aria-label="Battery">{iconOf(battery)}</span>
           {percentOf(battery)}%
         </span>

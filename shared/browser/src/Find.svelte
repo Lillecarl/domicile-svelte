@@ -57,7 +57,7 @@
     placeholder="Find in page"
     spellcheck="false"
   />
-  <span class="count" class:none={text !== "" && matches === 0}>{at}/{matches}</span>
+  <span class={["count", { none: text !== "" && matches === 0 }]}>{at}/{matches}</span>
   <button type="button" aria-label="Previous" disabled={matches === 0} onclick={() => view.find(text, true)}>↑</button>
   <button type="button" aria-label="Next" disabled={matches === 0} onclick={() => view.find(text)}>↓</button>
   <button type="button" aria-label="Close" onclick={onclose}>✕</button>

@@ -94,8 +94,7 @@
     }}
   ></div>
   <div
-    class="shade"
-    class:dragging
+    class={["shade", { dragging }]}
     role="dialog"
     aria-label="Notification center"
     style:translate="0 {(pull - 1) * 100}%"

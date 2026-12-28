@@ -266,8 +266,7 @@
     </form>
   {/if}
   <p
-    class="message"
-    class:failed={phase?.kind === "failed" || problem !== undefined}
+    class={["message", { failed: phase?.kind === "failed" || problem !== undefined }]}
     id="{id}-message"
     aria-live="polite"
   >

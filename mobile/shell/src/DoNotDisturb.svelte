@@ -7,7 +7,7 @@
   const { on, ontoggle }: { on: boolean; ontoggle: () => void } = $props();
 </script>
 
-<button class="quiet" class:on type="button" aria-pressed={on} aria-label="Do not disturb" onclick={ontoggle}>
+<button class={["quiet", { on }]} type="button" aria-pressed={on} aria-label="Do not disturb" onclick={ontoggle}>
   {on ? faBellSlash : faBell}
 </button>
 
