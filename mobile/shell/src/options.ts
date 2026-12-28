@@ -10,6 +10,8 @@ import { CHORD_ACTIONS } from "./side-keys";
 
 /** The thumb the one-sided controls sit under. */
 export const HANDS = ["right", "left"] as const;
+/** The bottom row's order: only Back and Recents swap, Home stays in the middle. */
+export const NAV_ORDERS = ["back-home-recents", "recents-home-back"] as const;
 export type Hand = (typeof HANDS)[number];
 
 /** What `shell_options` in the config sets, such as `{ "theme": "nord" }`. */
@@ -61,6 +63,11 @@ export const options = defineOptions({
     "How long an on-screen key is held before it offers its other characters, such as é on e, in ms",
     300,
     { min: 100, max: 2000 },
+  ),
+  navOrder: option.choice(
+    "The order of the phone's bottom buttons: Back and Recents swap sides, Home stays in the middle",
+    NAV_ORDERS,
+    "back-home-recents",
   ),
   volumeDownPower: option.choice("What Volume Down and Power held together do", CHORD_ACTIONS, "screenshot"),
   volumeUpPower: option.choice("What Volume Up and Power held together do", CHORD_ACTIONS, "explode"),

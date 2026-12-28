@@ -183,6 +183,7 @@
       keyboardLongPress = values.keyboardLongPressMs;
       showTouches = values.showTouches;
       hand = values.hand;
+      navOrder = values.navOrder;
       chords = { up: values.volumeUpPower, down: values.volumeDownPower };
       wallpaperPath = values.wallpaper;
     });
@@ -200,6 +201,7 @@
   let keyboardLongPress = $state(options.keyboardLongPressMs.default);
   let showTouches = $state(options.showTouches.default);
   let hand = $state(options.hand.default);
+  let navOrder = $state(options.navOrder.default);
   // On the root, as the apps set it from ~/.local/state/domicile-svelte/preferences.json,
   // which this shell writes: an app's page gets no shell options.
   const savePreferences = preferencesSaver(
@@ -1170,8 +1172,9 @@
     <!-- The keyboard's room: it draws in its own layer, below. -->
     <div style:height="{keyboardHeight}px"></div>
     <!-- Presses take no focus, so a field keeps its keyboard. -->
-    <nav class="nav" style:height="{NAV_HEIGHT}px">
+    <nav class="nav" data-order={navOrder} style:height="{NAV_HEIGHT}px">
       <button
+        class="back"
         aria-label={backCloses === "keyboard" ? "Back: hide the keyboard" : "Back"}
         onpointerdown={(event) => event.preventDefault()}
         onclick={back}
@@ -1192,7 +1195,9 @@
       >
         ○
       </button>
-      <button aria-label="Recents" onpointerdown={(event) => event.preventDefault()} onclick={recents}>▢</button>
+      <button class="recents" aria-label="Recents" onpointerdown={(event) => event.preventDefault()} onclick={recents}>
+        ▢
+      </button>
       {#if nativeFocus.current !== undefined && !showingHome}
         <button
           class="keys"
@@ -1410,6 +1415,15 @@
     background: none;
     color: var(--ui-global-normal-foreground);
     font-size: 22px;
+  }
+
+  /* One markup for both orders: Home keeps the middle. */
+  .nav[data-order="recents-home-back"] .recents {
+    order: -1;
+  }
+
+  .nav[data-order="recents-home-back"] .back {
+    order: 1;
   }
 
   /* Beside the three, not among them: they keep their places. */

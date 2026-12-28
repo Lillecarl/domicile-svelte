@@ -191,6 +191,13 @@ const META: Record<Key, Meta> = {
       ],
     },
   },
+  navOrder: {
+    page: "buttons",
+    title: "Navigation buttons",
+    about: "Which side Back and Recents sit on",
+    words: "back recents order swap nav bar navigation",
+    labels: { "back-home-recents": "◁ ○ ▢", "recents-home-back": "▢ ○ ◁" },
+  },
   volumeDownPower: {
     page: "buttons",
     title: "Volume down + Power",
