@@ -34,7 +34,13 @@ export type Pull = {
 /** A finger still this long before it lifts lets go without a fling. */
 export const FLING_STALE_MS = 100;
 
-export const pressedAt = (y: number, t: number): PullDrag => ({ startY: y, lastY: y, lastT: t, speed: 0, pulling: false });
+export const pressedAt = (y: number, t: number): PullDrag => ({
+  startY: y,
+  lastY: y,
+  lastT: t,
+  speed: 0,
+  pulling: false,
+});
 
 // Half the newest move's speed, half the speed before: one jittery event does not decide a fling.
 const sped = (drag: PullDrag, y: number, t: number): number =>
@@ -64,6 +70,4 @@ export const pullDragged = (drag: PullDrag, y: number, t: number, toward: Toward
 
 /** The finger lifted at `t`, or the page took it: a pull that began ends. */
 export const pullLifted = (drag: PullDrag, canceled: boolean, t: number): Pull[] =>
-  drag.pulling
-    ? [{ phase: "end", dy: 0, canceled, speed: t - drag.lastT > FLING_STALE_MS ? 0 : drag.speed }]
-    : [];
+  drag.pulling ? [{ phase: "end", dy: 0, canceled, speed: t - drag.lastT > FLING_STALE_MS ? 0 : drag.speed }] : [];

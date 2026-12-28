@@ -427,7 +427,9 @@
     setVibration: (percent: number) => {
       vibration = percent;
       void setStrength(domicile, percent).then((error) =>
-        error === undefined ? tapFeedback(domicile.dbus, "org.domicile.Settings") : failed("[phone] vibration strength")(error),
+        error === undefined
+          ? tapFeedback(domicile.dbus, "org.domicile.Settings")
+          : failed("[phone] vibration strength")(error),
       );
     },
   };
@@ -446,9 +448,7 @@
     },
   };
   const builtIn = [browser, files, settingsApp];
-  const allApps = $derived(
-    [...apps.search(""), ...builtIn].sort((one, other) => one.label.localeCompare(other.label)),
-  );
+  const allApps = $derived([...apps.search(""), ...builtIn].sort((one, other) => one.label.localeCompare(other.label)));
 
   // How often each app was launched, which fills the dock and the drawer's
   // most used row.
@@ -1264,7 +1264,10 @@
 {#snippet stayAwakeTile()}<Idle />{/snippet}
 {#snippet batteryTile()}<Battery />{/snippet}
 {#snippet powerBankTile()}<PowerBank />{/snippet}
-{#snippet touchpadModesTile()}<TouchpadTile onchosen={closeShade} onstart={(mode) => void touchpad?.start(mode)} />{/snippet}
+{#snippet touchpadModesTile()}<TouchpadTile
+    onchosen={closeShade}
+    onstart={(mode) => void touchpad?.start(mode)}
+  />{/snippet}
 {#snippet powerTile()}<Power open={powerSheet} ontoggle={() => (powerSheet = !powerSheet)} />{/snippet}
 
 <style>

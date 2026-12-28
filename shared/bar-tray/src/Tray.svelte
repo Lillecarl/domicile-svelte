@@ -11,7 +11,16 @@
   import type { TrayItem } from "@domicile-desktop/sdk/tray";
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
   import { Menu } from "@domicile-svelte/menu";
-  import { bottomLeftOf, deskPoint, dragToReorder, failed, rectOf, type DeskPoint, useDomicile, watch } from "@domicile-svelte/svelte";
+  import {
+    bottomLeftOf,
+    deskPoint,
+    dragToReorder,
+    failed,
+    rectOf,
+    type DeskPoint,
+    useDomicile,
+    watch,
+  } from "@domicile-svelte/svelte";
   import { onDestroy } from "svelte";
   import { mdChevronDown } from "@domicile-svelte/theme/glyphs";
 

@@ -96,7 +96,14 @@
     close();
   };
   const save = (entry: Entry) => {
-    entry.set?.(entry.control.kind === "lines" ? draft.split("\n").map((line) => line.trim()).filter(Boolean) : draft);
+    entry.set?.(
+      entry.control.kind === "lines"
+        ? draft
+            .split("\n")
+            .map((line) => line.trim())
+            .filter(Boolean)
+        : draft,
+    );
     close();
   };
   const reveal = (node: HTMLElement, chosen: boolean) => {
@@ -188,8 +195,10 @@
             onclick={() => {
               entry.reset?.();
               close();
-            }}>Use the config's</button
+            }}
           >
+            Use the config's
+          </button>
         {/if}
         <span class="gap"></span>
         <button type="button" onclick={close}>Cancel</button>

@@ -81,7 +81,9 @@ describe("phoneSettings", () => {
 
   test("labels choices for people, not by their config word", () => {
     const chord = phoneSettings(context().context).entries.find((entry) => entry.key === "volumeUpPower");
-    expect(chord?.control.kind === "choice" && chord.control.choices.map((choice) => choice.label)).toContain("Recent apps");
+    expect(chord?.control.kind === "choice" && chord.control.choices.map((choice) => choice.label)).toContain(
+      "Recent apps",
+    );
   });
 
   test("offers vibration strength only where plugd answers for it", () => {

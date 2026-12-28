@@ -66,8 +66,7 @@
   );
 
   // Holding 0 types "+", as on any phone.
-  const pressed = (key: string) =>
-    tapOrHold({ tap: () => type(key), hold: () => (key === "0" ? plus() : type(key)) });
+  const pressed = (key: string) => tapOrHold({ tap: () => type(key), hold: () => (key === "0" ? plus() : type(key)) });
   const plus = () => {
     dialer.tapped();
     number += "+";

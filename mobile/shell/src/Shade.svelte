@@ -242,11 +242,11 @@
             {#each parked as tile (tile.key)}
               <!-- svelte-ignore a11y_no_static_element_interactions (a drag reorders while editing; the tile's own button is what the keyboard reaches) -->
               <div
-            class={["tile", { wide: tile.wide, held: held === tile.key }]}
-            data-quick-key={tile.key}
-            onpointerdown={(event) => drag(event, tile.key)}
-            animate:settle={{ still: held === tile.key }}
-          >
+                class={["tile", { wide: tile.wide, held: held === tile.key }]}
+                data-quick-key={tile.key}
+                onpointerdown={(event) => drag(event, tile.key)}
+                animate:settle={{ still: held === tile.key }}
+              >
                 {@render tileView(tile)}
               </div>
             {/each}

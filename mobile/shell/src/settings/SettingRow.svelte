@@ -63,9 +63,15 @@
 
 {#snippet reset()}
   {#if overridden && entry.reset !== undefined}
-    <button class="reset" type="button" aria-label="Reset {entry.title}" title="Back to the config's value" onclick={entry.reset}
-      >{mdRestore}</button
+    <button
+      class="reset"
+      type="button"
+      aria-label="Reset {entry.title}"
+      title="Back to the config's value"
+      onclick={entry.reset}
     >
+      {mdRestore}
+    </button>
   {/if}
 {/snippet}
 
@@ -88,8 +94,10 @@
           role="radio"
           aria-checked={choice.value === value}
           class={{ on: choice.value === value }}
-          onclick={() => set(choice.value)}>{choice.label}</button
+          onclick={() => set(choice.value)}
         >
+          {choice.label}
+        </button>
       {/each}
     </div>
   {:else if control.kind === "stepper"}
@@ -98,9 +106,14 @@
       <span class="main">{@render text(entry.about)}</span>
       {@render reset()}
       <span class="stepper">
-        <button type="button" aria-label="Less" disabled={numeric === undefined || numeric <= limits.min} onclick={() => nudge(limits, -1)}
-          >{mdMinus}</button
+        <button
+          type="button"
+          aria-label="Less"
+          disabled={numeric === undefined || numeric <= limits.min}
+          onclick={() => nudge(limits, -1)}
         >
+          {mdMinus}
+        </button>
         {#if typing}
           <input
             class="number"
@@ -112,11 +125,18 @@
             onkeydown={(event) => event.key === "Enter" && event.currentTarget.blur()}
           />
         {:else}
-          <button class="number" type="button" aria-label="Type {entry.title}" onclick={() => (typing = true)}>{readout}</button>
+          <button class="number" type="button" aria-label="Type {entry.title}" onclick={() => (typing = true)}>
+            {readout}
+          </button>
         {/if}
-        <button type="button" aria-label="More" disabled={numeric === undefined || numeric >= limits.max} onclick={() => nudge(limits, 1)}
-          >{mdPlus}</button
+        <button
+          type="button"
+          aria-label="More"
+          disabled={numeric === undefined || numeric >= limits.max}
+          onclick={() => nudge(limits, 1)}
         >
+          {mdPlus}
+        </button>
       </span>
     </div>
   {:else if control.kind === "slider"}
@@ -136,7 +156,9 @@
           onkeydown={(event) => event.key === "Enter" && event.currentTarget.blur()}
         />
       {:else if control.precise}
-        <button class="number" type="button" aria-label="Type {entry.title}" onclick={() => (typing = true)}>{readout}</button>
+        <button class="number" type="button" aria-label="Type {entry.title}" onclick={() => (typing = true)}>
+          {readout}
+        </button>
       {:else}
         <span class="readout">{readout}</span>
       {/if}
@@ -168,8 +190,10 @@
                 class="mark"
                 style:left={percent(mark.value, control.min, control.max)}
                 style:translate={mark.value <= control.min ? "0" : mark.value >= control.max ? "-100%" : "-50%"}
-                onclick={() => set(mark.value)}>{mark.label}</button
+                onclick={() => set(mark.value)}
               >
+                {mark.label}
+              </button>
             {/each}
           </div>
         {/if}
@@ -185,7 +209,9 @@
   {:else if control.kind === "action"}
     {const run = $derived(control.run)}
     <div class="row">
-      <button class="main" type="button" onclick={run}>{@render text(value === undefined ? entry.about : shown(control, value))}</button>
+      <button class="main" type="button" onclick={run}>
+        {@render text(value === undefined ? entry.about : shown(control, value))}
+      </button>
     </div>
   {:else}
     <div class="row">

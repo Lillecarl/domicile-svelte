@@ -54,9 +54,27 @@ export const PAGES: readonly Page[] = [
   { id: "keyboard", title: "Keyboard", parent: ROOT, icon: mdKeyboardOutline, about: "Language, long press" },
   { id: "buttons", title: "Buttons", parent: ROOT, icon: mdGestureTapButton, about: "Volume and Power together" },
   { id: "home", title: "Home screen", parent: ROOT, icon: mdHomeOutline, about: "Hand, hidden apps, search" },
-  { id: "privacy", title: "Permissions", parent: ROOT, icon: mdShieldLockOutline, about: "What sites and apps may use" },
-  { id: "about", title: "About phone", parent: ROOT, icon: mdInformationOutline, about: "Software, generation, kernel" },
-  { id: "developer", title: "Developer options", parent: ROOT, icon: mdDeveloperBoard, about: "Touches, desktop settings" },
+  {
+    id: "privacy",
+    title: "Permissions",
+    parent: ROOT,
+    icon: mdShieldLockOutline,
+    about: "What sites and apps may use",
+  },
+  {
+    id: "about",
+    title: "About phone",
+    parent: ROOT,
+    icon: mdInformationOutline,
+    about: "Software, generation, kernel",
+  },
+  {
+    id: "developer",
+    title: "Developer options",
+    parent: ROOT,
+    icon: mdDeveloperBoard,
+    about: "Touches, desktop settings",
+  },
 ];
 
 const GREETER = "The login screen after a restart keeps the config's value.";
@@ -105,7 +123,13 @@ const META: Record<Key, Meta> = {
   },
   statusHeight: { page: "statusBar", title: "Height", about: "At least the camera notch's", control: px(16, 120) },
   cornerInset: { page: "statusBar", title: "Side margin", about: "Clear of the rounded corners", control: px(0, 80) },
-  notchWidth: { page: "statusBar", title: "Notch width", about: "Items keep clear of it", words: "camera cutout", control: px(0, 200) },
+  notchWidth: {
+    page: "statusBar",
+    title: "Notch width",
+    about: "Items keep clear of it",
+    words: "camera cutout",
+    control: px(0, 200),
+  },
   insetsAtScale: {
     page: "statusBar",
     title: "Measured at scale",
@@ -119,7 +143,13 @@ const META: Record<Key, Meta> = {
       format: (value) => (value === 0 ? "Off" : `${value.toString()}×`),
     },
   },
-  pinPad: { page: "lock", title: "PIN pad", about: "A number pad on the lock screen", words: "code unlock", note: GREETER },
+  pinPad: {
+    page: "lock",
+    title: "PIN pad",
+    about: "A number pad on the lock screen",
+    words: "code unlock",
+    note: GREETER,
+  },
   pinLength: {
     page: "lock",
     title: "PIN length",
@@ -168,7 +198,13 @@ const META: Record<Key, Meta> = {
     words: "chord shortcut keys",
     labels: CHORDS,
   },
-  volumeUpPower: { page: "buttons", title: "Volume up + Power", about: "Held together", words: "chord shortcut keys", labels: CHORDS },
+  volumeUpPower: {
+    page: "buttons",
+    title: "Volume up + Power",
+    about: "Held together",
+    words: "chord shortcut keys",
+    labels: CHORDS,
+  },
   hand: {
     page: "home",
     title: "Hand",
@@ -190,7 +226,12 @@ const META: Record<Key, Meta> = {
     about: "A line each: an origin, then its permissions",
     words: "camera microphone location allow",
   },
-  showTouches: { page: "developer", title: "Show touches", about: "A circle under each finger", words: "pointer finger" },
+  showTouches: {
+    page: "developer",
+    title: "Show touches",
+    about: "A circle under each finger",
+    words: "pointer finger",
+  },
 };
 
 const capitalised = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
@@ -359,8 +400,9 @@ const pageLinks = (entries: readonly Entry[], pages: readonly Page[]): Entry[] =
 
 /** Every entry, links to pages included; Developer options only once shown. */
 export const phoneSettings = (context: SettingsContext): { pages: readonly Page[]; entries: readonly Entry[] } => {
-  const settings = [...ownEntries(context), ...(Object.keys(META) as Key[]).map((key) => optionEntry(context, key))].filter(
-    (entry) => context.developer || entry.page !== "developer",
-  );
+  const settings = [
+    ...ownEntries(context),
+    ...(Object.keys(META) as Key[]).map((key) => optionEntry(context, key)),
+  ].filter((entry) => context.developer || entry.page !== "developer");
   return { pages: PAGES, entries: [...settings, ...pageLinks(settings, PAGES)] };
 };

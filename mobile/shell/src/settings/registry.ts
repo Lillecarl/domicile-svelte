@@ -15,7 +15,13 @@ export type Control =
   /** Up to three choices show as buttons in the row; more open a list. */
   | { readonly kind: "choice"; readonly choices: readonly Choice[] }
   /** A whole number between limits: minus and plus, and the number typed. */
-  | { readonly kind: "stepper"; readonly min: number; readonly max: number; readonly step: number; readonly unit?: string }
+  | {
+      readonly kind: "stepper";
+      readonly min: number;
+      readonly max: number;
+      readonly step: number;
+      readonly unit?: string;
+    }
   /**
    * A number on a track. With marks it snaps to them and names them; with
    * `precise` it also nudges by `step` and takes a typed value.
@@ -75,7 +81,11 @@ export const ROOT = "root";
 export const trail = (pages: readonly Page[], page: string): string[] => {
   const byId = new Map(pages.map((each) => [each.id, each]));
   const titles: string[] = [];
-  for (let at = byId.get(page); at !== undefined && at.id !== ROOT; at = at.parent === undefined ? undefined : byId.get(at.parent)) {
+  for (
+    let at = byId.get(page);
+    at !== undefined && at.id !== ROOT;
+    at = at.parent === undefined ? undefined : byId.get(at.parent)
+  ) {
     titles.unshift(at.title);
   }
   return titles;
