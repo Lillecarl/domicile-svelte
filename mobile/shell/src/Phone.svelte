@@ -29,7 +29,7 @@
     readUses,
     used,
   } from "@domicile-svelte/launcher";
-  import { Lock, sendLockReadouts } from "@domicile-svelte/lock";
+  import { Lock } from "@domicile-svelte/lock";
   import { type Contact, dialable, loadContacts, type Sms, watchModem } from "@domicile-svelte/modem";
   import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
   import { endFeedback, triggerFeedback } from "@domicile-svelte/screen-keyboard/feedback";
@@ -106,7 +106,6 @@
 
   const domicile = useDomicile();
   const timers = useTimers();
-  sendLockReadouts(domicile.session);
 
   let font = $state(options.font.default);
   const deskTheme = followDeskTheme(domicile, () => font);

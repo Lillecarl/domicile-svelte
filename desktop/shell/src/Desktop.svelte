@@ -47,7 +47,7 @@
     type Source,
     typedPath,
   } from "@domicile-svelte/launcher";
-  import { Lock, sendLockReadouts } from "@domicile-svelte/lock";
+  import { Lock } from "@domicile-svelte/lock";
   import PictureInPicture from "@domicile-svelte/pip";
   import { picture, Portals } from "@domicile-svelte/portals";
   import {
@@ -95,7 +95,6 @@
   import { themeSource } from "./theme-picker";
 
   const domicile = useDomicile();
-  sendLockReadouts(domicile.session);
   $effect(() => focusNewWindows(domicile.windows));
 
   let font = $state(options.font.default);
