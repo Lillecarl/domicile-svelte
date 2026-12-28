@@ -2,7 +2,7 @@
   import type { Result } from "@cprussin/option-result";
   import type { Gesture, GestureEdge } from "@domicile-desktop/sdk/desktop/gestures";
   import { DEFAULT_NOTIFICATION_ACTION, type Notification } from "@domicile-desktop/sdk/notification";
-  import { watchShellOptions } from "@domicile-desktop/sdk/options";
+  import { readOptions } from "@domicile-desktop/sdk/options";
   import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
   import Battery from "@domicile-svelte/plugd-power";
   import LockBattery from "@domicile-svelte/plugd-power/lock";
@@ -91,6 +91,10 @@
   import PowerSheet from "./PowerSheet.svelte";
   import Touches from "./Touches.svelte";
   import Recents from "./Recents.svelte";
+  import { type About, readAbout } from "./about";
+  import { phoneSettings } from "./settings/entries";
+  import { OVERRIDES, overlaid, readOverrides, withOverride } from "./settings/overrides";
+  import Settings from "./settings/Settings.svelte";
   import {
     browserHome,
     closedRecent,
@@ -131,8 +135,28 @@
   const search = provideSearch();
   const grants = provideGrants();
   provideBookmarks(new Bookmarks(domicile.files, domicile.session));
+  // The config's shell_options, with what the Settings app set over them.
+  let given = $state.raw(domicile.shell.options);
   $effect(() =>
-    watchShellOptions(domicile, options, (values) => {
+    domicile.shell.on("optionschange", () => {
+      given = domicile.shell.options;
+    }),
+  );
+  let overrides = $state.raw(readOverrides(localStorage.getItem(OVERRIDES)));
+  const setOverride = (key: string, value: unknown) => {
+    overrides = withOverride(overrides, key, value, (configured.values as Record<string, unknown>)[key]);
+    localStorage.setItem(OVERRIDES, JSON.stringify(overrides));
+  };
+  const configured = $derived(readOptions(options, given));
+  $effect(() => {
+    for (const line of configured.dropped) {
+      console.warn("[phone] shell_options:", line);
+    }
+  });
+  const optionValues = $derived(readOptions(options, overlaid(given, overrides)).values);
+  $effect(() => {
+    const values = optionValues;
+    untrack(() => {
       deskTheme.configured = values.theme;
       font = values.font;
       search.engine = values.search;
@@ -151,8 +175,8 @@
       hand = values.hand;
       chords = { up: values.volumeUpPower, down: values.volumeDownPower };
       wallpaperPath = values.wallpaper;
-    }),
-  );
+    });
+  });
 
   let statusHeightSet = $state(options.statusHeight.default);
   let cornerInsetSet = $state(options.cornerInset.default);
@@ -353,8 +377,55 @@
     },
     run: () => layout.openOwn("files", "", "Files"),
   };
+  // The phone's own Settings; the desktop's is reached from its Developer options.
+  const DEVELOPER = "phone.developer";
+  const TAPS_TO_DEVELOP = 7;
+  let developer = $state(localStorage.getItem(DEVELOPER) === "1");
+  let generationTaps = 0;
+  let about = $state.raw<About>({});
+  const settingsContext = {
+    get values() {
+      return optionValues;
+    },
+    overridden: (key: string) => Object.hasOwn(overrides, key),
+    set: setOverride,
+    reset: (key: string) => setOverride(key, undefined),
+    get scale() {
+      return scale;
+    },
+    rescale: (to: number) => rescale(to),
+    get about() {
+      return about;
+    },
+    get developer() {
+      return developer;
+    },
+    tapGeneration: () => {
+      generationTaps += 1;
+      if (generationTaps >= TAPS_TO_DEVELOP && !developer) {
+        developer = true;
+        localStorage.setItem(DEVELOPER, "1");
+      }
+    },
+    openDesktopSettings: () => apps.launch("domicile-settings"),
+  };
+  const settings = $derived(phoneSettings(settingsContext));
+  const settingsApp: Item = {
+    key: "settings",
+    label: "Settings",
+    get icon() {
+      return apps.icon("preferences-system") ?? apps.icon("org.gnome.Settings");
+    },
+    run: () => {
+      void readAbout(domicile.files).then((parts) => {
+        about = parts;
+      });
+      layout.openOwn("settings", "", "Settings");
+    },
+  };
+  const builtIn = [browser, files, settingsApp];
   const allApps = $derived(
-    [...apps.search(""), browser, files].sort((one, other) => one.label.localeCompare(other.label)),
+    [...apps.search(""), ...builtIn].sort((one, other) => one.label.localeCompare(other.label)),
   );
 
   // How often each app was launched, which fills the dock and the drawer's
@@ -374,9 +445,9 @@
   );
   $effect(() => {
     const kept = JSON.stringify(dockKeys);
-    // Until the installed apps are read, only the browser and Files are
-    // listed: an app missing then is not gone, and must keep its slot.
-    const listed = allApps.length > 2;
+    // Until the installed apps are read, only the shell's own are listed: an
+    // app missing then is not gone, and must keep its slot.
+    const listed = allApps.length > builtIn.length;
     if (listed && kept !== JSON.stringify(untrack(() => slots))) {
       slots = dockKeys;
       localStorage.setItem(DOCK, kept);
@@ -996,6 +1067,8 @@
       {#snippet drawOwn(window, hooks)}
         {#if window.kind === "files"}
           <Files start={window.start} touch {...hooks} />
+        {:else if window.kind === "settings"}
+          <Settings pages={settings.pages} entries={settings.entries} active={hooks.active} ontitle={hooks.ontitle} />
         {/if}
       {/snippet}
     </Single>

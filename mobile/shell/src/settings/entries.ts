@@ -1,0 +1,329 @@
+/**
+ * The phone's settings: each shell option on the page it belongs on, with a
+ * title, a short line and the control that suits it, plus the settings the
+ * shell keeps itself, such as display size.
+ */
+import { type Option, type OptionValues, optionProblem } from "@domicile-desktop/sdk/options";
+import {
+  mdDeveloperBoard,
+  mdGestureTapButton,
+  mdHomeOutline,
+  mdInformationOutline,
+  mdKeyboardOutline,
+  mdLockOutline,
+  mdMonitor,
+  mdShieldLockOutline,
+} from "@domicile-svelte/theme/glyphs";
+import { SCHEMES } from "@domicile-svelte/theme/schemes";
+
+import { LARGEST, SMALLEST, STEP } from "../display-size";
+import { options } from "../options";
+import type { Choice, Control, Entry, Page, Value } from "./registry";
+import { ROOT } from "./registry";
+
+type Declared = typeof options;
+type Key = keyof Declared & string;
+
+export type SettingsContext = {
+  /** The values in use: the config's with the ones set here over them. */
+  readonly values: OptionValues<Declared>;
+  readonly overridden: (key: string) => boolean;
+  readonly set: (key: string, value: unknown) => void;
+  readonly reset: (key: string) => void;
+  /** The screen's scale; undefined until the compositor names the screen. */
+  readonly scale: number | undefined;
+  readonly rescale: (to: number) => void;
+  readonly about: { readonly os?: string; readonly generation?: number; readonly kernel?: string };
+  /** Whether Developer options show, after seven taps on the generation. */
+  readonly developer: boolean;
+  readonly tapGeneration: () => void;
+  /** Opens the desktop's own Settings app; false when it is not installed. */
+  readonly openDesktopSettings: () => boolean;
+};
+
+export const PAGES: readonly Page[] = [
+  { id: ROOT, title: "Settings" },
+  { id: "display", title: "Display", parent: ROOT, icon: mdMonitor, about: "Size, colours, font, wallpaper" },
+  { id: "statusBar", title: "Status bar", parent: "display", about: "Height and the camera notch" },
+  { id: "lock", title: "Lock screen", parent: ROOT, icon: mdLockOutline, about: "PIN pad, calls while locked" },
+  { id: "keyboard", title: "Keyboard", parent: ROOT, icon: mdKeyboardOutline, about: "Language, long press" },
+  { id: "buttons", title: "Buttons", parent: ROOT, icon: mdGestureTapButton, about: "Volume and Power together" },
+  { id: "home", title: "Home screen", parent: ROOT, icon: mdHomeOutline, about: "Hand, hidden apps, search" },
+  { id: "privacy", title: "Permissions", parent: ROOT, icon: mdShieldLockOutline, about: "What sites and apps may use" },
+  { id: "about", title: "About phone", parent: ROOT, icon: mdInformationOutline, about: "Software, generation, kernel" },
+  { id: "developer", title: "Developer options", parent: ROOT, icon: mdDeveloperBoard, about: "Touches, desktop settings" },
+];
+
+const GREETER = "The login screen after a restart keeps the config's value.";
+
+const CHORDS: Record<string, string> = {
+  none: "Nothing",
+  screenshot: "Screenshot",
+  record: "Record the screen",
+  mute: "Mute",
+  keypad: "Keypad",
+  recents: "Recent apps",
+  explode: "Spread out windows",
+};
+
+/** How each shell option shows: its page, title and short line, and a control other than its kind's. */
+type Meta = {
+  readonly page: string;
+  readonly title: string;
+  readonly about: string;
+  readonly words?: string;
+  readonly control?: Control;
+  readonly labels?: Readonly<Record<string, string>>;
+  readonly note?: string;
+};
+
+const px = (min: number, max: number): Control => ({ kind: "stepper", min, max, step: 1, unit: "px" });
+
+const META: Record<Key, Meta> = {
+  theme: {
+    page: "display",
+    title: "Colour scheme",
+    about: "The colours of the shell and the desktop",
+    words: "theme dark light palette",
+    control: {
+      kind: "choice",
+      choices: SCHEMES.map((scheme) => ({ value: scheme.slug, label: scheme.name, about: scheme.variant })),
+    },
+  },
+  font: { page: "display", title: "Font", about: "The family of the shell's text, as CSS names it", words: "typeface" },
+  wallpaper: {
+    page: "display",
+    title: "Wallpaper",
+    about: "A picture for the home screen, by its path",
+    words: "background picture image",
+    control: { kind: "text", placeholder: "/home/user/Pictures/wallpaper.jpg" },
+  },
+  statusHeight: { page: "statusBar", title: "Height", about: "At least the camera notch's", control: px(16, 120) },
+  cornerInset: { page: "statusBar", title: "Side margin", about: "Clear of the rounded corners", control: px(0, 80) },
+  notchWidth: { page: "statusBar", title: "Notch width", about: "Items keep clear of it", words: "camera cutout", control: px(0, 200) },
+  insetsAtScale: {
+    page: "statusBar",
+    title: "Measured at scale",
+    about: "The lengths above keep their size at any display size",
+    control: {
+      kind: "slider",
+      min: 0,
+      max: 8,
+      step: 0.05,
+      precise: true,
+      format: (value) => (value === 0 ? "Off" : `${value.toString()}×`),
+    },
+  },
+  pinPad: { page: "lock", title: "PIN pad", about: "A number pad on the lock screen", words: "code unlock", note: GREETER },
+  pinLength: {
+    page: "lock",
+    title: "PIN length",
+    about: "Unlock as soon as this many digits are typed; 0 waits for the unlock key",
+    words: "code digits",
+    control: { kind: "stepper", min: 0, max: 64, step: 1 },
+    note: GREETER,
+  },
+  answerLocked: {
+    page: "lock",
+    title: "Answer calls while locked",
+    about: "Answer, decline and hang up without unlocking",
+    words: "phone call",
+  },
+  keyboardLanguage: {
+    page: "keyboard",
+    title: "Language",
+    about: "The on-screen keyboard's letters",
+    words: "layout swedish english",
+    labels: { english: "English", swedish: "Svenska" },
+    note: GREETER,
+  },
+  keyboardLongPressMs: {
+    page: "keyboard",
+    title: "Long press delay",
+    about: "How long a key is held before it offers é, ö and the like",
+    words: "hold accent",
+    control: {
+      kind: "slider",
+      min: 100,
+      max: 2000,
+      step: 50,
+      unit: "ms",
+      precise: true,
+      marks: [
+        { value: 300, label: "Default" },
+        { value: 1000, label: "Slow" },
+        { value: 2000, label: "Slowest" },
+      ],
+    },
+  },
+  volumeDownPower: {
+    page: "buttons",
+    title: "Volume down + Power",
+    about: "Held together",
+    words: "chord shortcut keys",
+    labels: CHORDS,
+  },
+  volumeUpPower: { page: "buttons", title: "Volume up + Power", about: "Held together", words: "chord shortcut keys", labels: CHORDS },
+  hand: {
+    page: "home",
+    title: "Hand",
+    about: "Which thumb one-sided buttons sit under",
+    words: "left handed right handed",
+    labels: { right: "Right", left: "Left" },
+    note: GREETER,
+  },
+  omitApps: {
+    page: "home",
+    title: "Hidden apps",
+    about: "Desktop file IDs the app list leaves out, a glob a line",
+    words: "omit launcher drawer",
+  },
+  search: { page: "home", title: "Search engine", about: "With %s where the words go", words: "browser web" },
+  allow: {
+    page: "privacy",
+    title: "Granted permissions",
+    about: "A line each: an origin, then its permissions",
+    words: "camera microphone location allow",
+  },
+  showTouches: { page: "developer", title: "Show touches", about: "A circle under each finger", words: "pointer finger" },
+};
+
+const capitalised = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
+/** The control an option's kind takes, where its meta names none. */
+const controlOf = (option: Option, meta: Meta): Control => {
+  if (meta.control !== undefined) {
+    return meta.control;
+  }
+  switch (option.kind) {
+    case "toggle":
+      return { kind: "toggle" };
+    case "choice":
+      return {
+        kind: "choice",
+        choices: option.choices.map((value): Choice => ({ value, label: meta.labels?.[value] ?? capitalised(value) })),
+      };
+    case "number":
+      return { kind: "stepper", min: option.min ?? 0, max: option.max ?? 1_000_000, step: 1 };
+    case "list":
+      return { kind: "lines" };
+    default:
+      return { kind: "text" };
+  }
+};
+
+const optionEntry = (context: SettingsContext, key: Key): Entry => {
+  const option: Option = options[key];
+  const meta = META[key];
+  return {
+    key,
+    page: meta.page,
+    title: meta.title,
+    about: meta.about,
+    words: meta.words,
+    note: meta.note,
+    control: controlOf(option, meta),
+    value: () => context.values[key] as Value,
+    set: (value) => {
+      if (optionProblem(option, value) === undefined) {
+        context.set(key, value);
+      }
+    },
+    overridden: () => context.overridden(key),
+    reset: () => context.reset(key),
+  };
+};
+
+const ownEntries = (context: SettingsContext): Entry[] => [
+  {
+    key: "displaySize",
+    page: "display",
+    title: "Display size",
+    about: "Makes everything on the screen larger or smaller",
+    words: "scale zoom text bigger smaller",
+    control: {
+      kind: "slider",
+      min: SMALLEST,
+      max: LARGEST,
+      step: STEP,
+      marks: [
+        { value: SMALLEST, label: "Small" },
+        { value: 2.5, label: "Default" },
+        { value: LARGEST, label: "Large" },
+      ],
+      format: (value) => `${value.toString()}×`,
+    },
+    value: () => context.scale,
+    set: (value) => {
+      if (typeof value === "number") {
+        context.rescale(value);
+      }
+    },
+  },
+  {
+    key: "about.os",
+    page: "about",
+    title: "Software",
+    words: "version nixos",
+    control: { kind: "info" },
+    value: () => context.about.os ?? "Unknown",
+  },
+  {
+    key: "about.generation",
+    page: "about",
+    title: "Generation",
+    words: "build number",
+    control: { kind: "action", run: () => context.tapGeneration() },
+    value: () => context.about.generation?.toString() ?? "Unknown",
+  },
+  {
+    key: "about.kernel",
+    page: "about",
+    title: "Kernel",
+    words: "linux version",
+    control: { kind: "info" },
+    value: () => (context.about.kernel === undefined ? "Unknown" : `Linux ${context.about.kernel}`),
+  },
+  {
+    key: "desktopSettings",
+    page: "developer",
+    title: "Desktop settings",
+    about: "The desktop's own Settings app, which reads its config, not this phone's",
+    words: "domicile engine",
+    control: { kind: "action", run: () => void context.openDesktopSettings() },
+    value: () => undefined,
+  },
+];
+
+/** Links from each page to the pages under it that hold entries. */
+const pageLinks = (entries: readonly Entry[], pages: readonly Page[]): Entry[] => {
+  const holding = new Set(entries.map((entry) => entry.page));
+  // A page holds entries when one of its own pages does.
+  for (const page of pages.toReversed()) {
+    if (holding.has(page.id) && page.parent !== undefined) {
+      holding.add(page.parent);
+    }
+  }
+  return pages.flatMap((page) =>
+    page.parent !== undefined && holding.has(page.id)
+      ? [
+          {
+            key: `page:${page.id}`,
+            page: page.parent,
+            title: page.title,
+            about: page.about,
+            control: { kind: "page", page: page.id } as const,
+            value: () => undefined,
+          },
+        ]
+      : [],
+  );
+};
+
+/** Every entry, links to pages included; Developer options only once shown. */
+export const phoneSettings = (context: SettingsContext): { pages: readonly Page[]; entries: readonly Entry[] } => {
+  const settings = [...ownEntries(context), ...(Object.keys(META) as Key[]).map((key) => optionEntry(context, key))].filter(
+    (entry) => context.developer || entry.page !== "developer",
+  );
+  return { pages: PAGES, entries: [...settings, ...pageLinks(settings, PAGES)] };
+};

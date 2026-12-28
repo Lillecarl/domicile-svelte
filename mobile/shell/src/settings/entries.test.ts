@@ -1,0 +1,111 @@
+import { describe, expect, test } from "bun:test";
+import { readOptions } from "@domicile-desktop/sdk/options";
+
+import { options } from "../options";
+import { phoneSettings, type SettingsContext } from "./entries";
+import { search } from "./registry";
+import { overlaid, readOverrides, withOverride } from "./overrides";
+
+const context = (extra: Partial<SettingsContext> = {}) => {
+  let overrides: Record<string, unknown> = {};
+  const opened: string[] = [];
+  const base: SettingsContext = {
+    get values() {
+      return readOptions(options, overlaid({ pinLength: 4 }, overrides)).values;
+    },
+    overridden: (key) => Object.hasOwn(overrides, key),
+    set: (key, value) => {
+      overrides = { ...withOverride(overrides, key, value) };
+    },
+    reset: (key) => {
+      overrides = { ...withOverride(overrides, key, undefined) };
+    },
+    scale: 2.5,
+    rescale: () => undefined,
+    about: { generation: 271 },
+    developer: false,
+    tapGeneration: () => undefined,
+    openDesktopSettings: () => {
+      opened.push("desktop");
+      return true;
+    },
+    ...extra,
+  };
+  return { context: base, opened, overrides: () => overrides };
+};
+
+describe("phoneSettings", () => {
+  test("puts every shell option on a page that the root reaches", () => {
+    const { context: c } = context({ developer: true });
+    const { pages, entries } = phoneSettings(c);
+    for (const key of Object.keys(options)) {
+      const entry = entries.find((each) => each.key === key);
+      expect(entry).toBeDefined();
+      expect(pages.some((page) => page.id === entry?.page)).toBe(true);
+    }
+    const links = new Set(entries.flatMap((entry) => (entry.control.kind === "page" ? [entry.control.page] : [])));
+    for (const page of new Set(entries.map((entry) => entry.page))) {
+      expect(page === "root" || links.has(page)).toBe(true);
+    }
+  });
+
+  test("hides Developer options until they are shown", () => {
+    const hidden = phoneSettings(context().context).entries;
+    expect(hidden.some((entry) => entry.page === "developer" || entry.key === "page:developer")).toBe(false);
+    expect(search(hidden, phoneSettings(context().context).pages, "touches")).toEqual([]);
+    const shown = phoneSettings(context({ developer: true }).context).entries;
+    expect(shown.some((entry) => entry.key === "page:developer")).toBe(true);
+  });
+
+  test("sets an option over the config's, and Reset hands it back", () => {
+    const { context: c, overrides } = context();
+    const pinLength = phoneSettings(c).entries.find((entry) => entry.key === "pinLength");
+    expect(pinLength?.value()).toBe(4);
+    pinLength?.set?.(6);
+    expect(pinLength?.value()).toBe(6);
+    expect(pinLength?.overridden?.()).toBe(true);
+    pinLength?.reset?.();
+    expect(pinLength?.value()).toBe(4);
+    expect(overrides()).toEqual({});
+  });
+
+  test("refuses a value the option refuses", () => {
+    const { context: c, overrides } = context();
+    const entries = phoneSettings(c).entries;
+    entries.find((entry) => entry.key === "pinLength")?.set?.(500);
+    entries.find((entry) => entry.key === "hand")?.set?.("middle");
+    expect(overrides()).toEqual({});
+  });
+
+  test("labels choices for people, not by their config word", () => {
+    const chord = phoneSettings(context().context).entries.find((entry) => entry.key === "volumeUpPower");
+    expect(chord?.control.kind === "choice" && chord.control.choices.map((choice) => choice.label)).toContain("Recent apps");
+  });
+
+  test("finds a setting by a word that is not in its title", () => {
+    const { pages, entries } = phoneSettings(context().context);
+    expect(search(entries, pages, "zoom").map((entry) => entry.key)).toEqual(["displaySize"]);
+  });
+});
+
+describe("overrides", () => {
+  test("reads only an object", () => {
+    expect(readOverrides(null)).toEqual({});
+    expect(readOverrides("[1]")).toEqual({});
+    expect(readOverrides("{bad")).toEqual({});
+    expect(readOverrides('{"hand":"left"}')).toEqual({ hand: "left" });
+  });
+
+  test("hands a key back when it is set to the config's own value", () => {
+    expect(withOverride({ hand: "left" }, "hand", "right", "right")).toEqual({});
+    expect(withOverride({}, "omitApps", ["a"], ["a"])).toEqual({});
+    expect(withOverride({}, "hand", "left", "right")).toEqual({ hand: "left" });
+  });
+
+  test("lays the overrides over the config", () => {
+    expect(overlaid({ hand: "right", pinPad: true }, withOverride({}, "hand", "left"))).toEqual({
+      hand: "left",
+      pinPad: true,
+    });
+  });
+});

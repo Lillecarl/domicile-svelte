@@ -72,7 +72,7 @@ export const closedRecent = <T extends { readonly key: string }>(
     .slice(0, count);
 
 /** The items whose key is their windows' `app`: a launch shows the one open, as a phone's does. */
-const OWN_ITEMS: ReadonlySet<string> = new Set(["browser", "files"]);
+const OWN_ITEMS: ReadonlySet<string> = new Set(["browser", "files", "settings"]);
 
 /** Whether a launcher item runs an Android app: Waydroid names its desktop entries `waydroid.<package>`. */
 export const isAndroid = (itemKey: string): boolean => itemKey.startsWith("app:waydroid.");
