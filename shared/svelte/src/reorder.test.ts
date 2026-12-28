@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { arrange, moveTo, parseKeys } from "./order";
+import { arrange, moveTo, parseKeys } from "./reorder";
 
 const self = (key: string) => key;
 

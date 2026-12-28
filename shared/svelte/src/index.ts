@@ -37,6 +37,7 @@ export { Requests } from "./requests.svelte";
 export { type Command, helpOf, runWords, serveCommands } from "./commands";
 export { grabGestures } from "./grab";
 export { HOLD_MS, tapOrHold } from "./tap-or-hold";
+export { arrange, dragToReorder, moveTo, parseKeys } from "./reorder";
 export { type Owing, owe, paid } from "./owing";
 export { payOwed } from "./owing.svelte";
 export { KeyboardStandIns, provideKeyboardStandIns, useKeyboardStandIns } from "./stand-in.svelte";

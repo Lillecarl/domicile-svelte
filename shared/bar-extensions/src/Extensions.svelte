@@ -12,6 +12,7 @@
   import {
     bottomLeftOf,
     deskPoint,
+    dragToReorder,
     failed,
     rectOf,
     rightOf,
@@ -22,7 +23,7 @@
     watch,
   } from "@domicile-svelte/svelte";
   import { extensionKey } from "@domicile-svelte/bar-tray/order";
-  import { dragToReorder, trayPins } from "@domicile-svelte/bar-tray/pins";
+  import { trayPins } from "@domicile-svelte/bar-tray/pins";
 
   import Popup from "./Popup.svelte";
 
@@ -124,7 +125,7 @@
     bind:this={anchors[extension.id]}
     data-tray-key={key}
     onpointerdown={(event) =>
-      dragToReorder(event, key, (target) =>
+      dragToReorder(event, key, "data-tray-key", (target) =>
         trayPins.move(
           list.current.map(({ id }) => extensionKey(id)),
           key,

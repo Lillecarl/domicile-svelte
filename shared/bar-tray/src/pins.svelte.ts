@@ -2,8 +2,7 @@
  * The tray's order and the icons kept out of it, stored on this machine. One
  * for the page: the app icons and the extension actions both read it.
  */
-import { after, between, elementAt, pointerAt } from "@domicile-svelte/svelte";
-import { parseKeys } from "./order";
+import { parseKeys } from "@domicile-svelte/svelte";
 import { moved, pinned, pinnedAs, type Pins, shownOf } from "./pinning";
 
 const ORDER = "tray-order:v1";
@@ -47,47 +46,3 @@ class TrayPins {
 }
 
 export const trayPins = new TrayPins();
-
-/**
- * Start dragging tray icon `key` from a press on it: `move` runs with each
- * icon (`data-tray-key`) the pointer passes over. The click that ends a drag
- * does not reach the icon.
- */
-export const dragToReorder = (event: PointerEvent, key: string, move: (target: string) => void) => {
-  const on = event.currentTarget;
-  if (event.button !== 0 || !(on instanceof HTMLElement)) {
-    return;
-  }
-  const from = pointerAt(event);
-  let dragging = false;
-  // Followed on the window, not by capturing the pointer: a captured pointer's
-  // click lands on `on`, and the button inside it never sees one.
-  const over = (moved: PointerEvent) => {
-    const at = pointerAt(moved);
-    const { x, y } = between(from, at);
-    if (!dragging && Math.hypot(x, y) < 6) {
-      return;
-    }
-    dragging = true;
-    const target = elementAt(at)?.closest<HTMLElement>("[data-tray-key]")?.dataset.trayKey;
-    if (target !== undefined && target !== key) {
-      move(target);
-    }
-  };
-  const swallow = (click: MouseEvent) => {
-    click.stopPropagation();
-    click.preventDefault();
-  };
-  const up = () => {
-    window.removeEventListener("pointermove", over);
-    window.removeEventListener("pointerup", up);
-    window.removeEventListener("pointercancel", up);
-    if (dragging) {
-      window.addEventListener("click", swallow, { capture: true, once: true });
-      after(0, () => window.removeEventListener("click", swallow, { capture: true }));
-    }
-  };
-  window.addEventListener("pointermove", over);
-  window.addEventListener("pointerup", up);
-  window.addEventListener("pointercancel", up);
-};

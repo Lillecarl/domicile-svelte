@@ -1,4 +1,4 @@
-import { arrange, moveTo } from "./order";
+import { arrange, moveTo } from "@domicile-svelte/svelte";
 
 /**
  * The tray's order and the icons kept out of it. Unpinned rather than pinned,

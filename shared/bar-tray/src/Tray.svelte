@@ -11,13 +11,13 @@
   import type { TrayItem } from "@domicile-desktop/sdk/tray";
   import { BarItem, BarPanel } from "@domicile-svelte/bar";
   import { Menu } from "@domicile-svelte/menu";
-  import { bottomLeftOf, deskPoint, failed, rectOf, type DeskPoint, useDomicile, watch } from "@domicile-svelte/svelte";
+  import { bottomLeftOf, deskPoint, dragToReorder, failed, rectOf, type DeskPoint, useDomicile, watch } from "@domicile-svelte/svelte";
   import { onDestroy } from "svelte";
   import { mdChevronDown } from "@domicile-svelte/theme/glyphs";
 
   import { entriesOf } from "./entries";
   import { statusNotifierKey } from "./order";
-  import { dragToReorder, trayPins } from "./pins.svelte";
+  import { trayPins } from "./pins.svelte";
   import TrayPanel from "./TrayPanel.svelte";
 
   const {
@@ -110,7 +110,7 @@
     bind:this={anchors[item.id]}
     data-tray-key={key}
     onpointerdown={(event) =>
-      dragToReorder(event, key, (target) =>
+      dragToReorder(event, key, "data-tray-key", (target) =>
         trayPins.move(
           items.current.map(({ id }) => statusNotifierKey(id)),
           key,
