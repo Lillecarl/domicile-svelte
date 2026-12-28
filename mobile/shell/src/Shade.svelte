@@ -100,6 +100,24 @@
     }
   };
 
+  // The list scrolls under a finger until it is at its bottom; only then does
+  // a finger moving up in it push the shade. A finger anywhere else on the
+  // shade is the shade's own: Chromium's pan would cancel the pull.
+  let listAtBottom = $state(true);
+  const mayPull = (event: PointerEvent) =>
+    !(event.target instanceof Element && event.target.closest(".list") !== null) || listAtBottom;
+  const followBottom = (list: HTMLElement) => {
+    const measure = () => (listAtBottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 1);
+    measure();
+    const changes = new MutationObserver(measure);
+    changes.observe(list, { childList: true, subtree: true });
+    list.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      changes.disconnect();
+      list.removeEventListener("scroll", measure);
+    };
+  };
+
   // Rearranging the quick settings. Only a hold on the edit button starts
   // it, so a stray tap does not; closing the shade ends it.
   let editing = $state(false);
@@ -208,7 +226,7 @@
     aria-label="Notification center"
     style:translate="0 {(pull - 1) * 100}%"
     bind:this={shade}
-    {@attach editing ? undefined : swipe("up", onswipe)}
+    {@attach editing ? undefined : swipe("up", onswipe, mayPull)}
   >
     <header>
       <span class="time">{time}</span>
@@ -248,7 +266,7 @@
       {/if}
       {@render rows()}
     </div>
-    <div class="list">
+    <div class={["list", { bottom: listAtBottom }]} {@attach followBottom}>
       {#each recordings as recording (recording.id)}
         <RecordingCard {recording} />
       {/each}
@@ -296,6 +314,7 @@
     inset: 0;
     z-index: var(--layer-panel);
     background: var(--palette-black);
+    touch-action: none;
   }
 
   .shade {
@@ -313,6 +332,7 @@
     color: var(--ui-global-normal-foreground);
     border-radius: 0 0 16px 16px;
     transition: translate 180ms ease-out;
+    touch-action: none;
   }
 
   .dragging {
@@ -486,6 +506,12 @@
     gap: 8px;
     overflow-y: auto;
     min-height: 0;
+    touch-action: pan-y;
+  }
+
+  /* At its bottom the engine pans only a finger moving down; one moving up is the shade's. */
+  .list.bottom {
+    touch-action: pan-up;
   }
 
   .empty {
