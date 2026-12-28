@@ -44,6 +44,25 @@ export const endFeedback = (dbus: Caller, id: number): void => {
   call(dbus, "EndFeedback", "u", [id]).catch(failed("[feedback] end"));
 };
 
+/** feedbackd's profiles: `full` sounds and vibrates, `quiet` only vibrates, `silent` does neither. */
+export type FeedbackProfile = "full" | "quiet" | "silent";
+
+/** Sets feedbackd's profile, for every app's events, calls' rings too. */
+export const setFeedbackProfile = (dbus: Caller, profile: FeedbackProfile): void => {
+  dbus
+    .call({
+      bus: Bus.Session,
+      destination: "org.sigxcpu.Feedback",
+      path: "/org/sigxcpu/Feedback",
+      interface: "org.freedesktop.DBus.Properties",
+      member: "Set",
+      signature: "ssv",
+      body: ["org.sigxcpu.Feedback", "Profile", { signature: "s", value: profile }],
+    })
+    .then((set) => set.match({ Ok: () => undefined, Err: failed("[feedback] profile") }))
+    .catch(failed("[feedback] profile"));
+};
+
 /** A key's tap. A desk with no feedbackd answers an error, which a tap ignores. */
 export const tapFeedback = (dbus: Caller): void => {
   call(dbus, "TriggerFeedback", "ssa{sv}i", ["org.domicile.ScreenKeyboard", "button-pressed", {}, -1]).catch(
