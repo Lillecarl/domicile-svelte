@@ -53,8 +53,15 @@ test("a slot's cancel and its owner's end both stop it", async () => {
 test("every repeats until cancelled", async () => {
   const timers = new Timers();
   let count = 0;
-  const cancel = timers.every(1, () => (count += 1));
-  await wait(15);
+  // Waits for the second run, not for a time: a loaded builder may run fewer in 15 ms.
+  const { promise: twice, resolve } = Promise.withResolvers<void>();
+  const cancel = timers.every(1, () => {
+    count += 1;
+    if (count === 2) {
+      resolve();
+    }
+  });
+  await twice;
   cancel();
   const seen = count;
   await wait(10);
