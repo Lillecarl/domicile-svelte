@@ -132,7 +132,7 @@
     border-radius: 6px;
     background: none;
     color: var(--ui-global-dark-foreground);
-    font: 15px var(--ui-font);
+    font: var(--ui-text-title) var(--ui-font);
   }
 
   button:not([aria-disabled="true"]):hover {

@@ -257,7 +257,7 @@
   h2 {
     margin: 0;
     color: var(--ui-accent-normal);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     font-weight: bold;
     text-transform: uppercase;
   }
@@ -376,7 +376,7 @@
 
   details summary {
     color: var(--ui-accent-normal);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     font-weight: bold;
     text-transform: uppercase;
     cursor: pointer;

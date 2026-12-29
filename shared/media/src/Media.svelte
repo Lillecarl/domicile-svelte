@@ -228,7 +228,7 @@
   h2 {
     margin: 16px 8px 8px;
     color: var(--ui-accent-normal);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     font-weight: bold;
     text-transform: uppercase;
   }

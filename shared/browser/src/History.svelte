@@ -142,7 +142,7 @@
     background: var(--ui-global-normal-background);
     box-shadow: var(--ui-shadow-lg);
     color: var(--ui-global-normal-foreground);
-    font: 13px var(--ui-font);
+    font: var(--ui-text) var(--ui-font);
   }
 
   header,

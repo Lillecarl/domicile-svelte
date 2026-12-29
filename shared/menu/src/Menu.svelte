@@ -225,7 +225,7 @@
     background: var(--ui-global-normal-background);
     box-shadow: var(--ui-shadow-md);
     color: var(--ui-global-normal-foreground);
-    font: 13px var(--ui-font);
+    font: var(--ui-text) var(--ui-font);
     overflow-y: auto;
     user-select: none;
   }

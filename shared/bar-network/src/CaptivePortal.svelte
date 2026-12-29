@@ -71,7 +71,7 @@
 
   h2 {
     margin: 0;
-    font-size: 15px;
+    font-size: var(--ui-text-title);
   }
 
   button {

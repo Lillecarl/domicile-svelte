@@ -101,7 +101,7 @@
 
   main :global(.note) {
     color: var(--palette-gray);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
   }
 
   main :global(.bad) {

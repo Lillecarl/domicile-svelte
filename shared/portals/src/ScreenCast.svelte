@@ -212,7 +212,7 @@
 
   .detail {
     flex: 1;
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     text-align: right;
   }
 

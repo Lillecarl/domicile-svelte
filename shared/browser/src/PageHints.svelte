@@ -54,7 +54,7 @@
     border: 1px solid var(--ui-border-normal);
     background: var(--ui-global-normal-background);
     color: var(--ui-global-normal-foreground);
-    font: 12px var(--ui-font);
+    font: var(--ui-text-small) var(--ui-font);
     pointer-events: none;
     bottom: 0;
     left: 0;

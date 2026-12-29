@@ -27,7 +27,7 @@
     grid-template-columns: minmax(2ch, auto) minmax(40px, 1fr) auto;
     gap: 8px;
     align-items: center;
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     font-variant-numeric: tabular-nums;
   }
 

@@ -73,7 +73,7 @@
     border-radius: 6px;
     background: none;
     color: var(--ui-global-normal-foreground);
-    font: 13px var(--ui-font);
+    font: var(--ui-text) var(--ui-font);
     white-space: pre;
   }
 

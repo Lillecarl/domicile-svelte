@@ -178,7 +178,7 @@
     background: var(--ui-global-normal-background);
     box-shadow: var(--ui-shadow-xl);
     color: var(--ui-global-normal-foreground);
-    font: 13px var(--ui-font);
+    font: var(--ui-text) var(--ui-font);
     outline: none;
     overflow-y: auto;
   }
@@ -219,14 +219,14 @@
   .detail {
     flex-shrink: 0;
     color: var(--ui-global-dark-foreground);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     overflow-wrap: anywhere;
   }
 
   .note,
   small {
     color: var(--ui-global-dark-foreground);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
   }
 
   small {
