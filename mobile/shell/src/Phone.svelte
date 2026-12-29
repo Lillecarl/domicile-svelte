@@ -1004,7 +1004,9 @@
     state: () => ({
       ...L.viewOf(layers),
       shade: layers.shade.pull,
+      shadeHolder: layers.shade.holder,
       drawer: layers.drawer.pull,
+      drawerHolder: layers.drawer.holder,
       covers: backButton.covers,
       back: backCloses,
       windows: layout.listing().map(({ key }) => key),

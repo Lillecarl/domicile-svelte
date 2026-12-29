@@ -46,6 +46,12 @@ export const swipe =
     element.addEventListener("pointerup", lifted);
     element.addEventListener("pointercancel", lifted);
     return () => {
+      // A sheet that unmounts at pull 0 goes in the middle of the drag that
+      // shut it. Without this end its holder stays, and no edge pulls it again.
+      if (drag?.at.pulling) {
+        pullLifted(drag.at, false, performance.now()).forEach(onpull);
+        drag = undefined;
+      }
       element.removeEventListener("pointerdown", pressed);
       element.removeEventListener("pointermove", moved);
       element.removeEventListener("pointerup", lifted);
