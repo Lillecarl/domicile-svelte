@@ -9,7 +9,8 @@ import { every, failed, rerun } from "@domicile-svelte/svelte";
 
 import type { Detail } from "./network";
 
-export const SERVICE = "dev.lillecarl.plugd.WireGuard";
+/** plugd names the bus after the plugin, `wireguard`: not `WireGuard`. */
+export const SERVICE = "dev.lillecarl.plugd.Wireguard";
 export const PATH = "/dev/lillecarl/plugd/wireguard";
 export const INTERFACE = "dev.lillecarl.plugd.WireGuard1";
 
