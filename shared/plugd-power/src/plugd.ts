@@ -19,6 +19,9 @@ export type PortMode = "sink" | "dual" | "source";
 
 const PORT_MODES: readonly PortMode[] = ["sink", "dual", "source"];
 
+/** Charge plugd counted into the battery, and since when (Unix seconds). */
+export type Charged = { uah: number; sinceS: number };
+
 export type Contract = { pps: boolean; voltageUv?: number; currentUa?: number; ppsOffered: boolean };
 
 export type PowerDetails = {
@@ -30,6 +33,7 @@ export type PowerDetails = {
   chargeUah?: number;
   chargeFullUah?: number;
   chargeEstimated: boolean;
+  charged?: Charged;
   mode?: BatteryMode;
   chargerOnline?: boolean;
   inputCurrentUa?: number;
@@ -63,6 +67,8 @@ export const detailsOf = (all: unknown): PowerDetails | undefined => {
   const pdMode = variant(details, "pd_mode");
   const online = variant(details, "charger_online");
   const percentage = number(all, "Percentage");
+  const chargedUah = number(details, "charged_uah");
+  const chargedSince = number(details, "charged_since_s");
   return {
     percentage: percentage !== undefined && percentage >= 0 ? percentage : undefined,
     batteryCurrentUa: number(details, "battery_current_ua"),
@@ -71,6 +77,8 @@ export const detailsOf = (all: unknown): PowerDetails | undefined => {
     chargeUah: number(details, "charge_uah"),
     chargeFullUah: number(details, "charge_full_uah"),
     chargeEstimated: variant(details, "charge_estimated") === true,
+    charged:
+      chargedUah === undefined || chargedSince === undefined ? undefined : { uah: chargedUah, sinceS: chargedSince },
     mode: MODES.find((each) => each === mode),
     chargerOnline: typeof online === "boolean" ? online : undefined,
     inputCurrentUa: number(details, "input_current_ua"),
@@ -117,6 +125,8 @@ export const batteryOf = (details: PowerDetails): Battery | undefined => {
 const amps = (ua: number) => `${(ua / 1e6).toFixed(2)} A`;
 const volts = (uv: number) => `${(uv / 1e6).toFixed(2)} V`;
 const mah = (uah: number) => Math.round(uah / 1000).toLocaleString("en");
+const day = (seconds: number) =>
+  new Date(seconds * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 const MODE_WORDS: Record<BatteryMode, string> = {
   charging: "Charging",
@@ -140,6 +150,11 @@ export const rowsOf = (details: PowerDetails): [string, string][] => {
   if (details.chargeUah !== undefined) {
     const full = details.chargeFullUah === undefined ? "" : ` of ${mah(details.chargeFullUah)}`;
     rows.push(["Charge", `${details.chargeEstimated ? "about " : ""}${mah(details.chargeUah)}${full} mAh`]);
+  }
+  if (details.charged !== undefined) {
+    const { uah, sinceS } = details.charged;
+    const cycles = details.chargeFullUah ? `, ${(uah / details.chargeFullUah).toFixed(2)} cycles` : "";
+    rows.push(["Charged", `${mah(uah)} mAh since ${day(sinceS)}${cycles}`]);
   }
   if (details.batteryTempDc !== undefined) rows.push(["Temperature", `${(details.batteryTempDc / 10).toFixed(1)} °C`]);
   if (details.chargerOnline !== undefined) {

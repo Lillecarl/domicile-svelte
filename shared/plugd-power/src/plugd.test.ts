@@ -68,6 +68,28 @@ test("the rows say what the battery and the charger do", () => {
   });
 });
 
+test("the charge counted since plugd began shows in mAh and full cycles", () => {
+  // 2026-12-28 12:00 UTC.
+  const since = Date.UTC(2026, 11, 28, 12) / 1000;
+  const counted = detailsOf({
+    ...all,
+    Details: v("a{sv}", {
+      charge_full_uah: v("i", 3916000),
+      charged_uah: v("i", 1874000),
+      charged_since_s: v("i", since),
+    }),
+  });
+  if (counted === undefined) throw new Error("no details");
+  expect(counted.charged).toEqual({ uah: 1874000, sinceS: since });
+  expect(Object.fromEntries(rowsOf(counted)).Charged).toBe("1,874 mAh since 28 Dec 2026, 0.48 cycles");
+  const noFull = detailsOf({
+    Details: v("a{sv}", { charged_uah: v("i", 1874000), charged_since_s: v("i", since) }),
+  });
+  if (noFull === undefined) throw new Error("no details");
+  expect(Object.fromEntries(rowsOf(noFull)).Charged).toBe("1,874 mAh since 28 Dec 2026");
+  expect(detailsOf(all)?.charged).toBeUndefined();
+});
+
 test("a phone supplying power says so, with the current out", () => {
   const supplying = detailsOf({
     PowerBank: v("b", true),
