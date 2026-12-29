@@ -37,19 +37,14 @@
     onswipe: (pull: Pull) => void;
   } = $props();
 
-  let query = $state("");
+  const closed = $derived(pull === 0);
+  // Closed, it starts over from an empty search. On `closed`, not on `pull`, which moves with each drag step.
+  let query = $derived((void closed, ""));
   let field = $state<HTMLInputElement>();
   const found = $derived(
     query.trim() === "" ? apps : matching(apps, query, ({ label, detail }) => [label, detail ?? ""]),
   );
   const webRow = $derived(web(query));
-
-  // Closed, it starts over from an empty search.
-  $effect(() => {
-    if (pull === 0) {
-      query = "";
-    }
-  });
 
   /** Open it with the search field focused, so the keyboard comes up. */
   export const search = async () => {
