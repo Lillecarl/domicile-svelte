@@ -50,6 +50,7 @@ export { rerun, RETRY_MS, type ServiceWatch, watchService } from "./watch-servic
 export { motionMs, QUICK_MS, quickFade, quickSlide, reducedMotion } from "./motion";
 export { after, type Cancel, coalesce, type Coalesced, every, type Slot, sleep, Timers, useTimers } from "./timers";
 export { describe, failed } from "./failure";
+export { fold } from "./fold";
 export {
   applyPreferences,
   DEFAULT_PREFERENCES,

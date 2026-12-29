@@ -5,6 +5,7 @@
  */
 
 import type { FileChooserFilter } from "@domicile-desktop/sdk/portal";
+import { fold } from "@domicile-svelte/svelte";
 
 /** A value one of the choices names, with how the list shows it. */
 export type Choice = { readonly value: string; readonly label: string; readonly about?: string };
@@ -128,8 +129,6 @@ export const trail = (pages: readonly Page[], page: string): string[] => {
   }
   return titles;
 };
-
-const fold = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 
 /**
  * Entries every word of `query` is in, by title, words, about or page trail;

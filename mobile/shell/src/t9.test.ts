@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { fold, nameRank, numberHas, t9, wordDigits } from "./t9";
+import { nameRank, numberHas, t9, wordDigits } from "./t9";
 
 const apps = ["Firefox", "Files", "Kärnan", "Visual Studio Code", "Camera", "Phone"].map((label) => ({ label }));
 const contacts = [
@@ -10,11 +10,6 @@ const contacts = [
 ];
 
 describe("folding", () => {
-  test("drops diacritics and case", () => {
-    expect(fold("Kärnan ÅSA Öberg")).toBe("karnan asa oberg");
-    expect(fold("Søren Ærø")).toBe("soren aero");
-  });
-
   test("each word becomes its digits", () => {
     expect(wordDigits("Kärnan")).toEqual(["527626"]);
     expect(wordDigits("Visual Studio Code")).toEqual(["847825", "788346", "2633"]);

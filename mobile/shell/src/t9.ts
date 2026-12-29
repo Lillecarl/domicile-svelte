@@ -3,6 +3,7 @@
  * Apps match by name, contacts by name or by any part of a number.
  */
 import { type Contact, dialable, KEYPAD } from "@domicile-svelte/modem";
+import { fold } from "@domicile-svelte/svelte";
 
 /** The digit keys over the T9 keypad's bottom row, which holds Close, 0 and Erase. */
 export const DIGIT_ROWS = KEYPAD.slice(0, 9);
@@ -12,17 +13,6 @@ const DIGIT: ReadonlyMap<string, string> = new Map(
     /\d/.test(digit) ? [...letters].map((letter) => [letter, digit] as const) : [],
   ),
 );
-
-// Letters NFD does not split into a base letter and a mark.
-const UNSPLIT: Readonly<Record<string, string>> = { ø: "o", æ: "ae", œ: "oe", ß: "ss", ł: "l", đ: "d", þ: "th" };
-
-/** `text` in lower case, with diacritics dropped: "Kärnan" is "karnan". */
-export const fold = (text: string): string =>
-  text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/[øæœßłđþ]/g, (letter) => UNSPLIT[letter] ?? letter);
 
 /** Each word of `name` as the digits that type it. */
 export const wordDigits = (name: string): string[] =>
