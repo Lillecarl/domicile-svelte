@@ -1510,7 +1510,8 @@
   <Lock {pinPad} {pinLength} ontap={() => tapFeedback(domicile.dbus, "org.domicile.Lock")}>
     <LockBattery />
     <LockCall {calls} {contacts} {answerLocked} onanswer={answerOverLock} onend={endOverLock} />
-    <LockMedia />
+    <!-- At the bottom, out of the column: what plays must not move the PIN pad under the thumb. -->
+    <div class="lock-media"><LockMedia /></div>
   </Lock>
 
   <!-- The on-screen keyboard is drawn over everything: no window, popup,
@@ -1560,6 +1561,14 @@
 <style>
   .row {
     grid-column: 1 / -1;
+  }
+
+  .lock-media {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 24px;
+    display: flex;
+    justify-content: center;
   }
 
   .phone {
