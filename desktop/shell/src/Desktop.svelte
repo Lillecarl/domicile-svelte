@@ -152,7 +152,7 @@
   let chase = $state(options.chase.default);
   let lockChase = $state<ReturnType<typeof Chase>>();
   let nightLightOptions = $state(readOptions(options, undefined).values.nightLight);
-  let floatRules = $state<FloatRule[]>([]);
+  let floatRules = $state.raw<FloatRule[]>([]);
   let screenRules = $state.raw<ScreenRule[]>([]);
   let gestureLines = $state.raw<GestureLine[]>([]);
   $effect(() =>

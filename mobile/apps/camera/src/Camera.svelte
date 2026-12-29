@@ -11,7 +11,7 @@
   const timers = useTimers();
 
   let video = $state<HTMLVideoElement>();
-  let cameras = $state<readonly string[]>([]);
+  let cameras = $state.raw<readonly string[]>([]);
   let camera = $state<string>();
   // The open camera's name, as the system gives it, such as "Built-in Front Camera".
   let label = $state("");

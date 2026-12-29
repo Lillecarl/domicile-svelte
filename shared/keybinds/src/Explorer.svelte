@@ -37,7 +37,7 @@
   const held = new SvelteSet<Modifier>();
   const pinned = new SvelteSet<Modifier>();
   let query = $state("");
-  let picked = $state<readonly Binding[]>([]);
+  let picked = $state.raw<readonly Binding[]>([]);
   // bind:this sets null, not undefined, when the field goes.
   let input = $state<HTMLInputElement | null>();
   // What each key types on the desktop's layout. The engine answers from the

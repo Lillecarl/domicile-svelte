@@ -44,8 +44,8 @@ export class Inbox {
     this.problem = undefined;
   }
 
-  log = $state<Message[]>([]);
-  contacts = $state<Contact[]>([]);
+  log = $state.raw<Message[]>([]);
+  contacts = $state.raw<Contact[]>([]);
   /** Whether the log was read: the app writes it only then. */
   loaded = $state(false);
 

@@ -31,7 +31,7 @@
   // Where a search or a relative path starts. `place` is what is shown.
   let base = $state(asked.currentFolder ?? asked.home);
   let text = $state(saving ? (asked.currentName ?? "") : "");
-  let entries = $state<readonly Entry[]>([]);
+  let entries = $state.raw<readonly Entry[]>([]);
   let problem = $state<string>();
   let filterAt = $state(asked.currentFilter ?? (asked.filters.length > 0 ? 0 : undefined));
   // The row moved to, until the list changes.

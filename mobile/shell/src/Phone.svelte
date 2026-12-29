@@ -543,7 +543,7 @@
   // The contacts the T9 keypad searches, read on each open, and the lock
   // screen's call names, read at start and on each unlock: a locked desk
   // reads no files.
-  let contacts = $state<Contact[]>([]);
+  let contacts = $state.raw<Contact[]>([]);
   const openT9 = () => {
     reloadApps();
     layers = L.keypadShown(layers);

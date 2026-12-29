@@ -56,9 +56,9 @@ export class Dialer {
     this.problem = undefined;
   }
 
-  calls = $state<Call[]>([]);
-  log = $state<CallRecord[]>([]);
-  contacts = $state<Contact[]>([]);
+  calls = $state.raw<Call[]>([]);
+  log = $state.raw<CallRecord[]>([]);
+  contacts = $state.raw<Contact[]>([]);
   loaded = $state(false);
   speaker = $state(false);
   muted = $state(false);

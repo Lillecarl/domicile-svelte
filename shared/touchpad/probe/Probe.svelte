@@ -10,7 +10,7 @@
 
   let at = $state("off");
   let clicks = $state(0);
-  let drag = $state<string[]>([]);
+  let drag = $state.raw<string[]>([]);
 
   $effect(() =>
     pointer.follow((where) => (at = where === undefined ? "off" : `${Math.round(where.x)},${Math.round(where.y)}`)),

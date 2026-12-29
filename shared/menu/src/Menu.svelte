@@ -36,7 +36,7 @@
   const keyboard = useKeyboard();
   let root = $state<HTMLElement | null>();
   /** The keys of the open submenus, outermost first. */
-  let open = $state<readonly string[]>([]);
+  let open = $state.raw<readonly string[]>([]);
   /** The highlighted key in the innermost menu. */
   let at = $state<string>();
 

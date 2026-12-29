@@ -13,7 +13,7 @@
   followPageTheme();
 
   type View = { kind: "list" } | { kind: "thread"; number: string } | { kind: "new" };
-  let views = $state<View[]>([{ kind: "list" }]);
+  let views = $state.raw<View[]>([{ kind: "list" }]);
   const view = $derived<View>(views.at(-1) ?? { kind: "list" });
   // Each view is a history entry: the phone shell's Back steps an app
   // window's page back through its history, and leaves for Home at its start.

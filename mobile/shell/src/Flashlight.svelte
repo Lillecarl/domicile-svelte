@@ -14,7 +14,7 @@
 
   const domicile = useDomicile();
   // Each LED's full brightness; empty where the device has none.
-  let full = $state<readonly { led: string; max: string }[]>([]);
+  let full = $state.raw<readonly { led: string; max: string }[]>([]);
   let on = $state(false);
 
   const fail = (what: string) => failed(`[flashlight] ${what}`);

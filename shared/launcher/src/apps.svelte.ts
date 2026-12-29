@@ -45,7 +45,7 @@ export type InstalledSource = Source & {
  * system-apps 1.2.0 leaves out `Terminal` entries.
  */
 export const installedSource = (domicile: Domicile): InstalledSource => {
-  let entries = $state<DesktopEntry[]>([]);
+  let entries = $state.raw<DesktopEntry[]>([]);
   let omitPatterns = $state.raw<readonly string[]>([]);
   let omits = $state.raw<(id: string) => boolean>(() => false);
   const listed = $derived(entries.filter((entry) => !omits(entry.id)));
