@@ -2,8 +2,11 @@ import type { Domicile } from "@domicile-desktop/sdk/shell";
 import { watch } from "@domicile-svelte/svelte";
 import { untrack } from "svelte";
 
+import type { ThemeOverrides } from "@domicile-desktop/sdk/options";
+
 import { type Fonts, fontsOf, paint } from "./css";
 import { DEFAULT_SCHEME, schemeNamed } from "./schemes";
+import { pageLookOf } from "./shell-tokens";
 import { type Scheme, type Theme, themeOf } from "./tinted8";
 
 const fallback: Scheme =
@@ -42,10 +45,15 @@ export class DeskTheme {
 /**
  * The desk's theme, worn for as long as the calling component lives: it paints
  * the shell's page in the font `families` names per role, turns the desk light or dark for pages and apps,
- * and follows the config's `accent_color`. Call it while a component
- * initialises.
+ * and follows the config's `accent_color`. `over` names token overrides the
+ * shell's page wears over its own, such as the config's `theme` option. Call
+ * it while a component initialises.
  */
-export const followDeskTheme = (domicile: Pick<Domicile, "theme" | "appearance">, families: () => Fonts): DeskTheme => {
+export const followDeskTheme = (
+  domicile: Pick<Domicile, "theme" | "appearance">,
+  families: () => Fonts,
+  over: () => ThemeOverrides = () => ({}),
+): DeskTheme => {
   const accent = watch(domicile.appearance, "change", () => {
     try {
       return domicile.appearance.accentColor;
@@ -55,7 +63,12 @@ export const followDeskTheme = (domicile: Pick<Domicile, "theme" | "appearance">
     }
   });
   const desk = new DeskTheme(() => accent.current);
-  $effect(() => paint(document.documentElement, desk.theme, fontsOf(families())));
+  $effect(() => {
+    const root = document.documentElement;
+    paint(root, desk.theme, fontsOf(families()));
+    const look = pageLookOf(over(), desk.theme.variant === "light");
+    for (const [name, value] of Object.entries(look.properties)) root.style.setProperty(name, value);
+  });
   $effect(() => {
     const { variant } = desk.theme;
     untrack(() => {

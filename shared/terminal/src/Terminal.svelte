@@ -3,7 +3,7 @@
      keyboard lacks sits under it; Ctrl and Alt there hold for the next key. -->
 <script lang="ts">
   import { failed, showScreenKeyboard } from "@domicile-svelte/svelte";
-  import { followPageTheme, MONO_FONT, pageSchemeOf, themeOf } from "@domicile-svelte/theme";
+  import { followPageTheme, themeOf } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import { FitAddon } from "@xterm/addon-fit";
   import { Terminal } from "@xterm/xterm";
@@ -15,13 +15,13 @@
   import { Session, type Start } from "./session";
 
   const { start }: { start: Start } = $props();
-  followPageTheme();
+  const page = followPageTheme();
 
-  const light = new MediaQuery("(prefers-color-scheme: light)");
   const touch = new MediaQuery("(pointer: coarse)");
 
   let terminal: Terminal | undefined = $state.raw();
   let session: Session | undefined;
+  let refit = () => {};
   let held: Held = $state(NOTHING_HELD);
   let title = $state("Terminal");
 
@@ -33,7 +33,7 @@
   const mountTerminal = (screen: HTMLDivElement) => {
     const term = new Terminal({
       cursorBlink: true,
-      fontFamily: MONO_FONT,
+      fontFamily: untrack(() => page.mono),
       // Read once: a new pointer must not restart the shell.
       fontSize: untrack(() => touch.current) ? 13 : 14,
       scrollback: 10_000,
@@ -45,6 +45,7 @@
     // tap here lands on xterm's screen, and xterm focuses its textarea.
     term.textarea?.setAttribute("virtualkeyboardpolicy", "manual");
     fit.fit();
+    refit = () => fit.fit();
 
     const own = new Session(start, {
       size: () => ({ cols: term.cols, rows: term.rows }),
@@ -95,7 +96,13 @@
 
   $effect(() => {
     if (terminal === undefined) return;
-    terminal.options.theme = terminalColors(themeOf(pageSchemeOf(light.current)));
+    terminal.options.theme = terminalColors(themeOf(page.scheme));
+  });
+  // A new font changes each cell's size, so the rows and columns are fitted again.
+  $effect(() => {
+    if (terminal === undefined || terminal.options.fontFamily === page.mono) return;
+    terminal.options.fontFamily = page.mono;
+    refit();
   });
 
   /** A key on the row: it types, and the terminal keeps the keyboard. */
