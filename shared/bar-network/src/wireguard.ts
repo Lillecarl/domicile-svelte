@@ -144,6 +144,8 @@ export const DOWNLOADS = "Downloads";
 const CONF = ".conf";
 /** A Linux interface name, which plugd's Import checks too. */
 const IFNAME = /^[A-Za-z0-9_=+.-]{1,15}$/;
+/** A name a tunnel can have. */
+export const isInterfaceName = (name: string): boolean => IFNAME.test(name);
 
 /** A wg-quick file the panel offers to import, and the tunnel it becomes. */
 export type Offer = { path: string; name: string };
@@ -159,7 +161,7 @@ export const downloadOffers = async (files: Pick<Files, "readDir">): Promise<Off
       entries
         .filter(({ name, fileType }) => fileType === FileType.File && name.endsWith(CONF))
         .map(({ name }) => ({ path: `${DOWNLOADS}/${name}`, name: name.slice(0, -CONF.length) }))
-        .filter(({ name }) => IFNAME.test(name))
+        .filter(({ name }) => isInterfaceName(name))
         .sort((a, b) => a.name.localeCompare(b.name)),
     Err: () => [],
   });
@@ -168,22 +170,34 @@ export const downloadOffers = async (files: Pick<Files, "readDir">): Promise<Off
 export const newOffers = (offers: readonly Offer[], tunnels: readonly Tunnel[]): Offer[] =>
   offers.filter((offer) => !tunnels.some(({ name }) => name === offer.name));
 
-/** Import `offer` into NetworkManager through plugd; the error says why it failed. */
+/** Whether `text` is a wg-quick file: its first section is `[Interface]`. */
+export const isWgQuick = (text: string): boolean =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line !== "" && !line.startsWith("#")) === "[Interface]";
+
+type Imported = Result<NonNullable<unknown>, SystemError>;
+
+/** Import the wg-quick text `config` into NetworkManager as tunnel `name`; the error says why it failed. */
+export const importTunnel = (domicile: WireGuardDesktop, name: string, config: string): Promise<Imported> =>
+  domicile.dbus.call({
+    bus: Bus.System,
+    destination: SERVICE,
+    path: PATH,
+    interface: INTERFACE,
+    member: "Import",
+    signature: "ss",
+    body: [name, config],
+  });
+
+/** Import `offer`'s file through plugd; the error says why it failed. */
 export const importOffer = async (
   domicile: WireGuardDesktop & { readonly files: Pick<Files, "readText"> },
   offer: Offer,
-): Promise<Result<NonNullable<unknown>, SystemError>> =>
-  (await domicile.files.readText(offer.path)).match<Promise<Result<NonNullable<unknown>, SystemError>>>({
-    Ok: (config) =>
-      domicile.dbus.call({
-        bus: Bus.System,
-        destination: SERVICE,
-        path: PATH,
-        interface: INTERFACE,
-        member: "Import",
-        signature: "ss",
-        body: [offer.name, config],
-      }),
+): Promise<Imported> =>
+  (await domicile.files.readText(offer.path)).match<Promise<Imported>>({
+    Ok: (config) => importTunnel(domicile, offer.name, config),
     Err: async (error) => Err(error),
   });
 

@@ -10,7 +10,8 @@
     "./captive-portal": {
       "svelte": "./src/CaptivePortal.svelte",
       "default": "./src/CaptivePortal.svelte"
-    }
+    },
+    "./wireguard": "./src/wireguard.ts"
   },
   "scripts": {
     "check": "svelte-check --tsconfig ./tsconfig.json"

@@ -1,10 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { Err, Ok } from "@cprussin/option-result";
-import { FileType, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
+import { Bus, type DbusBody, FileType, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
 
 import {
   bytesOf,
   downloadOffers,
+  importOffer,
+  importTunnel,
+  isInterfaceName,
+  isWgQuick,
   newOffers,
   STALE_S,
   summaryOf,
@@ -89,6 +93,66 @@ describe("downloadOffers", () => {
 
   test("offers nothing without a Downloads folder", async () => {
     expect(await downloadOffers(files(undefined))).toEqual([]);
+  });
+});
+
+describe("importing", () => {
+  const CONFIG = "[Interface]\nPrivateKey = x\n";
+  const desktop = (read: string | undefined) => {
+    const calls: unknown[] = [];
+    return {
+      calls,
+      dbus: {
+        call: async (message: unknown) => {
+          calls.push(message);
+          return Ok<DbusBody, SystemError>({ signature: "", body: [] });
+        },
+      },
+      files: {
+        readText: async (path: string) =>
+          read === undefined
+            ? Err<string, SystemError>({ kind: SystemErrorKind.NotFound, message: `no ${path}` })
+            : Ok<string, SystemError>(read),
+      },
+    };
+  };
+  const importCall = (name: string, config: string) => ({
+    bus: Bus.System,
+    destination: "dev.lillecarl.plugd.Wireguard",
+    path: "/dev/lillecarl/plugd/wireguard",
+    interface: "dev.lillecarl.plugd.WireGuard1",
+    member: "Import",
+    signature: "ss",
+    body: [name, config],
+  });
+
+  test("importTunnel hands the name and the text to plugd", async () => {
+    const domicile = desktop(undefined);
+    expect((await importTunnel(domicile, "scanned", CONFIG)).isOk()).toBe(true);
+    expect(domicile.calls).toEqual([importCall("scanned", CONFIG)]);
+  });
+
+  test("importOffer imports the file's text, and a file it cannot read imports nothing", async () => {
+    const domicile = desktop(CONFIG);
+    await importOffer(domicile, { path: "Downloads/home.conf", name: "home" });
+    expect(domicile.calls).toEqual([importCall("home", CONFIG)]);
+    const unread = desktop(undefined);
+    expect((await importOffer(unread, { path: "Downloads/home.conf", name: "home" })).isErr()).toBe(true);
+    expect(unread.calls).toEqual([]);
+  });
+
+  test("isWgQuick knows a wg-quick file by its first section", () => {
+    expect(isWgQuick(CONFIG)).toBe(true);
+    expect(isWgQuick("# phone\n\n  [Interface]\nAddress = 10.0.0.2/32\n")).toBe(true);
+    expect(isWgQuick("https://example.org/[Interface]")).toBe(false);
+    expect(isWgQuick("[Peer]\nPublicKey = x\n")).toBe(false);
+  });
+
+  test("isInterfaceName takes what Linux and plugd take", () => {
+    expect(isInterfaceName("fifteen-chars-x")).toBe(true);
+    expect(isInterfaceName("sixteen-chars-xx")).toBe(false);
+    expect(isInterfaceName("a b")).toBe(false);
+    expect(isInterfaceName("")).toBe(false);
   });
 });
 
