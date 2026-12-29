@@ -132,7 +132,7 @@
     overflow: hidden;
     background: var(--ui-global-dark-background);
     color: var(--ui-global-normal-foreground);
-    font: 16px/1.35 var(--ui-font);
+    font: var(--ui-text)/1.35 var(--ui-font);
   }
   video {
     width: 100%;

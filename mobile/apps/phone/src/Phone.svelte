@@ -343,7 +343,7 @@
     flex-direction: column;
     background: var(--bg);
     color: var(--text);
-    font: 16px/1.35 var(--ui-font);
+    font: var(--ui-text)/1.35 var(--ui-font);
     overflow: hidden;
     user-select: none;
   }
@@ -369,12 +369,12 @@
   }
   h1 {
     margin: 0;
-    font-size: 22px;
+    font-size: var(--ui-text-heading);
     font-weight: 600;
     flex: 1;
   }
   .network {
-    font-size: 13px;
+    font-size: var(--ui-text-small);
     color: var(--muted);
   }
   .network.offline {
@@ -386,7 +386,7 @@
     border-radius: 10px;
     background: color-mix(in srgb, var(--red) 20%, transparent);
     text-align: left;
-    font-size: 14px;
+    font-size: var(--ui-text-small);
   }
   main {
     flex: 1;
@@ -437,11 +437,11 @@
     background: var(--raised);
   }
   .digit {
-    font-size: 28px;
+    font-size: var(--ui-text-display);
     line-height: 1;
   }
   .letters {
-    font-size: 10px;
+    font-size: var(--ui-text-small);
     letter-spacing: 2px;
     text-transform: uppercase;
     color: var(--muted);
@@ -548,7 +548,7 @@
   }
   .sub {
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--ui-text-small);
   }
   .dial {
     width: 48px;
@@ -589,7 +589,7 @@
     align-items: center;
     gap: 2px;
     padding: 8px 0 10px;
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     color: var(--muted);
   }
   nav button.on {
@@ -614,12 +614,12 @@
     text-align: center;
   }
   .who h1 {
-    font-size: 28px;
+    font-size: var(--ui-text-display);
     flex: none;
   }
   .status {
     margin-top: 8px;
-    font-size: 18px;
+    font-size: var(--ui-text-title);
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
@@ -635,7 +635,7 @@
     gap: 8px;
     padding: 16px 0;
     border-radius: 16px;
-    font-size: 13px;
+    font-size: var(--ui-text-small);
   }
   .control.on {
     background: var(--text);

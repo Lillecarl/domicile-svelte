@@ -13,10 +13,6 @@ const SMALL_PX = /font(?:-size)?:[^;"\n]*?(?<![\d.])(\d+(?:\.\d+)?)px/g;
 const NOT_MOVED = new Set([
   "desktop/shell/src/Navigate.svelte",
   "mobile/apps/camera/src/Camera.svelte",
-  "mobile/apps/messages/src/Messages.svelte",
-  "mobile/apps/nfc/src/Nfc.svelte",
-  "mobile/apps/nfc/src/Viewfinder.svelte",
-  "mobile/apps/phone/src/Phone.svelte",
   "shared/bar-agents/src/Agents.svelte",
   "shared/bar-battery/src/DevicesPanel.svelte",
   "shared/bar-battery/src/LockBatteryView.svelte",

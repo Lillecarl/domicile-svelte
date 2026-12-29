@@ -294,7 +294,7 @@
     flex-direction: column;
     background: var(--bg);
     color: var(--text);
-    font: 16px/1.35 var(--ui-font);
+    font: var(--ui-text)/1.35 var(--ui-font);
     overflow: hidden;
   }
   button,
@@ -323,7 +323,7 @@
   }
   h1 {
     margin: 0;
-    font-size: 22px;
+    font-size: var(--ui-text-heading);
     font-weight: 600;
     flex: 1;
     overflow: hidden;
@@ -337,11 +337,11 @@
     flex-direction: column;
   }
   .title h1 {
-    font-size: 18px;
+    font-size: var(--ui-text-title);
   }
   .sub {
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--ui-text-small);
   }
   .back {
     width: 40px;
@@ -351,7 +351,7 @@
     border-radius: 50%;
   }
   .network {
-    font-size: 13px;
+    font-size: var(--ui-text-small);
     color: var(--muted);
   }
   .network.offline {
@@ -363,7 +363,7 @@
     border-radius: 10px;
     background: color-mix(in srgb, var(--danger) 20%, transparent);
     text-align: left;
-    font-size: 14px;
+    font-size: var(--ui-text-small);
   }
   ul {
     list-style: none;
@@ -423,7 +423,7 @@
   }
   .when {
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--ui-text-small);
   }
   .preview {
     flex: 1;
@@ -431,7 +431,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 14px;
+    font-size: var(--ui-text-small);
   }
   .unread {
     color: var(--text);
@@ -444,7 +444,7 @@
     border-radius: 10px;
     background: var(--accent);
     color: var(--ui-accent-on);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     display: grid;
     place-items: center;
   }
@@ -504,7 +504,7 @@
     align-self: center;
     margin: 12px 0 4px;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
   }
   .bubble {
     align-self: flex-start;
@@ -531,12 +531,12 @@
   }
   .time {
     align-self: flex-end;
-    font-size: 11px;
+    font-size: var(--ui-text-small);
     opacity: 0.7;
   }
   .state {
     align-self: flex-end;
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     color: var(--muted);
     margin-bottom: 4px;
   }
@@ -566,7 +566,7 @@
   .count {
     align-self: center;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
   }
   .send {
     flex: none;

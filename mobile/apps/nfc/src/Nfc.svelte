@@ -305,7 +305,7 @@
     overflow-y: auto;
     background: var(--bg);
     color: var(--text);
-    font: 16px/1.35 var(--ui-font);
+    font: var(--ui-text)/1.35 var(--ui-font);
   }
   h1 {
     margin: 0;
