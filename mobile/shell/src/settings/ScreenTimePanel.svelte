@@ -79,8 +79,8 @@
   }
 
   .spans button[aria-pressed="true"] {
-    border-color: var(--ui-accent);
-    background: var(--ui-accent);
+    border-color: var(--ui-accent-normal);
+    background: var(--ui-accent-normal);
     color: var(--ui-accent-on);
   }
 
@@ -110,7 +110,7 @@
   .column {
     width: 100%;
     border-radius: 4px 4px 0 0;
-    background: var(--ui-accent);
+    background: var(--ui-accent-normal);
   }
 
   ul {
@@ -135,7 +135,7 @@
     grid-column: 1 / -1;
     height: 6px;
     border-radius: 3px;
-    background: var(--ui-accent);
+    background: var(--ui-accent-normal);
   }
 
   .none {
