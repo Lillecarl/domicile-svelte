@@ -374,7 +374,7 @@
   }
 
   .time {
-    font-size: 28px;
+    font-size: var(--ui-text-display);
   }
 
   .date {
@@ -421,7 +421,7 @@
 
   .lot-label {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     text-align: center;
     color: var(--ui-global-dark-foreground);
   }
@@ -494,12 +494,13 @@
     display: flex;
   }
 
-  /* 13px: Sound's two levels, each as wide as 100%, fit two columns (fp4:
-     139px at 14px against 129px). Two classes: beats .quick's item rule. */
+  /* No side padding: Sound's two levels, each as wide as 100%, fit two
+     columns only so (fp4: 139px with 6px padding at 14px, against 129px).
+     Two classes: beats .quick's item rule. */
   .tile.wide :global(.item) {
     flex: 1;
-    padding: 0 6px;
-    font-size: 13px;
+    padding: 0;
+    font-size: var(--ui-text-small);
   }
 
   .wide .caption {
@@ -521,7 +522,7 @@
     overflow: hidden;
     width: calc(var(--tile) + var(--gap));
     min-height: 2.4em;
-    font-size: 11px;
+    font-size: var(--ui-text-small);
     line-height: 1.2;
     text-align: center;
     color: var(--ui-global-normal-foreground);
@@ -566,7 +567,7 @@
     grid-column: 2;
     margin: 0;
     color: var(--ui-global-dark-foreground);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     text-align: center;
   }
 
@@ -581,7 +582,7 @@
     border-radius: 16px;
     background: var(--ui-global-light-background);
     color: var(--ui-global-normal-foreground);
-    font-size: 16px;
+    font-size: calc(var(--ui-icon) * 0.8);
   }
 
   :global(:root[data-hand="left"]) .edit {
@@ -592,7 +593,7 @@
   .edit.editing {
     background: var(--ui-accent-normal);
     color: var(--ui-accent-on);
-    font-size: 13px;
+    font-size: var(--ui-text-small);
   }
 
   .handle {

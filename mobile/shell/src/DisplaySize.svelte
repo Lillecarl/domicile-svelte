@@ -35,9 +35,9 @@
     background: var(--ui-global-light-background);
   }
   .small {
-    font-size: 13px;
+    font-size: var(--ui-text-small);
   }
   .large {
-    font-size: 22px;
+    font-size: var(--ui-text-heading);
   }
 </style>

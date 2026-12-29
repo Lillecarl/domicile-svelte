@@ -84,11 +84,11 @@
 
   .what {
     color: var(--ui-global-dark-foreground);
-    font-size: 14px;
+    font-size: var(--ui-text-small);
   }
 
   .who {
-    font-size: 24px;
+    font-size: var(--ui-text-heading);
     overflow-wrap: anywhere;
   }
 
@@ -104,7 +104,7 @@
     border: none;
     border-radius: 24px;
     font: inherit;
-    font-size: 16px;
+    font-size: var(--ui-text);
   }
 
   .answer {

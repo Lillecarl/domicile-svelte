@@ -65,7 +65,7 @@
     border-radius: 50%;
     background: var(--palette-green);
     color: var(--palette-green-on);
-    font-size: 14px;
+    font-size: var(--ui-text-small);
     line-height: 1;
   }
 
@@ -75,13 +75,13 @@
     border-radius: 50%;
     background: var(--ui-accent-normal);
     color: var(--ui-accent-on);
-    font-size: 22px;
+    font-size: var(--ui-text-heading);
   }
 
   .label {
     max-width: 100%;
     overflow: hidden;
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     text-overflow: ellipsis;
     white-space: nowrap;
   }

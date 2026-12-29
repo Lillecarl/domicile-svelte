@@ -229,7 +229,7 @@
     font: inherit;
     text-align: start;
     overflow: hidden;
-    font-size: 14px;
+    font-size: var(--ui-text-small);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -242,7 +242,7 @@
     border-radius: 50%;
     background: none;
     color: inherit;
-    font-size: 16px;
+    font-size: calc(var(--ui-icon) * 0.8);
   }
 
   .close:active {
@@ -291,7 +291,7 @@
   h2 {
     margin: 0 0 8px;
     color: var(--ui-global-dark-foreground);
-    font-size: 13px;
+    font-size: var(--ui-text-small);
     font-weight: normal;
   }
 

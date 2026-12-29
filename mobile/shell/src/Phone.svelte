@@ -1373,7 +1373,7 @@
     background: var(--ui-global-dark-background);
     color: var(--ui-global-normal-foreground);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--ui-text-small);
   }
 
   /* Each side stays clear of the camera notch at the top's centre: the
@@ -1388,7 +1388,7 @@
     border-radius: 10px;
     background: var(--ui-status-error);
     color: var(--ui-status-error-on);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     font-weight: 600;
   }
 
@@ -1463,7 +1463,7 @@
     border: none;
     background: none;
     color: var(--ui-global-normal-foreground);
-    font-size: 22px;
+    font-size: var(--ui-icon);
   }
 
   /* One markup for both orders: Home keeps the middle. */

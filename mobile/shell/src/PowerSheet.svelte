@@ -71,10 +71,10 @@
     background: var(--ui-global-light-background);
     color: var(--ui-global-normal-foreground);
     font: inherit;
-    font-size: 15px;
+    font-size: var(--ui-text);
   }
 
   .icon {
-    font-size: 26px;
+    font-size: calc(var(--ui-icon) * 1.3);
   }
 </style>

@@ -287,14 +287,14 @@
   }
 
   .title {
-    font-size: 17px;
+    font-size: var(--ui-text);
   }
 
   .sub,
   .trail {
     display: -webkit-box;
     overflow: hidden;
-    font-size: 14px;
+    font-size: var(--ui-text-small);
     color: var(--ui-global-dark-foreground);
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -302,20 +302,20 @@
   }
 
   .trail {
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     color: var(--ui-accent-normal);
   }
 
   .icon {
     flex: none;
     width: 28px;
-    font-size: 24px;
+    font-size: calc(var(--ui-icon) * 1.2);
     text-align: center;
     color: var(--ui-accent-normal);
   }
 
   .chevron {
-    font-size: 20px;
+    font-size: var(--ui-icon);
     color: var(--ui-global-dark-foreground);
   }
 
@@ -327,7 +327,7 @@
     border-radius: 20px;
     background: none;
     color: var(--ui-accent-normal);
-    font-size: 20px;
+    font-size: var(--ui-icon);
   }
 
   .segments {
@@ -347,7 +347,7 @@
     background: none;
     color: inherit;
     font: inherit;
-    font-size: 15px;
+    font-size: var(--ui-text);
   }
 
   .segments button.on {
@@ -371,7 +371,7 @@
     border-radius: 20px;
     background: var(--ui-global-light-background);
     color: inherit;
-    font-size: 20px;
+    font-size: var(--ui-icon);
   }
 
   .stepper button:disabled {
@@ -388,7 +388,7 @@
     background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
-    font-size: 16px;
+    font-size: var(--ui-text);
     font-variant-numeric: tabular-nums;
     text-align: center;
   }
@@ -409,7 +409,7 @@
   }
 
   .readout {
-    font-size: 15px;
+    font-size: var(--ui-text);
     font-variant-numeric: tabular-nums;
     color: var(--ui-accent-normal);
   }
@@ -440,13 +440,13 @@
     background: none;
     color: var(--ui-global-dark-foreground);
     font: inherit;
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     white-space: nowrap;
   }
 
   .note {
     margin: 0 0 10px;
-    font-size: 13px;
+    font-size: var(--ui-text-small);
     color: var(--ui-status-warning);
   }
 </style>

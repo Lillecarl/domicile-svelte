@@ -113,7 +113,7 @@
 
   .date {
     color: var(--ui-global-dark-foreground);
-    font-size: 16px;
+    font-size: var(--ui-text);
   }
 
   .dock {
@@ -153,7 +153,7 @@
     border-radius: 50%;
     background: var(--ui-accent-normal);
     color: var(--ui-accent-on);
-    font-size: 22px;
+    font-size: var(--ui-text-heading);
   }
 
   .pill {
@@ -175,7 +175,7 @@
     background: var(--ui-global-light-background);
     color: var(--ui-global-dark-foreground);
     font: inherit;
-    font-size: 15px;
+    font-size: var(--ui-text);
     text-align: left;
     /* One line at any display size: a larger one cuts the words short. */
     min-width: 0;
@@ -192,6 +192,6 @@
     border-radius: 50%;
     background: var(--ui-global-light-background);
     color: inherit;
-    font-size: 20px;
+    font-size: var(--ui-icon);
   }
 </style>

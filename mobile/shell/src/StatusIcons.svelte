@@ -45,13 +45,13 @@
   span {
     display: inline-flex;
     align-items: center;
-    font-size: 15px;
+    font-size: var(--ui-text-small);
     line-height: 1;
   }
 
   small {
     margin-right: 1px;
-    font-size: 9px;
+    font-size: var(--ui-text-small);
     font-weight: bold;
   }
 </style>

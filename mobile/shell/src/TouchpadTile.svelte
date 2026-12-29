@@ -49,7 +49,7 @@
     border-radius: 50%;
     background: var(--ui-global-light-background);
     color: var(--ui-global-normal-foreground);
-    font-size: 20px;
+    font-size: var(--ui-icon);
   }
 
   .scrim {
@@ -83,11 +83,11 @@
     background: var(--ui-global-light-background);
     color: var(--ui-global-normal-foreground);
     font: inherit;
-    font-size: 15px;
+    font-size: var(--ui-text);
   }
 
   .icon {
-    font-size: 26px;
+    font-size: calc(var(--ui-icon) * 1.3);
   }
 
   .hint {
@@ -95,6 +95,6 @@
     margin: 0;
     text-align: center;
     color: var(--ui-global-normal-foreground);
-    font-size: 13px;
+    font-size: var(--ui-text-small);
   }
 </style>

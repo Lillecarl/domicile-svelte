@@ -181,7 +181,7 @@
     border-radius: 50%;
     background: var(--ui-accent-normal);
     color: var(--ui-accent-on);
-    font-size: 18px;
+    font-size: var(--ui-text-title);
   }
 
   .who {
@@ -192,7 +192,7 @@
   }
 
   .name {
-    font-size: 17px;
+    font-size: var(--ui-text);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -200,7 +200,7 @@
 
   .number {
     color: var(--ui-global-dark-foreground);
-    font-size: 14px;
+    font-size: var(--ui-text-small);
   }
 
   .act {
@@ -210,7 +210,7 @@
     background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
-    font-size: 14px;
+    font-size: var(--ui-text-small);
   }
 
   .act.call {
@@ -260,14 +260,14 @@
   }
 
   .digit {
-    font-size: 26px;
+    font-size: var(--ui-text-display);
     line-height: 1.1;
   }
 
   .letters {
     min-height: 14px;
     color: var(--ui-global-dark-foreground);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     letter-spacing: 1px;
     text-transform: uppercase;
   }

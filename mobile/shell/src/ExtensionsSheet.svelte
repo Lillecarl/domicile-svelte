@@ -121,14 +121,14 @@
     bottom: -4px;
     padding: 0 4px;
     border-radius: 6px;
-    font-size: 10px;
+    font-size: var(--ui-text-small);
     line-height: 14px;
     color: var(--palette-white);
   }
   .name {
     max-width: 100%;
     overflow: hidden;
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     text-align: center;
     text-overflow: ellipsis;
     white-space: nowrap;

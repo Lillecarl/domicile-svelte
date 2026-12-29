@@ -157,7 +157,7 @@
     background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
-    font-size: 16px;
+    font-size: var(--ui-text);
     outline: none;
   }
 

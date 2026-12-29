@@ -19,7 +19,7 @@
     border-radius: 50%;
     background: var(--ui-global-light-background);
     color: var(--ui-global-normal-foreground);
-    font-size: 20px;
+    font-size: var(--ui-icon);
   }
 
   .on {

@@ -293,7 +293,7 @@
     flex: 1;
     flex-basis: auto;
     margin: 0;
-    font-size: 22px;
+    font-size: var(--ui-text-heading);
   }
 
   .back {
@@ -303,7 +303,7 @@
     border-radius: 22px;
     background: none;
     color: inherit;
-    font-size: 24px;
+    font-size: calc(var(--ui-icon) * 1.2);
   }
 
   .search {
@@ -316,7 +316,7 @@
     border-radius: 24px;
     background: var(--ui-global-light-background);
     color: var(--ui-global-dark-foreground);
-    font-size: 20px;
+    font-size: var(--ui-icon);
   }
 
   .search input {
@@ -327,7 +327,7 @@
     background: none;
     color: var(--ui-global-normal-foreground);
     font: inherit;
-    font-size: 16px;
+    font-size: var(--ui-text);
   }
 
   .filter {
@@ -349,7 +349,7 @@
   .section {
     margin: 20px 28px 8px;
     color: var(--ui-accent-normal);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     font-weight: bold;
     text-transform: uppercase;
   }
@@ -366,7 +366,7 @@
   .about,
   .empty {
     margin: 0 20px 12px;
-    font-size: 14px;
+    font-size: var(--ui-text-small);
     color: var(--ui-global-dark-foreground);
   }
 
@@ -384,7 +384,7 @@
     background: none;
     color: inherit;
     font: inherit;
-    font-size: 17px;
+    font-size: var(--ui-text);
     text-align: start;
   }
 
@@ -400,12 +400,12 @@
   }
 
   .sub {
-    font-size: 13px;
+    font-size: var(--ui-text-small);
     color: var(--ui-global-dark-foreground);
   }
 
   .check {
-    font-size: 22px;
+    font-size: var(--ui-icon);
   }
 
   .editor {
@@ -418,7 +418,7 @@
     background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
-    font-size: 16px;
+    font-size: var(--ui-text);
     resize: none;
   }
 

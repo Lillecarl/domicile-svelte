@@ -106,9 +106,9 @@
     flex: 1;
   }
   .sun {
-    font-size: 16px;
+    font-size: calc(var(--ui-icon) * 0.8);
   }
   .bright {
-    font-size: 22px;
+    font-size: var(--ui-icon);
   }
 </style>

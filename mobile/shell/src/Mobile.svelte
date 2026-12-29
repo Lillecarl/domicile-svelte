@@ -110,7 +110,7 @@
     border-radius: 50%;
     background: var(--ui-global-light-background);
     color: var(--ui-global-normal-foreground);
-    font-size: 20px;
+    font-size: var(--ui-icon);
   }
 
   .lit {
@@ -127,7 +127,7 @@
   h2 {
     margin: 0;
     color: var(--ui-accent-normal);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     font-weight: bold;
     text-transform: uppercase;
   }
@@ -152,6 +152,6 @@
   .failure {
     margin: 0;
     color: var(--ui-status-warning);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
   }
 </style>
