@@ -43,6 +43,8 @@ export type PowerDetails = {
   /** Undefined from a plugd too old to have port modes, unless it is a power bank. */
   portMode?: PortMode;
   heatLevel?: number;
+  /** plugd wrote the port itself a moment ago, so a charger change is not a cable's. */
+  replugging: boolean;
 };
 
 /** The `v` of an `a{sv}` entry, which the bridge writes as `{ signature, value }`. */
@@ -97,7 +99,28 @@ export const detailsOf = (all: unknown): PowerDetails | undefined => {
       PORT_MODES.find((each) => each === variant(all, "PortMode")) ??
       (variant(all, "PowerBank") === true ? "source" : undefined),
     heatLevel: number(details, "heat_level"),
+    replugging: variant(all, "Replugging") === true,
   };
+};
+
+/**
+ * The feedbackd event a reading after `before` raises: a cable in or out, or
+ * a new port mode, which feels like a plug. The first reading raises none.
+ * A charger change around plugd's own port write raises none either: a power
+ * bank that a replug wakes is no person's plug.
+ */
+export const plugEvent = (
+  before: PowerDetails | undefined,
+  after: PowerDetails,
+): "power-plug" | "power-unplug" | undefined => {
+  if (before === undefined) return undefined;
+  if (before.portMode !== undefined && after.portMode !== undefined && before.portMode !== after.portMode) {
+    return "power-plug";
+  }
+  if (before.replugging || after.replugging) return undefined;
+  if (before.chargerOnline === undefined || after.chargerOnline === undefined) return undefined;
+  if (before.chargerOnline === after.chargerOnline) return undefined;
+  return after.chargerOnline ? "power-plug" : "power-unplug";
 };
 
 const FLOWS: Record<BatteryMode, Flow> = {

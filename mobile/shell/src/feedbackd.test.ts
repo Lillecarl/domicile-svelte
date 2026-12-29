@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { Err, Ok, type Result } from "@cprussin/option-result";
 import { type DbusBody, type DbusCall, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
 
-import { THEME_PATH } from "./feedback-theme";
+import { SHELL_EVENTS, THEME_PATH } from "./feedback-theme";
 import { applyStrengths, reloadFeedbackd } from "./feedbackd";
 
 const PARENT = "/share/feedbackd/themes/default.json";
@@ -84,7 +84,7 @@ describe("applyStrengths", () => {
     expect(JSON.parse(files.get(THEME_PATH) ?? "")).toMatchObject({
       name: "domicile",
       "parent-name": "default",
-      profiles: [{ name: "quiet", feedbacks: [{ "event-name": "key-pressed", magnitudes: [0.1] }] }],
+      profiles: [{ name: "quiet", feedbacks: [{ "event-name": "key-pressed", magnitudes: [0.1] }, ...SHELL_EVENTS] }],
     });
     expect(calls.at(-1)?.member).toBe("Kill");
   });

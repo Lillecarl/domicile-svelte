@@ -6,7 +6,7 @@
   import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
   import Battery from "@domicile-svelte/plugd-power";
   import LockBattery from "@domicile-svelte/plugd-power/lock";
-  import { shipMode } from "@domicile-svelte/plugd-power/plugd";
+  import { plugEvent, type PowerDetails, shipMode, watchPlugd } from "@domicile-svelte/plugd-power/plugd";
   import Network from "@domicile-svelte/bar-network";
   import Bluetooth from "@domicile-svelte/bar-bluetooth";
   import Idle from "@domicile-svelte/bar-idle";
@@ -57,6 +57,7 @@
     triggerFeedback,
   } from "@domicile-svelte/screen-keyboard/feedback";
   import {
+    acrossLocks,
     deskArea,
     failed,
     fromListening,
@@ -899,6 +900,17 @@
     });
     void triggerFeedback(domicile.dbus, "org.domicile.Phone", "message-new-instant", -1);
   };
+  // A cable in or out vibrates (croshome#54), at feedbackd's profile and strength.
+  let plugRead: PowerDetails | undefined;
+  $effect(() =>
+    acrossLocks<PowerDetails>(domicile.session, (on) => watchPlugd(domicile, on))((read) => {
+      const event = plugEvent(plugRead, read);
+      plugRead = read;
+      if (event !== undefined) {
+        void triggerFeedback(domicile.dbus, "org.domicile.Phone", event, -1);
+      }
+    }),
+  );
   const pressedNotification = (notification: Notification) => {
     const number = textedBy.get(notification.id);
     if (number !== undefined) {

@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test";
 
-import { domicileTheme, kindOf, readTheme, scaled, type Strengths, type Theme, themeText } from "./feedback-theme";
+import {
+  domicileTheme,
+  kindOf,
+  readTheme,
+  SHELL_EVENTS,
+  scaled,
+  type Strengths,
+  type Theme,
+  themeText,
+} from "./feedback-theme";
 
 const SHIPPED: Theme = {
   name: "default",
@@ -35,6 +44,7 @@ describe("kindOf", () => {
     expect(kindOf("phone-missed-call")).toBe("vibrateNotifications");
     expect(kindOf("notification-new-generic")).toBe("vibrateNotifications");
     expect(kindOf("alarm-clock-elapsed")).toBe("vibrateAlarms");
+    expect(kindOf("power-plug")).toBe("vibrateNotifications");
     expect(kindOf("window-close")).toBeUndefined();
   });
 });
@@ -60,8 +70,12 @@ describe("scaled", () => {
 });
 
 describe("domicileTheme", () => {
-  test("overrides nothing at the shipped strengths", () => {
-    expect(domicileTheme(SHIPPED, AS_SHIPPED)).toEqual({ name: "domicile", "parent-name": "default", profiles: [] });
+  test("adds only the shell's own events at the shipped strengths", () => {
+    expect(domicileTheme(SHIPPED, AS_SHIPPED)).toEqual({
+      name: "domicile",
+      "parent-name": "default",
+      profiles: [{ name: "quiet", feedbacks: [...SHELL_EVENTS] }],
+    });
   });
 
   test("overrides only the vibrations of a changed kind", () => {
@@ -71,9 +85,24 @@ describe("domicileTheme", () => {
         feedbacks: [
           { "event-name": "key-pressed", type: "VibraPattern", magnitudes: [0.1], durations: [7] },
           { "event-name": "phone-incoming-call", type: "VibraPeriodic", magnitude: 0, duration: 1000 },
+          ...SHELL_EVENTS,
         ],
       },
     ]);
+  });
+
+  test("gives a cable's plug two pulses and its unplug one longer, at the notifications' strength", () => {
+    const { feedbacks } = domicileTheme(SHIPPED, { ...AS_SHIPPED, vibrateNotifications: 50 }).profiles[0];
+    const [plug, unplug] = ["power-plug", "power-unplug"].map((name) =>
+      feedbacks.find((feedback) => feedback["event-name"] === name),
+    );
+    expect(plug).toEqual({
+      "event-name": "power-plug",
+      type: "VibraPattern",
+      magnitudes: [0.5, 0, 0.5],
+      durations: [60, 90, 60],
+    });
+    expect(unplug).toEqual({ "event-name": "power-unplug", type: "VibraPattern", magnitudes: [0.5], durations: [200] });
   });
 });
 

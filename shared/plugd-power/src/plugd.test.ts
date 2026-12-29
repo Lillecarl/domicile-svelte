@@ -1,31 +1,29 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 
-import { batteryOf, detailsOf, flowOf, rowsOf } from "./plugd";
+import { batteryOf, detailsOf, flowOf, plugEvent, rowsOf } from "./plugd";
 
 const v = (signature: string, value: unknown) => ({ signature, value });
 
 // As plugd's power plugin answered on the FP4, charging over PPS (2026-12-28).
-const all = {
-  PowerBank: v("b", false),
-  Details: v("a{sv}", {
-    battery_current_ua: v("i", 974121),
-    battery_voltage_uv: v("i", 4062852),
-    battery_temp_dc: v("i", 307),
-    charge_full_uah: v("i", 3916000),
-    charge_uah: v("i", 2075480),
-    charge_estimated: v("b", true),
-    battery_mode: v("s", "charging"),
-    charger_online: v("b", true),
-    input_current_ua: v("i", 1173980),
-    charge_current_ua: v("i", 1950000),
-    pd_mode: v("s", "pps"),
-    pd_voltage_uv: v("i", 8600000),
-    pd_current_ua: v("i", 2000000),
-    pps_offered: v("b", true),
-    power_bank: v("b", false),
-    heat_level: v("i", 0),
-  }),
+const DETAILS = {
+  battery_current_ua: v("i", 974121),
+  battery_voltage_uv: v("i", 4062852),
+  battery_temp_dc: v("i", 307),
+  charge_full_uah: v("i", 3916000),
+  charge_uah: v("i", 2075480),
+  charge_estimated: v("b", true),
+  battery_mode: v("s", "charging"),
+  charger_online: v("b", true),
+  input_current_ua: v("i", 1173980),
+  charge_current_ua: v("i", 1950000),
+  pd_mode: v("s", "pps"),
+  pd_voltage_uv: v("i", 8600000),
+  pd_current_ua: v("i", 2000000),
+  pps_offered: v("b", true),
+  power_bank: v("b", false),
+  heat_level: v("i", 0),
 };
+const all = { PowerBank: v("b", false), Details: v("a{sv}", DETAILS) };
 
 test("the details parse from GetAll", () => {
   const details = detailsOf(all);
@@ -129,4 +127,40 @@ test("plugd's port mode is read, and power bank mode without it is the source", 
   expect(detailsOf({ ...all, PortMode: v("s", "dual") })?.portMode).toBe("dual");
   expect(detailsOf({ ...all, PortMode: v("s", "both") })?.portMode).toBeUndefined();
   expect(detailsOf({ ...all, PowerBank: v("b", true) })?.portMode).toBe("source");
+});
+
+describe("plugEvent", () => {
+  const read = (online: boolean, extra: Record<string, unknown> = {}) => {
+    const details = detailsOf({
+      ...all,
+      PortMode: v("s", "sink"),
+      Details: v("a{sv}", { ...DETAILS, charger_online: v("b", online) }),
+      ...extra,
+    });
+    if (details === undefined) throw new Error("no details");
+    return details;
+  };
+
+  test("a cable in is a plug, out an unplug", () => {
+    expect(plugEvent(read(false), read(true))).toBe("power-plug");
+    expect(plugEvent(read(true), read(false))).toBe("power-unplug");
+  });
+
+  test("the first reading and a repeated one are no event", () => {
+    // plugd sends ChargerOnline again on each reading, changed or not.
+    expect(plugEvent(undefined, read(true))).toBeUndefined();
+    expect(plugEvent(read(true), read(true))).toBeUndefined();
+  });
+
+  test("a change around plugd's own port write is no event", () => {
+    const replugging = { Replugging: v("b", true) };
+    expect(plugEvent(read(false), read(true, replugging))).toBeUndefined();
+    expect(plugEvent(read(false, replugging), read(true))).toBeUndefined();
+  });
+
+  test("a new port mode feels like a plug, even while plugd writes the port", () => {
+    expect(plugEvent(read(true), read(true, { PortMode: v("s", "dual"), Replugging: v("b", true) }))).toBe(
+      "power-plug",
+    );
+  });
 });
