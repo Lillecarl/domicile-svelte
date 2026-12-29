@@ -20,6 +20,7 @@
     Timers,
   } from "@domicile-svelte/svelte";
   import { mdLightningBolt, mdMushroom, mdShield, mdStar, mdWeatherTornado } from "@domicile-svelte/theme/glyphs";
+  import { on } from "svelte/events";
 
   import chromiumUrl from "./assets/chromium.svg?url";
   import nixUrl from "./assets/nix.svg?url";
@@ -291,11 +292,11 @@
     const gone = () => {
       pointer = undefined;
     };
-    window.addEventListener("pointermove", away, { passive: true });
-    document.addEventListener("pointerleave", gone);
+    const stopAway = on(window, "pointermove", away, { passive: true });
+    const stopGone = on(document, "pointerleave", gone);
     return () => {
-      window.removeEventListener("pointermove", away);
-      document.removeEventListener("pointerleave", gone);
+      stopAway();
+      stopGone();
     };
   });
 

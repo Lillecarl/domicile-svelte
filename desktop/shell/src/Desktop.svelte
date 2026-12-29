@@ -63,6 +63,7 @@
   } from "@domicile-svelte/svelte";
   import { followDeskTheme, propertiesOf, schemeNamed } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
+  import { on } from "svelte/events";
   import {
     addressOf,
     Bookmarks,
@@ -140,8 +141,7 @@
         field.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
       }
     };
-    document.addEventListener("keydown", edit, { capture: true });
-    return () => document.removeEventListener("keydown", edit, { capture: true });
+    return on(document, "keydown", edit, { capture: true });
   });
 
   const pageBar = providePageBar();

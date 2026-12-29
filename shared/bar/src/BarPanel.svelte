@@ -18,6 +18,7 @@
     useKeyboard,
   } from "@domicile-svelte/svelte";
   import type { Snippet } from "svelte";
+  import { on } from "svelte/events";
 
   const {
     item,
@@ -66,10 +67,10 @@
         onclose();
       }
     };
-    document.addEventListener("focusin", focused);
+    const stopFocused = on(document, "focusin", focused);
     return () => {
       offPress();
-      document.removeEventListener("focusin", focused);
+      stopFocused();
     };
   });
 </script>

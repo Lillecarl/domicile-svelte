@@ -13,6 +13,7 @@
     useKeyboard,
   } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
+  import { on } from "svelte/events";
 
   import { beside, type Entry, fitted, type Item, itemOf, levels, opened, stepped } from "./walk";
 
@@ -125,10 +126,10 @@
           onclose();
         }
       };
-      document.addEventListener("focusin", focused);
+      const stopFocused = on(document, "focusin", focused);
       return () => {
         offPress();
-        document.removeEventListener("focusin", focused);
+        stopFocused();
       };
     });
   });

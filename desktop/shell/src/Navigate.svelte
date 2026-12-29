@@ -12,6 +12,7 @@
   import { APP_FOCUS_RELEASE_REQUESTED_EVENT, type AppFocusReleaseRequest } from "@domicile-desktop/sdk/app-element";
   import { tip } from "@domicile-svelte/bar";
   import { mdChevronDown, mdChevronLeft, mdChevronRight, mdChevronUp, mdClose } from "@domicile-svelte/theme/glyphs";
+  import { on } from "svelte/events";
 
   const {
     onstep,
@@ -31,8 +32,7 @@
         event.preventDefault();
       }
     };
-    document.addEventListener(APP_FOCUS_RELEASE_REQUESTED_EVENT, keep);
-    return () => document.removeEventListener(APP_FOCUS_RELEASE_REQUESTED_EVENT, keep);
+    return on(document, APP_FOCUS_RELEASE_REQUESTED_EVENT, keep);
   });
 
   const KEYS: readonly { step: Step; glyph: string; title: string }[] = [

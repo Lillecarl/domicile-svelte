@@ -2,6 +2,7 @@
      to the guide and hands the photo on as a JPEG. -->
 <script lang="ts">
   import { rectOf, useTimers } from "@domicile-svelte/svelte";
+  import { on } from "svelte/events";
 
   import { CARD_ASPECT, fitWidth, frameBox, PHOTO_WIDTH } from "./capture";
 
@@ -66,9 +67,9 @@
       if (document.visibilityState === "visible") void open(attempt);
     };
     shown();
-    document.addEventListener("visibilitychange", shown);
+    const stopShown = on(document, "visibilitychange", shown);
     return () => {
-      document.removeEventListener("visibilitychange", shown);
+      stopShown();
       stop();
     };
   });

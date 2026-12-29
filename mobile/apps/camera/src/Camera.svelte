@@ -4,6 +4,7 @@
   import type { AppDomicile } from "@domicile-desktop/sdk/desktop/app-desktop";
   import { failed, useTimers } from "@domicile-svelte/svelte";
   import { mdCameraSwitch } from "@domicile-svelte/theme/glyphs";
+  import { on } from "svelte/events";
 
   import { nextCamera, PHOTOS, photoName } from "./photos";
 
@@ -123,9 +124,9 @@
       }
     };
     shown();
-    document.addEventListener("visibilitychange", shown);
+    const stopShown = on(document, "visibilitychange", shown);
     return () => {
-      document.removeEventListener("visibilitychange", shown);
+      stopShown();
       stop();
     };
   });
@@ -133,8 +134,7 @@
   // PipeWire's cameras arrive one by one, after the first is open.
   $effect(() => {
     const changed = () => void list().catch(failed("[camera] could not list cameras"));
-    navigator.mediaDevices.addEventListener("devicechange", changed);
-    return () => navigator.mediaDevices.removeEventListener("devicechange", changed);
+    return on(navigator.mediaDevices, "devicechange", changed);
   });
 
   const switchCamera = async () => {

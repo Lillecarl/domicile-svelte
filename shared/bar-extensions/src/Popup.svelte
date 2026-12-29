@@ -14,6 +14,7 @@
   } from "@domicile-desktop/sdk/webview-element";
   import { makeWebview, onPressOutside, useDomicile, useKeyboard } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
+  import { on } from "svelte/events";
   import { type CloseWhy, givesFocusBack, keyboardLeaves } from "./close";
 
   const {
@@ -102,13 +103,13 @@
         close({ kind: "escape" });
       }
     };
-    document.addEventListener("focusin", focused);
-    document.addEventListener("keydown", escape);
+    const stopFocused = on(document, "focusin", focused);
+    const stopEscape = on(document, "keydown", escape);
 
     return () => {
       offPress();
-      document.removeEventListener("focusin", focused);
-      document.removeEventListener("keydown", escape);
+      stopFocused();
+      stopEscape();
       offFocus();
       log("closed");
       view.remove();

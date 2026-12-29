@@ -6,6 +6,7 @@
   import { followPageTheme } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import { tick, untrack } from "svelte";
+  import { on } from "svelte/events";
 
   import type { Inbox } from "./inbox.svelte";
 
@@ -41,8 +42,7 @@
       untrack(() => open({ kind: "thread", number }));
       void tick().then(() => composer?.focus());
     }
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    return on(window, "popstate", onPop);
   });
 
   $effect(() => inbox.start());

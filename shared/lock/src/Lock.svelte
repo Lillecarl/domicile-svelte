@@ -6,6 +6,7 @@
 <script lang="ts">
   import { fromListening, listen, now, useDomicile, useKeyboard, useTimers, watch } from "@domicile-svelte/svelte";
   import type { Snippet } from "svelte";
+  import { on } from "svelte/events";
 
   import { holdApart } from "./inert";
   import ClockFace from "./ClockFace.svelte";
@@ -103,9 +104,9 @@
         refocus.start(0, () => field.focus());
       }
     };
-    document.addEventListener("focusin", away, true);
+    const stopAway = on(document, "focusin", away, { capture: true });
     return () => {
-      document.removeEventListener("focusin", away, true);
+      stopAway();
       release();
     };
   });

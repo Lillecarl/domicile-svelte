@@ -91,6 +91,7 @@
   import { picture, Portals } from "@domicile-svelte/portals";
   import { devicePixelRatio } from "svelte/reactivity/window";
   import { mdBell, mdKeyboard } from "@domicile-svelte/theme/glyphs";
+  import { on } from "svelte/events";
 
   import Drawer from "./Drawer.svelte";
   import DoNotDisturb from "./DoNotDisturb.svelte";
@@ -277,8 +278,7 @@
     const touched = () => {
       power = P.relit(power);
     };
-    window.addEventListener("pointerdown", touched, { capture: true, passive: true });
-    return () => window.removeEventListener("pointerdown", touched, { capture: true });
+    return on(window, "pointerdown", touched, { capture: true, passive: true });
   });
   const displaysAsleep = listen(fromListening(() => domicile.displays.asleep(), "whether the displays sleep"));
   $effect(() => {
@@ -999,8 +999,7 @@
         run();
       }
     };
-    window.addEventListener("keydown", onKey, { capture: true });
-    return () => window.removeEventListener("keydown", onKey, { capture: true });
+    return on(window, "keydown", onKey, { capture: true });
   });
 
   const clock = minutes();
