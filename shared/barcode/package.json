@@ -1,0 +1,16 @@
+{
+  "name": "@domicile-svelte/barcode",
+  "description": "The web's BarcodeDetector for any app with a camera: the engine's own where it has one, else zxing-cpp as WebAssembly inside the app's bundle.",
+  "type": "module",
+  "exports": {
+    ".": "./src/barcode.ts"
+  },
+  "scripts": {
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "barcode-detector": "^3.2.6",
+    "zxing-wasm": "3.1.9"
+  }
+}

@@ -307,6 +307,7 @@
         "@domicile-svelte/theme": "workspace:*",
       },
       "peerDependencies": {
+        "@cprussin/option-result": "^2.0.1",
         "@domicile-desktop/sdk": "^2.2.0",
         "@domicile-desktop/system-network": "^1.2.0",
         "svelte": "^5.63.0",
@@ -427,6 +428,13 @@
       },
       "peerDependencies": {
         "svelte": "^5.63.0",
+      },
+    },
+    "shared/barcode": {
+      "name": "@domicile-svelte/barcode",
+      "dependencies": {
+        "barcode-detector": "^3.2.6",
+        "zxing-wasm": "3.1.9",
       },
     },
     "shared/browser": {
@@ -737,6 +745,8 @@
 
     "@domicile-svelte/bar-workspaces": ["@domicile-svelte/bar-workspaces@workspace:shared/bar-workspaces"],
 
+    "@domicile-svelte/barcode": ["@domicile-svelte/barcode@workspace:shared/barcode"],
+
     "@domicile-svelte/browser": ["@domicile-svelte/browser@workspace:shared/browser"],
 
     "@domicile-svelte/calendar": ["@domicile-svelte/calendar@workspace:shared/calendar"],
@@ -885,6 +895,8 @@
 
     "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
+    "@types/emscripten": ["@types/emscripten@1.41.6", "", {}, "sha512-uN+9i8bFT5CUcZfyIEYDrSueACEyKGbUs5kC/72DGlZZoinh84sJfVV0i8UOJD1asdzkvLPBRrKs41kZ8MdEXg=="],
+
     "@types/estree": ["@types/estree@1.0.11", "", {}, "sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg=="],
 
     "@types/json-schema": ["@types/json-schema@7.0.15", "", {}, "sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA=="],
@@ -934,6 +946,8 @@
     "axobject-query": ["axobject-query@4.1.0", "", {}, "sha512-qIj0G9wZbMGNLjLmg1PT6v2mE9AH2zlnADJD/2tC6E00hgmhUOfEB6greHPAfLRSufHqROIUTkw6E+M3lH0PTQ=="],
 
     "balanced-match": ["balanced-match@1.0.2", "", {}, "sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw=="],
+
+    "barcode-detector": ["barcode-detector@3.2.6", "", { "dependencies": { "zxing-wasm": "3.1.9" } }, "sha512-9/lH3DS7WqoNWZS7QTHMr5k2bzOPL2obDfP8aB1nBtrBTJ8O60iRkt1HUdJq3EuGR2HRf7W0wqwma3qPj4eDPQ=="],
 
     "brace-expansion": ["brace-expansion@1.1.22", "", { "dependencies": { "balanced-match": "^1.0.0", "concat-map": "0.0.1" } }, "sha512-CKLDTuSsN0+r1ThM0WkzzBI7dnPI6xEGfa/JnVYIK9JNBA1N1NyPwXVHor//NKD/y3sDxp764sZdLhFK7pH8XQ=="],
 
@@ -1194,6 +1208,8 @@
     "zimmerframe": ["zimmerframe@1.1.5", "", {}, "sha512-msJxIvYDYcoNL+PJsu+7qmpDWsYmAxTY+2TNYXXF0hzBzBk0BMecOqDOG/EckUoKCuKwObfbugIl8QpqHDXeFA=="],
 
     "zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
+
+    "zxing-wasm": ["zxing-wasm@3.1.9", "", { "dependencies": { "@types/emscripten": ">=1.39.11" } }, "sha512-JcAPYEebzxAg739eg3d3x9CQEFFDL/kjeFExjAT976w2ULqdOz5spxSZhi+QC/Ge8vF6Q8jGHhNsjGtoNSeu/Q=="],
 
     "@domicile-desktop/system-battery/@domicile-desktop/react": ["@domicile-desktop/react@0.2.0", "", { "dependencies": { "@cprussin/option-result": "^2.0.1", "@domicile-desktop/sdk": "3.0.0" }, "peerDependencies": { "react": "^19.3.1", "react-dom": "^19.3.1" } }, "sha512-oP0UGuyznyjrDLwjz9Ucub8sMLXlIxY5Zkbtd8w1bOcQjvw/uLPE4rAOU4PERg/mod8HEMCIEqP3m9xtOeYu+Q=="],
 
