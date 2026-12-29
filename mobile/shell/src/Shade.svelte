@@ -284,7 +284,7 @@
         <p class="empty">No notifications</p>
       {:else}
         {#each history as notification (keyOf(notification))}
-          {@const offset = slid?.id === notification.id ? slid.offset : 0}
+          {const offset = $derived(slid?.id === notification.id ? slid.offset : 0)}
           <div
             class={["slide", { sliding: slid?.id === notification.id }]}
             style:translate="{offset}px 0"

@@ -177,7 +177,7 @@
   {/if}
 
   {#if viewing !== undefined && ordered[viewing] !== undefined}
-    {@const shown = ordered[viewing]}
+    {const shown = $derived(ordered[viewing])}
     <div class="viewer" role="dialog" aria-label={shown.name}>
       <header>
         <button type="button" aria-label="Close" onclick={() => (viewing = undefined)}>{mdClose}</button>
