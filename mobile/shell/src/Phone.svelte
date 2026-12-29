@@ -6,6 +6,7 @@
   import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
   import Battery from "@domicile-svelte/plugd-power";
   import LockBattery from "@domicile-svelte/plugd-power/lock";
+  import { shipMode } from "@domicile-svelte/plugd-power/plugd";
   import Network from "@domicile-svelte/bar-network";
   import Bluetooth from "@domicile-svelte/bar-bluetooth";
   import Idle from "@domicile-svelte/bar-idle";
@@ -471,6 +472,13 @@
       }
     },
     openDesktopSettings: () => apps.launch("domicile-settings"),
+    shipMode: () => {
+      void shipMode(domicile).then((error) => {
+        if (error !== undefined) {
+          failed("[phone] ship mode")(error);
+        }
+      });
+    },
     get vibration() {
       return vibration;
     },

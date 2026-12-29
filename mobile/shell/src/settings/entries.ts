@@ -43,6 +43,8 @@ export type SettingsContext = {
   readonly tapGeneration: () => void;
   /** Opens the desktop's own Settings app; false when it is not installed. */
   readonly openDesktopSettings: () => boolean;
+  /** Powers off with the battery cut until a charger is plugged in (plugd's ShipMode). */
+  readonly shipMode: () => void;
   /** Every vibration's strength in percent; undefined without plugd's haptics. */
   readonly vibration: number | undefined;
   readonly setVibration: (percent: number) => void;
@@ -439,6 +441,19 @@ const ownEntries = (context: SettingsContext): Entry[] => [
     value: () => (context.about.kernel === undefined ? "Unknown" : `Linux ${context.about.kernel}`),
   },
   ...hardwareEntries(context.about),
+  {
+    key: "about.shipMode",
+    page: "about",
+    title: "Store the phone",
+    about: "Powers off and cuts the battery until a charger is plugged in, so it keeps its charge for weeks",
+    words: "ship mode storage battery power off",
+    control: {
+      kind: "action",
+      run: () => context.shipMode(),
+      confirm: "Tap again to power off until a charger is plugged in",
+    },
+    value: () => undefined,
+  },
   {
     key: "desktopSettings",
     page: "developer",

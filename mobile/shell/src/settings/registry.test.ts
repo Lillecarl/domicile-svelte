@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  actionTapped,
   type Entry,
   fitted,
   offTrack,
@@ -34,6 +35,18 @@ const entries = [
   entry("pad", "pin", "Number pad"),
   entry("go-display", ROOT, "Display", { control: { kind: "page", page: "display" } }),
 ];
+
+describe("actionTapped", () => {
+  test("an action with a question asks first and runs on the next tap", () => {
+    const first = actionTapped(false, "Tap again");
+    expect(first).toEqual({ run: false, asking: true });
+    expect(actionTapped(first.asking, "Tap again")).toEqual({ run: true, asking: false });
+  });
+
+  test("an action without a question runs at once", () => {
+    expect(actionTapped(false, undefined)).toEqual({ run: true, asking: false });
+  });
+});
 
 describe("trail", () => {
   test("names the pages from the root down, the root left out", () => {

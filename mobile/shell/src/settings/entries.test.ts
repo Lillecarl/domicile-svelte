@@ -31,6 +31,9 @@ const context = (extra: Partial<SettingsContext> = {}) => {
     },
     vibration: undefined,
     setVibration: () => undefined,
+    shipMode: () => {
+      opened.push("ship");
+    },
     ...extra,
   };
   return { context: base, opened, overrides: () => overrides };
@@ -84,6 +87,14 @@ describe("phoneSettings", () => {
     expect(chord?.control.kind === "choice" && chord.control.choices.map((choice) => choice.label)).toContain(
       "Recent apps",
     );
+  });
+
+  test("stores the phone only after a question", () => {
+    const { context: c, opened } = context();
+    const store = phoneSettings(c).entries.find((entry) => entry.key === "about.shipMode");
+    expect(store?.control.kind === "action" && store.control.confirm).toBeTruthy();
+    if (store?.control.kind === "action") store.control.run();
+    expect(opened).toEqual(["ship"]);
   });
 
   test("offers vibration strength only where plugd answers for it", () => {

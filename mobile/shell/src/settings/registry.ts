@@ -30,7 +30,8 @@ export type Control =
   | { readonly kind: "file"; readonly filter: FileChooserFilter }
   /** One entry a line, such as globs or permission lines. */
   | { readonly kind: "lines" }
-  | { readonly kind: "action"; readonly run: () => void }
+  /** With `confirm`, the first tap shows it and only a second tap runs the action. */
+  | { readonly kind: "action"; readonly run: () => void; readonly confirm?: string }
   /** A value to read, not to change. */
   | { readonly kind: "info" }
   | { readonly kind: "page"; readonly page: string };
@@ -184,3 +185,10 @@ export const fitted = (control: { min: number; max: number; step: number }, valu
   const decimals = (control.step.toString().split(".")[1] ?? "").length;
   return Number(Math.min(control.max, Math.max(control.min, stepped)).toFixed(decimals));
 };
+
+/**
+ * A tap on an action: whether it runs now, and whether its question shows
+ * after. One with `confirm` runs only on the tap after the question.
+ */
+export const actionTapped = (asking: boolean, confirm: string | undefined): { run: boolean; asking: boolean } =>
+  confirm !== undefined && !asking ? { run: false, asking: true } : { run: true, asking: false };

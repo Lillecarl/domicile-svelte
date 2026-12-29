@@ -3,11 +3,12 @@
      through `onopen`. -->
 <script lang="ts">
   import { picture } from "@domicile-svelte/portals";
+  import { after } from "@domicile-svelte/svelte";
   import { mdChevronRight, mdMinus, mdPlus, mdRestore } from "@domicile-svelte/theme/glyphs";
   import Slider from "@domicile-svelte/theme/slider";
   import Switch from "@domicile-svelte/theme/switch";
 
-  import { type Entry, fitted, offTrack, onTrack, shown, track } from "./registry";
+  import { actionTapped, type Entry, fitted, offTrack, onTrack, shown, track } from "./registry";
 
   const {
     entry,
@@ -24,6 +25,22 @@
 
   // Only the choice lists short enough for buttons stay in the row.
   const SEGMENTS = 3;
+  // How long an action's question waits for the second tap.
+  const CONFIRM_MS = 5000;
+
+  let asking = $state(false);
+  $effect(() => {
+    if (asking) {
+      return after(CONFIRM_MS, () => (asking = false));
+    }
+  });
+  const act = (action: { run: () => void; confirm?: string }) => {
+    const tapped = actionTapped(asking, action.confirm);
+    asking = tapped.asking;
+    if (tapped.run) {
+      action.run();
+    }
+  };
 
   const control = $derived(entry.control);
   const value = $derived(entry.value());
@@ -213,10 +230,9 @@
       <span class="main">{@render text(shown(control, value))}</span>
     </div>
   {:else if control.kind === "action"}
-    {const run = $derived(control.run)}
     <div class="row">
-      <button class="main" type="button" onclick={run}>
-        {@render text(value === undefined ? entry.about : shown(control, value))}
+      <button class="main" type="button" onclick={() => act(control)}>
+        {@render text(asking ? control.confirm : value === undefined ? entry.about : shown(control, value))}
       </button>
     </div>
   {:else if control.kind === "file"}

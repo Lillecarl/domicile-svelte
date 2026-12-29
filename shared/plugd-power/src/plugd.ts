@@ -205,31 +205,36 @@ export const watchPlugd = (domicile: PlugdDesktop, onDetails: (details: PowerDet
     tag: "plugd-power",
   });
 
-/** Start or stop power bank mode; the error says why plugd refused. */
-export const setPowerBank = async (domicile: PlugdDesktop, on: boolean): Promise<SystemError | undefined> =>
+/** One of plugd's power methods; the error says why plugd refused. */
+const callPower = async (
+  domicile: PlugdDesktop,
+  member: string,
+  args?: { signature: string; body: unknown[] },
+): Promise<SystemError | undefined> =>
   (
     await domicile.dbus.call({
       bus: Bus.System,
       destination: SERVICE,
       path: PATH,
       interface: INTERFACE,
-      member: on ? "StartPowerBank" : "StopPowerBank",
+      member,
+      ...args,
     })
   ).match({ Ok: () => undefined, Err: (error) => error });
+
+/** Start or stop power bank mode; the error says why plugd refused. */
+export const setPowerBank = (domicile: PlugdDesktop, on: boolean): Promise<SystemError | undefined> =>
+  callPower(domicile, on ? "StartPowerBank" : "StopPowerBank");
+
+/**
+ * Power off with the battery cut from the board, for storage: the phone stays
+ * off, its power key included, until a charger is plugged in.
+ */
+export const shipMode = (domicile: PlugdDesktop): Promise<SystemError | undefined> => callPower(domicile, "ShipMode");
 
 /**
  * The USB-C port's role: receive only, both ways (a USB device may also
  * draw power), or supply as a power bank.
  */
-export const setPortMode = async (domicile: PlugdDesktop, mode: PortMode): Promise<SystemError | undefined> =>
-  (
-    await domicile.dbus.call({
-      bus: Bus.System,
-      destination: SERVICE,
-      path: PATH,
-      interface: INTERFACE,
-      member: "SetPortMode",
-      signature: "s",
-      body: [mode],
-    })
-  ).match({ Ok: () => undefined, Err: (error) => error });
+export const setPortMode = (domicile: PlugdDesktop, mode: PortMode): Promise<SystemError | undefined> =>
+  callPower(domicile, "SetPortMode", { signature: "s", body: [mode] });
