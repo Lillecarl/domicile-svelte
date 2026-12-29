@@ -312,6 +312,8 @@
     powerTwice: options.powerTwice.default,
   });
   const torch = flashlight(domicile);
+  // A key combination toggles it before the shade's tile ever shows: it needs the LEDs read.
+  $effect(() => torch.read());
   const layout = provideWindowManager();
   // The shell's surfaces claim the keys from the windows, and give them back as they close.
   // With no claim left, the keys go where the layers give them.
