@@ -82,6 +82,7 @@
     --layer-popup: 40; /* menus, tooltips, a frozen screen */
     --layer-flash: 100; /* a screenshot's flash */
     --layer-takeover: 500; /* the phone's touchpad mode, over all but the lock */
+    --layer-dim: 900; /* the phone's idle dim, over the desk, under the lock */
     --layer-lock: 1000; /* the lock screen and blanked monitors */
     --layer-input: 100000; /* the phone's keyboard, over the lock */
     --layer-touches: 200000; /* the phone's touch markers, over everything */

@@ -151,6 +151,7 @@
   import LockCall from "./LockCall.svelte";
   import * as L from "./layers";
   import * as P from "./power";
+  import { idleStages, type StageSeconds } from "./idle-stages.svelte";
   import * as R from "./ringer";
   import { credited, kept, readScreenTime, type ScreenTime } from "./screen-time";
   import { options } from "./options";
@@ -265,6 +266,11 @@
       pinLength = values.pinLength;
       answerLocked = values.answerLocked;
       lockDelaySeconds = values.lockDelaySeconds;
+      stageSeconds = {
+        dim: values.dimAfterSeconds,
+        off: values.screenOffAfterSeconds,
+        lockedOff: values.lockedScreenOffAfterSeconds,
+      };
       keyboardLanguage = values.keyboardLanguage;
       keyboardLongPress = values.keyboardLongPressMs;
       showTouches = values.showTouches;
@@ -289,6 +295,11 @@
   let pinLength = $state(options.pinLength.default);
   let answerLocked = $state(options.answerLocked.default);
   let lockDelaySeconds = $state(options.lockDelaySeconds.default);
+  let stageSeconds = $state.raw<StageSeconds>({
+    dim: options.dimAfterSeconds.default,
+    off: options.screenOffAfterSeconds.default,
+    lockedOff: options.lockedScreenOffAfterSeconds.default,
+  });
   let keyboardLanguage = $state(options.keyboardLanguage.default);
   let keyboardLongPress = $state(options.keyboardLongPressMs.default);
   let showTouches = $state(options.showTouches.default);
@@ -378,10 +389,16 @@
       () => domicile.displays.asleep(),
       "whether the displays sleep",
     )((asleep) => {
-      if (!asleep) {
-        power = P.relit(power);
-      }
+      power = asleep ? P.adopted(power, performance.now()) : P.relit(power);
     }),
+  );
+  const stages = idleStages(
+    domicile.session,
+    () => stageSeconds,
+    () => locked.current === true,
+    () => {
+      power = P.idled(power, performance.now());
+    },
   );
   const powerKey = () => {
     power = P.pressed(power, performance.now());
@@ -1506,6 +1523,10 @@
   <Portals icon={apps.appIcon} wholeScreenshots />
 
   <Touchpad bind:this={touchpad} />
+  {#if stages.dimmed && P.inUse(power)}
+    <!-- Takes no touch: the touch that ends the dim reaches what is under it, as on Android. -->
+    <div class="dim"></div>
+  {/if}
 
   <Lock {pinPad} {pinLength} ontap={() => tapFeedback(domicile.dbus, "org.domicile.Lock")}>
     <LockBattery />
@@ -1561,6 +1582,23 @@
 <style>
   .row {
     grid-column: 1 / -1;
+  }
+
+  .dim {
+    position: absolute;
+    inset: 0;
+    z-index: var(--layer-dim);
+    background: black;
+    opacity: 0.6;
+    pointer-events: none;
+    /* Fades in; unmounting ends it at once. A transition, so less motion skips it. */
+    transition: opacity 3s ease-in;
+  }
+
+  @starting-style {
+    .dim {
+      opacity: 0;
+    }
   }
 
   .lock-media {

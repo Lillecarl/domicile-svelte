@@ -111,9 +111,24 @@ export const options = defineOptions({
     false,
   ),
   lockDelaySeconds: option.number(
-    "How long the screen stays dark, by the power key or idle blanking, before the session locks, in seconds: a press within it brings back the open session",
+    "How long the screen stays dark, by the power key or with nobody at it, before the session locks, in seconds: a press within it brings back the open session",
     5,
     { min: 0, max: 300 },
+  ),
+  dimAfterSeconds: option.number(
+    "How long without input before the screen dims, in seconds; 0, or a time not shorter than screenOffAfterSeconds, never dims",
+    20,
+    { min: 0, max: 300 },
+  ),
+  screenOffAfterSeconds: option.number(
+    "How long without input before the screen turns off, in seconds; Domicile's own blank timeout stays as a backstop",
+    30,
+    { min: 1, max: 590 },
+  ),
+  lockedScreenOffAfterSeconds: option.number(
+    "How long without input before the lock screen turns off, in seconds",
+    10,
+    { min: 1, max: 60 },
   ),
   answerLocked: option.toggle(
     "Whether a call is answered, declined and hung up on the lock screen; off, the lock screen shows who calls and the phone must be unlocked first",

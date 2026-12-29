@@ -28,7 +28,7 @@ import { fontChoices, type InstalledFonts } from "../fonts";
 import { decimalBytes } from "../hardware";
 import { options } from "../options";
 import { type Combo, COMBO_ACTIONS, type ComboAction, opensApp } from "../side-keys";
-import type { Choice, Control, Entry, Page, Value } from "./registry";
+import type { Choice, Control, Entry, Page, SliderControl, Value } from "./registry";
 import { ROOT } from "./registry";
 
 type Declared = typeof options;
@@ -113,6 +113,25 @@ export const PAGES: readonly Page[] = [
 ];
 
 const GREETER = "The login screen after a restart keeps the config's value.";
+
+const waitLabel = (value: number, zero: string): string =>
+  value === 0 ? zero : value < 60 ? `${value.toString()} s` : `${Math.round(value / 60).toString()} min`;
+
+/** A slider over a wait in seconds that snaps to `stops`; 0, when a stop, reads `zero`. */
+const waitControl = (stops: readonly number[], zero = "0 s"): SliderControl => {
+  const min = stops[0] ?? 0;
+  const max = stops.at(-1) ?? 0;
+  const middle = stops[Math.floor(stops.length / 2)] ?? min;
+  return {
+    kind: "slider",
+    min,
+    max,
+    step: 5,
+    stops,
+    marks: [min, middle, max].map((value) => ({ value, label: waitLabel(value, zero) })),
+    format: (value) => waitLabel(value, zero),
+  };
+};
 
 const COMBO_LABELS: Readonly<Record<ComboAction, string>> = {
   none: "Nothing",
@@ -291,20 +310,28 @@ const META: Record<Key, Meta> = {
     title: "Lock after screen off",
     about: "A power key press within this time brings back the open session",
     words: "timeout delay sleep auto lock",
-    control: {
-      kind: "slider",
-      min: 0,
-      max: 300,
-      step: 5,
-      stops: [0, 5, 15, 30, 60, 120, 300],
-      marks: [
-        { value: 0, label: "At once" },
-        { value: 30, label: "30 s" },
-        { value: 300, label: "5 min" },
-      ],
-      format: (value) =>
-        value === 0 ? "At once" : value < 60 ? `${value.toString()} s` : `${Math.round(value / 60).toString()} min`,
-    },
+    control: waitControl([0, 5, 15, 30, 60, 120, 300], "At once"),
+  },
+  dimAfterSeconds: {
+    page: "display",
+    title: "Dim after",
+    about: "The screen dims when nobody touched it for this long; a touch brings it back",
+    words: "idle fade darken timeout",
+    control: waitControl([0, 10, 15, 20, 30, 45, 60, 120, 300], "Never"),
+  },
+  screenOffAfterSeconds: {
+    page: "display",
+    title: "Screen off after",
+    about: "The screen turns off when nobody touched it for this long",
+    words: "idle sleep blank timeout",
+    control: waitControl([15, 30, 45, 60, 120, 300, 590]),
+  },
+  lockedScreenOffAfterSeconds: {
+    page: "lock",
+    title: "Lock screen off after",
+    about: "The lock screen turns off when nobody touched it for this long",
+    words: "idle sleep blank timeout",
+    control: waitControl([5, 10, 15, 30, 60]),
   },
   answerLocked: {
     page: "lock",

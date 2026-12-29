@@ -98,4 +98,34 @@ describe("power", () => {
     const more = P.woken(owed);
     expect(paid(more, owed.owed.length).owed).toEqual(["wake"]);
   });
+
+  test("the idle stage darkens a lit screen and starts the lock delay", () => {
+    expect(P.idled(lit(), 10_000)).toMatchObject({ slept: true, darkSince: 10_000, owed: ["sleep"] });
+  });
+
+  test("the idle stage leaves a dark screen alone", () => {
+    const dark = P.pressed(lit(), 10_000);
+    expect(P.idled(dark, 20_000)).toBe(dark);
+  });
+
+  test("on the lock screen the key and the idle stage darken without a lock delay", () => {
+    const lockScreen = P.reported(P.initialPower, { locked: true, idle: false }, 0);
+    expect(P.idled(lockScreen, 10_000)).toMatchObject({ slept: true, darkSince: undefined, owed: ["sleep"] });
+    expect(P.pressed(lockScreen, 10_000)).toMatchObject({ slept: true, darkSince: undefined, owed: ["sleep"] });
+  });
+
+  test("a shell reloaded while dark locks the delay after it started", () => {
+    const reloaded = P.adopted(lit(), 50_000);
+    expect(reloaded).toMatchObject({ slept: true, darkSince: 50_000, owed: [] });
+    expect(P.lockAt(reloaded, 5_000)).toBe(55_000);
+  });
+
+  test("a touch after a reload while dark keeps the session open", () => {
+    expect(P.relit(P.adopted(lit(), 50_000))).toMatchObject({ slept: false, darkSince: undefined });
+  });
+
+  test("a reloaded shell on the lock screen adopts nothing", () => {
+    const lockScreen = P.reported(P.initialPower, { locked: true, idle: false }, 0);
+    expect(P.adopted(lockScreen, 50_000)).toBe(lockScreen);
+  });
 });

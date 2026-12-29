@@ -85,5 +85,19 @@ export const lit = (power: Power, now: number): boolean =>
 export const inUse = (power: Power): boolean =>
   !power.slept && power.report?.locked === false && power.report.idle !== true;
 
-export const pressed = (power: Power, now: number): Power =>
-  lit(power, now) ? { ...slept(power), darkSince: now } : woken(power);
+/** Sleeps a lit screen; unlocked, the lock delay starts, and an earlier dark keeps its start. */
+const darkened = (power: Power, now: number): Power =>
+  power.report?.locked === false ? { ...slept(power), darkSince: power.darkSince ?? now } : slept(power);
+
+export const pressed = (power: Power, now: number): Power => (lit(power, now) ? darkened(power, now) : woken(power));
+
+/** The shell's idle stage turns the screen off, as the key would; a dark screen stays as it is. */
+export const idled = (power: Power, now: number): Power => (lit(power, now) ? darkened(power, now) : power);
+
+/**
+ * A page that starts with the displays asleep and the session open: a shell
+ * reloaded while the screen was dark. The lock delay starts now, and a touch
+ * that lights the screen is the shell's wake, so the session stays open.
+ */
+export const adopted = (power: Power, now: number): Power =>
+  power.slept || power.report?.locked !== false ? power : { ...power, slept: true, darkSince: power.darkSince ?? now };
