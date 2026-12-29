@@ -347,6 +347,12 @@ const META: Record<Key, Meta> = {
     labels: { english: "English", swedish: "Svenska" },
     note: GREETER,
   },
+  wordLists: {
+    page: "keyboard",
+    title: "Word lists",
+    about: "Word frequency lists the suggestions come from, a path a line",
+    words: "suggestions prediction completion dictionary",
+  },
   keyboardLongPressMs: {
     page: "keyboard",
     title: "Long press delay",

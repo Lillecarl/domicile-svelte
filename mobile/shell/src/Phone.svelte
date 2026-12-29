@@ -50,7 +50,7 @@
     watchCalls,
     watchModem,
   } from "@domicile-svelte/modem";
-  import { ScreenKeyboard } from "@domicile-svelte/screen-keyboard";
+  import { complete, ScreenKeyboard, type Words, wordsOf } from "@domicile-svelte/screen-keyboard";
   import {
     endFeedback,
     setFeedbackProfile,
@@ -266,6 +266,7 @@
       pinLength = values.pinLength;
       answerLocked = values.answerLocked;
       lockDelaySeconds = values.lockDelaySeconds;
+      wordLists = values.wordLists;
       stageSeconds = {
         dim: values.dimAfterSeconds,
         off: values.screenOffAfterSeconds,
@@ -295,6 +296,25 @@
   let pinLength = $state(options.pinLength.default);
   let answerLocked = $state(options.answerLocked.default);
   let lockDelaySeconds = $state(options.lockDelaySeconds.default);
+  let wordLists = $state.raw(options.wordLists.default);
+  // Built once per change of lists: about 0.5 s on fp4 for two 50k-word lists.
+  let words = $state.raw<Words>();
+  $effect(() => {
+    const paths = wordLists;
+    let current = true;
+    Promise.all(paths.map(async (path) => (await domicile.files.readText(path)).unwrapOr("")))
+      .then((lists) => {
+        if (current) words = lists.some((list) => list !== "") ? wordsOf(lists) : undefined;
+      })
+      .catch(failed("[phone] word lists"));
+    return () => {
+      current = false;
+    };
+  });
+  const completeWord = $derived.by(() => {
+    const loaded = words;
+    return loaded === undefined ? undefined : (typed: string) => complete(loaded, typed);
+  });
   let stageSeconds = $state.raw<StageSeconds>({
     dim: options.dimAfterSeconds.default,
     off: options.screenOffAfterSeconds.default,
@@ -1547,6 +1567,7 @@
       longPress={keyboardLongPress}
       suppressed={locked.current === true}
       keysOnly={typingKeys && nativeFocus.current !== undefined && !showingHome}
+      complete={completeWord}
     />
   </div>
 

@@ -60,6 +60,10 @@ export const options = defineOptions({
     "Desktop file IDs the launcher leaves out, a glob a line, as manganese's applications.omit: `!` takes one back and the last match wins, such as `domicile-shutdown.desktop`",
     [],
   ),
+  wordLists: option.list(
+    "Word frequency lists the keyboard completes words from, a path a line: each line of a list is a word and its count, most common first, such as OpenSubtitles' (hermitdave/FrequencyWords); none suggests nothing",
+    [],
+  ),
   allow: option.list(
     "Permissions a site or app has with no prompt, a line each: its origin, then the permissions, such as `domicile://app-<id> camera microphone`",
     [],

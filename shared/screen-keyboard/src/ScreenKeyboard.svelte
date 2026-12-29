@@ -30,6 +30,8 @@
   } from "./board";
   import { tapFeedback } from "./feedback";
   import { type Key, type Language, layoutOf, type Page, pickAt } from "./layouts";
+  import { suggests, wordBefore } from "./predict";
+  import { afterLetter, textBefore } from "./typing";
 
   const {
     onheight,
@@ -38,6 +40,7 @@
     longPress = 300,
     suppressed = false,
     keysOnly = false,
+    complete,
   }: {
     /** Told how much of the screen it covers from the bottom, 0 while hidden, each time that changes. */
     onheight?: (height: number) => void;
@@ -54,6 +57,8 @@
      * Android app under Waydroid: each character goes as a key tap.
      */
     keysOnly?: boolean;
+    /** Words that finish the one being typed, best first; without it the keyboard suggests nothing. */
+    complete?: (typed: string) => readonly string[];
   } = $props();
 
   const { keyboard, dbus } = useDomicile();
@@ -84,6 +89,12 @@
 
   const layout = $derived(layoutOf(page, field?.purpose ?? "normal", language));
 
+  // The strip shows for every field that takes suggestions, empty or not, so
+  // the keyboard keeps its height as the words come and go.
+  const suggesting = $derived(complete !== undefined && typing && field !== undefined && suggests(field));
+  const current = $derived(suggesting && field !== undefined ? wordBefore(textBefore(field) ?? "") : "");
+  const suggestions = $derived(suggesting && current !== "" ? (complete?.(current) ?? []) : []);
+
   const failed = (what: string) => (error: unknown) =>
     console.error(
       `[screen-keyboard] ${what}:`,
@@ -113,6 +124,18 @@
         tap(character);
       }
     }
+  };
+
+  /** The word being typed becomes `word`, and a space follows. */
+  const take = (event: PointerEvent, word: string) => {
+    // The editor keeps the keyboard focus.
+    event.preventDefault();
+    tapFeedback(dbus);
+    board = { ...board, shift: afterLetter(board.shift) };
+    keyboard
+      .typeOnScreen({ delete: [new TextEncoder().encode(current).length, 0], commit: `${word} ` })
+      .then((result) => result.match({ Ok: () => undefined, Err: failed("suggestion") }))
+      .catch(failed("suggestion"));
   };
 
   const press = (key: Key) => {
@@ -273,6 +296,13 @@
     >
       ⌄
     </button>
+    {#if suggesting}
+      <div class="suggestions">
+        {#each suggestions as word (word)}
+          <button class="suggestion" onpointerdown={(event) => take(event, word)}>{word}</button>
+        {/each}
+      </div>
+    {/if}
     {#each layout as row (row)}
       <div class="row">
         {#each row as key (key)}
@@ -338,6 +368,30 @@
   .row {
     display: flex;
     gap: 4px;
+  }
+
+  .suggestions {
+    display: flex;
+    height: 40px;
+  }
+
+  .suggestion {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: var(--ui-global-normal-foreground);
+    font: inherit;
+    font-size: var(--ui-text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .suggestion:active {
+    background: var(--ui-accent-normal);
+    color: var(--ui-accent-on);
   }
 
   .key {
