@@ -41,6 +41,7 @@ const context = (extra: Partial<SettingsContext> = {}) => {
     },
     radio: undefined,
     setRadio: () => undefined,
+    fonts: undefined,
     ...extra,
   };
   return { context: base, opened, overrides: () => overrides };
@@ -200,6 +201,29 @@ describe("phoneSettings", () => {
       ["vibrateAlarms", "sound", "Vibration", 100],
     ]);
     expect(phoneSettings(c).entries.some((entry) => entry.key === "page:sound")).toBe(true);
+  });
+
+  test("the font rows list the installed families once they are read", () => {
+    const controlOf = (c: SettingsContext, key: string) =>
+      phoneSettings(c).entries.find((entry) => entry.key === key)?.control;
+    expect(controlOf(context().context, "monoFont")).toEqual({ kind: "text" });
+    const { context: c } = context({ fonts: { text: ["DejaVu Sans"], mono: ["FreeMono"] } });
+    expect(controlOf(c, "monoFont")).toEqual({
+      kind: "choice",
+      choices: [
+        { value: "", label: "Hack Nerd Font Mono", about: "The default" },
+        { value: '"FreeMono"', label: "FreeMono" },
+      ],
+    });
+    const text = controlOf(c, "font");
+    expect(text?.kind === "choice" ? text.choices.map((choice) => choice.label) : []).toEqual([
+      "System font",
+      "DejaVu Sans",
+    ]);
+    phoneSettings(c)
+      .entries.find((entry) => entry.key === "monoFont")
+      ?.set?.('"FreeMono"');
+    expect(c.values.monoFont).toBe('"FreeMono"');
   });
 
   test("finds a setting by a word that is not in its title", () => {

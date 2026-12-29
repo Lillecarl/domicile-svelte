@@ -19,10 +19,12 @@ import {
 } from "@domicile-svelte/theme/glyphs";
 import { MODE_NAMES, type Modes, preferredChoices, switchable, toggled, withPreferred } from "@domicile-svelte/modem";
 import { PICTURE_EXTENSIONS } from "@domicile-svelte/portals";
+import { PHONE_FAMILY } from "@domicile-svelte/theme/css";
 import { SCHEMES } from "@domicile-svelte/theme/schemes";
 
 import type { About } from "../about";
 import { LARGEST, SMALLEST, STEP } from "../display-size";
+import { fontChoices, type InstalledFonts } from "../fonts";
 import { decimalBytes } from "../hardware";
 import { options } from "../options";
 import type { Choice, Control, Entry, Page, Value } from "./registry";
@@ -57,6 +59,8 @@ export type SettingsContext = {
   /** Every vibration's strength in percent; undefined without plugd's haptics. */
   readonly vibration: number | undefined;
   readonly setVibration: (percent: number) => void;
+  /** The families fontconfig has; undefined until they are read, when the fonts are typed. */
+  readonly fonts: InstalledFonts | undefined;
 };
 
 export const PAGES: readonly Page[] = [
@@ -348,6 +352,20 @@ const controlOf = (option: Option, meta: Meta): Control => {
   }
 };
 
+const FONT_DEFAULTS = {
+  font: { value: PHONE_FAMILY, label: "System font", about: "The default" },
+  monoFont: { value: "", label: "Hack Nerd Font Mono", about: "The default" },
+} as const satisfies Partial<Record<Key, Choice>>;
+
+/** A font setting's list of installed families; undefined for any other setting, or until the families are read. */
+const fontControl = (context: SettingsContext, key: Key): Control | undefined => {
+  if (context.fonts === undefined || (key !== "font" && key !== "monoFont")) {
+    return undefined;
+  }
+  const installed = key === "font" ? context.fonts.text : context.fonts.mono;
+  return { kind: "choice", choices: fontChoices(FONT_DEFAULTS[key], installed, context.values[key]) };
+};
+
 const optionEntry = (context: SettingsContext, key: Key): Entry => {
   const option: Option = options[key];
   const meta = META[key];
@@ -359,7 +377,7 @@ const optionEntry = (context: SettingsContext, key: Key): Entry => {
     about: meta.about,
     words: meta.words,
     note: meta.note,
-    control: controlOf(option, meta),
+    control: fontControl(context, key) ?? controlOf(option, meta),
     value: () => context.values[key] as Value,
     set: (value) => {
       if (optionProblem(option, value) === undefined) {

@@ -109,6 +109,7 @@
   import Touches from "./Touches.svelte";
   import Recents from "./Recents.svelte";
   import { type About, readAbout } from "./about";
+  import { FC_MONO, FC_TEXT, families, type InstalledFonts } from "./fonts";
   import { setStrength, watchStrength } from "./haptics";
   import { applyStrengths } from "./feedbackd";
   import { phoneSettings } from "./settings/entries";
@@ -524,8 +525,25 @@
           : failed("[phone] vibration strength")(error),
       );
     },
+    get fonts() {
+      return installedFonts;
+    },
   };
   const settings = $derived(phoneSettings(settingsContext));
+  // Read once: fontconfig's list changes only with the system.
+  let installedFonts = $state.raw<InstalledFonts>();
+  const familiesBy = async (argv: string[]) =>
+    (await domicile.processes.run(argv)).match({
+      Ok: ({ code, stdout }) => (code === 0 ? families(stdout) : []),
+      Err: (error) => {
+        failed("[phone] font list")(error);
+        return [];
+      },
+    });
+  const readFonts = async () => {
+    const [text, mono] = await Promise.all([familiesBy(FC_TEXT), familiesBy(FC_MONO)]);
+    installedFonts = { text, mono };
+  };
   const settingsApp: Item = {
     key: "settings",
     label: "Settings",
@@ -536,6 +554,9 @@
       void readAbout(domicile.files).then((parts) => {
         about = parts;
       });
+      if (installedFonts === undefined) {
+        void readFonts();
+      }
       layout.openOwn("settings", "", "Settings");
     },
   };
