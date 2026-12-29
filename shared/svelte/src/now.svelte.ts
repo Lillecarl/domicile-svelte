@@ -2,16 +2,19 @@ import { createSubscriber } from "svelte/reactivity";
 
 import { after, type Cancel, every } from "./timers";
 
-/** The current time, rerunning its readers every `intervalMs` while read. */
-export const now = (intervalMs = 1000): { readonly current: Date } => {
+/** `read()`, rerunning its readers every `intervalMs` while read: no timer runs while nothing reads it. */
+export const ticking = <T>(intervalMs: number, read: () => T): { readonly current: T } => {
   const subscribe = createSubscriber((update) => every(intervalMs, update));
   return {
     get current() {
       subscribe();
-      return new Date();
+      return read();
     },
   };
 };
+
+/** The current time, rerunning its readers every `intervalMs` while read. */
+export const now = (intervalMs = 1000): { readonly current: Date } => ticking(intervalMs, () => new Date());
 
 const MINUTE_MS = 60_000;
 

@@ -33,7 +33,7 @@ export { fromListening, listen, type Watch } from "./listen.svelte";
 export { acrossLocks } from "./across-locks";
 export { holdAwake } from "./hold";
 export { type Retainable, retainable, useRetained } from "./retained.svelte";
-export { minutes, now } from "./now.svelte";
+export { minutes, now, ticking } from "./now.svelte";
 export { Requests } from "./requests.svelte";
 export { type Command, helpOf, runWords, serveCommands } from "./commands";
 export { grabGestures } from "./grab";

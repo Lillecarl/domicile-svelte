@@ -4,7 +4,7 @@
   show one of them instead.
 -->
 <script lang="ts">
-  import { every, failed, useDomicile } from "@domicile-svelte/svelte";
+  import { failed, ticking, useDomicile } from "@domicile-svelte/svelte";
   import { mdMusic, mdPause, mdPlay, mdSkipNext, mdSkipPrevious } from "@domicile-svelte/theme/glyphs";
 
   import { type Player, positionAt, timeText } from "./mpris";
@@ -59,8 +59,7 @@
     };
   });
 
-  let now = $state(Date.now());
-  $effect(() => every(500, () => (now = Date.now())));
+  const time = ticking(500, Date.now);
   // While dragged, where it is let go; the player is asked once, then. It
   // stays there until the player is read again after the seek: one read
   // before it still has the old position.
@@ -74,10 +73,10 @@
   });
   const at = $derived(
     dragged === undefined
-      ? positionAt(player, now)
+      ? positionAt(player, time.current)
       : seekedAt === undefined
         ? dragged
-        : dragged + Math.max(0, now - seekedAt) * 1000 * (player.status === "Playing" ? player.rate : 0),
+        : dragged + Math.max(0, time.current - seekedAt) * 1000 * (player.status === "Playing" ? player.rate : 0),
   );
 </script>
 

@@ -9,9 +9,9 @@
     type DeskPoint,
     between,
     deskArea,
-    every,
     observeScreen,
     pointerAt,
+    ticking,
     useDomicile,
   } from "@domicile-svelte/svelte";
   import { untrack } from "svelte";
@@ -81,16 +81,10 @@
     position: video.position,
     playbackRate: video.playbackRate,
   });
-  let now = $state(performance.now());
-  $effect(() => {
-    if (hovered && video.playing) {
-      now = performance.now();
-      return every(500, () => (now = performance.now()));
-    }
-    return undefined;
-  });
+  // Ticks only while hovered and playing: the time shows only then.
+  const time = ticking(500, () => performance.now());
   let held = $state<number>();
-  const at = $derived(held ?? playhead(heard, now));
+  const at = $derived(held ?? playhead(heard, hovered && video.playing ? time.current : heard.at));
 
   const CORNERS: readonly Corner[] = [
     { left: true, top: true },
