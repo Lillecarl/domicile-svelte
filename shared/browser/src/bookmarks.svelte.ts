@@ -1,10 +1,9 @@
 import type { Files } from "@domicile-desktop/sdk/desktop/files";
 import type { Session } from "@domicile-desktop/sdk/desktop/session";
-import { getContext, setContext } from "svelte";
+import { failed, optionalContext } from "@domicile-svelte/svelte";
 
 import { type Bookmarks as List, merged, parsed, serialized, toggled } from "./bookmarks";
 import { readState, stateWriter } from "./session-file";
-import { failed } from "@domicile-svelte/svelte";
 
 const FILE = "bookmarks.json";
 
@@ -39,9 +38,9 @@ export class Bookmarks {
   }
 }
 
-const key = Symbol("bookmarks");
+const context = optionalContext<Bookmarks>();
 
-export const provideBookmarks = (bookmarks: Bookmarks): Bookmarks => setContext(key, bookmarks);
+export const provideBookmarks = (bookmarks: Bookmarks): Bookmarks => context.provide(bookmarks);
 
 /** The bookmarks a shell gave, if any. */
-export const useBookmarks = (): Bookmarks | undefined => getContext<Bookmarks | undefined>(key);
+export const useBookmarks = (): Bookmarks | undefined => context.use();

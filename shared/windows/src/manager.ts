@@ -7,7 +7,7 @@
  * was, and a question answers as an empty desk: no windows, no overview.
  */
 
-import { getContext, setContext } from "svelte";
+import { optionalContext } from "@domicile-svelte/svelte";
 import { createSubscriber } from "svelte/reactivity";
 
 import type { Direction } from "./columns";
@@ -234,14 +234,14 @@ export class WindowManager {
   };
 }
 
-const KEY = Symbol("window manager");
+const context = optionalContext<WindowManager>();
 
 /** Make the shell's window manager, for its layout and everything under it. */
-export const provideWindowManager = (manager = new WindowManager()): WindowManager => setContext(KEY, manager);
+export const provideWindowManager = (manager = new WindowManager()): WindowManager => context.provide(manager);
 
 /** The window manager a shell provided; a component outside one is a bug. */
 export const useWindowManager = (): WindowManager => {
-  const manager = getContext<WindowManager | undefined>(KEY);
+  const manager = context.use();
   if (manager === undefined) {
     throw new Error("useWindowManager outside a shell that provides one");
   }

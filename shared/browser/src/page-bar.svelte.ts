@@ -1,4 +1,5 @@
-import { getContext, type Snippet, setContext } from "svelte";
+import { optionalContext } from "@domicile-svelte/svelte";
+import type { Snippet } from "svelte";
 
 /**
  * Where the focused browser window draws its controls: back and forward, the
@@ -39,10 +40,10 @@ export class PageBar {
   }
 }
 
-const key = Symbol("page-bar");
+const context = optionalContext<PageBar>();
 
 /** Give the windows under this component a bar to draw into. */
-export const providePageBar = (): PageBar => setContext(key, new PageBar());
+export const providePageBar = (): PageBar => context.provide(new PageBar());
 
 /** The bar a shell gave, if it gave one. */
-export const usePageBar = (): PageBar | undefined => getContext<PageBar | undefined>(key);
+export const usePageBar = (): PageBar | undefined => context.use();

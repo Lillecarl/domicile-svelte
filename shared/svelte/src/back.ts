@@ -1,6 +1,7 @@
-import { getContext, setContext } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { createSubscriber } from "svelte/reactivity";
+
+import { optionalContext } from "./context";
 
 /** Steps the window back one place; false when it has nowhere to go back to. */
 export type GoBack = () => boolean;
@@ -73,10 +74,10 @@ export class Back {
   }
 }
 
-const key = Symbol("back");
+const context = optionalContext<Back>();
 
 /** Give the windows under this component a Back button to answer. */
-export const provideBack = (): Back => setContext(key, new Back());
+export const provideBack = (): Back => context.provide(new Back());
 
 /** The Back button a shell gave, if it gave one. */
-export const useBack = (): Back | undefined => getContext<Back | undefined>(key);
+export const useBack = (): Back | undefined => context.use();

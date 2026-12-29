@@ -1,4 +1,4 @@
-import { getContext, setContext } from "svelte";
+import { optionalContext } from "@domicile-svelte/svelte";
 
 import { DEFAULT_SEARCH } from "./address";
 
@@ -13,10 +13,10 @@ export class Search {
   suggestions = $state("");
 }
 
-const key = Symbol("search");
+const context = optionalContext<Search>();
 
 /** Give the windows under this component a search engine to set. */
-export const provideSearch = (): Search => setContext(key, new Search());
+export const provideSearch = (): Search => context.provide(new Search());
 
 /** The search engine a shell gave, or the default. */
-export const useSearch = (): Search => getContext<Search | undefined>(key) ?? new Search();
+export const useSearch = (): Search => context.use() ?? new Search();

@@ -23,6 +23,7 @@ export {
 } from "./coords";
 export { deskArea, elementAt, fixedHost, observeScreen, pointerAt, rectOf, screenOf } from "./screen";
 export { Back, type GoBack, provideBack, useBack } from "./back";
+export { optionalContext } from "./context";
 export { Keyboard, type KeyboardHome, provideKeyboard, useKeyboard, windowsHome } from "./keyboard";
 export { mountShell, useDomicile } from "./desktop";
 export { mountApp } from "./app";

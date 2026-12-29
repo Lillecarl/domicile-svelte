@@ -1,11 +1,9 @@
 import type { Files } from "@domicile-desktop/sdk/desktop/files";
 import type { Session } from "@domicile-desktop/sdk/desktop/session";
-import type { Slot, Timers } from "@domicile-svelte/svelte";
-import { getContext, setContext } from "svelte";
+import { failed, optionalContext, type Slot, type Timers } from "@domicile-svelte/svelte";
 
 import { readState, stateWriter } from "./session-file";
 import { clearedSince, forgotten, merged, parsed, recorded, serialized, type Visits } from "./visits";
-import { failed } from "@domicile-svelte/svelte";
 
 const FILE = "history.json";
 // Visits come in bursts as pages load and redirect; one write after them.
@@ -68,9 +66,9 @@ export class BrowsingHistory {
   }
 }
 
-const key = Symbol("history");
+const context = optionalContext<BrowsingHistory>();
 
-export const provideHistory = (history: BrowsingHistory): BrowsingHistory => setContext(key, history);
+export const provideHistory = (history: BrowsingHistory): BrowsingHistory => context.provide(history);
 
 /** The history a shell gave, if any. */
-export const useHistory = (): BrowsingHistory | undefined => getContext<BrowsingHistory | undefined>(key);
+export const useHistory = (): BrowsingHistory | undefined => context.use();

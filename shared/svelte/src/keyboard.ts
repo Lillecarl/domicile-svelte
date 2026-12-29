@@ -10,7 +10,9 @@
  *     const keyboard = useKeyboard();
  *     <div tabindex="-1" {@attach keyboard.take}>
  */
-import { getContext, setContext, untrack } from "svelte";
+import { untrack } from "svelte";
+
+import { optionalContext } from "./context";
 
 /** How the keys move between the shell's page and the windows. */
 export type KeyboardHome = {
@@ -115,14 +117,14 @@ export class Keyboard {
   }
 }
 
-const KEY = Symbol("keyboard");
+const context = optionalContext<Keyboard>();
 
 /** Give the surfaces under this component one keyboard to claim. */
-export const provideKeyboard = (home: KeyboardHome): Keyboard => setContext(KEY, new Keyboard(home));
+export const provideKeyboard = (home: KeyboardHome): Keyboard => context.provide(new Keyboard(home));
 
 /** The keyboard a shell provided; a component outside one is a bug. */
 export const useKeyboard = (): Keyboard => {
-  const keyboard = getContext<Keyboard | undefined>(KEY);
+  const keyboard = context.use();
   if (keyboard === undefined) {
     throw new Error("useKeyboard outside a shell that provides one");
   }

@@ -1,4 +1,4 @@
-import { getContext, setContext } from "svelte";
+import { optionalContext } from "@domicile-svelte/svelte";
 
 /** An origin's permissions, granted ahead: no prompt for them. */
 export type Grants = ReadonlyMap<string, ReadonlySet<string>>;
@@ -56,11 +56,10 @@ export class PermissionGrants {
   allows = (origin: string, permissions: readonly string[]): boolean => granted(this.#grants, origin, permissions);
 }
 
-const key = Symbol("permission-grants");
+const context = optionalContext<PermissionGrants>();
 
 /** Give the windows under this component permissions granted ahead, to set. */
-export const provideGrants = (): PermissionGrants => setContext(key, new PermissionGrants());
+export const provideGrants = (): PermissionGrants => context.provide(new PermissionGrants());
 
 /** The grants a shell gave, or none. */
-export const useGrants = (): PermissionGrants =>
-  getContext<PermissionGrants | undefined>(key) ?? new PermissionGrants();
+export const useGrants = (): PermissionGrants => context.use() ?? new PermissionGrants();

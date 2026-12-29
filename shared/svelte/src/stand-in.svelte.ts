@@ -1,5 +1,6 @@
-import { getContext, setContext, untrack } from "svelte";
+import { untrack } from "svelte";
 
+import { optionalContext } from "./context";
 import type { Cancel } from "./timers";
 
 /**
@@ -31,10 +32,10 @@ export class KeyboardStandIns {
   }
 }
 
-const key = Symbol("keyboard stand-ins");
+const context = optionalContext<KeyboardStandIns>();
 
 /** For a shell with an on-screen keyboard: fields under this component can stand in for it. */
-export const provideKeyboardStandIns = (): KeyboardStandIns => setContext(key, new KeyboardStandIns());
+export const provideKeyboardStandIns = (): KeyboardStandIns => context.provide(new KeyboardStandIns());
 
 /** The shell's stand-ins, if it draws an on-screen keyboard. */
-export const useKeyboardStandIns = (): KeyboardStandIns | undefined => getContext<KeyboardStandIns | undefined>(key);
+export const useKeyboardStandIns = (): KeyboardStandIns | undefined => context.use();
