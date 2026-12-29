@@ -51,6 +51,6 @@
   input {
     flex: 1;
     min-width: 0;
-    accent-color: currentColor;
+    accent-color: var(--ui-accent-normal);
   }
 </style>
