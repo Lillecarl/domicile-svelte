@@ -1406,7 +1406,11 @@
 {#snippet soundTile()}<Volume />{/snippet}
 {#snippet mixerPanel()}<MixerPanel />{/snippet}
 {#snippet screenTimePanel()}
-  <ScreenTimePanel time={screenTime} today={clock.current} nameOf={(app) => itemOfApp(allApps, app)?.label ?? app} />
+  <ScreenTimePanel
+    time={screenTime}
+    today={clock.current}
+    nameOf={(app) => (app === "" ? "Windows with no app id" : (itemOfApp(allApps, app)?.label ?? app))}
+  />
 {/snippet}
 {#snippet torchTile()}<Flashlight />{/snippet}
 {#snippet doNotDisturbTile()}<DoNotDisturb on={quiet} ontoggle={toggleQuiet} />{/snippet}
