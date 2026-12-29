@@ -32,8 +32,17 @@ import {
   SmsState,
   VOICE,
 } from "./mm";
+import { G3, G4, G5, type Modes } from "./modes";
 
 const MODEM_PATH = `${ROOT}/Modem/0`;
+
+// 3G to 5G in every mix, as the FP4 offers them, each preferring none or one of its own.
+const MIXES = [G3, G4, G5, G3 | G4, G3 | G5, G4 | G5, G3 | G4 | G5];
+const SUPPORTED: readonly Modes[] = MIXES.flatMap((allowed) =>
+  [0, G3, G4, G5]
+    .filter((preferred) => preferred === 0 || (allowed !== preferred && (allowed & preferred) !== 0))
+    .map((preferred) => ({ allowed, preferred })),
+);
 
 type Text = { state: SmsState; pduType: SmsPduType; number: string; text: string; timestamp: string };
 type Voice = { state: CallState; reason: CallStateReason; direction: CallDirection; number: string };
@@ -52,6 +61,7 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
   #texts = new Map<string, Text>();
   #calls = new Map<string, Voice>();
   #next = 0;
+  #modes: Modes = { allowed: G3 | G4 | G5, preferred: G5 };
   #step: number;
   #listeners = new Set<ReadableStreamDefaultController<Listened<DbusSignal>>>();
 
@@ -160,6 +170,11 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
                 State: v("i", this.registered ? ModemState.Registered : ModemState.Searching),
                 SignalQuality: v("(ub)", [this.registered ? 70 : 0, true]),
                 OwnNumbers: v("as", []),
+                CurrentModes: v("(uu)", [this.#modes.allowed, this.#modes.preferred]),
+                SupportedModes: v(
+                  "a(uu)",
+                  SUPPORTED.map(({ allowed, preferred }) => [allowed, preferred]),
+                ),
               },
               [MODEM_3GPP]: { OperatorName: v("s", this.registered ? "Fake" : "") },
               [MESSAGING]: {},
@@ -229,6 +244,15 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
         return [];
       case `${CALL}.SendDtmf`:
         return [];
+      case `${MODEM}.SetCurrentModes`: {
+        const [allowed, preferred] = Array.isArray(first) ? first : [];
+        const mix = SUPPORTED.find((each) => each.allowed === allowed && each.preferred === preferred);
+        if (mix === undefined) {
+          return new Error("org.freedesktop.ModemManager1.Error.Core.Unsupported: not in SupportedModes");
+        }
+        this.#modes = mix;
+        return [];
+      }
       case `${VOICE}.DeleteCall`:
         this.#calls.delete(String(first));
         this.#signal(MODEM_PATH, VOICE, "CallDeleted", "o", [first]);

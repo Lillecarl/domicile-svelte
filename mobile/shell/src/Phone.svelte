@@ -42,6 +42,9 @@
     dialable,
     hangup,
     loadContacts,
+    type Modem,
+    type Modes,
+    setModes,
     type Sms,
     watchCalls,
     watchModem,
@@ -483,6 +486,16 @@
       });
     },
     forgetScreenTime: () => keepScreenTime({}),
+    get radio() {
+      return modem?.modes === undefined ? undefined : { modes: modem.modes, supported: modem.supportedModes };
+    },
+    setRadio: (modes: Modes) => {
+      if (modem !== undefined) {
+        void setModes(domicile.dbus, modem.path, modes).then((set) =>
+          set.match({ Ok: () => undefined, Err: failed("[phone] mobile network modes") }),
+        );
+      }
+    },
     get vibration() {
       return vibration;
     },
@@ -751,6 +764,7 @@
       apps.runAt("domicile-phone.desktop", "");
     }
   };
+  let modem = $state.raw<Modem>();
   // A text that comes in is a notification from Messages; a press on it
   // opens the conversation. The texts there at start are not new.
   let textsSeen: Set<string> | undefined;
@@ -788,7 +802,8 @@
   $effect(() =>
     watchModem(domicile.dbus, (read) =>
       read.match({
-        Ok: ({ texts }) => {
+        Ok: ({ modem: now, texts }) => {
+          modem = now;
           if (textsSeen === undefined) {
             textsSeen = new Set(texts.map(({ path }) => path));
           } else {

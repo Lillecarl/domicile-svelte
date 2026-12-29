@@ -15,6 +15,8 @@ const modem = (state: ModemState): Modem => ({
   messaging: true,
   voice: true,
   emergencyOnly: false,
+  modes: undefined,
+  supportedModes: [],
 });
 
 test("mobile data follows the modem's state", () => {

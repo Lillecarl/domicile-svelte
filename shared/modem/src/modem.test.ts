@@ -8,8 +8,20 @@ import {
 } from "@domicile-desktop/sdk/system";
 import { expect, test } from "bun:test";
 
-import { accept, dial, hangup, type ModemBus, readCalls, readModem, sendText, watchCalls, watchModem } from "./client";
+import {
+  accept,
+  dial,
+  hangup,
+  type ModemBus,
+  readCalls,
+  readModem,
+  sendText,
+  setModes,
+  watchCalls,
+  watchModem,
+} from "./client";
 import { contactFor, parseVcards } from "./contacts";
+import { G3, G4, G5 } from "./modes";
 import { FakeModem } from "./fake";
 import { accessOf, CALL, ROOT, VOICE } from "./mm";
 import {
@@ -161,6 +173,18 @@ test("the client reads the modem, sends a text and forgets it", async () => {
   const after = (await readModem(fake)).unwrapOr({ modem: undefined, texts: [], calls: [] });
   expect(after.texts.map(({ text }) => text)).toEqual(["hello"]);
   expect(fake.log.map(({ member }) => member)).toContain("Send");
+});
+
+test("the client reads the modes and sets those the modem supports", async () => {
+  const fake = new FakeModem({ step: 1 });
+  const read = async () => (await readModem(fake)).unwrapOr({ modem: undefined, texts: [], calls: [] }).modem;
+  const modem = await read();
+  expect(modem?.modes).toEqual({ allowed: G3 | G4 | G5, preferred: G5 });
+  expect(modem?.supportedModes).toContainEqual({ allowed: G4 | G5, preferred: G4 });
+
+  expect((await setModes(fake, modem?.path ?? "", { allowed: G4 | G5, preferred: G4 })).isOk()).toBe(true);
+  expect((await read())?.modes).toEqual({ allowed: G4 | G5, preferred: G4 });
+  expect((await setModes(fake, modem?.path ?? "", { allowed: G3, preferred: G5 })).isErr()).toBe(true);
 });
 
 test("with no network a text fails and no call starts", async () => {

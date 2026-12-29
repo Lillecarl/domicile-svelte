@@ -3,6 +3,8 @@
  * properties read into records. Everything here is pure; client.ts talks.
  */
 
+import { type Modes, modesOf, supportedModesOf } from "./modes";
+
 export const SERVICE = "org.freedesktop.ModemManager1";
 export const ROOT = "/org/freedesktop/ModemManager1";
 export const MODEM = `${SERVICE}.Modem`;
@@ -122,6 +124,10 @@ export type Modem = {
   voice: boolean;
   /** Only emergency calls go through, as while not registered. */
   emergencyOnly: boolean;
+  /** The radio modes it may use and prefers now; undefined while ModemManager says none. */
+  modes: Modes | undefined;
+  /** Every mix of modes it can be set to. */
+  supportedModes: readonly Modes[];
 };
 
 /** The first modem among `objects`, as the phone has one. */
@@ -146,6 +152,8 @@ export const modemOf = (objects: Objects): Modem | undefined => {
     messaging: ifaces[MESSAGING] !== undefined,
     voice: ifaces[VOICE] !== undefined,
     emergencyOnly: valueOf(ifaces[VOICE], "EmergencyOnly") === true,
+    modes: modesOf(valueOf(modem, "CurrentModes")),
+    supportedModes: supportedModesOf(valueOf(modem, "SupportedModes")),
   };
 };
 

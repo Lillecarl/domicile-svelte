@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readOptions } from "@domicile-desktop/sdk/options";
 
+import { G3, G4, G5, type Modes } from "@domicile-svelte/modem";
+
 import { options } from "../options";
 import { phoneSettings, type SettingsContext } from "./entries";
 import { ROOT, search } from "./registry";
@@ -37,6 +39,8 @@ const context = (extra: Partial<SettingsContext> = {}) => {
     forgetScreenTime: () => {
       opened.push("forget");
     },
+    radio: undefined,
+    setRadio: () => undefined,
     ...extra,
   };
   return { context: base, opened, overrides: () => overrides };
@@ -109,6 +113,66 @@ describe("phoneSettings", () => {
     expect(forget?.control.kind === "action" && forget.control.confirm).toBeTruthy();
     if (forget?.control.kind === "action") forget.control.run();
     expect(opened).toEqual(["forget"]);
+  });
+
+  test("the mobile network page shows only while a modem tells its modes", () => {
+    const keys = (c: SettingsContext) => phoneSettings(c).entries.map(({ key }) => key);
+    expect(keys(context().context).some((key) => key.startsWith("radio.") || key === "page:mobile")).toBe(false);
+    const supported: Modes[] = [
+      { allowed: G4, preferred: 0 },
+      { allowed: G5, preferred: 0 },
+      { allowed: G4 | G5, preferred: 0 },
+      { allowed: G4 | G5, preferred: G4 },
+      { allowed: G4 | G5, preferred: G5 },
+    ];
+    const radio = { modes: { allowed: G4 | G5, preferred: G5 }, supported };
+    expect(keys(context({ radio }).context)).toEqual(
+      expect.arrayContaining(["page:mobile", "radio.4G", "radio.5G", "radio.preferred"]),
+    );
+    expect(keys(context({ radio }).context)).not.toContain("radio.3G");
+  });
+
+  test("a mode switch sets a mix the modem supports, and the last mode stays on", () => {
+    const set: Modes[] = [];
+    const supported: Modes[] = [
+      { allowed: G3, preferred: 0 },
+      { allowed: G4, preferred: 0 },
+      { allowed: G3 | G4, preferred: G4 },
+    ];
+    const both = phoneSettings(
+      context({ radio: { modes: { allowed: G3 | G4, preferred: G4 }, supported }, setRadio: (m) => set.push(m) })
+        .context,
+    ).entries;
+    both.find(({ key }) => key === "radio.4G")?.set?.(false);
+    expect(set).toEqual([{ allowed: G3, preferred: 0 }]);
+
+    const one = phoneSettings(
+      context({ radio: { modes: { allowed: G3, preferred: 0 }, supported }, setRadio: (m) => set.push(m) }).context,
+    ).entries;
+    one.find(({ key }) => key === "radio.3G")?.set?.(false);
+    expect(set).toHaveLength(1);
+  });
+
+  test("the preferred mode is chosen among those the modem offers now", () => {
+    const set: Modes[] = [];
+    const supported: Modes[] = [
+      { allowed: G4 | G5, preferred: 0 },
+      { allowed: G4 | G5, preferred: G4 },
+      { allowed: G4 | G5, preferred: G5 },
+    ];
+    const { entries } = phoneSettings(
+      context({ radio: { modes: { allowed: G4 | G5, preferred: G5 }, supported }, setRadio: (m) => set.push(m) })
+        .context,
+    );
+    const preferred = entries.find(({ key }) => key === "radio.preferred");
+    expect(preferred?.control.kind === "choice" && preferred.control.choices.map(({ label }) => label)).toEqual([
+      "None",
+      "4G",
+      "5G",
+    ]);
+    expect(preferred?.value()).toBe(String(G5));
+    preferred?.set?.(String(G4));
+    expect(set).toEqual([{ allowed: G4 | G5, preferred: G4 }]);
   });
 
   test("offers vibration strength only where plugd answers for it", () => {

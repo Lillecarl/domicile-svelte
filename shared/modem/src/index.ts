@@ -7,6 +7,7 @@ export * from "./fake";
 export * from "./logs";
 export * from "./memory-files";
 export * from "./mm";
+export * from "./modes";
 export * from "./numbers";
 export * from "./segments";
 export * from "./store";

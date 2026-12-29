@@ -10,11 +10,13 @@ import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import { Bus, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
 import { watchService } from "@domicile-svelte/svelte";
 
+import type { Modes } from "./modes";
 import {
   CALL,
   type Call,
   callOf,
   MESSAGING,
+  MODEM,
   type Modem,
   modemOf,
   objectsOf,
@@ -207,6 +209,13 @@ export const hangup = async (bus: ModemBus, path: string): Done => done(await ca
 /** Send keypad tones, such as for a voice menu. */
 export const sendTones = async (bus: ModemBus, path: string, tones: string): Done =>
   done(await call(bus, path, CALL, "SendDtmf", "s", [tones]));
+
+/**
+ * Let the modem use `modes`, a mix from its SupportedModes. The modem
+ * registers again, so data and calls drop for a few seconds.
+ */
+export const setModes = async (bus: ModemBus, modem: string, { allowed, preferred }: Modes): Done =>
+  done(await call(bus, modem, MODEM, "SetCurrentModes", "(uu)", [[allowed, preferred]]));
 
 /** Forget a finished call: the call log keeps it. */
 export const deleteCall = async (bus: ModemBus, modem: string, path: string): Done =>

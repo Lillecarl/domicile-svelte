@@ -5,6 +5,7 @@
  */
 import { type Option, type OptionValues, optionProblem } from "@domicile-desktop/sdk/options";
 import {
+  mdAntenna,
   mdChartBar,
   mdDeveloperBoard,
   mdGestureTapButton,
@@ -16,6 +17,7 @@ import {
   mdShieldLockOutline,
   mdVibrate,
 } from "@domicile-svelte/theme/glyphs";
+import { MODE_NAMES, type Modes, preferredChoices, switchable, toggled, withPreferred } from "@domicile-svelte/modem";
 import { PICTURE_EXTENSIONS } from "@domicile-svelte/portals";
 import { SCHEMES } from "@domicile-svelte/theme/schemes";
 
@@ -48,6 +50,10 @@ export type SettingsContext = {
   readonly shipMode: () => void;
   /** Drops every day of screen time the phone keeps. */
   readonly forgetScreenTime: () => void;
+  /** The modem's radio modes now; undefined while no modem tells them. */
+  readonly radio: { readonly modes: Modes; readonly supported: readonly Modes[] } | undefined;
+  /** Lets the modem use `modes`: it registers again, so data and calls drop for a few seconds. */
+  readonly setRadio: (modes: Modes) => void;
   /** Every vibration's strength in percent; undefined without plugd's haptics. */
   readonly vibration: number | undefined;
   readonly setVibration: (percent: number) => void;
@@ -68,6 +74,7 @@ export const PAGES: readonly Page[] = [
   { id: "keyboard", title: "Keyboard", parent: ROOT, icon: mdKeyboardOutline, about: "Language, long press" },
   { id: "buttons", title: "Buttons", parent: ROOT, icon: mdGestureTapButton, about: "Volume and Power together" },
   { id: "home", title: "Home screen", parent: ROOT, icon: mdHomeOutline, about: "Hand, hidden apps, search" },
+  { id: "mobile", title: "Mobile network", parent: ROOT, icon: mdAntenna, about: "2G to 5G, and which to prefer" },
   { id: "screenTime", title: "Screen time", parent: ROOT, icon: mdChartBar, about: "Time in each app, per day" },
   {
     id: "privacy",
@@ -399,8 +406,53 @@ const hardwareEntries = (about: About): Entry[] =>
         ],
   );
 
+const RADIO_NOTE = "The modem registers again, so data and calls drop for a few seconds";
+
+/** One switch per mode the modem has and the mode it prefers, while a modem tells them. */
+const radio = (context: SettingsContext): Entry[] => {
+  const { radio: now } = context;
+  if (now === undefined) return [];
+  const switches = switchable(now.supported).map((mode): Entry => ({
+    key: `radio.${MODE_NAMES[mode] ?? mode}`,
+    page: "mobile",
+    section: "Allowed",
+    title: MODE_NAMES[mode] ?? String(mode),
+    about: "At least one stays on",
+    words: "cellular radio generation lte nr gsm umts",
+    control: { kind: "toggle" },
+    value: () => (now.modes.allowed & mode) !== 0,
+    set: (on) => {
+      const next = toggled(now.modes, now.supported, mode, on === true);
+      if (next !== undefined) context.setRadio(next);
+    },
+    note: RADIO_NOTE,
+  }));
+  const preferred: Entry = {
+    key: "radio.preferred",
+    page: "mobile",
+    title: "Preferred",
+    about: "The mode the modem tries first among those allowed",
+    words: "cellular radio prefer",
+    control: {
+      kind: "choice",
+      choices: preferredChoices(now.modes, now.supported).map((mode) => ({
+        value: String(mode),
+        label: MODE_NAMES[mode] ?? String(mode),
+      })),
+    },
+    value: () => String(now.modes.preferred),
+    set: (value) => {
+      const next = withPreferred(now.modes, now.supported, Number(value));
+      if (next !== undefined) context.setRadio(next);
+    },
+    note: RADIO_NOTE,
+  };
+  return [preferred, ...switches];
+};
+
 const ownEntries = (context: SettingsContext): Entry[] => [
   ...vibration(context),
+  ...radio(context),
   {
     key: "displaySize",
     page: "display",
