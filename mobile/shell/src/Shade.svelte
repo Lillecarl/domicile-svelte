@@ -25,7 +25,7 @@
   import { mdPencil } from "@domicile-svelte/theme/glyphs";
 
   import { aboutLine, readAbout } from "./about";
-  import type { Pull } from "./pull";
+  import { type Pull, slidOff } from "./pull";
   import { GRID, LOT, QUICK_HIDDEN, QUICK_ORDER, type QuickLayout, type QuickTile, relocate } from "./quick";
   import type { Recording } from "./recording";
   import RecordingCard from "./RecordingCard.svelte";
@@ -106,6 +106,27 @@
       list.removeEventListener("scroll", measure);
     };
   };
+
+  // A notification a finger slides sideways, and how far; let go far or fast
+  // enough, it clears. A press in its reply field types, never slides.
+  let listWidth = $state(0);
+  let slid = $state<{ id: Notification["id"]; offset: number }>();
+  const slide = (id: Notification["id"], step: Pull) => {
+    if (step.phase === "begin") {
+      slid = { id, offset: 0 };
+    } else if (slid?.id !== id) {
+      return;
+    } else if (step.phase === "update") {
+      slid.offset += step.dy;
+    } else {
+      if (slidOff(slid.offset, listWidth, step)) {
+        notifications.dismiss([id]);
+      }
+      slid = undefined;
+    }
+  };
+  const mayClear = (event: PointerEvent) =>
+    !(event.target instanceof Element && event.target.closest("input, textarea") !== null);
 
   // Rearranging the quick settings. Only a hold on the edit button starts
   // it, so a stray tap does not; closing the shade ends it.
@@ -255,7 +276,7 @@
       {/if}
       {@render rows()}
     </div>
-    <div class={["list", { bottom: listAtBottom }]} {@attach followBottom}>
+    <div class={["list", { bottom: listAtBottom }]} bind:clientWidth={listWidth} {@attach followBottom}>
       {#each recordings as recording (recording.id)}
         <RecordingCard {recording} />
       {/each}
@@ -263,12 +284,20 @@
         <p class="empty">No notifications</p>
       {:else}
         {#each history as notification (keyOf(notification))}
-          <Card
-            {notification}
-            closeLabel="Clear"
-            onclose={() => notifications.dismiss([notification.id])}
-            onpress={(key) => pressed(notification, key)}
-          />
+          {@const offset = slid?.id === notification.id ? slid.offset : 0}
+          <div
+            class={["slide", { sliding: slid?.id === notification.id }]}
+            style:translate="{offset}px 0"
+            style:opacity={listWidth > 0 ? 1 - Math.min(1, Math.abs(offset) / listWidth) : 1}
+            {@attach swipe("sideways", (step) => slide(notification.id, step), mayClear)}
+          >
+            <Card
+              {notification}
+              closeLabel="Clear"
+              onclose={() => notifications.dismiss([notification.id])}
+              onpress={(key) => pressed(notification, key)}
+            />
+          </div>
         {/each}
         <button class="clear" type="button" onclick={() => notifications.dismiss(history.map(({ id }) => id))}>
           Clear all
@@ -325,6 +354,16 @@
   }
 
   .dragging {
+    transition: none;
+  }
+
+  .slide {
+    transition:
+      translate 180ms ease-out,
+      opacity 180ms ease-out;
+  }
+
+  .slide.sliding {
     transition: none;
   }
 

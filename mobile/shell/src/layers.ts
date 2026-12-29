@@ -1,6 +1,8 @@
 // What the phone shows over its apps: home, Recents, the keypad, the
 // extensions, and the two sheets a finger pulls.
 
+import { FLING_SPEED } from "./pull";
+
 /** What pulls a sheet: a finger in from the screen's edge, or one on the sheet itself. */
 export type Holder = "edge" | "touch";
 
@@ -246,21 +248,20 @@ export const backed = (layers: Layers, keyboardShown: boolean): [Backed, Layers]
 export type Swipe = { phase: "begin" | "update" | "end"; dy: number; canceled: boolean; speed?: number };
 
 /**
- * Where a finger lets a sheet go. A fling (FLING CSS pixels a millisecond or
- * faster) carries it to the end it flies toward. Otherwise it goes to the
- * other end once moved past SETTLE of the way from the end it was taken at,
+ * Where a finger lets a sheet go. A fling (FLING_SPEED or faster) carries it
+ * to the end it flies toward. Otherwise it goes to the other end once moved
+ * past SETTLE of the way from the end it was taken at,
  * back there if not. Measured from that end, so pushing an open sheet shut
  * takes as little as pulling it open.
  */
 const SETTLE = 0.3;
-const FLING = 0.5;
 const settledAt = (sheet: Sheet, swipe: Swipe, span: number): number => {
   const start = sheet.from >= 0.5 ? 1 : 0;
   const speed = swipe.speed ?? 0;
   if (swipe.canceled) {
     return start;
   }
-  if (Math.abs(speed) >= FLING) {
+  if (Math.abs(speed) >= FLING_SPEED) {
     return speed / span > 0 ? 1 : 0;
   }
   return Math.abs(sheet.pull - start) > SETTLE ? 1 - start : start;

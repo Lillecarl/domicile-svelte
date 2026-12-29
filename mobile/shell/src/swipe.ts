@@ -1,14 +1,15 @@
 import { pointerAt } from "@domicile-svelte/svelte";
 import type { Attachment } from "svelte/attachments";
 
-import { pressedAt, type Pull, type PullDrag, pullDragged, pullLifted, type Toward } from "./pull";
+import { alongOf, pressedAt, type Pull, type PullDrag, pullDragged, pullLifted, type Toward } from "./pull";
 
 /**
  * Hand `onpull` each step of a finger pulling the element `toward` a side.
  * Once it pulls, the element holds the pointer, so the press under the finger
- * is no tap. A press on a slider is its own: a drag along it is no pull. A
- * press `mayPull` turns down, such as one in a list scrolled away from its
- * top, never pulls.
+ * is no tap. A finger that goes across the pull's axis first is another
+ * gesture's, such as a scroll or a swipe on a card, and never pulls. A press
+ * on a slider is its own: a drag along it is no pull. A press `mayPull` turns
+ * down, such as one in a list scrolled away from its top, never pulls.
  */
 export const swipe =
   (toward: Toward, onpull: (pull: Pull) => void, mayPull?: (event: PointerEvent) => boolean): Attachment<HTMLElement> =>
@@ -18,7 +19,7 @@ export const swipe =
       const onSlider =
         event.target instanceof Element && event.target.closest('input[type="range"], [role="slider"]') !== null;
       if (event.isPrimary && !onSlider && (mayPull?.(event) ?? true)) {
-        drag = { id: event.pointerId, at: pressedAt(pointerAt(event).y, event.timeStamp) };
+        drag = { id: event.pointerId, at: pressedAt(...alongOf(pointerAt(event), toward), event.timeStamp) };
       }
     };
     const moved = (event: PointerEvent) => {
@@ -26,7 +27,8 @@ export const swipe =
         return;
       }
       const was = drag.at.pulling;
-      const [at, pulls] = pullDragged(drag.at, pointerAt(event).y, event.timeStamp, toward);
+      const [along, across] = alongOf(pointerAt(event), toward);
+      const [at, pulls] = pullDragged(drag.at, along, across, event.timeStamp, toward);
       drag = { ...drag, at };
       if (!was && at.pulling) {
         element.setPointerCapture(event.pointerId);
