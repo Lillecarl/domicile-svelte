@@ -243,15 +243,18 @@
         .catch(failed("[phone] contacts:"));
     }
   });
-  const idle = watch(domicile.session, "idlechange", () => domicile.session.idle);
-  let power = $state.raw(P.initialPower);
+  const sessionReport = (): P.Report => ({
+    locked: domicile.session.locked === true,
+    idle: domicile.session.idle === true,
+  });
+  let power = $state.raw(P.reported(P.initialPower, sessionReport(), performance.now()));
+  // Folded in the session's own callbacks: each lock and idle change once, as it happens.
   $effect(() => {
-    const report = { locked: locked.current === true, idle: idle.current === true };
-    power = P.reported(
-      untrack(() => power),
-      report,
-      performance.now(),
-    );
+    const heard = () => {
+      power = P.reported(power, sessionReport(), performance.now());
+    };
+    const unlisten = [domicile.session.on("lockchange", heard), domicile.session.on("idlechange", heard)];
+    return () => unlisten.forEach((each) => each());
   });
   const OWED: Readonly<Record<P.Owed, () => void>> = {
     lock: () => domicile.session.lock(),
