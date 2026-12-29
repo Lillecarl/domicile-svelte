@@ -19,6 +19,7 @@
   import { type FloatRule, openedFloating } from "./floating";
   import { Floats } from "./floats.svelte";
   import { type FrameSample, frameTrace, quad, tileSamples } from "./frame-trace";
+  import { indexedStills } from "./kept-stills";
   import { LastSession } from "./last-session.svelte";
   import { payable } from "./layout";
   import { type Listed, useWindowManager } from "./manager";
@@ -245,10 +246,18 @@
   /** Where a window is drawn, or undefined where it is not. */
   const shownBox = (key: string): Box | undefined => (isShowing(key) ? placeOfKey(key) : undefined);
 
-  const stills = new Stills((key) => host.previewOf(key));
+  const stills = new Stills((key) => host.previewOf(key), {
+    store: indexedStills("domicile-stills"),
+    idOf: (key) => session.idOf(key),
+  });
   $effect(() => {
-    const open = host.clientKeys();
-    untrack(() => stills.keepOnly(open));
+    const open = new Set([...host.clientKeys(), ...session.asleep.map(({ key }) => key)]);
+    // Before the last session is back, its pages are not known yet: their kept stills stay.
+    if (session.resumed) {
+      untrack(() => void stills.prune(open));
+    } else {
+      untrack(() => stills.keepOnly(open));
+    }
   });
   const presence = new Presence(
     {

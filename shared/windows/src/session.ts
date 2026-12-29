@@ -16,6 +16,13 @@ export type SavedPage = {
   readonly appId: string;
 };
 
+/**
+ * A saved page with the id it keeps across restarts, which a window's key
+ * does not: what is kept of the page elsewhere, as its still, goes by it. A
+ * session saved before ids were has none.
+ */
+type KeptPage = SavedPage & { readonly id?: string };
+
 type SavedWindow = number | string;
 
 type SavedColumn = {
@@ -27,7 +34,7 @@ type SavedColumn = {
 
 /** Windows are indexes into `pages`, or a native window's key. */
 export type Session = {
-  readonly pages: readonly SavedPage[];
+  readonly pages: readonly KeptPage[];
   readonly workspaces: readonly (readonly SavedColumn[])[];
   /** The workspace shown. */
   readonly at: number;
@@ -41,7 +48,7 @@ export type Session = {
 };
 
 /** A saved page with no window yet. */
-export type Asleep = SavedPage & { readonly key: string };
+export type Asleep = SavedPage & { readonly key: string; readonly id: string };
 
 /** What a browser window says of itself. */
 export type Page = {
@@ -112,7 +119,7 @@ export const sessionOf = (
   const saved = (keys: readonly string[]) =>
     keys.flatMap((key): SavedWindow[] => (nativeKeys.includes(key) ? [key] : indexes([key])));
   return {
-    pages: pages.map(({ url, title, profile, isApp, appId }) => ({ url, title, profile, isApp, appId })),
+    pages: pages.map(({ url, title, profile, isApp, appId, id }) => ({ url, title, profile, isApp, appId, id })),
     workspaces: strips.workspaces.map((columns) =>
       columns
         .map((column) => {
@@ -136,10 +143,11 @@ export const sessionOf = (
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
-const isSavedPage = (value: unknown): value is SavedPage =>
+const isKeptPage = (value: unknown): value is KeptPage =>
   isRecord(value) &&
   ["url", "title", "profile", "appId"].every((field) => typeof value[field] === "string") &&
-  typeof value["isApp"] === "boolean";
+  typeof value["isApp"] === "boolean" &&
+  (value["id"] === undefined || typeof value["id"] === "string");
 
 /** The session in `text`, or `undefined` for none. */
 export const parseSession = (text: string | null): Session | undefined => {
@@ -162,7 +170,7 @@ export const parseSession = (text: string | null): Session | undefined => {
     !Array.isArray(native) ||
     !native.every(isSavedNative) ||
     !Array.isArray(pages) ||
-    !pages.every(isSavedPage) ||
+    !pages.every(isKeptPage) ||
     !Array.isArray(workspaces) ||
     !Array.isArray(parked) ||
     typeof at !== "number"
@@ -199,14 +207,17 @@ export const sleeperOf = <T extends SavedPage>(asleep: readonly T[], page: Saved
 /**
  * `session` among the windows open already (after a shell reload, all of
  * them): those keep their keys, every other page sleeps under a key of its
- * own, and every other native window is started again.
+ * own, and every other native window is started again. `ids` holds each
+ * page's id by its key, `newId` makes one for a page saved without.
  */
 export const restored = (
   session: Session,
   open: readonly { readonly key: string; readonly page: SavedPage }[],
   native: readonly OpenNative[] = [],
+  newId: () => string = () => crypto.randomUUID(),
 ): {
   asleep: Asleep[];
+  ids: Map<string, string>;
   workspaces: Columns[];
   at: number;
   screens: readonly string[];
@@ -238,8 +249,13 @@ export const restored = (
   adopt((saved, page) => saved.url === page.url && sleeperOf([saved], page) !== undefined);
   adopt((saved, page) => sleeperOf([saved], page) !== undefined);
   const keyed = (at: number) => keys[at] ?? `asleep:${at}`;
+  const ids = new Map(session.pages.map(({ id }, at) => [keyed(at), id ?? newId()]));
   return {
-    asleep: session.pages.flatMap((page, at) => (keys[at] === undefined ? [{ ...page, key: keyed(at) }] : [])),
+    asleep: session.pages.flatMap((page, at) => {
+      const key = keyed(at);
+      return keys[at] === undefined ? [{ ...page, key, id: ids.get(key) ?? newId() }] : [];
+    }),
+    ids,
     workspaces: session.workspaces.map((columns) =>
       columns
         .map(({ windows, width, full, stacks = [] }): Column => {

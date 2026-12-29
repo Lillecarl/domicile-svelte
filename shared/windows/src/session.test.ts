@@ -41,9 +41,9 @@ test("private pages, popups and pages that open nothing again are not saved", ()
 
 const session = sessionOf(
   [
-    { ...saved(A), key: "browser:1" },
-    { ...saved(B), key: "browser:2" },
-    { ...saved(B, slack), key: "browser:3" },
+    { ...saved(A), key: "browser:1", id: "id-a" },
+    { ...saved(B), key: "browser:2", id: "id-b" },
+    { ...saved(B, slack), key: "browser:3", id: "id-slack" },
   ],
   [kitty("kitty"), kitty("kitty-2")],
   {
@@ -70,9 +70,12 @@ test("a session has its windows' columns", () => {
 });
 
 test("text that is no session is none", () => {
-  const broken = [{ parked: [9] }, { screens: [1] }, { shown: ["x"] }].map((more) =>
-    JSON.stringify({ ...session, ...more }),
-  );
+  const broken = [
+    { parked: [9] },
+    { screens: [1] },
+    { shown: ["x"] },
+    { pages: session.pages.map((each) => ({ ...each, id: 1 })) },
+  ].map((more) => JSON.stringify({ ...session, ...more }));
   for (const text of [null, "", "{", "[]", "{}", ...broken]) {
     expect(parseSession(text)).toBeUndefined();
   }
@@ -129,11 +132,24 @@ test("after a shell reload open windows keep their keys and places", () => {
   expect(parked).toEqual(["browser:8"]);
 });
 
+test("a page keeps its id across a restart and a shell reload, and one saved before ids were gets one", () => {
+  expect(restored(session, []).asleep.map(({ id }) => id)).toEqual(["id-a", "id-b", "id-slack"]);
+  const { ids, asleep } = restored(session, [{ key: "browser:7", page: saved(A) }]);
+  expect(ids.get("browser:7")).toBe("id-a");
+  expect(asleep.map(({ key, id }) => ids.get(key) === id)).toEqual([true, true]);
+  const old = parseSession(JSON.stringify({ ...session, pages: [saved(A), saved(B), saved(B, slack)] }));
+  if (old === undefined) {
+    throw new Error("a session saved before ids is a session");
+  }
+  let made = 0;
+  expect(restored(old, [], [], () => `new-${made++}`).asleep.map(({ id }) => id)).toEqual(["new-0", "new-1", "new-2"]);
+});
+
 test("two windows of one address take one page each", () => {
   const twice = sessionOf(
     [
-      { ...saved(A), key: "1" },
-      { ...saved(A), key: "2" },
+      { ...saved(A), key: "1", id: "1" },
+      { ...saved(A), key: "2", id: "2" },
     ],
     [],
     { workspaces: [], at: 0, screens: [], shown: [] },
@@ -152,7 +168,7 @@ test("a page in another profile is another page", () => {
 test("a stack is saved, restored, and keeps a woken page in it", () => {
   const stack = { tabs: ["kitty", "browser:1"], front: "browser:1" };
   const stacked = sessionOf(
-    [{ ...saved(A), key: "browser:1" }],
+    [{ ...saved(A), key: "browser:1", id: "id-a" }],
     [kitty("kitty")],
     {
       workspaces: [[{ ...columnOfWidth(["kitty", "browser:1"], 0.5), stacks: [stack] }]],
@@ -174,8 +190,8 @@ test("a stack whose front is not saved keeps its other tabs as tabs", () => {
   const stack = { tabs: ["browser:1", "browser:2", "browser:3"], front: "browser:2" };
   const stacked = sessionOf(
     [
-      { ...saved(A), key: "browser:1" },
-      { ...saved(B), key: "browser:3" },
+      { ...saved(A), key: "browser:1", id: "id-a" },
+      { ...saved(B), key: "browser:3", id: "id-b" },
     ],
     [],
     {

@@ -80,6 +80,8 @@ export class LastSession {
   #kept = $state.raw<{ text: string | null }>();
   #resumed = $state(false);
   #claimedApps = new Set<string>();
+  // Each open page's id, by its window's key.
+  readonly #ids = new Map<string, string>();
 
   /** Call while a component starts: it follows the windows with effects of its own. */
   constructor(host: SessionHost, { browser, files, processes, session: lock }: Domicile, timers: Timers) {
@@ -159,6 +161,26 @@ export class LastSession {
     }
   }
 
+  /** Whether the last session is back: before, a window of it may not be listed yet. */
+  get resumed(): boolean {
+    return this.#resumed;
+  }
+
+  /** The id of the page in window `key`, kept across restarts; none for a window that is no page. */
+  idOf(key: string): string | undefined {
+    const known = this.asleep.find((each) => each.key === key)?.id ?? this.#ids.get(key);
+    if (known !== undefined) {
+      return known;
+    }
+    const page = this.#host.pages()?.find((each) => this.#host.keyOf(each) === key);
+    if (page === undefined) {
+      return undefined;
+    }
+    const id = crypto.randomUUID();
+    this.#ids.set(key, id);
+    return id;
+  }
+
   isAsleep(key: string): boolean {
     return this.asleep.some((each) => each.key === key);
   }
@@ -234,6 +256,9 @@ export class LastSession {
       host.apps().map(({ appId, pid, pidfdInode }) => ({ key: appId, pid, pidfdInode })),
     );
     this.starting = last.starting;
+    for (const [key, id] of last.ids) {
+      this.#ids.set(key, id);
+    }
     for (const argv of last.commands) {
       this.#processes.launch(argv);
     }
@@ -295,6 +320,7 @@ export class LastSession {
     if (this.#waking.has(from) && this.#host.active() !== from) {
       this.#host.quiet(to);
     }
+    this.#ids.set(to, sleeper.id);
     this.doze(from);
     this.#host.rename(from, to);
   }
@@ -303,7 +329,9 @@ export class LastSession {
     const host = this.#host;
     const open = (host.pages() ?? []).flatMap((page): Asleep[] => {
       const saved = savedOf(page);
-      return saved === undefined ? [] : [{ ...saved, key: host.keyOf(page) }];
+      const key = host.keyOf(page);
+      const id = saved === undefined ? undefined : this.idOf(key);
+      return saved === undefined || id === undefined ? [] : [{ ...saved, key, id }];
     });
     const native = host.apps().map((window) => {
       const process = processOf(window);
