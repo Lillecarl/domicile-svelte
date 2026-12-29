@@ -3,8 +3,10 @@
  * reads them from the kernel. Absent on a machine without plugd; the panel
  * then shows no tunnel section.
  */
+import { Err, type Result } from "@cprussin/option-result";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
-import { Bus } from "@domicile-desktop/sdk/system";
+import type { Files } from "@domicile-desktop/sdk/desktop/files";
+import { Bus, FileType, type SystemError } from "@domicile-desktop/sdk/system";
 import { every, failed, rerun } from "@domicile-svelte/svelte";
 
 import type { Detail } from "./network";
@@ -136,6 +138,54 @@ export const watchTunnels = (
     },
   };
 };
+
+/** The folder a browser saves into, relative to the home. */
+export const DOWNLOADS = "Downloads";
+const CONF = ".conf";
+/** A Linux interface name, which plugd's Import checks too. */
+const IFNAME = /^[A-Za-z0-9_=+.-]{1,15}$/;
+
+/** A wg-quick file the panel offers to import, and the tunnel it becomes. */
+export type Offer = { path: string; name: string };
+
+/**
+ * Each wg-quick file in Downloads: its name without `.conf` is the interface
+ * name, as NetworkManager's importer takes it, so a name no interface can
+ * have is left out.
+ */
+export const downloadOffers = async (files: Pick<Files, "readDir">): Promise<Offer[]> =>
+  (await files.readDir(DOWNLOADS)).match({
+    Ok: (entries) =>
+      entries
+        .filter(({ name, fileType }) => fileType === FileType.File && name.endsWith(CONF))
+        .map(({ name }) => ({ path: `${DOWNLOADS}/${name}`, name: name.slice(0, -CONF.length) }))
+        .filter(({ name }) => IFNAME.test(name))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    Err: () => [],
+  });
+
+/** The offers that would make a new tunnel: plugd refuses a name that exists. */
+export const newOffers = (offers: readonly Offer[], tunnels: readonly Tunnel[]): Offer[] =>
+  offers.filter((offer) => !tunnels.some(({ name }) => name === offer.name));
+
+/** Import `offer` into NetworkManager through plugd; the error says why it failed. */
+export const importOffer = async (
+  domicile: WireGuardDesktop & { readonly files: Pick<Files, "readText"> },
+  offer: Offer,
+): Promise<Result<NonNullable<unknown>, SystemError>> =>
+  (await domicile.files.readText(offer.path)).match<Promise<Result<NonNullable<unknown>, SystemError>>>({
+    Ok: (config) =>
+      domicile.dbus.call({
+        bus: Bus.System,
+        destination: SERVICE,
+        path: PATH,
+        interface: INTERFACE,
+        member: "Import",
+        signature: "ss",
+        body: [offer.name, config],
+      }),
+    Err: async (error) => Err(error),
+  });
 
 /** Bring a tunnel up or down; the error says why plugd refused. */
 export const setTunnel = (domicile: WireGuardDesktop, name: string, up: boolean) =>

@@ -1,6 +1,17 @@
 import { describe, expect, test } from "bun:test";
+import { Err, Ok } from "@cprussin/option-result";
+import { FileType, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
 
-import { bytesOf, STALE_S, summaryOf, type Tunnel, tunnelRowsOf, tunnelsOf } from "./wireguard";
+import {
+  bytesOf,
+  downloadOffers,
+  newOffers,
+  STALE_S,
+  summaryOf,
+  type Tunnel,
+  tunnelRowsOf,
+  tunnelsOf,
+} from "./wireguard";
 
 const backbone: Tunnel = {
   name: "backbone",
@@ -47,4 +58,44 @@ test("the rows leave out a missing endpoint", () => {
     "Peers",
     "Interface",
   ]);
+});
+
+describe("downloadOffers", () => {
+  const entry = (name: string, fileType = FileType.File) => ({ name, fileType });
+  type Entries = { name: string; fileType: FileType }[];
+  const files = (entries: Entries | undefined) => ({
+    readDir: async (path: string) => {
+      expect(path).toBe("Downloads");
+      return entries === undefined
+        ? Err<Entries, SystemError>({ kind: SystemErrorKind.NotFound, message: "no Downloads" })
+        : Ok<Entries, SystemError>(entries);
+    },
+  });
+
+  test("offers each wg-quick file as the tunnel its name makes", async () => {
+    const found = [entry("home.conf"), entry("notes.txt"), entry("a.conf", FileType.Directory), entry("away.conf")];
+    expect(await downloadOffers(files(found))).toEqual([
+      { path: "Downloads/away.conf", name: "away" },
+      { path: "Downloads/home.conf", name: "home" },
+    ]);
+  });
+
+  test("leaves out a name no interface can have", async () => {
+    const found = [entry("a name with spaces.conf"), entry("sixteen-chars-xx.conf"), entry("fifteen-chars-x.conf")];
+    expect(await downloadOffers(files(found))).toEqual([
+      { path: "Downloads/fifteen-chars-x.conf", name: "fifteen-chars-x" },
+    ]);
+  });
+
+  test("offers nothing without a Downloads folder", async () => {
+    expect(await downloadOffers(files(undefined))).toEqual([]);
+  });
+});
+
+test("a file whose tunnel exists is no new offer", () => {
+  const offers = [
+    { path: "Downloads/backbone.conf", name: "backbone" },
+    { path: "Downloads/home.conf", name: "home" },
+  ];
+  expect(newOffers(offers, [backbone])).toEqual([{ path: "Downloads/home.conf", name: "home" }]);
 });

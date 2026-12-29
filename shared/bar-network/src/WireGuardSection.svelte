@@ -10,7 +10,17 @@
   import Switch from "@domicile-svelte/theme/switch";
 
   import Details from "./Details.svelte";
-  import { setTunnel, summaryOf, type Tunnel, tunnelRowsOf, watchTunnels } from "./wireguard";
+  import {
+    downloadOffers,
+    importOffer,
+    newOffers,
+    type Offer,
+    setTunnel,
+    summaryOf,
+    type Tunnel,
+    tunnelRowsOf,
+    watchTunnels,
+  } from "./wireguard";
 
   const domicile = useDomicile();
   const requests = new Requests<SystemError>();
@@ -32,9 +42,29 @@
       reread();
       return result;
     });
+
+  // Read when the panel opens and after each import; a tunnel that exists
+  // drops its file from the list as soon as plugd lists it.
+  let found = $state.raw<Offer[]>([]);
+  const readDownloads = async () => {
+    found = await downloadOffers(domicile.files);
+  };
+  $effect(() => {
+    void readDownloads();
+  });
+  const offers = $derived(newOffers(found, tunnels));
+
+  const importKey = (offer: Offer) => `import ${offer.name}`;
+  const add = (offer: Offer) =>
+    requests.run(importKey(offer), async () => {
+      const result = await importOffer(domicile, offer);
+      reread();
+      await readDownloads();
+      return result;
+    });
 </script>
 
-{#if tunnels.length > 0}
+{#if tunnels.length > 0 || offers.length > 0}
   <section>
     <h2>WireGuard</h2>
     <ul>
@@ -59,6 +89,29 @@
             </p>
           {/if}
           <Details rows={tunnelRowsOf(tunnel)} />
+        </li>
+      {/each}
+      {#each offers as offer (offer.path)}
+        <li>
+          <div class="row">
+            <span class="icon" aria-hidden="true">{mdShield}</span>
+            <span class="text">
+              <span>{offer.name}</span>
+              <span class="detail">{offer.path}</span>
+            </span>
+            <button
+              type="button"
+              class="action"
+              aria-label="Import tunnel {offer.name}"
+              disabled={requests.pending(importKey(offer))}
+              onclick={() => add(offer)}
+            >
+              Import
+            </button>
+          </div>
+          {#if requests.failed(importKey(offer)) !== undefined}
+            <p class="failure" title={requests.failed(importKey(offer))?.message}>Couldn't import the tunnel</p>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -110,6 +163,21 @@
   .detail {
     color: var(--ui-global-dark-foreground);
     font-size: 11px;
+  }
+
+  .action {
+    padding: 3px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--ui-accent-normal);
+    color: var(--ui-accent-on);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .action:disabled {
+    cursor: default;
+    opacity: 0.6;
   }
 
   .failure {

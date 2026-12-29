@@ -21,6 +21,7 @@
     "@domicile-svelte/theme": "workspace:*"
   },
   "peerDependencies": {
+    "@cprussin/option-result": "^2.0.1",
     "@domicile-desktop/sdk": "^2.2.0",
     "@domicile-desktop/system-network": "^1.2.0",
     "svelte": "^5.63.0"
