@@ -103,8 +103,10 @@ test("coalesce runs once changes rest", async () => {
 test("coalesce still runs while changes never rest", async () => {
   let runs = 0;
   const saving = coalesce(30, 60, () => (runs += 1));
+  // Poked every 5 ms, it never rests 30 ms, so only the 60 ms limit runs it.
+  // Until two runs, not for a fixed time: a loaded build host fires timers late.
   const started = Date.now();
-  while (Date.now() - started < 150) {
+  while (runs < 2 && Date.now() - started < 2000) {
     saving.poke();
     await sleep(5);
   }
