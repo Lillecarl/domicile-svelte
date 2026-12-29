@@ -79,6 +79,8 @@
     "mobile/apps/camera": {
       "name": "@domicile-svelte/camera",
       "dependencies": {
+        "@domicile-svelte/bar-network": "workspace:*",
+        "@domicile-svelte/barcode": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
         "@domicile-svelte/theme": "workspace:*",
       },

@@ -1,14 +1,17 @@
 <!-- The camera: the viewfinder fills the window; the shutter saves a JPEG to
-     ~/Pictures/Camera, and the switch steps through the cameras. -->
+     ~/Pictures/Camera, and the switch steps through the cameras. Scan reads
+     a QR code, and offers to import a WireGuard tunnel's. -->
 <script lang="ts">
   import type { AppDomicile } from "@domicile-desktop/sdk/desktop/app-desktop";
+  import { importTunnel, isInterfaceName, isWgQuick } from "@domicile-svelte/bar-network/wireguard";
+  import { barcodeDetector, type Detector, watchCodes } from "@domicile-svelte/barcode";
   import { failed, useTimers } from "@domicile-svelte/svelte";
-  import { mdCameraSwitch } from "@domicile-svelte/theme/glyphs";
+  import { mdCameraSwitch, mdQrcodeScan } from "@domicile-svelte/theme/glyphs";
   import { on } from "svelte/events";
 
   import { nextCamera, PHOTOS, photoName } from "./photos";
 
-  const { files }: { files: AppDomicile["files"] } = $props();
+  const { files, dbus }: Pick<AppDomicile, "files" | "dbus"> = $props();
   const timers = useTimers();
 
   let video = $state<HTMLVideoElement>();
@@ -148,6 +151,59 @@
     }
   };
 
+  let scanning = $state(false);
+  // The text of the code read last, until closed.
+  let scanned = $state<string>();
+  // The scanned text when it is a WireGuard tunnel's wg-quick file.
+  const scannedTunnel = $derived(scanned !== undefined && isWgQuick(scanned) ? scanned : undefined);
+  let tunnelName = $state("scanned");
+  let importing = $state(false);
+  let imported = $state<string>();
+  let importProblem = $state<string>();
+  // zxing compiles its WebAssembly once, on the first scan.
+  let detector: Promise<Detector> | undefined;
+
+  $effect(() => {
+    const source = video;
+    if (!scanning || source === undefined) return;
+    let stopWatch: (() => void) | undefined;
+    let ended = false;
+    const fail = (error: unknown) => {
+      problem = `Cannot read codes: ${error instanceof Error ? error.message : String(error)}`;
+      scanning = false;
+    };
+    detector ??= barcodeDetector();
+    detector.then((reader) => {
+      if (ended) return;
+      stopWatch = watchCodes(
+        reader,
+        source,
+        ([code]) => {
+          scanned = code?.rawValue;
+          imported = undefined;
+          importProblem = undefined;
+          scanning = false;
+        },
+        fail,
+      );
+    }, fail);
+    return () => {
+      ended = true;
+      stopWatch?.();
+    };
+  });
+
+  const importScanned = async (config: string) => {
+    importing = true;
+    importProblem = undefined;
+    const name = tunnelName;
+    (await importTunnel({ dbus }, name, config)).match({
+      Ok: () => (imported = name),
+      Err: (error) => (importProblem = error.message),
+    });
+    importing = false;
+  };
+
   const shoot = async () => {
     if (video === undefined || video.videoWidth === 0 || saving) {
       return;
@@ -205,6 +261,40 @@
       {mdCameraSwitch}
     </button>
   </div>
+  <button
+    class={["scan", { on: scanning }]}
+    type="button"
+    aria-label="Scan a QR code"
+    aria-pressed={scanning}
+    onclick={() => (scanning = !scanning)}
+  >
+    {mdQrcodeScan}
+  </button>
+  {#if scanning}<p class="hint">Point at a QR code</p>{/if}
+  {#if scanned !== undefined}
+    <div class="sheet" role="dialog" aria-label="Scanned code">
+      {#if scannedTunnel !== undefined}
+        <h2>WireGuard tunnel</h2>
+        {#if imported === undefined}
+          <label>Name <input bind:value={tunnelName} autocapitalize="off" spellcheck="false" /></label>
+          {#if importProblem !== undefined}<p class="failure">{importProblem}</p>{/if}
+          <button
+            class="import"
+            type="button"
+            disabled={importing || !isInterfaceName(tunnelName)}
+            onclick={() => void importScanned(scannedTunnel)}
+          >
+            Import
+          </button>
+        {:else}
+          <p>Imported as {imported}. It is off until you turn it on in the network panel.</p>
+        {/if}
+      {:else}
+        <p class="text">{scanned}</p>
+      {/if}
+      <button type="button" onclick={() => (scanned = undefined)}>Close</button>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -303,6 +393,85 @@
     color: #fff;
     font-family: inherit;
     font-size: 24px;
+  }
+
+  .scan {
+    position: absolute;
+    inset: 16px 16px auto auto;
+    width: 52px;
+    height: 52px;
+    border: none;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 45%);
+    color: #fff;
+    font-family: inherit;
+    font-size: 26px;
+  }
+
+  .scan.on {
+    background: #fff;
+    color: #000;
+  }
+
+  .hint {
+    position: absolute;
+    inset: 45% 0 auto;
+    margin: 0;
+    text-align: center;
+    text-shadow: 0 1px 3px #000;
+  }
+
+  .sheet {
+    position: absolute;
+    inset: auto 12px 12px;
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 16px;
+    background: var(--ui-global-normal-background);
+    color: var(--ui-global-normal-foreground);
+  }
+
+  .sheet h2,
+  .sheet p {
+    margin: 0;
+  }
+
+  .sheet h2 {
+    font-size: 18px;
+  }
+
+  .sheet .text {
+    max-height: 40vh;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+
+  .sheet .failure {
+    color: var(--ui-status-error);
+  }
+
+  .sheet label {
+    display: grid;
+    gap: 6px;
+  }
+
+  .sheet input,
+  .sheet button {
+    min-height: 44px;
+    border: none;
+    border-radius: 10px;
+    font: inherit;
+  }
+
+  .sheet input {
+    padding: 0 12px;
+  }
+
+  .sheet .import {
+    background: var(--ui-accent-normal);
+    color: var(--ui-global-normal-background);
   }
 
   button:disabled {

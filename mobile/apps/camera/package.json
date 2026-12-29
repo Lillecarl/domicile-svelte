@@ -8,6 +8,8 @@
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
+    "@domicile-svelte/bar-network": "workspace:*",
+    "@domicile-svelte/barcode": "workspace:*",
     "@domicile-svelte/svelte": "workspace:*",
     "@domicile-svelte/theme": "workspace:*"
   }

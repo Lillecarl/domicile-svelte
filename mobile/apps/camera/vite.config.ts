@@ -7,6 +7,8 @@ export default defineConfig({
   base: "./",
   build: {
     outDir: "dist",
+    // One file has no place for an asset beside it, so each goes inline.
+    assetsInlineLimit: () => true,
     rollupOptions: {
       input: "src/main.ts",
       output: { entryFileNames: "camera.js" },
