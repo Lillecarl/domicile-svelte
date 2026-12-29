@@ -4,6 +4,7 @@ import { untrack } from "svelte";
 
 import type { ThemeOverrides } from "@domicile-desktop/sdk/options";
 
+import { type AppStyle, appVariant } from "./app-look";
 import { type Fonts, fontsOf, paint } from "./css";
 import { DEFAULT_SCHEME, schemeNamed } from "./schemes";
 import { pageLookOf } from "./shell-tokens";
@@ -46,13 +47,15 @@ export class DeskTheme {
  * The desk's theme, worn for as long as the calling component lives: it paints
  * the shell's page in the font `families` names per role, turns the desk light or dark for pages and apps,
  * and follows the config's `accent_color`. `over` names token overrides the
- * shell's page wears over its own, such as the config's `theme` option. Call
+ * shell's page wears over its own, such as the config's `theme` option.
+ * `style` picks the light or dark apps get, which may differ from the scheme's. Call
  * it while a component initialises.
  */
 export const followDeskTheme = (
   domicile: Pick<Domicile, "theme" | "appearance">,
   families: () => Fonts,
   over: () => ThemeOverrides = () => ({}),
+  style: () => AppStyle = () => "scheme",
 ): DeskTheme => {
   const accent = watch(domicile.appearance, "change", () => {
     try {
@@ -70,7 +73,7 @@ export const followDeskTheme = (
     for (const [name, value] of Object.entries(look.properties)) root.style.setProperty(name, value);
   });
   $effect(() => {
-    const { variant } = desk.theme;
+    const variant = appVariant(style(), desk.theme);
     untrack(() => {
       if (domicile.theme.current !== variant) domicile.theme.set(variant);
     });

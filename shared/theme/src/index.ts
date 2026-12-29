@@ -1,3 +1,15 @@
+export {
+  APP_ACCENTS,
+  APP_STYLES,
+  type AppAccent,
+  type AppLook,
+  type AppStyle,
+  appThemeChanges,
+  appVariant,
+  pangoFontOf,
+  type ThemeChange,
+  themeEdits,
+} from "./app-look";
 export { DESK_FONT, type Fonts, fontOf, fontsOf, MONO_FONT, PHONE_FAMILY, paint, propertiesOf } from "./css";
 export { DeskTheme, followDeskTheme } from "./desk.svelte";
 export { followPageTheme, followShellTokens, type PageTheme } from "./page.svelte";
