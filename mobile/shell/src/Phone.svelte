@@ -57,7 +57,6 @@
     failed,
     fromListening,
     grabGestures,
-    listen,
     minutes,
     payOwed,
     provideBack,
@@ -283,12 +282,16 @@
     };
     return on(window, "pointerdown", touched, { capture: true, passive: true });
   });
-  const displaysAsleep = listen(fromListening(() => domicile.displays.asleep(), "whether the displays sleep"));
-  $effect(() => {
-    if (displaysAsleep.current === false) {
-      power = P.relit(untrack(() => power));
-    }
-  });
+  $effect(() =>
+    fromListening(
+      () => domicile.displays.asleep(),
+      "whether the displays sleep",
+    )((asleep) => {
+      if (!asleep) {
+        power = P.relit(power);
+      }
+    }),
+  );
   const powerKey = () => {
     power = P.pressed(power, performance.now());
   };
@@ -888,9 +891,13 @@
   // Locked, the lock screen covers everything: the sheets settle, and an
   // edge pull opens nothing under it.
   $effect(() => {
-    if (locked.current === true) {
-      layers = L.locked(untrack(() => layers));
-    }
+    const settle = () => {
+      if (domicile.session.locked === true) {
+        layers = L.locked(layers);
+      }
+    };
+    untrack(settle);
+    return domicile.session.on("lockchange", settle);
   });
   $effect(() =>
     grabGestures(
