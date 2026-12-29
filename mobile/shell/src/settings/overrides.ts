@@ -23,6 +23,16 @@ export const readOverrides = (text: string | null): Overrides => {
 };
 
 /**
+ * `overrides` with a scheme name kept under `theme` moved to `scheme`: `theme`
+ * holds token overrides, and a name there is a scheme chosen in an older shell.
+ */
+export const migratedOverrides = (overrides: Overrides): Overrides => {
+  const { theme, ...rest } = overrides;
+  if (typeof theme !== "string") return overrides;
+  return "scheme" in rest ? rest : { ...rest, scheme: theme };
+};
+
+/**
  * `overrides` with `key` set to `value`, or handed back for `undefined` and
  * for the config's own value: kept, that would hide the config's next change.
  */

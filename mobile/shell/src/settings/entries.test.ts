@@ -6,7 +6,7 @@ import { G3, G4, G5, type Modes } from "@domicile-svelte/modem";
 import { options } from "../options";
 import { phoneSettings, type SettingsContext } from "./entries";
 import { ROOT, search } from "./registry";
-import { overlaid, readOverrides, withOverride } from "./overrides";
+import { migratedOverrides, overlaid, readOverrides, withOverride } from "./overrides";
 
 const context = (extra: Partial<SettingsContext> = {}) => {
   let overrides: Record<string, unknown> = {};
@@ -52,7 +52,8 @@ describe("phoneSettings", () => {
     const { context: c } = context({ developer: true });
     c.set("feedbackTheme", "/themes/default.json");
     const { pages, entries } = phoneSettings(c);
-    for (const key of Object.keys(options)) {
+    // Token overrides are set in the config file only, as Domicile's own Settings shows them.
+    for (const key of Object.keys(options).filter((each) => options[each as keyof typeof options].kind !== "theme")) {
       const entry = entries.find((each) => each.key === key);
       expect(entry).toBeDefined();
       expect(pages.some((page) => page.id === entry?.page)).toBe(true);
@@ -229,6 +230,18 @@ describe("phoneSettings", () => {
   test("finds a setting by a word that is not in its title", () => {
     const { pages, entries } = phoneSettings(context().context);
     expect(search(entries, pages, "zoom").map((entry) => entry.key)).toEqual(["displaySize"]);
+  });
+});
+
+describe("migratedOverrides", () => {
+  test("moves a scheme name kept under theme to scheme", () => {
+    expect(migratedOverrides({ theme: "nord", hand: "left" })).toEqual({ hand: "left", scheme: "nord" });
+  });
+
+  test("keeps a scheme already kept, and token overrides under theme", () => {
+    expect(migratedOverrides({ theme: "nord", scheme: "gruvbox" })).toEqual({ scheme: "gruvbox" });
+    const tokens = { theme: { colors: { a: "1" } } };
+    expect(migratedOverrides(tokens)).toBe(tokens);
   });
 });
 

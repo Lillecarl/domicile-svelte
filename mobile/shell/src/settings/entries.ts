@@ -155,6 +155,12 @@ const px = (min: number, max: number): Control => ({ kind: "stepper", min, max, 
 
 const META: Record<Key, Meta> = {
   theme: {
+    page: "developer",
+    title: "Theme overrides",
+    about: "Set in the config file",
+    shown: () => false,
+  },
+  scheme: {
     page: "display",
     title: "Colour scheme",
     about: "The colours of the shell and the desktop",

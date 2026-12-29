@@ -2,7 +2,7 @@
   import type { Result } from "@cprussin/option-result";
   import type { Gesture, GestureEdge } from "@domicile-desktop/sdk/desktop/gestures";
   import { DEFAULT_NOTIFICATION_ACTION, type Notification } from "@domicile-desktop/sdk/notification";
-  import { readOptions } from "@domicile-desktop/sdk/options";
+  import { readOptions, type ThemeOverrides } from "@domicile-desktop/sdk/options";
   import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
   import Battery from "@domicile-svelte/plugd-power";
   import LockBattery from "@domicile-svelte/plugd-power/lock";
@@ -77,7 +77,7 @@
     preferencesSaver,
   } from "@domicile-svelte/svelte";
   import { grabChords } from "@domicile-svelte/keybinds";
-  import { followDeskTheme, type Fonts } from "@domicile-svelte/theme";
+  import { followDeskTheme, type Fonts, fontsOf, publishing, TOKENS_PATH, tokensOf } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import {
     addressOf,
@@ -113,7 +113,7 @@
   import { setStrength, watchStrength } from "./haptics";
   import { applyStrengths } from "./feedbackd";
   import { phoneSettings } from "./settings/entries";
-  import { OVERRIDES, overlaid, readOverrides, withOverride } from "./settings/overrides";
+  import { migratedOverrides, OVERRIDES, overlaid, readOverrides, withOverride } from "./settings/overrides";
   import ScreenTimePanel from "./settings/ScreenTimePanel.svelte";
   import Settings from "./settings/Settings.svelte";
   import {
@@ -151,7 +151,13 @@
   const timers = useTimers();
 
   let fonts = $state<Fonts>({ text: options.font.default, mono: options.monoFont.default });
-  const deskTheme = followDeskTheme(domicile, () => fonts);
+  // The config file's own `theme` tokens, which win over the shell's colours and fonts.
+  let fileTokens = $state.raw<ThemeOverrides>({});
+  const deskTheme = followDeskTheme(
+    domicile,
+    () => fonts,
+    () => fileTokens,
+  );
 
   const pageBar = providePageBar();
   const backButton = provideBack();
@@ -165,7 +171,7 @@
       given = domicile.shell.options;
     }),
   );
-  let overrides = $state.raw(readOverrides(localStorage.getItem(OVERRIDES)));
+  let overrides = $state.raw(migratedOverrides(readOverrides(localStorage.getItem(OVERRIDES))));
   const setOverride = (key: string, value: unknown) => {
     overrides = withOverride(overrides, key, value, (configured.values as Record<string, unknown>)[key]);
     localStorage.setItem(OVERRIDES, JSON.stringify(overrides));
@@ -177,10 +183,31 @@
     }
   });
   const optionValues = $derived(readOptions(options, overlaid(given, overrides)).values);
+
+  // Apps wear the shell's colours and fonts through its `theme` option, which
+  // the settings portal serves them. It is a temporary change, which ends with
+  // the desktop or when the config file changes it, so each start and each
+  // config change publishes again.
+  const ownTokens = $derived(tokensOf(deskTheme.theme, fontsOf(fonts)));
+  const publishTokens = async (own: ThemeOverrides, theme: unknown) => {
+    const change = (await domicile.config.overrides()).find(
+      ({ path }) => path.length === TOKENS_PATH.length && TOKENS_PATH.every((key, at) => path[at] === key),
+    );
+    const decided = publishing(change, theme, own);
+    fileTokens = decided.file;
+    if (decided.publish !== undefined) await domicile.config.setOverride(TOKENS_PATH, decided.publish);
+  };
+  let publishedTokens = Promise.resolve();
+  $effect(() => {
+    if (given === undefined) return;
+    const own = ownTokens;
+    const theme = given["theme"];
+    publishedTokens = publishedTokens.then(() => publishTokens(own, theme)).catch(failed("[phone] theme tokens"));
+  });
   $effect(() => {
     const values = optionValues;
     untrack(() => {
-      deskTheme.configured = values.theme;
+      deskTheme.configured = values.scheme;
       fonts = { text: values.font, mono: values.monoFont };
       search.engine = values.search;
       apps.omit = values.omitApps;

@@ -16,11 +16,14 @@ export type Hand = (typeof HANDS)[number];
 /** A vibration's strength in percent of feedbackd's own; above 100 is capped where the motor's full strength is. */
 const STRENGTH = { min: 0, max: 200 };
 
-/** What `shell_options` in the config sets, such as `{ "theme": "nord" }`. */
+/** What `shell_options` in the config sets, such as `{ "scheme": "nord" }`. */
 export const options = defineOptions({
-  theme: option.text(
+  scheme: option.text(
     "The colour scheme, by tinted-theming's name for it, such as catppuccin-mocha, nord or gruvbox-light-medium",
     DEFAULT_SCHEME,
+  ),
+  theme: option.theme(
+    'Token overrides for the shell\'s apps: colors and fonts by CSS custom property less its --, such as { colors: { "ui-accent-normal": "orange" } }. The shell lays its own colours and fonts under them and publishes the result through the settings portal',
   ),
   font: option.text(
     'The font family of the status bar, the drawer and the shell\'s own screens, as CSS names it, such as "Inter", sans-serif. Hack Nerd Font follows it for the icons; empty for Hack Nerd Font alone',
