@@ -14,9 +14,13 @@
 
 <style>
   :global(:root) {
-    /* Sizes every component takes, so a phone gets its own without asking. */
+    /* Sizes every component takes, so a phone gets its own without asking.
+       Text from small up: small, body (`--ui-text`), title, heading, display. */
     --ui-text: 13px;
     --ui-text-small: 12px;
+    --ui-text-title: 15px;
+    --ui-text-heading: 18px;
+    --ui-text-display: 22px;
     --ui-icon: 13px;
     /* The least height and width of something to press. */
     --ui-target: 24px;
@@ -28,6 +32,9 @@
   :global(:root[data-touch]) {
     --ui-text: 16px;
     --ui-text-small: 14px;
+    --ui-text-title: 20px;
+    --ui-text-heading: 24px;
+    --ui-text-display: 28px;
     --ui-icon: 20px;
     --ui-target: 44px;
     --ui-row: 48px;
@@ -119,7 +126,7 @@
     border-radius: 6px;
     background: color-mix(in srgb, var(--ui-tooltip-background) 85%, transparent);
     color: var(--ui-tooltip-foreground);
-    font: 12px var(--ui-font);
+    font: var(--ui-text-small) var(--ui-font);
     white-space: pre-line;
     overflow-wrap: anywhere;
     box-shadow: var(--ui-shadow-md);
