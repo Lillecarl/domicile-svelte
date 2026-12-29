@@ -6,12 +6,12 @@
 -->
 <script lang="ts">
   import { BarItem, BarPanel, ChangeToast } from "@domicile-svelte/bar";
-  import { useDomicile, failed } from "@domicile-svelte/svelte";
+  import { useDomicile } from "@domicile-svelte/svelte";
   import { mdMusic, mdPause, mdPlay } from "@domicile-svelte/theme/glyphs";
 
   import MediaPanel from "./MediaPanel.svelte";
-  import { following, type Player, trackText } from "./mpris";
-  import { ask, watchPlayers } from "./players";
+  import { trackText } from "./mpris";
+  import { nowPlaying } from "./now-playing.svelte";
 
   const {
     toasts = false,
@@ -20,34 +20,15 @@
     toasts?: boolean;
   } = $props();
 
-  const domicile = useDomicile();
-  let players = $state.raw<Player[]>([]);
-  let chosen = $state<string>();
-  const player = $derived(players.find(({ name }) => name === chosen));
+  const playing = nowPlaying(useDomicile());
+  const player = $derived(playing.player);
   // A player with no title yet is unknown, so it keeps the last track.
   const track = $derived(player === undefined || player.title === "" ? undefined : trackText(player));
 
-  $effect(() =>
-    watchPlayers(domicile, (read) =>
-      read.match({
-        Ok: (now) => {
-          chosen = following(chosen, players, now);
-          players = now;
-        },
-        Err: failed("[media] players"),
-      }),
-    ),
-  );
-
-  const press = (member: "PlayPause" | "Next" | "Previous") => {
-    if (player !== undefined) {
-      void ask(domicile, player.name, member);
-    }
-  };
   /** Play or pause the player shown. */
-  export const playPause = () => press("PlayPause");
-  export const next = () => press("Next");
-  export const previous = () => press("Previous");
+  export const playPause = () => playing.playPause();
+  export const next = () => playing.next();
+  export const previous = () => playing.previous();
 
   let shown = $state(false);
   let item = $state<HTMLElement>();
@@ -75,7 +56,7 @@
 
 {#if shown && player !== undefined}
   <BarPanel {item} label="Media" width="360px" onclose={shut}>
-    <MediaPanel {player} {players} onchoose={(name) => (chosen = name)} />
+    <MediaPanel {player} players={playing.players} onchoose={playing.choose} />
   </BarPanel>
 {/if}
 

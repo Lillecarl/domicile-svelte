@@ -5,8 +5,9 @@
 -->
 <script lang="ts">
   import { failed, ticking, useDomicile } from "@domicile-svelte/svelte";
-  import { mdMusic, mdPause, mdPlay, mdSkipNext, mdSkipPrevious } from "@domicile-svelte/theme/glyphs";
+  import { mdMusic, mdPlay } from "@domicile-svelte/theme/glyphs";
 
+  import MediaControls from "./MediaControls.svelte";
   import { type Player, positionAt, timeText } from "./mpris";
   import { ask, seek } from "./players";
 
@@ -116,36 +117,12 @@
     </div>
   {/if}
 
-  <div class="controls">
-    <button
-      type="button"
-      title="Previous"
-      aria-label="Previous"
-      disabled={!player.canGoPrevious}
-      onclick={() => void ask(domicile, player.name, "Previous")}
-    >
-      {mdSkipPrevious}
-    </button>
-    <button
-      type="button"
-      class="play"
-      title={player.status === "Playing" ? "Pause" : "Play"}
-      aria-label={player.status === "Playing" ? "Pause" : "Play"}
-      disabled={player.status === "Playing" ? !player.canPause : !player.canPlay}
-      onclick={() => void ask(domicile, player.name, "PlayPause")}
-    >
-      {player.status === "Playing" ? mdPause : mdPlay}
-    </button>
-    <button
-      type="button"
-      title="Next"
-      aria-label="Next"
-      disabled={!player.canGoNext}
-      onclick={() => void ask(domicile, player.name, "Next")}
-    >
-      {mdSkipNext}
-    </button>
-  </div>
+  <MediaControls
+    {player}
+    onprevious={() => void ask(domicile, player.name, "Previous")}
+    onplaypause={() => void ask(domicile, player.name, "PlayPause")}
+    onnext={() => void ask(domicile, player.name, "Next")}
+  />
 
   {#if players.length > 1}
     <div class="players" role="group" aria-label="Players">
@@ -231,34 +208,6 @@
     font-size: var(--ui-text-small);
     font-variant-numeric: tabular-nums;
     color: var(--ui-global-dark-foreground);
-  }
-
-  .controls {
-    display: flex;
-    gap: 16px;
-    justify-content: center;
-  }
-
-  .controls button {
-    width: 40px;
-    height: 40px;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: inherit;
-    font-size: var(--ui-text-heading);
-  }
-
-  .controls button:hover:not(:disabled) {
-    background: var(--ui-global-light-background);
-  }
-
-  .controls .play {
-    background: var(--ui-global-light-background);
-  }
-
-  .controls button:disabled {
-    opacity: 0.4;
   }
 
   .players {
