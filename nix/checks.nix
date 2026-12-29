@@ -31,7 +31,7 @@ in
 {
   inherit desktop mobile;
   inherit (workspace) nodeModules;
-  test = check "test" "bun test";
+  test = check "test" "bun run test";
   # bun elides --filter output to 10 lines per package even in a build, whatever its help says.
   types = check "types" "bun run --elide-lines=0 --filter '*' check";
   lint = check "lint" "bun x eslint .";

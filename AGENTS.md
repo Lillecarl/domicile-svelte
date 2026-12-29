@@ -19,6 +19,7 @@ Design: `docs/design/nix-packaging.md`. Nixpkgs comes from `flake.lock`; never `
 | anything else with bun                                                           | `pynix develop --file shell.nix -- bun …`                           |
 
 - Logic lives in plain `.ts` next to a `.test.ts`; components stay thin.
+- A component's behaviour gets a `X.svelte.test.ts`: `mount` into happy-dom, change `$state` props, `flushSync`, read the DOM (`shared/bar-network/src/Details.svelte.test.ts`). `scripts/test/svelte.ts` compiles `.svelte` and rune files; `bun run test` adds the `browser` condition, so a bare `bun test` fails there.
 - A new `workspace:*` dependency needs `bun install` (updates `bun.lock`).
 
 ## Desk checks

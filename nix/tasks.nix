@@ -51,7 +51,7 @@ in
   check = task "check" "Prettier, ESLint and svelte-check in the tree" "exec bun run check";
   test =
     task "test" "Run the unit tests in the tree; arguments pass to bun test, paths from the root"
-      ''exec bun test "$@"'';
+      ''exec bun run test "$@"'';
   build = task "build" "Build the desktop and mobile bundles into each dist/" "exec bun run build";
   sdk =
     task "sdk" "Rebuild .fork-sdk/sdk.tgz from the domicile checkout at REF (default octopus)"
