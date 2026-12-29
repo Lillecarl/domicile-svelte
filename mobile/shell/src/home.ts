@@ -45,15 +45,19 @@ export const openWindowOf = (
   windows: readonly { readonly key: string; readonly app: string | undefined }[],
   itemKey: string,
 ): string | undefined => {
-  const id = itemKey.startsWith("app:")
-    ? itemKey.slice("app:".length).replace(/\.desktop$/, "")
-    : OWN_ITEMS.has(itemKey)
-      ? itemKey
-      : undefined;
-  return id === undefined
-    ? undefined
-    : windows.find(({ app }) => app !== undefined && app.replace(/\.desktop$/, "") === id)?.key;
+  const id = appOfItem(itemKey);
+  return id === undefined ? undefined : windows.find(({ app }) => app !== undefined && bareApp(app) === id)?.key;
 };
+
+const bareApp = (app: string): string => app.replace(/\.desktop$/, "");
+
+/** The app a window of this item names, without `.desktop`; undefined for an item no window names. */
+const appOfItem = (itemKey: string): string | undefined =>
+  itemKey.startsWith("app:") ? bareApp(itemKey.slice("app:".length)) : OWN_ITEMS.has(itemKey) ? itemKey : undefined;
+
+/** The item of a window's `app`, the way openWindowOf pairs them. */
+export const itemOfApp = <T extends { readonly key: string }>(items: readonly T[], app: string): T | undefined =>
+  items.find(({ key }) => appOfItem(key) === bareApp(app));
 
 /**
  * The apps run most recently that have no window open, as many as `count`:

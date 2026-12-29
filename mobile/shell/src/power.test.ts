@@ -17,6 +17,14 @@ describe("power", () => {
     expect(after).toMatchObject({ slept: true, owed: ["sleep"] });
   });
 
+  test("someone uses the phone only while it is lit and unlocked", () => {
+    expect(P.inUse(lit())).toBe(true);
+    expect(P.inUse(P.pressed(lit(), 10_000))).toBe(false);
+    expect(P.inUse(P.reported(lit(), { locked: false, idle: true }, 0))).toBe(false);
+    expect(P.inUse(P.reported(lit(), { locked: true, idle: false }, 0))).toBe(false);
+    expect(P.inUse(P.initialPower)).toBe(false);
+  });
+
   test("a repeat changes nothing", () => {
     const start = lit();
     expect(P.reported(start, { locked: false, idle: false }, 5)).toBe(start);

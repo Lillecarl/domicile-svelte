@@ -3,7 +3,7 @@ import { readOptions } from "@domicile-desktop/sdk/options";
 
 import { options } from "../options";
 import { phoneSettings, type SettingsContext } from "./entries";
-import { search } from "./registry";
+import { ROOT, search } from "./registry";
 import { overlaid, readOverrides, withOverride } from "./overrides";
 
 const context = (extra: Partial<SettingsContext> = {}) => {
@@ -33,6 +33,9 @@ const context = (extra: Partial<SettingsContext> = {}) => {
     setVibration: () => undefined,
     shipMode: () => {
       opened.push("ship");
+    },
+    forgetScreenTime: () => {
+      opened.push("forget");
     },
     ...extra,
   };
@@ -95,6 +98,17 @@ describe("phoneSettings", () => {
     expect(store?.control.kind === "action" && store.control.confirm).toBeTruthy();
     if (store?.control.kind === "action") store.control.run();
     expect(opened).toEqual(["ship"]);
+  });
+
+  test("screen time has a page of its own, and forgets only after a question", () => {
+    const { context: c, opened } = context();
+    const { entries } = phoneSettings(c);
+    expect(entries.find((entry) => entry.key === "page:screenTime")?.page).toBe(ROOT);
+    const forget = entries.find((entry) => entry.key === "screenTime.forget");
+    expect(forget?.page).toBe("screenTime");
+    expect(forget?.control.kind === "action" && forget.control.confirm).toBeTruthy();
+    if (forget?.control.kind === "action") forget.control.run();
+    expect(opened).toEqual(["forget"]);
   });
 
   test("offers vibration strength only where plugd answers for it", () => {

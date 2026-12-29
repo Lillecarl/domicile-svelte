@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { keysMove, browserHome, closedRecent, isAndroid, keepSlots, openWindowOf, readSlots } from "./home";
+import { keysMove, browserHome, closedRecent, isAndroid, itemOfApp, keepSlots, openWindowOf, readSlots } from "./home";
 
 test("a Waydroid entry is an Android app; the phone's own apps are not", () => {
   expect(isAndroid("app:waydroid.com.google.android.apps.messaging.desktop")).toBe(true);
@@ -97,6 +97,14 @@ describe("the keys move", () => {
   test("to the shell when a login restores a window behind it", () => {
     expect(keysMove(shell(2), shell(3), true)).toBe("shell");
   });
+});
+
+test("a window's app finds its drawer item, with or without .desktop", () => {
+  const items = [{ key: "browser" }, { key: "app:org.gnome.Calculator.desktop" }, { key: "app:foot" }];
+  expect(itemOfApp(items, "org.gnome.Calculator")?.key).toBe("app:org.gnome.Calculator.desktop");
+  expect(itemOfApp(items, "foot.desktop")?.key).toBe("app:foot");
+  expect(itemOfApp(items, "browser")?.key).toBe("browser");
+  expect(itemOfApp(items, "gone")).toBeUndefined();
 });
 
 test("Recents offers the recent apps whose windows are closed, newest first", () => {

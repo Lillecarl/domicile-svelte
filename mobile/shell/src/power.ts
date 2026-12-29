@@ -81,5 +81,9 @@ export const lockDue = (power: Power): Power =>
 export const lit = (power: Power, now: number): boolean =>
   !power.slept && power.report?.idle !== true && now - power.idleEnded >= IDLE_WAKE_MS;
 
+/** Whether someone can use the phone: the screen is lit and the session unlocked. */
+export const inUse = (power: Power): boolean =>
+  !power.slept && power.report?.locked === false && power.report.idle !== true;
+
 export const pressed = (power: Power, now: number): Power =>
   lit(power, now) ? { ...slept(power), darkSince: now } : woken(power);

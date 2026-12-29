@@ -109,12 +109,14 @@
   import { setStrength, watchStrength } from "./haptics";
   import { phoneSettings } from "./settings/entries";
   import { OVERRIDES, overlaid, readOverrides, withOverride } from "./settings/overrides";
+  import ScreenTimePanel from "./settings/ScreenTimePanel.svelte";
   import Settings from "./settings/Settings.svelte";
   import {
     browserHome,
     closedRecent,
     type HomeKeys,
     isAndroid,
+    itemOfApp,
     keysMove,
     keepSlots,
     openWindowOf,
@@ -131,6 +133,7 @@
   import * as L from "./layers";
   import * as P from "./power";
   import * as R from "./ringer";
+  import { credited, kept, readScreenTime, type ScreenTime } from "./screen-time";
   import { options } from "./options";
   import type { QuickTile } from "./quick";
   import { chordRecord, recordingsOf } from "./recording";
@@ -479,6 +482,7 @@
         }
       });
     },
+    forgetScreenTime: () => keepScreenTime({}),
     get vibration() {
       return vibration;
     },
@@ -1021,6 +1025,38 @@
   });
 
   const clock = minutes();
+
+  // The app in front while someone uses the phone, credited when it changes
+  // and each minute, so a shell that stops loses a minute at most.
+  const SCREEN_TIME = "phone.screenTime";
+  let screenTime = $state.raw(readScreenTime(localStorage.getItem(SCREEN_TIME)));
+  const keepScreenTime = (time: ScreenTime) => {
+    screenTime = time;
+    localStorage.setItem(SCREEN_TIME, JSON.stringify(time));
+  };
+  const inFront = $derived.by(() => {
+    if (!P.inUse(power) || showingHome || showingRecents) return undefined;
+    const shown = layout.shownWindow();
+    return layout.listing().find(({ key }) => key === shown)?.app;
+  });
+  $effect(() => {
+    const app = inFront;
+    void clock.current;
+    if (app === undefined) return;
+    const since = Date.now();
+    return () =>
+      keepScreenTime(
+        kept(
+          credited(
+            untrack(() => screenTime),
+            app,
+            since,
+            Date.now(),
+          ),
+          new Date(),
+        ),
+      );
+  });
   const listed = watch(domicile.notifications, "change", () => domicile.notifications.list);
   // Do not disturb: the desktop's notification pause, until resumed, and
   // feedbackd silent with it. A reloaded shell keeps it.
@@ -1161,7 +1197,10 @@
             entries={settings.entries}
             active={hooks.active}
             ontitle={hooks.ontitle}
-            panels={{ sound: { title: "Sound", body: mixerPanel } }}
+            panels={{
+              sound: { title: "Sound", body: mixerPanel },
+              screenTime: { title: "Each app", body: screenTimePanel },
+            }}
           />
         {/if}
       {/snippet}
@@ -1335,6 +1374,9 @@
 {#snippet bluetoothTile()}<Bluetooth />{/snippet}
 {#snippet soundTile()}<Volume />{/snippet}
 {#snippet mixerPanel()}<MixerPanel />{/snippet}
+{#snippet screenTimePanel()}
+  <ScreenTimePanel time={screenTime} today={clock.current} nameOf={(app) => itemOfApp(allApps, app)?.label ?? app} />
+{/snippet}
 {#snippet torchTile()}<Flashlight />{/snippet}
 {#snippet doNotDisturbTile()}<DoNotDisturb on={quiet} ontoggle={toggleQuiet} />{/snippet}
 {#snippet stayAwakeTile()}<Idle />{/snippet}

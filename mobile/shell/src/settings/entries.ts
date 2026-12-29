@@ -5,6 +5,7 @@
  */
 import { type Option, type OptionValues, optionProblem } from "@domicile-desktop/sdk/options";
 import {
+  mdChartBar,
   mdDeveloperBoard,
   mdGestureTapButton,
   mdHomeOutline,
@@ -45,6 +46,8 @@ export type SettingsContext = {
   readonly openDesktopSettings: () => boolean;
   /** Powers off with the battery cut until a charger is plugged in (plugd's ShipMode). */
   readonly shipMode: () => void;
+  /** Drops every day of screen time the phone keeps. */
+  readonly forgetScreenTime: () => void;
   /** Every vibration's strength in percent; undefined without plugd's haptics. */
   readonly vibration: number | undefined;
   readonly setVibration: (percent: number) => void;
@@ -65,6 +68,7 @@ export const PAGES: readonly Page[] = [
   { id: "keyboard", title: "Keyboard", parent: ROOT, icon: mdKeyboardOutline, about: "Language, long press" },
   { id: "buttons", title: "Buttons", parent: ROOT, icon: mdGestureTapButton, about: "Volume and Power together" },
   { id: "home", title: "Home screen", parent: ROOT, icon: mdHomeOutline, about: "Hand, hidden apps, search" },
+  { id: "screenTime", title: "Screen time", parent: ROOT, icon: mdChartBar, about: "Time in each app, per day" },
   {
     id: "privacy",
     title: "Permissions",
@@ -458,6 +462,15 @@ const ownEntries = (context: SettingsContext): Entry[] => [
       run: () => context.shipMode(),
       confirm: "Tap again to power off until a charger is plugged in",
     },
+    value: () => undefined,
+  },
+  {
+    key: "screenTime.forget",
+    page: "screenTime",
+    title: "Forget screen time",
+    about: "The phone keeps each app's time for 30 days, on the phone only",
+    words: "wellbeing usage clear delete",
+    control: { kind: "action", run: () => context.forgetScreenTime(), confirm: "Tap again to forget every day" },
     value: () => undefined,
   },
   {
