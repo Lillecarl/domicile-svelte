@@ -3,7 +3,7 @@
      keyboard lacks sits under it; Ctrl and Alt there hold for the next key. -->
 <script lang="ts">
   import { failed, showScreenKeyboard } from "@domicile-svelte/svelte";
-  import { followPageTheme, pageSchemeOf, themeOf } from "@domicile-svelte/theme";
+  import { followPageTheme, MONO_FONT, pageSchemeOf, themeOf } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import { FitAddon } from "@xterm/addon-fit";
   import { Terminal } from "@xterm/xterm";
@@ -33,7 +33,7 @@
   const mountTerminal = (screen: HTMLDivElement) => {
     const term = new Terminal({
       cursorBlink: true,
-      fontFamily: '"Hack Nerd Font Mono", monospace',
+      fontFamily: MONO_FONT,
       // Read once: a new pointer must not restart the shell.
       fontSize: untrack(() => touch.current) ? 13 : 14,
       scrollback: 10_000,

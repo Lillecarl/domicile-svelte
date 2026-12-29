@@ -38,13 +38,30 @@ export const DESK_FONT = '"Hack Nerd Font Propo", monospace';
 /** The phone's face: a touch screen reads a proportional one better than the desk's monospace. */
 export const PHONE_FAMILY = "system-ui, sans-serif";
 
-/** `--ui-font` for `family`, a CSS font-family list; empty for the desk's own font. */
-export const fontOf = (family: string): string => (family.trim() === "" ? DESK_FONT : `${family}, ${DESK_FONT}`);
+/** The desk's monospace face, for terminals, code and logs: fixed advances, and the icons. */
+export const MONO_FONT = '"Hack Nerd Font Mono", monospace';
 
-/** Paint `root` and everything under it with `theme`, and set `--ui-font` to `font`. */
-export const paint = (root: HTMLElement, theme: Theme, font = DESK_FONT): void => {
+/** A font for `family`, a CSS font-family list, with `fallback` after it; empty for `fallback` alone. */
+export const fontOf = (family: string, fallback = DESK_FONT): string =>
+  family.trim() === "" ? fallback : `${family}, ${fallback}`;
+
+/** The font of each role: `--ui-font` for text, `--ui-font-mono` for monospace. */
+export interface Fonts {
+  text: string;
+  mono: string;
+}
+
+/** The fonts for the families a user names per role; an empty one is the desk's own. */
+export const fontsOf = (families: Fonts): Fonts => ({
+  text: fontOf(families.text),
+  mono: fontOf(families.mono, MONO_FONT),
+});
+
+/** Paint `root` and everything under it with `theme` and `fonts`. */
+export const paint = (root: HTMLElement, theme: Theme, fonts: Fonts = fontsOf({ text: "", mono: "" })): void => {
   for (const [name, value] of Object.entries(propertiesOf(theme))) root.style.setProperty(name, value);
-  root.style.setProperty("--ui-font", font);
+  root.style.setProperty("--ui-font", fonts.text);
+  root.style.setProperty("--ui-font-mono", fonts.mono);
   root.style.colorScheme = theme.variant;
 };
 

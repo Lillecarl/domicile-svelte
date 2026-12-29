@@ -380,7 +380,7 @@
     background: var(--bg);
     color: var(--text);
     font: inherit;
-    font-family: monospace;
+    font-family: var(--ui-font-mono);
     letter-spacing: 0.15em;
     text-align: center;
   }
@@ -415,7 +415,7 @@
     background: var(--bg);
     color: var(--text);
     font: inherit;
-    font-family: monospace;
+    font-family: var(--ui-font-mono);
     text-align: center;
   }
   .mrz input:focus-visible {
@@ -453,7 +453,7 @@
     overflow-wrap: anywhere;
   }
   .mono {
-    font-family: monospace;
+    font-family: var(--ui-font-mono);
   }
   .records {
     display: flex;

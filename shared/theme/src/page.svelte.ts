@@ -1,6 +1,6 @@
 import { MediaQuery } from "svelte/reactivity";
 
-import { fontOf, PHONE_FAMILY, paint } from "./css";
+import { fontsOf, PHONE_FAMILY, paint } from "./css";
 import { pageSchemeOf } from "./schemes";
 import { themeOf } from "./tinted8";
 
@@ -11,5 +11,7 @@ import { themeOf } from "./tinted8";
  */
 export const followPageTheme = (family = PHONE_FAMILY): void => {
   const light = new MediaQuery("(prefers-color-scheme: light)");
-  $effect(() => paint(document.documentElement, themeOf(pageSchemeOf(light.current)), fontOf(family)));
+  $effect(() =>
+    paint(document.documentElement, themeOf(pageSchemeOf(light.current)), fontsOf({ text: family, mono: "" })),
+  );
 };

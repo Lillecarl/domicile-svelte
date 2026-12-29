@@ -2,7 +2,7 @@ import type { Domicile } from "@domicile-desktop/sdk/shell";
 import { watch } from "@domicile-svelte/svelte";
 import { untrack } from "svelte";
 
-import { fontOf, paint } from "./css";
+import { type Fonts, fontsOf, paint } from "./css";
 import { DEFAULT_SCHEME, schemeNamed } from "./schemes";
 import { type Scheme, type Theme, themeOf } from "./tinted8";
 
@@ -41,11 +41,11 @@ export class DeskTheme {
 
 /**
  * The desk's theme, worn for as long as the calling component lives: it paints
- * the shell's page in `font`, turns the desk light or dark for pages and apps,
+ * the shell's page in the font `families` names per role, turns the desk light or dark for pages and apps,
  * and follows the config's `accent_color`. Call it while a component
  * initialises.
  */
-export const followDeskTheme = (domicile: Pick<Domicile, "theme" | "appearance">, font: () => string): DeskTheme => {
+export const followDeskTheme = (domicile: Pick<Domicile, "theme" | "appearance">, families: () => Fonts): DeskTheme => {
   const accent = watch(domicile.appearance, "change", () => {
     try {
       return domicile.appearance.accentColor;
@@ -55,7 +55,7 @@ export const followDeskTheme = (domicile: Pick<Domicile, "theme" | "appearance">
     }
   });
   const desk = new DeskTheme(() => accent.current);
-  $effect(() => paint(document.documentElement, desk.theme, fontOf(font())));
+  $effect(() => paint(document.documentElement, desk.theme, fontsOf(families())));
   $effect(() => {
     const { variant } = desk.theme;
     untrack(() => {

@@ -1,4 +1,4 @@
-export { DESK_FONT, fontOf, PHONE_FAMILY, paint, propertiesOf } from "./css";
+export { DESK_FONT, type Fonts, fontOf, fontsOf, MONO_FONT, PHONE_FAMILY, paint, propertiesOf } from "./css";
 export { DeskTheme, followDeskTheme } from "./desk.svelte";
 export { followPageTheme } from "./page.svelte";
 export { DEFAULT_LIGHT_SCHEME, DEFAULT_SCHEME, pageSchemeOf, schemeNamed, SCHEMES } from "./schemes";

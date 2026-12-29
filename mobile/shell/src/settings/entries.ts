@@ -125,6 +125,12 @@ const META: Record<Key, Meta> = {
     },
   },
   font: { page: "display", title: "Font", about: "The family of the shell's text, as CSS names it", words: "typeface" },
+  monoFont: {
+    page: "display",
+    title: "Monospace font",
+    about: "The family of terminals, code and logs, as CSS names it",
+    words: "typeface fixed width code terminal",
+  },
   wallpaper: {
     page: "display",
     title: "Wallpaper",

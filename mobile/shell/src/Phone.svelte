@@ -74,7 +74,7 @@
     preferencesSaver,
   } from "@domicile-svelte/svelte";
   import { grabChords } from "@domicile-svelte/keybinds";
-  import { followDeskTheme } from "@domicile-svelte/theme";
+  import { followDeskTheme, type Fonts } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import {
     addressOf,
@@ -142,8 +142,8 @@
   const domicile = useDomicile();
   const timers = useTimers();
 
-  let font = $state(options.font.default);
-  const deskTheme = followDeskTheme(domicile, () => font);
+  let fonts = $state<Fonts>({ text: options.font.default, mono: options.monoFont.default });
+  const deskTheme = followDeskTheme(domicile, () => fonts);
 
   const pageBar = providePageBar();
   const backButton = provideBack();
@@ -173,7 +173,7 @@
     const values = optionValues;
     untrack(() => {
       deskTheme.configured = values.theme;
-      font = values.font;
+      fonts = { text: values.font, mono: values.monoFont };
       search.engine = values.search;
       apps.omit = values.omitApps;
       grants.lines = values.allow;

@@ -16,6 +16,10 @@ export const options = defineOptions({
     'The font family of the bar, the dialogs and the shell\'s own windows, as CSS names it, such as "Inter" or "Iosevka", sans-serif. Hack Nerd Font follows it for the icons; empty for Hack Nerd Font alone',
     "",
   ),
+  monoFont: option.text(
+    'The monospace font family, for terminals, code and logs, as CSS names it, such as "Iosevka". Hack Nerd Font Mono follows it; empty for Hack Nerd Font Mono alone',
+    "",
+  ),
   search: option.text("Search engine, with %s where the words go", DEFAULT_SEARCH),
   omitApps: option.list(
     "Desktop file IDs the launcher leaves out, a glob a line, as manganese's applications.omit: `!` takes one back and the last match wins, such as `domicile-shutdown.desktop`",

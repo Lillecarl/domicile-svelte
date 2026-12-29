@@ -61,7 +61,7 @@
     watch,
     windowsHome,
   } from "@domicile-svelte/svelte";
-  import { followDeskTheme, propertiesOf, schemeNamed } from "@domicile-svelte/theme";
+  import { followDeskTheme, type Fonts, propertiesOf, schemeNamed } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import { on } from "svelte/events";
   import {
@@ -98,8 +98,8 @@
   const domicile = useDomicile();
   $effect(() => focusNewWindows(domicile.windows));
 
-  let font = $state(options.font.default);
-  const deskTheme = followDeskTheme(domicile, () => font);
+  let fonts = $state<Fonts>({ text: options.font.default, mono: options.monoFont.default });
+  const deskTheme = followDeskTheme(domicile, () => fonts);
   // ~/.local/state/domicile-svelte/theme.json, for programs that paint in the
   // desk's colours, such as a browser extension's native messaging host.
   const saveTheme = stateWriter(domicile.files, domicile.session, "theme.json", (error) =>
@@ -161,7 +161,7 @@
       if (schemeNamed(values.theme) === undefined) {
         console.error("[theme] no scheme named", values.theme, "in tinted-theming's; wearing", deskTheme.worn);
       }
-      font = values.font;
+      fonts = { text: values.font, mono: values.monoFont };
       search.engine = values.search;
       apps.omit = values.omitApps;
       search.suggestions = values.suggest;
