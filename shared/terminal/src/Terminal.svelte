@@ -20,7 +20,6 @@
   const light = new MediaQuery("(prefers-color-scheme: light)");
   const touch = new MediaQuery("(pointer: coarse)");
 
-  let host: HTMLDivElement | undefined = $state();
   let terminal: Terminal | undefined = $state.raw();
   let session: Session | undefined;
   let held: Held = $state(NOTHING_HELD);
@@ -31,9 +30,7 @@
     held = NOTHING_HELD;
   };
 
-  $effect(() => {
-    const screen = host;
-    if (screen === undefined) return;
+  const mountTerminal = (screen: HTMLDivElement) => {
     const term = new Terminal({
       cursorBlink: true,
       fontFamily: '"Hack Nerd Font Mono", monospace',
@@ -94,7 +91,7 @@
       terminal = undefined;
       term.dispose();
     };
-  });
+  };
 
   $effect(() => {
     if (terminal === undefined) return;
@@ -123,7 +120,7 @@
 <Root />
 
 <div class="terminal">
-  <div class="screen" bind:this={host}></div>
+  <div class="screen" {@attach mountTerminal}></div>
   {#if touch.current}
     <div class="keys" role="toolbar" aria-label="Extra keys">
       <button type="button" onpointerdown={keep} onclick={() => type("\x1b")}>Esc</button>
