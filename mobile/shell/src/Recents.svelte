@@ -163,7 +163,8 @@
     flex-direction: column;
     gap: 16px;
     box-sizing: border-box;
-    background: color-mix(in srgb, var(--ui-global-dark-background) 92%, transparent);
+    /* Opaque: an Android app under Recents still draws, and would show through. */
+    background: var(--ui-global-dark-background);
     color: var(--ui-global-normal-foreground);
   }
 
