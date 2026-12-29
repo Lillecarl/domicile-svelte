@@ -110,6 +110,7 @@
   import Recents from "./Recents.svelte";
   import { type About, readAbout } from "./about";
   import { setStrength, watchStrength } from "./haptics";
+  import { applyStrengths } from "./feedbackd";
   import { phoneSettings } from "./settings/entries";
   import { OVERRIDES, overlaid, readOverrides, withOverride } from "./settings/overrides";
   import ScreenTimePanel from "./settings/ScreenTimePanel.svelte";
@@ -453,6 +454,21 @@
       vibration = percent;
     }),
   );
+  // One write at a time, so the last strengths asked for are the ones on disk.
+  let applyingStrengths = Promise.resolve();
+  $effect(() => {
+    const { feedbackTheme, vibrateKeys, vibrateCalls, vibrateNotifications, vibrateAlarms } = optionValues;
+    if (feedbackTheme === "") {
+      return;
+    }
+    const strengths = { vibrateKeys, vibrateCalls, vibrateNotifications, vibrateAlarms };
+    applyingStrengths = applyingStrengths.then(async () => {
+      const error = await applyStrengths(domicile, feedbackTheme, strengths);
+      if (error !== undefined) {
+        failed("[phone] vibration of each kind")(error);
+      }
+    });
+  });
   const settingsContext = {
     get values() {
       return optionValues;

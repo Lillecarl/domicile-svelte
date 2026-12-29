@@ -49,6 +49,7 @@ const context = (extra: Partial<SettingsContext> = {}) => {
 describe("phoneSettings", () => {
   test("puts every shell option on a page that the root reaches", () => {
     const { context: c } = context({ developer: true });
+    c.set("feedbackTheme", "/themes/default.json");
     const { pages, entries } = phoneSettings(c);
     for (const key of Object.keys(options)) {
       const entry = entries.find((each) => each.key === key);
@@ -185,6 +186,20 @@ describe("phoneSettings", () => {
     strength?.set?.(30);
     expect(set).toEqual([30]);
     expect(entries.some((entry) => entry.key === "page:sound")).toBe(true);
+  });
+
+  test("offers each kind's vibration only once a feedbackd theme is named", () => {
+    const { context: c } = context();
+    const kinds = () => phoneSettings(c).entries.filter((entry) => entry.key.startsWith("vibrate"));
+    expect(kinds()).toEqual([]);
+    c.set("feedbackTheme", "/themes/default.json");
+    expect(kinds().map((entry) => [entry.key, entry.page, entry.section, entry.value()])).toEqual([
+      ["vibrateKeys", "sound", "Vibration", 100],
+      ["vibrateCalls", "sound", "Vibration", 100],
+      ["vibrateNotifications", "sound", "Vibration", 100],
+      ["vibrateAlarms", "sound", "Vibration", 100],
+    ]);
+    expect(phoneSettings(c).entries.some((entry) => entry.key === "page:sound")).toBe(true);
   });
 
   test("finds a setting by a word that is not in its title", () => {

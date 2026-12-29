@@ -120,7 +120,32 @@ type Meta = {
   readonly control?: Control;
   readonly labels?: Readonly<Record<string, string>>;
   readonly note?: string;
+  readonly section?: string;
+  /** Whether the entry shows; always when absent. */
+  readonly shown?: (values: SettingsContext["values"]) => boolean;
 };
+
+/** A slider for one kind's vibration, shown once a feedbackd theme is named for it to scale. */
+const kindStrength = (title: string, words: string): Meta => ({
+  page: "sound",
+  section: "Vibration",
+  title,
+  about: "In percent of feedbackd's own",
+  words: `haptics buzz vibrate ${words}`,
+  control: {
+    kind: "slider",
+    min: 0,
+    max: 200,
+    step: 10,
+    marks: [
+      { value: 0, label: "Off" },
+      { value: 100, label: "Default" },
+      { value: 200, label: "Double" },
+    ],
+    format: (value) => (value === 0 ? "Off" : `${value.toString()} %`),
+  },
+  shown: (values) => values.feedbackTheme !== "",
+});
 
 const px = (min: number, max: number): Control => ({ kind: "stepper", min, max, step: 1, unit: "px" });
 
@@ -287,6 +312,16 @@ const META: Record<Key, Meta> = {
     about: "A circle under each finger",
     words: "pointer finger",
   },
+  feedbackTheme: {
+    page: "developer",
+    title: "feedbackd theme",
+    about: "The theme the vibration of each kind scales, by its path",
+    words: "haptics vibration feedbackd",
+  },
+  vibrateKeys: kindStrength("Key taps", "keyboard buttons typing"),
+  vibrateCalls: kindStrength("Calls", "ring incoming phone"),
+  vibrateNotifications: kindStrength("Notifications", "messages sms"),
+  vibrateAlarms: kindStrength("Alarms", "clock timer"),
 };
 
 const capitalised = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
@@ -319,6 +354,7 @@ const optionEntry = (context: SettingsContext, key: Key): Entry => {
   return {
     key,
     page: meta.page,
+    section: meta.section,
     title: meta.title,
     about: meta.about,
     words: meta.words,
@@ -565,7 +601,9 @@ const pageLinks = (entries: readonly Entry[], pages: readonly Page[]): Entry[] =
 export const phoneSettings = (context: SettingsContext): { pages: readonly Page[]; entries: readonly Entry[] } => {
   const settings = [
     ...ownEntries(context),
-    ...(Object.keys(META) as Key[]).map((key) => optionEntry(context, key)),
+    ...(Object.keys(META) as Key[])
+      .filter((key) => META[key].shown?.(context.values) ?? true)
+      .map((key) => optionEntry(context, key)),
   ].filter((entry) => context.developer || entry.page !== "developer");
   return { pages: PAGES, entries: [...settings, ...pageLinks(settings, PAGES)] };
 };

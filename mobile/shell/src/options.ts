@@ -13,6 +13,8 @@ export const HANDS = ["right", "left"] as const;
 /** The bottom row's order: only Back and Recents swap, Home stays in the middle. */
 export const NAV_ORDERS = ["back-home-recents", "recents-home-back"] as const;
 export type Hand = (typeof HANDS)[number];
+/** A vibration's strength in percent of feedbackd's own; above 100 is capped where the motor's full strength is. */
+const STRENGTH = { min: 0, max: 200 };
 
 /** What `shell_options` in the config sets, such as `{ "theme": "nord" }`. */
 export const options = defineOptions({
@@ -94,4 +96,16 @@ export const options = defineOptions({
     min: 0,
     max: 64,
   }),
+  feedbackTheme: option.text(
+    "feedbackd's default theme, by its absolute path, such as /run/current-system/sw/share/feedbackd/themes/default.json: the vibrations the strengths below scale. Empty leaves feedbackd's theme alone; GSettings must name the theme domicile",
+    "",
+  ),
+  vibrateKeys: option.number("Key and button taps' vibration, in percent of feedbackd's", 100, STRENGTH),
+  vibrateCalls: option.number("An incoming call's vibration, in percent of feedbackd's", 100, STRENGTH),
+  vibrateNotifications: option.number(
+    "Messages' and notifications' vibration, in percent of feedbackd's",
+    100,
+    STRENGTH,
+  ),
+  vibrateAlarms: option.number("Alarms' and timers' vibration, in percent of feedbackd's", 100, STRENGTH),
 });
