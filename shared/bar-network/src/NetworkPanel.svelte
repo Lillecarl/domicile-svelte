@@ -2,8 +2,9 @@
   The network panel, ported from manganese's. Watches Wi-Fi and the
   addresses while open. Wired: each port with a cable, its speed, and its
   addresses folded away; a port with no cable is left out, unless the
-  machine has no Wi-Fi either. Then Wi-Fi, then the WireGuard tunnels
-  plugd reads, where it runs.
+  machine has no Wi-Fi either. Then the WireGuard tunnels plugd reads,
+  where it runs: above Wi-Fi, whose networks in range can fill the panel.
+  Then Wi-Fi.
 -->
 <script lang="ts">
   import type { Option, Result } from "@cprussin/option-result";
@@ -59,8 +60,8 @@
       </ul>
     </section>
   {/if}
-  <WifiSection reading={wifi.current} {addresses} />
   <WireGuardSection />
+  <WifiSection reading={wifi.current} {addresses} />
   {#if ports.length === 0 && noRadio}
     <p class="empty">No Wi-Fi or network port.</p>
   {/if}
