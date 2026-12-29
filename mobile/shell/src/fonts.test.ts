@@ -36,6 +36,13 @@ describe("fontChoices", () => {
     expect(fontChoices(fallback, ["FreeMono"], "")).toEqual([fallback, { value: '"FreeMono"', label: "FreeMono" }]);
   });
 
+  test("lists the default's own family once, as the default", () => {
+    expect(fontChoices(fallback, ["FreeMono", "Hack Nerd Font Mono"], "")).toEqual([
+      fallback,
+      { value: '"FreeMono"', label: "FreeMono" },
+    ]);
+  });
+
   test("keeps a value the list lacks", () => {
     expect(fontChoices(fallback, ["FreeMono"], '"Iosevka"').at(-1)).toEqual({
       value: '"Iosevka"',

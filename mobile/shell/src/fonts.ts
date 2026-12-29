@@ -25,11 +25,16 @@ export const families = (listed: string): string[] =>
 export const cssFamily = (family: string): string => `"${family.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 
 /**
- * A font setting's choices: its default, each installed family, and the value
- * in use when the list lacks it, such as a family the config names.
+ * A font setting's choices: its default, each other installed family, and the
+ * value in use when the list lacks it, such as a family the config names.
  */
 export const fontChoices = (fallback: Choice, installed: readonly string[], current: string): Choice[] => {
-  const choices = [fallback, ...installed.map((family) => ({ value: cssFamily(family), label: family }))];
+  const choices = [
+    fallback,
+    ...installed
+      .filter((family) => family !== fallback.label)
+      .map((family) => ({ value: cssFamily(family), label: family })),
+  ];
   return choices.some((choice) => choice.value === current)
     ? choices
     : [...choices, { value: current, label: current, about: "Set in the config" }];
