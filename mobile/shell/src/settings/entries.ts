@@ -353,6 +353,12 @@ const META: Record<Key, Meta> = {
     about: "Word frequency lists the suggestions come from, a path a line",
     words: "suggestions prediction completion dictionary",
   },
+  learnWords: {
+    page: "keyboard",
+    title: "Learn typed words",
+    about: "Suggest the words you use most first; kept on this phone only, and off forgets them",
+    words: "suggestions prediction personal dictionary privacy",
+  },
   keyboardLongPressMs: {
     page: "keyboard",
     title: "Long press delay",

@@ -50,7 +50,15 @@
     watchCalls,
     watchModem,
   } from "@domicile-svelte/modem";
-  import { complete, ScreenKeyboard, type Words, wordsOf } from "@domicile-svelte/screen-keyboard";
+  import {
+    complete,
+    learn,
+    learnedJson,
+    readLearned,
+    ScreenKeyboard,
+    type Words,
+    wordsOf,
+  } from "@domicile-svelte/screen-keyboard";
   import {
     endFeedback,
     setFeedbackProfile,
@@ -267,6 +275,7 @@
       answerLocked = values.answerLocked;
       lockDelaySeconds = values.lockDelaySeconds;
       wordLists = values.wordLists;
+      learnWords = values.learnWords;
       stageSeconds = {
         dim: values.dimAfterSeconds,
         off: values.screenOffAfterSeconds,
@@ -311,9 +320,26 @@
       current = false;
     };
   });
+  let learnWords = $state(options.learnWords.default);
+  // In the shell's own storage on this phone; nothing syncs it.
+  const LEARNED_WORDS = "keyboard.learned";
+  let learned = $state.raw(readLearned(localStorage.getItem(LEARNED_WORDS)));
+  $effect(() => {
+    if (!learnWords) {
+      learned = new Map();
+      localStorage.removeItem(LEARNED_WORDS);
+    }
+  });
+  const learnWord = (word: string) => {
+    if (learnWords) {
+      learned = learn(learned, word);
+      localStorage.setItem(LEARNED_WORDS, learnedJson(learned));
+    }
+  };
   const completeWord = $derived.by(() => {
     const loaded = words;
-    return loaded === undefined ? undefined : (typed: string) => complete(loaded, typed);
+    const known = learned;
+    return loaded === undefined ? undefined : (typed: string) => complete(loaded, typed, 3, known);
   });
   let stageSeconds = $state.raw<StageSeconds>({
     dim: options.dimAfterSeconds.default,
@@ -1568,6 +1594,7 @@
       suppressed={locked.current === true}
       keysOnly={typingKeys && nativeFocus.current !== undefined && !showingHome}
       complete={completeWord}
+      onword={learnWord}
     />
   </div>
 

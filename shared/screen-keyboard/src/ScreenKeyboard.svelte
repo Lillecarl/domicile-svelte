@@ -41,6 +41,7 @@
     suppressed = false,
     keysOnly = false,
     complete,
+    onword,
   }: {
     /** Told how much of the screen it covers from the bottom, 0 while hidden, each time that changes. */
     onheight?: (height: number) => void;
@@ -59,6 +60,8 @@
     keysOnly?: boolean;
     /** Words that finish the one being typed, best first; without it the keyboard suggests nothing. */
     complete?: (typed: string) => readonly string[];
+    /** Told each word finished in a field that takes suggestions, to learn it; never a password's. */
+    onword?: (word: string) => void;
   } = $props();
 
   const { keyboard, dbus } = useDomicile();
@@ -94,6 +97,8 @@
   const suggesting = $derived(complete !== undefined && typing && field !== undefined && suggests(field));
   const current = $derived(suggesting && field !== undefined ? wordBefore(textBefore(field) ?? "") : "");
   const suggestions = $derived(suggesting && current !== "" ? (complete?.(current) ?? []) : []);
+  /** A character after a word that ends it. */
+  const ENDS_WORD = /^[\s.,!?;:]/u;
 
   const failed = (what: string) => (error: unknown) =>
     console.error(
@@ -111,6 +116,9 @@
   };
 
   const typeText = (text: string) => {
+    if (suggesting && current !== "" && ENDS_WORD.test(text)) {
+      onword?.(current);
+    }
     const [commit, after] = typed(board, text);
     board = after;
     if (typing) {
@@ -132,6 +140,7 @@
     event.preventDefault();
     tapFeedback(dbus);
     board = { ...board, shift: afterLetter(board.shift) };
+    onword?.(word);
     keyboard
       .typeOnScreen({ delete: [new TextEncoder().encode(current).length, 0], commit: `${word} ` })
       .then((result) => result.match({ Ok: () => undefined, Err: failed("suggestion") }))

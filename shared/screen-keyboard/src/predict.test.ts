@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { complete, suggests, wordBefore, wordsOf } from "./predict";
+import { complete, type Learned, learn, learnedJson, readLearned, suggests, wordBefore, wordsOf } from "./predict";
 
 const SWEDISH = ["jag 900", "det 800", "här 700", "har 600", "hur 500", "huset 400", "hus 300", ""].join("\n");
 const ENGLISH = ["the 900", "house 800", "how 700", "hus 1"].join("\n");
@@ -61,5 +61,47 @@ describe("fields", () => {
     expect(suggests({ ...field, purpose: "url" })).toBe(false);
     expect(suggests({ ...field, hints: ["sensitive_data"] })).toBe(false);
     expect(suggests({ ...field, surrounding: undefined })).toBe(false);
+  });
+});
+
+describe("learning", () => {
+  const words = wordsOf([SWEDISH, ENGLISH]);
+  const typedTimes = (word: string, times: number, from: Learned = new Map()): Learned =>
+    Array.from({ length: times }).reduce<Learned>((learned) => learn(learned, word), from);
+
+  test("a listed word typed once comes first", () => {
+    expect(complete(words, "hu", 3, typedTimes("huset", 1))).toEqual(["huset", "hus", "hur"]);
+  });
+
+  test("the most used learned word comes first", () => {
+    const learned = typedTimes("hur", 3, typedTimes("huset", 1));
+    expect(complete(words, "hu", 3, learned)).toEqual(["hur", "huset", "hus"]);
+  });
+
+  test("an unlisted word is offered from its second use, so a typo typed once is not", () => {
+    expect(complete(words, "hu", 3, typedTimes("hulken", 1))).toEqual(["hus", "hur", "huset"]);
+    expect(complete(words, "hu", 3, typedTimes("hulken", 2))).toEqual(["hulken", "hus", "hur"]);
+  });
+
+  test("keeps a name's capital as typed", () => {
+    expect(complete(words, "ca", 3, typedTimes("Carl", 2))).toEqual(["Carl"]);
+  });
+
+  test("keeps at most the limit, dropping the least used", () => {
+    const learned = learn(typedTimes("tre", 1, typedTimes("två", 2, typedTimes("ett", 3))), "fyra", 3);
+    expect([...learned.keys()].sort()).toEqual(["ett", "fyra", "två"]);
+  });
+
+  test("a full store still takes a new word", () => {
+    const full = typedTimes("två", 2, typedTimes("ett", 2));
+    expect([...learn(full, "tre", 2).keys()].sort()).toEqual(["tre", "två"]);
+  });
+
+  test("survives being written and read back, and garbage reads as nothing", () => {
+    const learned = typedTimes("Carl", 2);
+    expect(readLearned(learnedJson(learned))).toEqual(learned);
+    expect(readLearned("not json").size).toBe(0);
+    expect(readLearned('[["ok", 1], [2, "x"], ["bad", -1]]').size).toBe(1);
+    expect(readLearned(null).size).toBe(0);
   });
 });

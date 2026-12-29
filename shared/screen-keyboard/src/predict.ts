@@ -57,29 +57,100 @@ const casedAs = (word: string, typed: string): string =>
       ? (word[0]?.toUpperCase() ?? "") + word.slice(1)
       : word;
 
+/** Words the phone learned from what was typed: by the word in lower case, as last typed and how often. */
+export type Learned = ReadonlyMap<string, { readonly word: string; readonly count: number }>;
+
+/** How many words it keeps; the least used go first. */
+export const LEARNED_LIMIT = 5000;
+
+/** A word not in the lists is offered from its second use, so a typo typed once never is. */
+export const OFFERED_FROM = 2;
+
+/** `learned` with one more use of `word`, as typed this time. */
+export const learn = (learned: Learned, word: string, limit = LEARNED_LIMIT): Learned => {
+  const key = word.toLowerCase();
+  const next = new Map(learned);
+  next.delete(key);
+  next.set(key, { word, count: (learned.get(key)?.count ?? 0) + 1 });
+  if (next.size > limit) {
+    // The word just typed stays, or a full store would never take a new one.
+    // Of the rest the least used go; among equals the oldest: Map order is
+    // oldest use first, so reversed, the stable sort keeps the newer.
+    const kept = [...learned]
+      .filter(([other]) => other !== key)
+      .reverse()
+      .sort(([, a], [, b]) => b.count - a.count)
+      .slice(0, limit - 1);
+    const keys = new Set([key, ...kept.map(([other]) => other)]);
+    return new Map([...next].filter(([kept]) => keys.has(kept)));
+  }
+  return next;
+};
+
+/** Learned words from what {@link learnedJson} wrote; anything unreadable starts over. */
+export const readLearned = (json: string | null): Learned => {
+  try {
+    const parsed: unknown = JSON.parse(json ?? "[]");
+    if (!Array.isArray(parsed)) return new Map();
+    return new Map(
+      parsed.flatMap((entry: unknown) =>
+        Array.isArray(entry) && typeof entry[0] === "string" && typeof entry[1] === "number" && entry[1] > 0
+          ? [[entry[0].toLowerCase(), { word: entry[0], count: entry[1] }] as const]
+          : [],
+      ),
+    );
+  } catch {
+    return new Map();
+  }
+};
+
+export const learnedJson = (learned: Learned): string =>
+  JSON.stringify([...learned.values()].map(({ word, count }) => [word, count]));
+
+// Ranked by tier, then by value: learned words by use, then the lists' by rank;
+// in each, spelt as typed before a match only without diacritics.
+type Candidate = { readonly word: string; readonly tier: number; readonly value: number };
+const before = (a: Candidate, b: Candidate): boolean => a.tier < b.tier || (a.tier === b.tier && a.value < b.value);
+
 /**
- * Up to `limit` words that complete `typed`, most common first. A word that
- * starts with `typed` as written comes before one that matches only without
- * diacritics, so "har" offers "har" before "här". `typed` itself is left out.
+ * Up to `limit` words that complete `typed`. Learned words come first, most
+ * used first, then the lists' most common. A word that starts with `typed` as
+ * written comes before one that matches only without diacritics, so "har"
+ * offers "har" before "här". `typed` itself is left out.
  */
-export const complete = (words: Words, typed: string, limit = 3): string[] => {
+export const complete = (words: Words, typed: string, limit = 3, learned: Learned = new Map()): string[] => {
   const prefix = fold(typed);
   if (prefix === "") {
     return [];
   }
   const lower = typed.toLowerCase();
   // The best `limit` so far, kept sorted: a one-letter prefix spans thousands of words.
-  const best: { word: string; score: number }[] = [];
+  const best: Candidate[] = [];
+  const offer = (candidate: Candidate) => {
+    if (best.length < limit || before(candidate, best.at(-1) ?? candidate)) {
+      const place = best.findIndex((kept) => before(candidate, kept));
+      best.splice(place === -1 ? best.length : place, 0, candidate);
+      best.length = Math.min(best.length, limit);
+    }
+  };
+  const listed = new Set<string>();
   for (let at = firstFrom(words.keys, prefix); words.keys[at]?.startsWith(prefix) === true; at++) {
     const word = words.words[at] ?? "";
-    if (word.toLowerCase() !== lower) {
-      const exact = word.toLowerCase().startsWith(lower);
-      const score = (words.ranks[at] ?? 0) + (exact ? 0 : words.words.length);
-      if (best.length < limit || score < (best.at(-1)?.score ?? Infinity)) {
-        const place = best.findIndex((kept) => score < kept.score);
-        best.splice(place === -1 ? best.length : place, 0, { word, score });
-        best.length = Math.min(best.length, limit);
-      }
+    const key = word.toLowerCase();
+    const known = learned.get(key);
+    if (known !== undefined) listed.add(key);
+    if (key !== lower) {
+      const exact = key.startsWith(lower) ? 0 : 1;
+      offer(
+        known === undefined
+          ? { word, tier: 2 + exact, value: words.ranks[at] ?? 0 }
+          : { word: known.word, tier: exact, value: -known.count },
+      );
+    }
+  }
+  for (const [key, { word, count }] of learned) {
+    if (key !== lower && !listed.has(key) && count >= OFFERED_FROM && fold(word).startsWith(prefix)) {
+      offer({ word, tier: key.startsWith(lower) ? 0 : 1, value: -count });
     }
   }
   return best.map(({ word }) => casedAs(word, typed));
