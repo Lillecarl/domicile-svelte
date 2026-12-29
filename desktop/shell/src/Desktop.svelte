@@ -23,6 +23,7 @@
   import CaptivePortal from "@domicile-svelte/bar-network/captive-portal";
   import Drives from "@domicile-svelte/bar-drives";
   import Media from "@domicile-svelte/bar-media";
+  import LockMedia from "@domicile-svelte/bar-media/lock";
   import Power from "@domicile-svelte/bar-power";
   import PowerProfile from "@domicile-svelte/bar-power-profile";
   import { actionsFor } from "@domicile-svelte/bar-power/power";
@@ -625,6 +626,7 @@
         {#if chase}<Chase scope="parent" bind:this={lockChase} />{/if}
         <LockBattery />
         <FieldKeymap />
+        <LockMedia />
       </Lock>
     </div>
   {/if}

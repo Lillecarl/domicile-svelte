@@ -24,6 +24,7 @@
   import Volume from "@domicile-svelte/bar-volume";
   import MixerPanel from "@domicile-svelte/bar-volume/mixer";
   import { Files } from "@domicile-svelte/files";
+  import LockMedia from "@domicile-svelte/bar-media/lock";
   import { Media } from "@domicile-svelte/media";
   import {
     byUse,
@@ -1509,6 +1510,7 @@
   <Lock {pinPad} {pinLength} ontap={() => tapFeedback(domicile.dbus, "org.domicile.Lock")}>
     <LockBattery />
     <LockCall {calls} {contacts} {answerLocked} onanswer={answerOverLock} onend={endOverLock} />
+    <LockMedia />
   </Lock>
 
   <!-- The on-screen keyboard is drawn over everything: no window, popup,

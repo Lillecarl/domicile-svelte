@@ -6,6 +6,10 @@
     ".": {
       "svelte": "./src/Media.svelte",
       "default": "./src/Media.svelte"
+    },
+    "./lock": {
+      "svelte": "./src/LockMedia.svelte",
+      "default": "./src/LockMedia.svelte"
     }
   },
   "scripts": {
