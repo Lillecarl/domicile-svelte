@@ -2,6 +2,7 @@ import { defineOptions, option } from "@domicile-desktop/sdk/options";
 import { LANGUAGES } from "@domicile-svelte/screen-keyboard/layouts";
 // Not the package index: the build reads this module, and Vite's config loader
 // cannot load the index's Svelte components.
+import { APP_ACCENTS, APP_STYLES } from "@domicile-svelte/theme/app-look";
 import { PHONE_FAMILY } from "@domicile-svelte/theme/css";
 import { DEFAULT_SCHEME } from "@domicile-svelte/theme/schemes";
 import { DEFAULT_SEARCH } from "@domicile-svelte/browser/address";
@@ -32,6 +33,25 @@ export const options = defineOptions({
   monoFont: option.text(
     'The monospace font family, for terminals, code and logs, as CSS names it, such as "Iosevka". Hack Nerd Font Mono follows it; empty for Hack Nerd Font Mono alone',
     "",
+  ),
+  appStyle: option.choice(
+    "Light or dark for other apps, through the settings portal: the colour scheme's, or one of the two",
+    APP_STYLES,
+    "scheme",
+  ),
+  appAccent: option.choice(
+    "The accent colour for the shell and other apps: the colour scheme's, the config's theme.accent_color, or a colour of the scheme's palette",
+    APP_ACCENTS,
+    "scheme",
+  ),
+  appHighContrast: option.toggle("Ask other apps for high contrast, as the config's theme.contrast", false),
+  appReducedMotion: option.toggle(
+    "Ask other apps to keep animation to a minimum, as the config's theme.reduced_motion",
+    false,
+  ),
+  appFonts: option.toggle(
+    "Give other apps the shell's fonts, as the config's theme.font_name and theme.monospace_font_name; off leaves the config's",
+    true,
   ),
   search: option.text("Search engine, with %s where the words go", DEFAULT_SEARCH),
   omitApps: option.list(

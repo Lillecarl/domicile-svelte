@@ -124,6 +124,7 @@ type Meta = {
   readonly control?: Control;
   readonly labels?: Readonly<Record<string, string>>;
   readonly note?: string;
+  readonly readBy?: string;
   readonly section?: string;
   /** Whether the entry shows; always when absent. */
   readonly shown?: (values: SettingsContext["values"]) => boolean;
@@ -176,6 +177,48 @@ const META: Record<Key, Meta> = {
     title: "Monospace font",
     about: "The family of terminals, code and logs, as CSS names it",
     words: "typeface fixed width code terminal",
+  },
+  appStyle: {
+    page: "display",
+    section: "Other apps",
+    title: "Light or dark",
+    about: "Of apps outside the shell",
+    words: "theme dark light mode color-scheme",
+    labels: { scheme: "Match the colour scheme", light: "Light", dark: "Dark" },
+    readBy: "Electron, GTK 4 and libadwaita, Qt 6.5 and later, web pages",
+  },
+  appAccent: {
+    page: "display",
+    section: "Other apps",
+    title: "Accent colour",
+    about: "Of the shell and other apps",
+    words: "highlight color",
+    labels: { scheme: "The colour scheme's", config: "The config's own" },
+    readBy: "libadwaita 1.6 and later (GNOME 47), KDE",
+  },
+  appHighContrast: {
+    page: "display",
+    section: "Other apps",
+    title: "High contrast",
+    about: "Asks apps to set text and edges apart more",
+    words: "accessibility a11y",
+    readBy: "GTK 4, Qt, Electron",
+  },
+  appReducedMotion: {
+    page: "display",
+    section: "Other apps",
+    title: "Reduce motion",
+    about: "Asks apps to keep animation to a minimum",
+    words: "accessibility a11y animations",
+    readBy: "GTK, as enable-animations",
+  },
+  appFonts: {
+    page: "display",
+    section: "Other apps",
+    title: "The shell's fonts",
+    about: "Apps get the Font and Monospace font above",
+    words: "typeface",
+    readBy: "GTK apps; Qt partly",
   },
   wallpaper: {
     page: "display",
@@ -383,6 +426,7 @@ const optionEntry = (context: SettingsContext, key: Key): Entry => {
     about: meta.about,
     words: meta.words,
     note: meta.note,
+    readBy: meta.readBy,
     control: fontControl(context, key) ?? controlOf(option, meta),
     value: () => context.values[key] as Value,
     set: (value) => {

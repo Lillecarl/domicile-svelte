@@ -72,6 +72,8 @@ export type Entry = {
   readonly reset?: () => void;
   /** Shown under the row: a caveat, such as the greeter keeping the config's value. */
   readonly note?: string;
+  /** Shown under the row at all times: which programs read the setting, as far as known. */
+  readonly readBy?: string;
   /** The header it sits under on its page; entries without one come first, under none. */
   readonly section?: string;
 };

@@ -77,7 +77,19 @@
     preferencesSaver,
   } from "@domicile-svelte/svelte";
   import { grabChords } from "@domicile-svelte/keybinds";
-  import { followDeskTheme, type Fonts, fontsOf, publishing, TOKENS_PATH, tokensOf } from "@domicile-svelte/theme";
+  import {
+    type AppLook,
+    appThemeChanges,
+    followDeskTheme,
+    type Fonts,
+    fontsOf,
+    publishing,
+    type ThemeChange,
+    themeEdits,
+    themeOf,
+    TOKENS_PATH,
+    tokensOf,
+  } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import {
     addressOf,
@@ -153,10 +165,18 @@
   let fonts = $state<Fonts>({ text: options.font.default, mono: options.monoFont.default });
   // The config file's own `theme` tokens, which win over the shell's colours and fonts.
   let fileTokens = $state.raw<ThemeOverrides>({});
+  let appLook = $state.raw<AppLook>({
+    style: options.appStyle.default,
+    accent: options.appAccent.default,
+    highContrast: options.appHighContrast.default,
+    reducedMotion: options.appReducedMotion.default,
+    fonts: options.appFonts.default,
+  });
   const deskTheme = followDeskTheme(
     domicile,
     () => fonts,
     () => fileTokens,
+    () => appLook.style,
   );
 
   const pageBar = providePageBar();
@@ -204,11 +224,33 @@
     const theme = given["theme"];
     publishedTokens = publishedTokens.then(() => publishTokens(own, theme)).catch(failed("[phone] theme tokens"));
   });
+  // Other apps read the config's `theme` section through the settings portal.
+  // The accent comes from the scheme alone: the desk wears the config's
+  // accent_color, so the desk's own would feed back the last one set here.
+  const appChanges = $derived(appThemeChanges(appLook, themeOf(deskTheme.scheme), fontsOf(fonts)));
+  const applyAppLook = async (changes: readonly ThemeChange[]) => {
+    const edits = themeEdits(changes, await domicile.config.overrides());
+    if (edits.reset.length > 0) await domicile.config.resetOverrides(edits.reset);
+    for (const { path, value } of edits.set) await domicile.config.setOverride(path, value);
+  };
+  let appliedLook = Promise.resolve();
+  $effect(() => {
+    if (given === undefined) return;
+    const changes = appChanges;
+    appliedLook = appliedLook.then(() => applyAppLook(changes)).catch(failed("[phone] other apps' look"));
+  });
   $effect(() => {
     const values = optionValues;
     untrack(() => {
       deskTheme.configured = values.scheme;
       fonts = { text: values.font, mono: values.monoFont };
+      appLook = {
+        style: values.appStyle,
+        accent: values.appAccent,
+        highContrast: values.appHighContrast,
+        reducedMotion: values.appReducedMotion,
+        fonts: values.appFonts,
+      };
       search.engine = values.search;
       apps.omit = values.omitApps;
       grants.lines = values.allow;

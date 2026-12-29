@@ -256,6 +256,9 @@
   {#if overridden && entry.note !== undefined}
     <p class="note">{entry.note}</p>
   {/if}
+  {#if entry.readBy !== undefined}
+    <p class="read-by">Read by {entry.readBy}</p>
+  {/if}
 </div>
 
 <style>
@@ -458,6 +461,12 @@
     font: inherit;
     font-size: var(--ui-text-small);
     white-space: nowrap;
+  }
+
+  .read-by {
+    margin: 0 0 10px;
+    font-size: var(--ui-text-small);
+    color: var(--ui-global-dark-foreground);
   }
 
   .note {
