@@ -14,6 +14,8 @@ import type { Item, Source } from "./item";
 export type InstalledSource = Source & {
   /** Reads again; calls while a read runs fold into one more read. */
   reload: () => void;
+  /** The listed apps' desktop entries, by name. */
+  readonly listed: readonly DesktopEntry[];
   /** A theme icon's URL by name, once looked up; asks for it on first use. */
   icon: (name: string | undefined) => string | undefined;
   /** The icon of the app whose desktop file ID is `id`, such as a window's. */
@@ -146,6 +148,9 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
     runAt,
     launch,
     iconNamed,
+    get listed() {
+      return listed;
+    },
     get omit() {
       return omitPatterns;
     },

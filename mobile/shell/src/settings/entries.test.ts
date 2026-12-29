@@ -42,6 +42,7 @@ const context = (extra: Partial<SettingsContext> = {}) => {
     radio: undefined,
     setRadio: () => undefined,
     fonts: undefined,
+    apps: [],
     ...extra,
   };
   return { context: base, opened, overrides: () => overrides };
@@ -97,6 +98,16 @@ describe("phoneSettings", () => {
     expect(chord?.control.kind === "choice" && chord.control.choices.map((choice) => choice.label)).toContain(
       "Recent apps",
     );
+  });
+
+  test("every key combination offers its actions and each app to open", () => {
+    const { context: c } = context({ apps: [{ id: "domicile-camera", name: "Camera" }] });
+    for (const key of ["volumeDownPower", "volumeUpPower", "volumeUpDown", "powerTwice"]) {
+      const entry = phoneSettings(c).entries.find((each) => each.key === key);
+      const choices = entry?.control.kind === "choice" ? entry.control.choices : [];
+      expect(choices).toContainEqual({ value: "flashlight", label: "Flashlight" });
+      expect(choices).toContainEqual({ value: "app:domicile-camera", label: "Open Camera" });
+    }
   });
 
   test("stores the phone only after a question", () => {

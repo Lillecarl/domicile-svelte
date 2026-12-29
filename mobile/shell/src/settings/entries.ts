@@ -27,6 +27,7 @@ import { LARGEST, SMALLEST, STEP } from "../display-size";
 import { fontChoices, type InstalledFonts } from "../fonts";
 import { decimalBytes } from "../hardware";
 import { options } from "../options";
+import { type Combo, COMBO_ACTIONS, type ComboAction, opensApp } from "../side-keys";
 import type { Choice, Control, Entry, Page, Value } from "./registry";
 import { ROOT } from "./registry";
 
@@ -61,6 +62,8 @@ export type SettingsContext = {
   readonly setVibration: (percent: number) => void;
   /** The families fontconfig has; undefined until they are read, when the fonts are typed. */
   readonly fonts: InstalledFonts | undefined;
+  /** The installed apps, by desktop file ID and name, which a key combination can open. */
+  readonly apps: readonly { readonly id: string; readonly name: string }[];
 };
 
 export const PAGES: readonly Page[] = [
@@ -105,7 +108,7 @@ export const PAGES: readonly Page[] = [
 
 const GREETER = "The login screen after a restart keeps the config's value.";
 
-const CHORDS: Record<string, string> = {
+const COMBO_LABELS: Readonly<Record<ComboAction, string>> = {
   none: "Nothing",
   screenshot: "Screenshot",
   record: "Record the screen",
@@ -113,7 +116,20 @@ const CHORDS: Record<string, string> = {
   keypad: "Keypad",
   recents: "Recent apps",
   explode: "Spread out windows",
+  lock: "Lock the screen",
+  flashlight: "Flashlight",
 };
+
+const COMBOS = ["volumeDownPower", "volumeUpPower", "volumeUpDown", "powerTwice"] as const satisfies readonly Combo[];
+
+/** A combination's actions, then an entry to open each app. */
+export const comboChoices = (apps: SettingsContext["apps"]): Choice[] => [
+  ...COMBO_ACTIONS.map((value): Choice => ({ value, label: COMBO_LABELS[value] })),
+  ...apps.map(({ id, name }): Choice => ({ value: opensApp(id), label: `Open ${name}` })),
+];
+
+const comboControl = (context: SettingsContext, key: Key): Control | undefined =>
+  COMBOS.some((combo) => combo === key) ? { kind: "choice", choices: comboChoices(context.apps) } : undefined;
 
 /** How each shell option shows: its page, title and short line, and a control other than its kind's. */
 type Meta = {
@@ -328,15 +344,25 @@ const META: Record<Key, Meta> = {
     page: "buttons",
     title: "Volume down + Power",
     about: "Held together",
-    words: "chord shortcut keys",
-    labels: CHORDS,
+    words: "chord combination shortcut keys",
   },
   volumeUpPower: {
     page: "buttons",
     title: "Volume up + Power",
     about: "Held together",
-    words: "chord shortcut keys",
-    labels: CHORDS,
+    words: "chord combination shortcut keys",
+  },
+  volumeUpDown: {
+    page: "buttons",
+    title: "Volume up + Volume down",
+    about: "Held together",
+    words: "chord combination shortcut keys",
+  },
+  powerTwice: {
+    page: "buttons",
+    title: "Power twice",
+    about: "Pressed twice quickly",
+    words: "double press camera gesture combination shortcut keys",
   },
   hand: {
     page: "home",
@@ -427,7 +453,7 @@ const optionEntry = (context: SettingsContext, key: Key): Entry => {
     words: meta.words,
     note: meta.note,
     readBy: meta.readBy,
-    control: fontControl(context, key) ?? controlOf(option, meta),
+    control: fontControl(context, key) ?? comboControl(context, key) ?? controlOf(option, meta),
     value: () => context.values[key] as Value,
     set: (value) => {
       if (optionProblem(option, value) === undefined) {

@@ -155,7 +155,8 @@
   import { options } from "./options";
   import type { QuickTile } from "./quick";
   import { chordRecord, recordingsOf } from "./recording";
-  import { type ChordAction, sideKeys, type SideEffect, type SideKey } from "./side-keys";
+  import { type Combo, type ComboAction, comboDoes, sideKeys, type SideEffect, type SideKey } from "./side-keys";
+  import { flashlight } from "./flashlight.svelte";
   import Shade from "./Shade.svelte";
   import StatusIcons from "./StatusIcons.svelte";
   import T9 from "./T9.svelte";
@@ -268,7 +269,12 @@
       showTouches = values.showTouches;
       hand = values.hand;
       navOrder = values.navOrder;
-      chords = { up: values.volumeUpPower, down: values.volumeDownPower };
+      combos = {
+        volumeDownPower: values.volumeDownPower,
+        volumeUpPower: values.volumeUpPower,
+        volumeUpDown: values.volumeUpDown,
+        powerTwice: values.powerTwice,
+      };
       wallpaperPath = values.wallpaper;
     });
   });
@@ -299,10 +305,13 @@
   });
   let wallpaperPath = $state(options.wallpaper.default);
   const wallpaperPicture = picture(() => (wallpaperPath === "" ? undefined : wallpaperPath));
-  let chords = $state<Record<"up" | "down", ChordAction>>({
-    up: options.volumeUpPower.default,
-    down: options.volumeDownPower.default,
+  let combos = $state<Record<Combo, string>>({
+    volumeDownPower: options.volumeDownPower.default,
+    volumeUpPower: options.volumeUpPower.default,
+    volumeUpDown: options.volumeUpDown.default,
+    powerTwice: options.powerTwice.default,
   });
+  const torch = flashlight(domicile);
   const layout = provideWindowManager();
   // The shell's surfaces claim the keys from the windows, and give them back as they close.
   // With no claim left, the keys go where the layers give them.
@@ -565,6 +574,9 @@
       }
     },
     openDesktopSettings: () => apps.launch("domicile-settings"),
+    get apps() {
+      return apps.listed.map(({ id, name }) => ({ id, name }));
+    },
     shipMode: () => {
       void shipMode(domicile).then((error) => {
         if (error !== undefined) {
@@ -998,7 +1010,7 @@
       layers = open ? L.extensionsShown(layers) : L.extensionsShut(layers);
     },
     power: () => powerKey(),
-    record: () => CHORDS.record(),
+    record: () => COMBO_RUNS.record(),
     closeAll,
     focus: (side) => layout.move(side),
     state: () => ({
@@ -1078,7 +1090,7 @@
     done
       .then((result) => result.match({ Ok: () => undefined, Err: failed(`[phone] ${what}`) }))
       .catch(failed(`[phone] ${what}`));
-  const CHORDS: Readonly<Record<ChordAction, () => void>> = {
+  const COMBO_RUNS: Readonly<Record<ComboAction, () => void>> = {
     none: () => undefined,
     screenshot: () => void logged("screenshot", domicile.capture.screenshot()),
     record: () => {
@@ -1098,6 +1110,13 @@
     explode: () => {
       if (!reducedMotion()) screenBox?.animate(EXPLODE_FRAMES, EXPLODE_MS);
     },
+    lock: () => void domicile.session.lock(),
+    flashlight: () => torch.toggle(),
+  };
+  // An app opened on a dark screen lights it, as Android's camera gesture does.
+  const openApp = (id: string) => {
+    if (!P.lit(power, performance.now())) powerKey();
+    if (!apps.launch(id)) console.error(`[phone] no app ${id} to open`);
   };
   // The screen bursts into shards and falls back together, over home or an
   // app alike. The phone has no motion sensor in Linux yet, so a chord
@@ -1118,7 +1137,14 @@
     } else if (effect.kind === "long") {
       longPowerKey();
     } else {
-      CHORDS[chords[effect.key]]();
+      const does = comboDoes(combos[effect.combo]);
+      if ("app" in does) {
+        openApp(does.app);
+      } else if (does.action === "none") {
+        effect.otherwise.forEach(sideEffect(keys));
+      } else {
+        COMBO_RUNS[does.action]();
+      }
     }
   };
   $effect(() => {
@@ -1516,7 +1542,7 @@
     nameOf={(app) => (app === "" ? "Windows with no app id" : (itemOfApp(allApps, app)?.label ?? app))}
   />
 {/snippet}
-{#snippet torchTile()}<Flashlight />{/snippet}
+{#snippet torchTile()}<Flashlight {torch} />{/snippet}
 {#snippet doNotDisturbTile()}<DoNotDisturb on={quiet} ontoggle={toggleQuiet} />{/snippet}
 {#snippet stayAwakeTile()}<Idle />{/snippet}
 {#snippet batteryTile()}<Battery />{/snippet}

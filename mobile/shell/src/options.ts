@@ -7,7 +7,9 @@ import { PHONE_FAMILY } from "@domicile-svelte/theme/css";
 import { DEFAULT_SCHEME } from "@domicile-svelte/theme/schemes";
 import { DEFAULT_SEARCH } from "@domicile-svelte/browser/address";
 
-import { CHORD_ACTIONS } from "./side-keys";
+import { COMBO_ACTIONS, opensApp } from "./side-keys";
+
+const DOES = `${COMBO_ACTIONS.join(", ")}, or ${opensApp("<desktop file ID>")} to open an app`;
 
 /** The thumb the one-sided controls sit under. */
 export const HANDS = ["right", "left"] as const;
@@ -98,8 +100,10 @@ export const options = defineOptions({
     NAV_ORDERS,
     "back-home-recents",
   ),
-  volumeDownPower: option.choice("What Volume Down and Power held together do", CHORD_ACTIONS, "screenshot"),
-  volumeUpPower: option.choice("What Volume Up and Power held together do", CHORD_ACTIONS, "explode"),
+  volumeDownPower: option.text(`What Volume Down and Power held together do: ${DOES}`, "screenshot"),
+  volumeUpPower: option.text(`What Volume Up and Power held together do: ${DOES}`, "explode"),
+  volumeUpDown: option.text(`What Volume Up and Volume Down held together do: ${DOES}`, "none"),
+  powerTwice: option.text(`What Power pressed twice quickly does: ${DOES}`, "none"),
   wallpaper: option.text("A picture for the home screen, by its absolute path; empty for none", ""),
   showTouches: option.toggle("Draw a circle under each finger on the screen, as Android's developer option", false),
   pinPad: option.toggle(
