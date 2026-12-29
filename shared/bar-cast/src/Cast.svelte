@@ -37,9 +37,7 @@
     return on ? holdAwake(dbus, "Casting to a TV") : undefined;
   });
 
-  const isLocked = $derived(locked.current);
-  // The panel closes when the screen locks.
-  let open = $derived((void isLocked, false));
+  let open = $state(false);
   let targets = $state.raw<readonly CastTarget[]>([]);
   $effect(() => {
     if (open) {
@@ -82,6 +80,12 @@
       }
     }
   };
+
+  $effect(() => {
+    if (locked.current) {
+      open = false;
+    }
+  });
 
   const shut = () => {
     open = false;
