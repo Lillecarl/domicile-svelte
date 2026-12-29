@@ -10,6 +10,7 @@ import {
   isInterfaceName,
   isWgQuick,
   newOffers,
+  offerOf,
   STALE_S,
   summaryOf,
   type Tunnel,
@@ -154,6 +155,13 @@ describe("importing", () => {
     expect(isInterfaceName("a b")).toBe(false);
     expect(isInterfaceName("")).toBe(false);
   });
+});
+
+test("offerOf names the tunnel after a chosen file, or refuses a name no interface can have", () => {
+  expect(offerOf("/home/me/Documents/away.conf")).toEqual({ path: "/home/me/Documents/away.conf", name: "away" });
+  expect(offerOf("Downloads/home.conf")).toEqual({ path: "Downloads/home.conf", name: "home" });
+  expect(offerOf("/home/me/a name with spaces.conf")).toBeUndefined();
+  expect(offerOf("/home/me/notes.txt")).toBeUndefined();
 });
 
 test("a file whose tunnel exists is no new offer", () => {

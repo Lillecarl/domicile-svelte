@@ -1,12 +1,14 @@
 <!--
   The WireGuard tunnels plugd reads from the kernel: each with a switch,
-  how fresh its handshake is, and its details folded away. Nothing when no
-  plugd answers or no tunnel exists.
+  how fresh its handshake is, and its details folded away. A wg-quick file
+  in Downloads, or one chosen in the file chooser, imports as a new tunnel.
+  Nothing when no plugd answers.
 -->
 <script lang="ts">
   import type { SystemError } from "@domicile-desktop/sdk/system";
+  import { PickFile } from "@domicile-svelte/portals";
   import { acrossLocks, listen, now, Requests, useDomicile } from "@domicile-svelte/svelte";
-  import { mdShield } from "@domicile-svelte/theme/glyphs";
+  import { mdFileImport, mdShield } from "@domicile-svelte/theme/glyphs";
   import Switch from "@domicile-svelte/theme/switch";
 
   import Details from "./Details.svelte";
@@ -15,6 +17,7 @@
     importOffer,
     newOffers,
     type Offer,
+    offerOf,
     setTunnel,
     summaryOf,
     type Tunnel,
@@ -55,16 +58,27 @@
   const offers = $derived(newOffers(found, tunnels));
 
   const importKey = (offer: Offer) => `import ${offer.name}`;
-  const add = (offer: Offer) =>
-    requests.run(importKey(offer), async () => {
+  const add = (offer: Offer, key = importKey(offer)) =>
+    requests.run(key, async () => {
       const result = await importOffer(domicile, offer);
       reread();
       await readDownloads();
       return result;
     });
+
+  const FROM_FILE = "import from a file";
+  let picking = $state(false);
+  // A chosen file whose name makes no tunnel name, as offerOf refuses it.
+  let badName = $state(false);
+  const picked = (path: string | undefined) => {
+    picking = false;
+    const offer = path === undefined ? undefined : offerOf(path);
+    badName = path !== undefined && offer === undefined;
+    if (offer !== undefined) add(offer, FROM_FILE);
+  };
 </script>
 
-{#if tunnels.length > 0 || offers.length > 0}
+{#if reading.current !== undefined}
   <section>
     <h2>WireGuard</h2>
     <ul>
@@ -114,8 +128,32 @@
           {/if}
         </li>
       {/each}
+      <li>
+        <div class="row">
+          <span class="icon" aria-hidden="true">{mdFileImport}</span>
+          <span class="text">Import from a file</span>
+          <button
+            type="button"
+            class="action"
+            aria-label="Choose a WireGuard file to import"
+            disabled={requests.pending(FROM_FILE)}
+            onclick={() => (picking = true)}
+          >
+            Choose
+          </button>
+        </div>
+        {#if badName}
+          <p class="failure">The file's name is the tunnel's: up to 15 letters, digits or _=+.- before .conf</p>
+        {:else if requests.failed(FROM_FILE) !== undefined}
+          <p class="failure" title={requests.failed(FROM_FILE)?.message}>Couldn't import the tunnel</p>
+        {/if}
+      </li>
     </ul>
   </section>
+{/if}
+
+{#if picking}
+  <PickFile title="Import a WireGuard tunnel" filter={{ name: "WireGuard", extensions: ["conf"] }} onchosen={picked} />
 {/if}
 
 <style>

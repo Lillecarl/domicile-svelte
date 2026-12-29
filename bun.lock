@@ -305,6 +305,7 @@
       "name": "@domicile-svelte/bar-network",
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
+        "@domicile-svelte/portals": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
         "@domicile-svelte/theme": "workspace:*",
       },

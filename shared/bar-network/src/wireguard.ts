@@ -151,17 +151,23 @@ export const isInterfaceName = (name: string): boolean => IFNAME.test(name);
 export type Offer = { path: string; name: string };
 
 /**
- * Each wg-quick file in Downloads: its name without `.conf` is the interface
- * name, as NetworkManager's importer takes it, so a name no interface can
- * have is left out.
+ * The wg-quick file at `path` as an offer: its name without `.conf` is the
+ * interface name, as NetworkManager's importer takes it. None for another
+ * file, or a name no interface can have.
  */
+export const offerOf = (path: string): Offer | undefined => {
+  const file = path.slice(path.lastIndexOf("/") + 1);
+  const name = file.slice(0, -CONF.length);
+  return file.endsWith(CONF) && isInterfaceName(name) ? { path, name } : undefined;
+};
+
+/** Each wg-quick file in Downloads that `offerOf` takes. */
 export const downloadOffers = async (files: Pick<Files, "readDir">): Promise<Offer[]> =>
   (await files.readDir(DOWNLOADS)).match({
     Ok: (entries) =>
       entries
-        .filter(({ name, fileType }) => fileType === FileType.File && name.endsWith(CONF))
-        .map(({ name }) => ({ path: `${DOWNLOADS}/${name}`, name: name.slice(0, -CONF.length) }))
-        .filter(({ name }) => isInterfaceName(name))
+        .filter(({ fileType }) => fileType === FileType.File)
+        .flatMap(({ name }) => offerOf(`${DOWNLOADS}/${name}`) ?? [])
         .sort((a, b) => a.name.localeCompare(b.name)),
     Err: () => [],
   });
