@@ -31,16 +31,16 @@
   import { tapFeedback } from "./feedback";
   import { type Key, type Language, layoutOf, type Page, pickAt } from "./layouts";
 
-  let {
-    height = $bindable(0),
+  const {
+    onheight,
     passwordPage = "letters",
     language = "english",
     longPress = 300,
     suppressed = false,
     keysOnly = false,
   }: {
-    /** How much of the screen it covers from the bottom, 0 while hidden. */
-    height?: number;
+    /** Told how much of the screen it covers from the bottom, 0 while hidden, each time that changes. */
+    onheight?: (height: number) => void;
     /** The page a password field opens on: "digits" for a PIN; its ABC key goes to the letters. */
     passwordPage?: Page;
     /** The letters it types: "swedish" adds å, ä and ö. */
@@ -71,9 +71,8 @@
   const standIns = useKeyboardStandIns();
   const shown = $derived((typing || keysOnly) && !board.dismissed && !suppressed && standIns?.active !== true);
   let drawn = $state(0);
-  $effect(() => {
-    height = shown ? drawn : 0;
-  });
+  const height = $derived(shown ? drawn : 0);
+  $effect(() => onheight?.(height));
 
   $effect(() => {
     board = fieldHeard(

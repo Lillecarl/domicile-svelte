@@ -1298,7 +1298,7 @@
   <div class="input" style:bottom="{NAV_HEIGHT}px">
     <ScreenKeyboard
       bind:this={keyboard}
-      bind:height={keyboardHeight}
+      onheight={(height) => (keyboardHeight = height)}
       language={keyboardLanguage}
       longPress={keyboardLongPress}
       suppressed={locked.current === true}

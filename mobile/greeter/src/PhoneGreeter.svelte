@@ -29,7 +29,11 @@
 
 <Greeter bottom={keyboardHeight} {pinPad} {pinLength} />
 <div class="keyboard">
-  <ScreenKeyboard bind:height={keyboardHeight} language={keyboardLanguage} longPress={keyboardLongPress} />
+  <ScreenKeyboard
+    onheight={(height) => (keyboardHeight = height)}
+    language={keyboardLanguage}
+    longPress={keyboardLongPress}
+  />
 </div>
 
 <style>
