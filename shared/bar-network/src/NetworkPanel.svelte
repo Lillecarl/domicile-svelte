@@ -2,7 +2,8 @@
   The network panel, ported from manganese's. Watches Wi-Fi and the
   addresses while open. Wired: each port with a cable, its speed, and its
   addresses folded away; a port with no cable is left out, unless the
-  machine has no Wi-Fi either. Then Wi-Fi.
+  machine has no Wi-Fi either. Then Wi-Fi, then the WireGuard tunnels
+  plugd reads, where it runs.
 -->
 <script lang="ts">
   import type { Option, Result } from "@cprussin/option-result";
@@ -15,6 +16,7 @@
   import Details from "./Details.svelte";
   import { addressRowsOf, speedOf } from "./network";
   import WifiSection from "./WifiSection.svelte";
+  import WireGuardSection from "./WireGuardSection.svelte";
 
   const { wired }: { wired: readonly NetworkInterface[] } = $props();
 
@@ -58,6 +60,7 @@
     </section>
   {/if}
   <WifiSection reading={wifi.current} {addresses} />
+  <WireGuardSection />
   {#if ports.length === 0 && noRadio}
     <p class="empty">No Wi-Fi or network port.</p>
   {/if}

@@ -1,0 +1,120 @@
+<!--
+  The WireGuard tunnels plugd reads from the kernel: each with a switch,
+  how fresh its handshake is, and its details folded away. Nothing when no
+  plugd answers or no tunnel exists.
+-->
+<script lang="ts">
+  import type { SystemError } from "@domicile-desktop/sdk/system";
+  import { acrossLocks, listen, now, Requests, useDomicile } from "@domicile-svelte/svelte";
+  import { mdShield } from "@domicile-svelte/theme/glyphs";
+  import Switch from "@domicile-svelte/theme/switch";
+
+  import Details from "./Details.svelte";
+  import { setTunnel, summaryOf, type Tunnel, tunnelRowsOf, watchTunnels } from "./wireguard";
+
+  const domicile = useDomicile();
+  const requests = new Requests<SystemError>();
+  const clock = now(1000);
+
+  let reread = () => undefined as void;
+  const reading = listen<Tunnel[] | undefined>(
+    acrossLocks(domicile.session, (on) => {
+      const watch = watchTunnels(domicile, on);
+      reread = watch.reread;
+      return watch.stop;
+    }),
+  );
+  const tunnels = $derived(reading.current ?? []);
+
+  const toggle = (tunnel: Tunnel) =>
+    requests.run(tunnel.name, async () => {
+      const result = await setTunnel(domicile, tunnel.name, !tunnel.up);
+      reread();
+      return result;
+    });
+</script>
+
+{#if tunnels.length > 0}
+  <section>
+    <h2>WireGuard</h2>
+    <ul>
+      {#each tunnels as tunnel (tunnel.name)}
+        <li>
+          <div class="row">
+            <span class="icon" aria-hidden="true">{mdShield}</span>
+            <span class="text">
+              <span>{tunnel.name}</span>
+              <span class="detail">{summaryOf(tunnel, clock.current.getTime() / 1000)}</span>
+            </span>
+            <Switch
+              label="Tunnel {tunnel.name}"
+              checked={tunnel.up}
+              disabled={requests.pending(tunnel.name)}
+              onchange={() => toggle(tunnel)}
+            />
+          </div>
+          {#if requests.failed(tunnel.name) !== undefined}
+            <p class="failure" title={requests.failed(tunnel.name)?.message}>
+              {tunnel.up ? "Couldn't turn the tunnel off" : "Couldn't turn the tunnel on"}
+            </p>
+          {/if}
+          <Details rows={tunnelRowsOf(tunnel)} />
+        </li>
+      {/each}
+    </ul>
+  </section>
+{/if}
+
+<style>
+  section,
+  ul,
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  h2 {
+    margin: 0 0 4px;
+    color: var(--ui-accent-normal);
+    font-size: 12px;
+    font-weight: bold;
+    text-transform: uppercase;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 8px;
+    align-items: center;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: var(--ui-global-normal-background);
+  }
+
+  .icon {
+    color: var(--ui-accent-normal);
+  }
+
+  .text {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .detail {
+    color: var(--ui-global-dark-foreground);
+    font-size: 11px;
+  }
+
+  .failure {
+    margin: 0;
+    color: var(--ui-status-warning);
+    font-size: 12px;
+  }
+</style>
