@@ -40,7 +40,7 @@
     background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
-    font-size: 26px;
+    font-size: var(--ui-text-display);
   }
 
   button:active {

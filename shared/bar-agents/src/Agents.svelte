@@ -168,7 +168,7 @@
     padding: 0 4px;
     border-radius: 7px;
     background: color-mix(in srgb, currentcolor 24%, transparent);
-    font-size: 11px;
+    font-size: var(--ui-text-small);
     text-align: center;
   }
 
@@ -193,7 +193,7 @@
   .detail,
   .when {
     flex-shrink: 0;
-    font-size: 11px;
+    font-size: var(--ui-text-small);
     color: var(--ui-global-dark-foreground);
   }
 

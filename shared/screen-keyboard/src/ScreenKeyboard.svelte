@@ -350,7 +350,7 @@
     background: var(--ui-global-light-background);
     color: var(--ui-global-normal-foreground);
     font: inherit;
-    font-size: 20px;
+    font-size: var(--ui-text-heading);
   }
 
   .key:active {
@@ -361,7 +361,7 @@
   .corner {
     position: absolute;
     top: 3px;
-    font-size: 11px;
+    font-size: var(--ui-text-small);
     line-height: 1;
     color: var(--ui-global-dark-foreground);
     pointer-events: none;
@@ -380,7 +380,7 @@
   }
 
   .wide {
-    font-size: 16px;
+    font-size: var(--ui-text-title);
     background: var(--ui-global-normal-background);
   }
 
@@ -399,7 +399,7 @@
     color: var(--ui-global-normal-foreground);
     box-shadow: var(--ui-shadow-sm);
     pointer-events: none;
-    font-size: 26px;
+    font-size: var(--ui-text-display);
   }
 
   .preview {

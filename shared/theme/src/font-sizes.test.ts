@@ -8,52 +8,6 @@ import { join } from "node:path";
 const ROOT = join(import.meta.dir, "../../..");
 const SMALL_PX = /font(?:-size)?:[^;"\n]*?(?<![\d.])(\d+(?:\.\d+)?)px/g;
 
-// Files not moved onto the tokens yet. Each one leaves the list as it moves;
-// the test fails on a file listed here that has no px size left.
-const NOT_MOVED = new Set([
-  "desktop/shell/src/Navigate.svelte",
-  "mobile/apps/camera/src/Camera.svelte",
-  "shared/bar-agents/src/Agents.svelte",
-  "shared/bar-battery/src/DevicesPanel.svelte",
-  "shared/bar-battery/src/LockBatteryView.svelte",
-  "shared/bar-bluetooth/src/BluetoothPanel.svelte",
-  "shared/bar-cast/src/Cast.svelte",
-  "shared/bar-downloads/src/Downloads.svelte",
-  "shared/bar-drives/src/DrivesPanel.svelte",
-  "shared/bar-drives/src/Drives.svelte",
-  "shared/bar-extensions/src/Extensions.svelte",
-  "shared/bar-keymap/src/FieldKeymap.svelte",
-  "shared/bar-media/src/MediaPanel.svelte",
-  "shared/bar-monitor/src/Plot.svelte",
-  "shared/bar-network/src/Details.svelte",
-  "shared/bar-network/src/NetworkPanel.svelte",
-  "shared/bar-network/src/WifiSection.svelte",
-  "shared/bar-network/src/WireGuardSection.svelte",
-  "shared/bar-notifications/src/Card.svelte",
-  "shared/bar-notifications/src/Notifications.svelte",
-  "shared/bar-power/src/Power.svelte",
-  "shared/bar/src/Bar.svelte",
-  "shared/bar/src/ChangeToast.svelte",
-  "shared/bar-tray/src/TrayPanel.svelte",
-  "shared/bar-volume/src/Volume.svelte",
-  "shared/browser/src/BrowserWindow.svelte",
-  "shared/browser/src/PageProblem.svelte",
-  "shared/greeter/src/Greeter.svelte",
-  "shared/keybinds/src/Explorer.svelte",
-  "shared/launcher/src/Launcher.svelte",
-  "shared/lock/src/ClockFace.svelte",
-  "shared/lock/src/Lock.svelte",
-  "shared/lock/src/PinPad.svelte",
-  "shared/lock/src/SecretField.svelte",
-  "shared/patchbay/src/Patchbay.svelte",
-  "shared/pip/src/Video.svelte",
-  "shared/portals/src/FileChooser.svelte",
-  "shared/portals/src/Frozen.svelte",
-  "shared/screen-keyboard/src/ScreenKeyboard.svelte",
-  "shared/theme/src/Modal.svelte",
-  "shared/windows/src/Sleeper.svelte",
-]);
-
 const textSizes = async (): Promise<Map<string, string[]>> => {
   const found = new Map<string, string[]>();
   for await (const path of new Bun.Glob("{desktop,extensions,mobile,shared}/**/src/**/*.{svelte,ts}").scan({
@@ -68,15 +22,8 @@ const textSizes = async (): Promise<Map<string, string[]>> => {
 };
 
 test("text below 32px takes its size from a theme token", async () => {
-  const fixed = [...(await textSizes())]
-    .filter(([path]) => !NOT_MOVED.has(path))
-    .map(([path, sizes]) => `${path}: ${sizes.join(", ")}px`);
+  const fixed = [...(await textSizes())].map(([path, sizes]) => `${path}: ${sizes.join(", ")}px`);
   expect(fixed).toEqual([]);
-});
-
-test("every file not moved yet still has a px size, so the list only shrinks", async () => {
-  const sized = await textSizes();
-  expect([...NOT_MOVED].filter((path) => !sized.has(path))).toEqual([]);
 });
 
 test("the size rule sees a px size in `font` and `font-size`", () => {

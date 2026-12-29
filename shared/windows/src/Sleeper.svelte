@@ -23,13 +23,13 @@
     border: 0;
     background: var(--ui-global-dark-background);
     color: var(--palette-gray);
-    font: 13px sans-serif;
+    font: var(--ui-text) sans-serif;
     text-align: center;
     overflow-wrap: anywhere;
   }
 
   .title {
     color: var(--ui-global-dark-foreground);
-    font-size: 16px;
+    font-size: var(--ui-text-title);
   }
 </style>

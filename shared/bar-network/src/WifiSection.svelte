@@ -314,7 +314,7 @@
   h2 {
     margin: 0;
     color: var(--ui-accent-normal);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     font-weight: bold;
     text-transform: uppercase;
   }
@@ -341,7 +341,7 @@
     padding: 1px 6px;
     background: none;
     color: var(--ui-global-dark-foreground);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
   }
 
   .ghost:hover {
@@ -407,7 +407,7 @@
 
   .detail {
     color: var(--ui-global-dark-foreground);
-    font-size: 11px;
+    font-size: var(--ui-text-small);
   }
 
   .action {
@@ -451,7 +451,7 @@
     gap: 4px;
     align-items: center;
     color: var(--ui-global-dark-foreground);
-    font-size: 11px;
+    font-size: var(--ui-text-small);
   }
 
   .forget {
@@ -467,7 +467,7 @@
   .failure {
     margin: 0;
     color: var(--ui-status-warning);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
   }
 
   .empty {

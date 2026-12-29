@@ -335,7 +335,7 @@
     background: transparent;
     color: inherit;
     font: inherit;
-    font-size: 16px;
+    font-size: var(--ui-text-title);
     outline: none;
   }
 

@@ -901,7 +901,7 @@
     border-radius: 6px;
     background: none;
     color: var(--ui-global-dark-foreground);
-    font: 13px var(--ui-font);
+    font: var(--ui-text) var(--ui-font);
   }
 
   form.in-bar {
@@ -934,7 +934,7 @@
     border-radius: 6px;
     background: color-mix(in srgb, var(--palette-magenta) 20%, transparent);
     color: var(--palette-magenta);
-    font: 13px var(--ui-font);
+    font: var(--ui-text) var(--ui-font);
     white-space: nowrap;
   }
 
@@ -944,7 +944,7 @@
 
   .count {
     margin-left: 3px;
-    font-size: 11px;
+    font-size: var(--ui-text-small);
   }
 
   /* A popup waits in the shield's menu to be opened. */
@@ -978,7 +978,7 @@
     border-radius: 6px;
     background: var(--ui-global-light-background);
     color: var(--ui-global-normal-foreground);
-    font: 13px var(--ui-font);
+    font: var(--ui-text) var(--ui-font);
   }
 
   img {
@@ -1036,7 +1036,7 @@
     flex: 1 1 0;
     min-width: 0;
     color: var(--palette-gray);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
   }
 
   .progress {

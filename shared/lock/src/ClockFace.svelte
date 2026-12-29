@@ -30,11 +30,11 @@
   .date {
     margin: 0 0 32px;
     color: var(--ui-global-dark-foreground);
-    font-size: 18px;
+    font-size: var(--ui-text-heading);
   }
 
   .date.small {
     margin-bottom: 8px;
-    font-size: 14px;
+    font-size: var(--ui-text);
   }
 </style>

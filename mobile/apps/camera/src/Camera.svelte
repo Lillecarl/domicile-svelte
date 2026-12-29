@@ -7,6 +7,7 @@
   import { barcodeDetector, type Detector, watchCodes } from "@domicile-svelte/barcode";
   import { failed, useTimers } from "@domicile-svelte/svelte";
   import { mdCameraSwitch, mdQrcodeScan } from "@domicile-svelte/theme/glyphs";
+  import Root from "@domicile-svelte/theme/root";
   import { on } from "svelte/events";
 
   import { nextCamera, PHOTOS, photoName } from "./photos";
@@ -243,6 +244,7 @@
 </script>
 
 <svelte:head><title>Camera</title></svelte:head>
+<Root touch />
 
 <div class="camera">
   <video bind:this={video} autoplay playsinline muted></video>
@@ -334,7 +336,7 @@
     padding: 10px 14px;
     border-radius: 12px;
     background: rgb(0 0 0 / 60%);
-    font-size: 14px;
+    font-size: var(--ui-text);
   }
 
   .label {
@@ -342,7 +344,7 @@
     inset: auto 0 132px;
     margin: 0;
     color: rgb(255 255 255 / 80%);
-    font-size: 13px;
+    font-size: var(--ui-text);
     text-align: center;
     text-shadow: 0 1px 3px #000;
   }
@@ -392,7 +394,7 @@
     background: rgb(255 255 255 / 15%);
     color: #fff;
     font-family: inherit;
-    font-size: 24px;
+    font-size: var(--ui-text-heading);
   }
 
   .scan {
@@ -405,7 +407,7 @@
     background: rgb(0 0 0 / 45%);
     color: #fff;
     font-family: inherit;
-    font-size: 26px;
+    font-size: var(--ui-text-display);
   }
 
   .scan.on {
@@ -438,7 +440,7 @@
   }
 
   .sheet h2 {
-    font-size: 18px;
+    font-size: var(--ui-text-heading);
   }
 
   .sheet .text {

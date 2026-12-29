@@ -88,7 +88,7 @@
   .icon {
     width: 1.5em;
     color: var(--ui-accent-normal);
-    font-size: 16px;
+    font-size: var(--ui-text-title);
   }
 
   .name {

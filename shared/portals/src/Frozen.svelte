@@ -176,7 +176,7 @@
     border-radius: 10px;
     background: var(--ui-global-normal-background);
     color: var(--ui-global-normal-foreground);
-    font: 14px var(--ui-font);
+    font: var(--ui-text) var(--ui-font);
     cursor: default;
   }
 

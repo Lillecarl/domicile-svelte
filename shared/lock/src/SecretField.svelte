@@ -112,7 +112,7 @@
     background: var(--ui-global-normal-background);
     color: inherit;
     font: inherit;
-    font-size: 16px;
+    font-size: var(--ui-text-title);
     text-align: center;
     outline: none;
   }

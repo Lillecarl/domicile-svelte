@@ -81,7 +81,7 @@
     border-radius: 3px;
     background: var(--ui-global-light-background);
     color: var(--ui-global-dark-foreground);
-    font: 11px var(--ui-font);
+    font: var(--ui-text-small) var(--ui-font);
     line-height: 1;
   }
 

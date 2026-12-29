@@ -220,7 +220,7 @@
   }
   .icon {
     grid-row: span 2;
-    font-size: 24px;
+    font-size: var(--ui-text-heading);
   }
   .label {
     font-weight: bold;

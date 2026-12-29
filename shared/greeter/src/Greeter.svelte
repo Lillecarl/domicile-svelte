@@ -307,7 +307,7 @@
     background: var(--ui-global-normal-background);
     color: inherit;
     font: inherit;
-    font-size: 16px;
+    font-size: var(--ui-text-title);
     text-align: center;
     outline: none;
   }
@@ -325,7 +325,7 @@
     align-items: center;
     gap: 0.5em;
     color: var(--ui-global-dark-foreground);
-    font-size: 14px;
+    font-size: var(--ui-text);
   }
 
   .debug input {
@@ -335,14 +335,14 @@
   .debug-warning {
     margin: 0;
     color: var(--ui-status-error);
-    font-size: 13px;
+    font-size: var(--ui-text);
   }
 
   .message {
     min-height: 1.5em;
     margin: 0;
     color: var(--ui-global-dark-foreground);
-    font-size: 14px;
+    font-size: var(--ui-text);
   }
 
   .failed {

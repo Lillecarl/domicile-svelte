@@ -30,7 +30,7 @@
     box-sizing: border-box;
     background: var(--bar-base);
     color: var(--bar-text);
-    font: 14px var(--ui-font);
+    font: var(--ui-text) var(--ui-font);
     user-select: none;
   }
 

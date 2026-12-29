@@ -255,7 +255,7 @@
     background: var(--ui-global-normal-background);
     box-shadow: var(--ui-shadow-xl);
     box-sizing: border-box;
-    font: 13px var(--ui-font);
+    font: var(--ui-text) var(--ui-font);
     color: var(--ui-global-normal-foreground);
   }
 
@@ -373,7 +373,7 @@
   .what {
     display: -webkit-box;
     overflow: hidden;
-    font-size: 9px;
+    font-size: var(--ui-text-small);
     line-height: var(--line);
     overflow-wrap: break-word;
     -webkit-box-orient: vertical;
@@ -410,7 +410,7 @@
   }
 
   .group {
-    font-size: 11px;
+    font-size: var(--ui-text-small);
   }
 
   .none {

@@ -178,7 +178,7 @@
     background: var(--ui-global-normal-background);
     box-shadow: var(--ui-shadow-xl);
     overflow: hidden;
-    font: 14px var(--ui-font);
+    font: var(--ui-text) var(--ui-font);
     color: var(--ui-global-normal-foreground);
   }
 
@@ -189,7 +189,7 @@
     background: transparent;
     color: inherit;
     font: inherit;
-    font-size: 16px;
+    font-size: var(--ui-text-title);
     outline: none;
   }
 
@@ -253,14 +253,14 @@
   .hint {
     flex: none;
     color: var(--palette-gray);
-    font-size: 11px;
+    font-size: var(--ui-text-small);
   }
 
   .detail {
     flex: 1;
     overflow: hidden;
     color: var(--palette-gray);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     text-overflow: ellipsis;
     white-space: nowrap;
   }

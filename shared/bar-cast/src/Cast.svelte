@@ -210,12 +210,12 @@
 
   .detail {
     color: var(--palette-gray);
-    font-size: 11px;
+    font-size: var(--ui-text-small);
   }
 
   .why {
     color: var(--ui-status-warning);
-    font-size: 11px;
+    font-size: var(--ui-text-small);
   }
 
   button {

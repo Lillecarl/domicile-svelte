@@ -57,7 +57,7 @@
     padding: 24px;
     background: var(--ui-global-dark-background);
     color: var(--ui-global-normal-foreground);
-    font: 14px var(--ui-font);
+    font: var(--ui-text) var(--ui-font);
     text-align: center;
     outline: none;
     overflow: auto;
@@ -73,7 +73,7 @@
 
   .code {
     color: var(--palette-gray);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
   }
 
   .answers {

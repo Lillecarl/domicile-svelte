@@ -50,7 +50,7 @@
     background: transparent;
     color: var(--ui-global-dark-foreground);
     font: inherit;
-    font-size: 14px;
+    font-size: var(--ui-text);
     cursor: pointer;
   }
 

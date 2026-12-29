@@ -28,11 +28,11 @@
     gap: 6px;
     margin: 0;
     color: var(--ui-global-dark-foreground);
-    font-size: 16px;
+    font-size: var(--ui-text-title);
   }
 
   .icon {
-    font-size: 20px;
+    font-size: var(--ui-text-heading);
   }
 
   .low {

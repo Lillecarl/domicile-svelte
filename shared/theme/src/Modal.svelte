@@ -93,7 +93,7 @@
     box-shadow: var(--ui-shadow-xl);
     overflow: hidden;
     outline: none;
-    font: max(14px, var(--ui-text)) var(--ui-font);
+    font: var(--ui-text) var(--ui-font);
     color: var(--ui-global-normal-foreground);
   }
 

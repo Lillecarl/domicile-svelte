@@ -177,7 +177,7 @@
     outline: none;
     background: var(--ui-global-normal-background);
     color: var(--ui-global-normal-foreground);
-    font: 13px var(--ui-font);
+    font: var(--ui-text) var(--ui-font);
   }
 
   .patchbay:focus-visible {
@@ -252,7 +252,7 @@
     padding: 0 10px;
     overflow: hidden;
     color: var(--palette-gray);
-    font-size: 11px;
+    font-size: var(--ui-text-small);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -283,7 +283,7 @@
     gap: 6px;
     align-items: center;
     max-width: 100%;
-    font-size: 12px;
+    font-size: var(--ui-text-small);
   }
 
   .label {

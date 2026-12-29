@@ -227,7 +227,7 @@
     border-radius: 8px;
     background: var(--ui-status-error);
     color: var(--ui-status-error-on);
-    font-size: 10px;
+    font-size: var(--ui-text-small);
     line-height: 14px;
   }
 
@@ -283,7 +283,7 @@
   .paused {
     margin: 0;
     color: var(--ui-status-warning);
-    font-size: 11px;
+    font-size: var(--ui-text-small);
   }
 
   .lengths {
@@ -299,7 +299,7 @@
     background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
-    font-size: 11px;
+    font-size: var(--ui-text-small);
   }
 
   .lengths button:hover,
@@ -313,7 +313,7 @@
 
   .grouping button {
     border-radius: 0;
-    font-size: 11px;
+    font-size: var(--ui-text-small);
   }
 
   .grouping button:first-child {
@@ -339,7 +339,7 @@
     align-items: center;
     gap: 6px;
     color: var(--ui-global-dark-foreground);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
   }
 
   .app {

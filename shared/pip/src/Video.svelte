@@ -188,7 +188,7 @@
     box-shadow: var(--ui-shadow-lg);
     opacity: 0;
     color: #fff;
-    font: 13px var(--ui-font);
+    font: var(--ui-text) var(--ui-font);
     text-shadow: 0 0 4px #000;
     user-select: none;
   }
@@ -237,7 +237,7 @@
     top: 50%;
     justify-content: center;
     translate: 0 -50%;
-    font-size: 24px;
+    font-size: var(--ui-text-heading);
   }
 
   .bottom {

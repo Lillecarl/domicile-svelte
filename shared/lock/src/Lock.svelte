@@ -200,6 +200,6 @@
     min-height: 1.5em;
     margin: 0;
     color: var(--ui-status-error);
-    font-size: 14px;
+    font-size: var(--ui-text);
   }
 </style>

@@ -206,7 +206,7 @@
     max-height: 84px;
     overflow-y: auto;
     text-align: left;
-    font-size: 11px;
+    font-size: var(--ui-text-small);
   }
 
   figure :global(.u-legend tbody) {

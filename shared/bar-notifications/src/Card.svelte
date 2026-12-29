@@ -143,7 +143,7 @@
     border-radius: 8px;
     background: var(--ui-global-normal-background);
     color: var(--ui-global-normal-foreground);
-    font: 13px var(--ui-font);
+    font: var(--ui-text) var(--ui-font);
   }
 
   article.critical {
@@ -186,7 +186,7 @@
 
   .from {
     color: var(--palette-gray);
-    font-size: 11px;
+    font-size: var(--ui-text-small);
   }
 
   .summary {

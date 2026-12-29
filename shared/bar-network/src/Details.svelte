@@ -26,7 +26,7 @@
 
   summary {
     color: var(--ui-global-dark-foreground);
-    font-size: 11px;
+    font-size: var(--ui-text-small);
     cursor: pointer;
   }
 
@@ -35,7 +35,7 @@
     grid-template-columns: auto 1fr;
     gap: 2px 12px;
     margin: 6px 0 0;
-    font-size: 12px;
+    font-size: var(--ui-text-small);
   }
 
   dt {

@@ -62,7 +62,7 @@
     filter: drop-shadow(var(--ui-shadow-drop));
   }
   .icon {
-    font-size: 24px;
+    font-size: var(--ui-text-heading);
     font-weight: normal;
   }
 </style>

@@ -172,7 +172,7 @@
 
   .count {
     margin-left: 4px;
-    font-size: 11px;
+    font-size: var(--ui-text-small);
     font-variant-numeric: tabular-nums;
   }
 </style>

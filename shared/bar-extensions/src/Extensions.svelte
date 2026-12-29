@@ -176,7 +176,7 @@
     bottom: 2px;
     padding: 0 3px;
     border-radius: 4px;
-    font-size: 9px;
+    font-size: var(--ui-text-small);
     line-height: 12px;
     color: #fff;
   }

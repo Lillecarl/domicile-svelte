@@ -145,7 +145,7 @@
 
   h2 {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--ui-text-small);
     color: var(--ui-global-dark-foreground);
     text-transform: uppercase;
   }
@@ -177,7 +177,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 11px;
+    font-size: var(--ui-text-small);
     white-space: nowrap;
   }
 
@@ -217,7 +217,7 @@
     background: transparent;
     color: inherit;
     font: inherit;
-    font-size: 11px;
+    font-size: var(--ui-text-small);
     cursor: pointer;
   }
 

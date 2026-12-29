@@ -174,7 +174,7 @@
   h2 {
     margin: 0 0 4px;
     color: var(--ui-accent-normal);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     font-weight: bold;
     text-transform: uppercase;
   }
@@ -200,7 +200,7 @@
 
   .detail {
     color: var(--ui-global-dark-foreground);
-    font-size: 11px;
+    font-size: var(--ui-text-small);
   }
 
   .action {
@@ -221,6 +221,6 @@
   .failure {
     margin: 0;
     color: var(--ui-status-warning);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
   }
 </style>

@@ -228,7 +228,7 @@
   }
 
   .time {
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     font-variant-numeric: tabular-nums;
     color: var(--ui-global-dark-foreground);
   }
@@ -246,7 +246,7 @@
     border-radius: 50%;
     background: transparent;
     color: inherit;
-    font-size: 20px;
+    font-size: var(--ui-text-heading);
   }
 
   .controls button:hover:not(:disabled) {
