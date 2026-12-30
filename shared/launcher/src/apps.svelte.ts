@@ -27,6 +27,8 @@ export type InstalledSource = Source & {
   runAt: (id: string, fragment: string) => boolean;
   /** Runs app `id`, left out of the list or not; false when no such app is installed. */
   launch: (id: string) => boolean;
+  /** The `domicile://` origin app `id` runs at, which its permissions are granted to; none for another app. */
+  originOf: (id: string) => string | undefined;
   /**
    * The icon of the app named `name`, for a window that names its app only
    * by title: an app module's window has no desktop file ID.
@@ -40,6 +42,8 @@ export type InstalledSource = Source & {
   omit: readonly string[];
 };
 
+const bareId = (id: string) => id.replace(/\.desktop$/u, "");
+
 /**
  * The installed applications, from their desktop entries, with their icons
  * in the desktop's icon theme. `reload` reads them again, so a launcher
@@ -48,6 +52,8 @@ export type InstalledSource = Source & {
  */
 export const installedSource = (domicile: Domicile): InstalledSource => {
   let entries = $state.raw<DesktopEntry[]>([]);
+  // By desktop file ID with no `.desktop`, as `entryOf` matches either.
+  let origins = $state.raw<ReadonlyMap<string, string>>(new Map());
   let omitPatterns = $state.raw<readonly string[]>([]);
   let omits = $state.raw<(id: string) => boolean>(() => false);
   const listed = $derived(entries.filter((entry) => !omits(entry.id)));
@@ -75,12 +81,23 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
       },
       Err: () => undefined,
     });
-    const read = await dirs.andThenAsync((found) => installedApps(domicile, found));
+    const [read, installed] = await Promise.all([
+      dirs.andThenAsync((found) => installedApps(domicile, found)),
+      domicile.apps.installed(),
+    ]);
     read.match({
       Ok: (found) => {
         entries = found.sort((a, b) => a.name.localeCompare(b.name));
       },
       Err: failed("[launcher] reading desktop entries:"),
+    });
+    installed.match({
+      Ok: (apps) => {
+        origins = new Map(
+          apps.flatMap(({ id, origin }) => (origin === undefined ? [] : [[bareId(id), origin] as const])),
+        );
+      },
+      Err: failed("[launcher] reading app origins:"),
     });
   };
 
@@ -107,6 +124,7 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
     return icons[name] ?? undefined;
   };
 
+  const originOf = (id: string) => origins.get(bareId(id));
   const entryOf = (id: string) => entries.find((entry) => entry.id === id || entry.id === `${id}.desktop`);
   const appIcon = (id: string) => icon(entryOf(id)?.icon);
   // Two apps may share a name, such as Waydroid's Messages beside the
@@ -147,6 +165,7 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
     appIcon,
     runAt,
     launch,
+    originOf,
     iconNamed,
     get listed() {
       return listed;
