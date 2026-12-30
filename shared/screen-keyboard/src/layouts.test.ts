@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { firstPage, type Key, layoutOf, pickAt } from "./layouts";
+import { firstPage, type Key, layoutOf, pickAt, popupPlace } from "./layouts";
 
 test("a number field opens on the digits", () => {
   expect(firstPage("pin")).toBe("digits");
@@ -31,22 +31,47 @@ test("the Swedish letters add å after p, and ö and ä after l", () => {
   expect(lettersOf(layoutOf("letters", "normal")[0] ?? [])).toBe("qwertyuiop");
 });
 
-test("a letter shows its corners, and a long press offers them first, then accents", () => {
-  const find = (text: string) =>
-    layoutOf("letters", "normal", "swedish")
-      .flat()
-      .find((key) => key.kind === "text" && key.text === text);
-  const e = find("e");
-  expect(e?.kind === "text" ? [e.corners, e.more?.slice(0, 3)] : undefined).toEqual([
-    ["|", "3"],
-    ["|", "3", "é"],
-  ]);
-  const n = find("n");
-  expect(n?.kind === "text" ? [n.corners, n.more?.[0]] : undefined).toEqual([["", "±"], "±"]);
-  const corners = layoutOf("letters", "normal")
+const textKeys = (language: "english" | "swedish") =>
+  layoutOf("letters", "normal", language)
     .flat()
-    .flatMap((key) => (key.kind === "text" ? (key.corners ?? []) : []));
-  expect(corners).toEqual(expect.arrayContaining(["[", "]", "{", "}", "(", ")", "!", "?"]));
+    .flatMap((key) => (key.kind === "text" ? [key] : []));
+
+test("a long press offers the top-right corner first, then the top-left, then accents", () => {
+  const e = textKeys("swedish").find((key) => key.text === "e");
+  expect([e?.corners, e?.more?.slice(0, 3)]).toEqual([
+    ["|", "3"],
+    ["3", "|", "é"],
+  ]);
+});
+
+test("every top-row letter offers its digit first, 1 to 0", () => {
+  const [top = []] = layoutOf("letters", "normal", "english");
+  expect(top.map((key) => (key.kind === "text" ? key.more?.[0] : undefined)).join("")).toBe("1234567890");
+});
+
+test("every character code uses is one long press away, on the English letters too", () => {
+  const offered = new Set(textKeys("english").flatMap((key) => key.more ?? []));
+  expect([..."{}[]()<>=;:'\"`|\\/~_-+*&^%$#@!?"].filter((each) => !offered.has(each))).toEqual([]);
+});
+
+test("each bracket pair sits on neighbouring keys of one row", () => {
+  const rows = layoutOf("letters", "normal", "english").map((row) =>
+    row.flatMap((key) => (key.kind === "text" ? [key.more ?? []] : [])),
+  );
+  for (const [open, close] of [
+    ["(", ")"],
+    ["[", "]"],
+    ["{", "}"],
+    ["<", ">"],
+  ]) {
+    const place = (each: string | undefined) =>
+      rows.flatMap((row, at) =>
+        row.flatMap((more, column) => (more.slice(0, 2).includes(each ?? "") ? [[at, column]] : [])),
+      );
+    const [[openRow, openColumn] = []] = place(open);
+    const [[closeRow, closeColumn] = []] = place(close);
+    expect([closeRow, (closeColumn ?? 0) - (openColumn ?? 0)]).toEqual([openRow, 1]);
+  }
 });
 
 test("the symbols pages show no corners", () => {
@@ -75,4 +100,15 @@ test("a popup picks the cell under the finger, or the end it slid past", () => {
   expect(pickAt(0, cells)).toBe(0);
   expect(pickAt(500, cells)).toBe(2);
   expect(pickAt(5, [])).toBe(0);
+  // Laid out right to left, past the left end is the last cell.
+  expect(pickAt(0, cells.toReversed())).toBe(2);
+});
+
+test("a popup starts over the key, so the first choice is under the finger", () => {
+  // A key centred at 100 in a 400 wide board: cells of 40 from 80 rightward.
+  expect(popupPlace(100, 40, 4, 400)).toEqual({ left: 80, reversed: false });
+  // Near the right edge: leftward, kept 4 from the edge; the first cell, 356 to 396, still over the key.
+  expect(popupPlace(380, 40, 4, 400)).toEqual({ left: 236, reversed: true });
+  // Too wide for either side: as near the key as the board allows.
+  expect(popupPlace(200, 40, 12, 400)).toEqual({ left: 4, reversed: false });
 });

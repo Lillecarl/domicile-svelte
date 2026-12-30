@@ -8,7 +8,10 @@ export type Key =
       readonly width?: number;
       /** What a long press offers instead, first the one it picks. */
       readonly more?: readonly string[];
-      /** The small characters in its top-left and top-right corners: the first a long press offers. Empty for none. */
+      /**
+       * The small characters in its top-left and top-right corners, empty for
+       * none: a long press offers the top-right one first, then the top-left.
+       */
       readonly corners?: readonly [string, string];
     }
   | {
@@ -30,9 +33,14 @@ export type Language = (typeof LANGUAGES)[number];
 export type Layout = readonly (readonly Key[])[];
 
 /**
- * A letter key's corners, top-left then top-right, " " for none: symbols on
- * the left, and the top row's digits on the right as Gboard has them. A
- * long press offers them first, so brackets and the like need no page change.
+ * A letter key's corners, top-left then top-right. A long press offers the
+ * top-right one first, preselected, then the top-left (domicile-svelte#154):
+ * - top row: the digit first, as Gboard draws and picks it;
+ * - middle and bottom rows: Gboard's long-press symbols first, so ( and )
+ *   sit on neighbouring keys;
+ * - top-left corners: the other characters code uses, with [ ], < > and { }
+ *   on neighbouring keys.
+ * Every one of {}[]()<>=;:'"`|\/~_-+*&^%$#@! is one long press away.
  */
 const CORNERS: Readonly<Record<string, string>> = {
   q: "%1",
@@ -45,24 +53,24 @@ const CORNERS: Readonly<Record<string, string>> = {
   i: ">8",
   o: "{9",
   p: "}0",
-  a: "@#",
-  s: "€$",
-  d: "&_",
-  f: "-+",
-  g: "()",
-  h: ";:",
-  j: "'\"",
-  k: "~`",
-  l: "^*",
-  ö: "°§",
-  ä: "£¥",
-  z: "!?",
-  x: "×÷",
-  c: "©®",
-  v: "¡¿",
-  b: "…–",
-  n: " ±",
-  m: " µ",
+  a: "~@",
+  s: "`#",
+  d: "€$",
+  f: "^_",
+  g: "/&",
+  h: "§-",
+  j: "°+",
+  k: "£(",
+  l: "¥)",
+  ö: "÷±",
+  ä: "™®",
+  z: "×*",
+  x: '«"',
+  c: "©'",
+  v: "…:",
+  b: "–;",
+  n: "¡!",
+  m: "¿?",
 };
 
 /** What a long press on a key offers after its corners: accented letters, and kin of symbols. */
@@ -127,7 +135,7 @@ const letters = (keys: string): Key[] =>
   [...keys].map((text) => {
     const [left = " ", right = " "] = [...(CORNERS[text] ?? "  ")];
     const corners = [left, right].map((each) => each.trim()) as [string, string];
-    const more = [...corners.filter((each) => each !== ""), ...(MORE[text] ?? "")];
+    const more = [...corners.toReversed().filter((each) => each !== ""), ...(MORE[text] ?? "")];
     return {
       kind: "text",
       text,
@@ -252,13 +260,31 @@ export const layoutOf = (page: Page, purpose: ContentPurpose, language: Language
 
 /**
  * Which of a popup's cells a finger at `x` picks: the one under it, or the
- * nearest end once it slides past either.
+ * nearest once it slides past the ends, in whichever order the cells lie.
  */
 export const pickAt = (x: number, cells: readonly { readonly left: number; readonly right: number }[]): number => {
-  const under = cells.findIndex(({ left, right }) => x >= left && x < right);
-  if (under !== -1) {
-    return under;
-  }
-  const first = cells[0];
-  return first !== undefined && x < first.left ? 0 : Math.max(0, cells.length - 1);
+  const away = cells.map(({ left, right }) => (x < left ? left - x : x >= right ? x - right + 1 : 0));
+  return away.reduce((best, distance, at) => (distance < (away[best] ?? Infinity) ? at : best), 0);
+};
+
+/**
+ * Where a popup of `count` cells of `cell` width goes for a key centred at
+ * `centre`, in a board `width` wide: its first cell over the key, so the
+ * preselected choice is under the finger, the rest to the right; or to the
+ * left, the first rightmost, where the right has no room.
+ */
+export const popupPlace = (
+  centre: number,
+  cell: number,
+  count: number,
+  width: number,
+  margin = 4,
+): { readonly left: number; readonly reversed: boolean } => {
+  const span = cell * count;
+  const rightward = centre - cell / 2;
+  if (rightward + span <= width - margin) return { left: Math.max(margin, rightward), reversed: false };
+  const leftward = centre + cell / 2 - span;
+  return leftward >= margin
+    ? { left: Math.min(leftward, width - margin - span), reversed: true }
+    : { left: Math.max(margin, Math.min(rightward, width - margin - span)), reversed: false };
 };

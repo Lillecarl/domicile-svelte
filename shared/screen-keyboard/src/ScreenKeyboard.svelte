@@ -29,7 +29,7 @@
     typed,
   } from "./board";
   import { tapFeedback } from "./feedback";
-  import { type Key, type Language, layoutOf, type Page, pickAt } from "./layouts";
+  import { type Key, type Language, layoutOf, type Page, pickAt, popupPlace } from "./layouts";
   import { suggests, wordBefore } from "./predict";
   import { afterLetter, markAfterPick, tappedAsText, textBefore, wordDeletion } from "./typing";
 
@@ -381,12 +381,8 @@
       return undefined;
     }
     const cell = Math.max(held.box.width, CELL);
-    const width = cell * held.popup.choices.length;
-    const left = Math.min(
-      Math.max(4, held.box.x + held.box.width / 2 - width / 2),
-      Math.max(4, boardWidth - width - 4),
-    );
-    return { left, top: held.box.y - held.box.height - 8, cell, height: held.box.height };
+    const { left, reversed } = popupPlace(held.box.x + held.box.width / 2, cell, held.popup.choices.length, boardWidth);
+    return { left, reversed, top: held.box.y - held.box.height - 8, cell, height: held.box.height };
   });
 </script>
 
@@ -467,7 +463,12 @@
       </div>
     {/each}
     {#if held !== undefined && popupBox !== undefined && held.popup !== undefined}
-      <div class="popup" style:left="{popupBox.left}px" style:top="{popupBox.top}px" style:height="{popupBox.height}px">
+      <div
+        class={["popup", { reversed: popupBox.reversed }]}
+        style:left="{popupBox.left}px"
+        style:top="{popupBox.top}px"
+        style:height="{popupBox.height}px"
+      >
         {#each held.popup.choices as choice, at (choice)}
           <span
             class={["choice", { selected: at === held.popup.selected }]}
@@ -627,6 +628,10 @@
   .preview {
     align-items: center;
     justify-content: center;
+  }
+
+  .popup.reversed {
+    flex-direction: row-reverse;
   }
 
   .choice {
