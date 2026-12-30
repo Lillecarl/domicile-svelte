@@ -40,24 +40,20 @@ const FREQUENCY = 1.1214;
  */
 export const CORRECTION = 0.6;
 
-/** How common a word is, as a cost: 0 for the most common, {@link FREQUENCY} for the last of `size`. */
-export const frequencyCost = (rank: number, size: number): number =>
-  (FREQUENCY * Math.log(rank + 1)) / Math.log(size + 1);
-
 /**
  * How likely the word of `rank` in a list of `size` is alone, read as a
- * Zipf list: 1 / (rank · H(size)). {@link frequencyCost} is its logarithm, so
- * a probability in context ranks on the same scale.
+ * Zipf list: 1 / (rank · H(size)).
  */
 export const zipf = (rank: number, size: number): number => 1 / ((rank + 1) * (Math.log(size) + 0.5772));
 
 /**
- * What a word `likelier` times as likely after the previous word saves on its
- * {@link frequencyCost}: in a Zipf list a word `likelier` times as common
- * ranks `likelier` times higher.
+ * A word of `probability` as a cost: what its rank costs for the word
+ * {@link zipf} gives that probability, 0 for the most common, {@link FREQUENCY}
+ * for the last of `size`. So a probability in context, or with learned uses,
+ * ranks on the same scale as a rank.
  */
-export const contextSaving = (likelier: number, size: number): number =>
-  (FREQUENCY * Math.log(likelier)) / Math.log(size + 1);
+export const probabilityCost = (probability: number, size: number): number =>
+  (-FREQUENCY * Math.log(probability * (Math.log(size) + 0.5772))) / Math.log(size + 1);
 
 /** Typed words shorter than this get no corrections: a short slip has too many readings. */
 export const CORRECT_FROM = 3;

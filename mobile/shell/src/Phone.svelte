@@ -53,6 +53,7 @@
   import {
     learn,
     learnedJson,
+    learnTyped,
     letterCentres,
     type NextWords,
     nextWordsOf,
@@ -345,9 +346,9 @@
       localStorage.removeItem(LEARNED_WORDS);
     }
   });
-  const learnWord = (word: string) => {
+  const learnWord = (word: string, before: string) => {
     if (learnWords) {
-      learned = learn(learned, word);
+      learned = words === undefined ? learn(learned, word) : learnTyped(words, learned, before, word);
       localStorage.setItem(LEARNED_WORDS, learnedJson(learned));
     }
   };

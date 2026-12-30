@@ -39,6 +39,7 @@ const { values, positionals } = parseArgs({
     "correction-cost": { type: "string" },
     learn: { type: "boolean", default: false },
     "learn-from": { type: "string", multiple: true, default: [] },
+    "learned-scale": { type: "string" },
   },
 });
 const read = (path: string) => readFileSync(path, "utf8");
@@ -46,6 +47,7 @@ const keys = letterCentres("swedish");
 const model = {
   words: wordsOf(values.words.map(read)),
   next: nextWordsOf(values.next.map(read)),
+  ...(values["learned-scale"] === undefined ? {} : { learnedScale: Number(values["learned-scale"]) }),
   ...(values.correct
     ? {
         corrector: {

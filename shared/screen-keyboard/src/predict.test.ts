@@ -8,6 +8,7 @@ import {
   likelierAfter,
   learn,
   learnedJson,
+  learnTyped,
   nextWordsOf,
   previousWord,
   readLearned,
@@ -126,42 +127,77 @@ describe("fields", () => {
 
 describe("learning", () => {
   const words = wordsOf([SWEDISH, ENGLISH]);
-  const typedTimes = (word: string, times: number, from: Learned = new Map()): Learned =>
-    Array.from({ length: times }).reduce<Learned>((learned) => learn(learned, word), from);
+  const typedTimes = (word: string, times: number, from: Learned = new Map(), language?: number): Learned =>
+    Array.from({ length: times }).reduce<Learned>((learned) => learn(learned, word, language), from);
+  // The fixture's lists are tiny, so a learned use must weigh more than on the phone.
+  const learnedScale = 10;
 
-  test("a listed word typed once comes first", () => {
-    expect(complete(words, "hu", { learned: typedTimes("huset", 1) })).toEqual(["huset", "hus", "hur"]);
+  test("lifts a word by its uses, ranked with the lists' words", () => {
+    const weak = { learnedScale: 100 };
+    expect(complete(words, "hu", { ...weak, learned: typedTimes("huset", 1) })).toEqual(["hus", "hur", "huset"]);
+    expect(complete(words, "hu", { ...weak, learned: typedTimes("huset", 2) })).toEqual(["hus", "huset", "hur"]);
+    expect(complete(words, "hu", { ...weak, learned: typedTimes("huset", 4) })).toEqual(["huset", "hus", "hur"]);
   });
 
-  test("the most used learned word comes first", () => {
-    const learned = typedTimes("hur", 3, typedTimes("huset", 1));
-    expect(complete(words, "hu", { learned })).toEqual(["hur", "huset", "hus"]);
+  test("the more used of two learned words comes first", () => {
+    const learned = typedTimes("hur", 6, typedTimes("huset", 3));
+    expect(complete(words, "hu", { learnedScale, learned })).toEqual(["hur", "huset", "hus"]);
   });
 
   test("an unlisted word is offered from its second use, so a typo typed once is not", () => {
-    expect(complete(words, "hu", { learned: typedTimes("hulken", 1) })).toEqual(["hus", "hur", "huset"]);
-    expect(complete(words, "hu", { learned: typedTimes("hulken", 2) })).toEqual(["hulken", "hus", "hur"]);
+    expect(complete(words, "hu", { learnedScale, learned: typedTimes("hulken", 1) })).toEqual(["hus", "hur", "huset"]);
+    expect(complete(words, "hu", { learnedScale, learned: typedTimes("hulken", 2) })).toContain("hulken");
   });
 
   test("keeps a name's capital as typed", () => {
-    expect(complete(words, "ca", { learned: typedTimes("Carl", 2) })).toEqual(["Carl"]);
+    expect(complete(words, "ca", { learnedScale, learned: typedTimes("Carl", 2) })).toEqual(["Carl"]);
+    expect(complete(words, "hu", { learnedScale, learned: typedTimes("Huset", 3) })[0]).toBe("Huset");
+  });
+
+  test("a word learned in one language lifts nothing in another", () => {
+    const learned = typedTimes("how", 20, new Map(), 1);
+    expect(complete(words, "h", { learnedScale, learned, language: 0, limit: 2 })).toEqual(["här", "har"]);
+    expect(complete(words, "h", { learnedScale, learned, language: 1, limit: 1 })).toEqual(["how"]);
+    expect(complete(words, "h", { learnedScale, learned, limit: 1 })).toEqual(["house"]);
+  });
+
+  test("an unlisted word used only in another language ranks with that language's words", () => {
+    const learned = typedTimes("hulken", 2, new Map(), 1);
+    expect(complete(words, "hu", { learnedScale, learned, language: 0, limit: 4 })).toEqual([
+      "hur",
+      "huset",
+      "hus",
+      "hulken",
+    ]);
+  });
+
+  test("is learned in the text's language, or the only list that has the word", () => {
+    const countsOf = (before: string, word: string) =>
+      learnTyped(words, new Map(), before, word).get(word.toLowerCase())?.counts;
+    expect(countsOf("jag ", "hus")).toEqual([0, 1]);
+    expect(countsOf("the house ", "hus")).toEqual([0, 0, 1]);
+    expect(countsOf("", "house")).toEqual([0, 0, 1]);
+    expect(countsOf("jag ", "house")).toEqual([0, 0, 1]);
+    expect(countsOf("jag ", "blorp")).toEqual([0, 1]);
+    expect(countsOf("", "blorp")).toEqual([1]);
   });
 
   test("keeps at most the limit, dropping the least used", () => {
-    const learned = learn(typedTimes("tre", 1, typedTimes("två", 2, typedTimes("ett", 3))), "fyra", 3);
+    const learned = learn(typedTimes("tre", 1, typedTimes("två", 2, typedTimes("ett", 3))), "fyra", undefined, 3);
     expect([...learned.keys()].sort()).toEqual(["ett", "fyra", "två"]);
   });
 
   test("a full store still takes a new word", () => {
     const full = typedTimes("två", 2, typedTimes("ett", 2));
-    expect([...learn(full, "tre", 2).keys()].sort()).toEqual(["tre", "två"]);
+    expect([...learn(full, "tre", undefined, 2).keys()].sort()).toEqual(["tre", "två"]);
   });
 
   test("survives being written and read back, and garbage reads as nothing", () => {
     const learned = typedTimes("Carl", 2);
     expect(readLearned(learnedJson(learned))).toEqual(learned);
     expect(readLearned("not json").size).toBe(0);
-    expect(readLearned('[["ok", 1], [2, "x"], ["bad", -1]]').size).toBe(1);
+    expect(readLearned('[["ok", 1], [2, "x"], ["bad", -1], ["zero", [0, 0]]]').size).toBe(1);
+    expect(readLearned('[["Carl", 2]]').get("carl")).toEqual({ word: "Carl", counts: [2] });
     expect(readLearned(null).size).toBe(0);
   });
 });
@@ -192,8 +228,12 @@ describe("the next word", () => {
   });
 
   test("a follower that starts as typed comes before learned and listed words", () => {
-    const learned = learn(new Map(), "huset");
-    expect(complete(words, "h", { learned, follows: ["hus", "har"] })).toEqual(["hus", "har", "huset"]);
+    const learned = ["huset", "huset", "huset"].reduce<Learned>((known, word) => learn(known, word), new Map());
+    expect(complete(words, "h", { learned, learnedScale: 10, follows: ["hus", "har"] })).toEqual([
+      "hus",
+      "har",
+      "huset",
+    ]);
   });
 
   test("offers each word once", () => {

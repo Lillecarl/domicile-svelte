@@ -3,6 +3,7 @@ export {
   type Learned,
   learn,
   learnedJson,
+  learnTyped,
   likelierAfter,
   type NextWords,
   nextWordsOf,

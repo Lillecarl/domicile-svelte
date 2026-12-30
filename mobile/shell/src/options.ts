@@ -69,7 +69,7 @@ export const options = defineOptions({
     [],
   ),
   learnWords: option.toggle(
-    "Whether the keyboard learns the words typed and suggests the most used first; kept on this phone only, and turning it off forgets them",
+    "Whether the keyboard learns the words typed, each in its language, and suggests them more the more they are used; kept on this phone only, and turning it off forgets them",
     true,
   ),
   allow: option.list(

@@ -72,8 +72,11 @@
      * or with nothing typed the words that may come next. Without it the keyboard suggests nothing.
      */
     complete?: (before: string) => readonly string[];
-    /** Told each word finished in a field that takes suggestions, to learn it; never a password's. */
-    onword?: (word: string) => void;
+    /**
+     * Told each word finished in a field that takes suggestions, and the text before it,
+     * to learn it; never a password's.
+     */
+    onword?: (word: string, before: string) => void;
   } = $props();
 
   const { keyboard, dbus } = useDomicile();
@@ -109,6 +112,7 @@
   const suggesting = $derived(complete !== undefined && typing && field !== undefined && suggests(field));
   const before = $derived(suggesting && field !== undefined ? (textBefore(field) ?? "") : "");
   const current = $derived(wordBefore(before));
+  const beforeCurrent = $derived(before.slice(0, before.length - current.length));
   const suggestions = $derived(suggesting ? (complete?.(before) ?? []) : []);
   /** A character after a word that ends it. */
   const ENDS_WORD = /^[\s.,!?;:]/u;
@@ -145,7 +149,7 @@
       return;
     }
     if (suggesting && current !== "" && ENDS_WORD.test(text)) {
-      onword?.(current);
+      onword?.(current, beforeCurrent);
     }
     const [commit, after] = typed(board, text);
     board = after;
@@ -165,7 +169,7 @@
     event.preventDefault();
     tapFeedback(dbus);
     board = { ...board, shift: afterLetter(board.shift) };
-    onword?.(word);
+    onword?.(word, beforeCurrent);
     edit({ delete: [new TextEncoder().encode(current).length, 0], commit: `${word} ` }, "suggestion");
     afterPick = true;
   };
