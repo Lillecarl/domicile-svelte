@@ -296,7 +296,7 @@ class Desk:
 
     def cdp(self, method: str, params: dict[str, Any] | None = None) -> Any:
         return json.loads(
-            self.run("devtools", "--window", "shell", method, json.dumps(params or {}))
+            self.run("agent-pipe", "--window", "shell", method, json.dumps(params or {}))
         )
 
     def elements(self) -> list[Element]:
