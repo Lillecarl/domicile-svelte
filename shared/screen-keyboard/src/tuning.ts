@@ -15,7 +15,11 @@ export const CORRECTION = 0.6;
 export const CORRECTION_STRENGTHS = ["cautious", "balanced", "eager"] as const;
 export type CorrectionStrength = (typeof CORRECTION_STRENGTHS)[number];
 
-/** Each strength's {@link CORRECTION} cost (domicile-svelte#153). */
+/**
+ * Each strength's {@link CORRECTION} cost (domicile-svelte#153). Eager, at
+ * 0.3, recovers 1.3–1.4 points more of a slip typed whole than balanced, and
+ * costs 2.2–3.5 points of correct starts with 3 letters typed.
+ */
 export const CORRECTION_COSTS: Readonly<Record<CorrectionStrength, number>> = {
   cautious: 1.0,
   balanced: CORRECTION,
