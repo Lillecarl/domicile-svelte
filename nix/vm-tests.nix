@@ -27,7 +27,7 @@ let
   ) { inherit pkgs; };
 
   desk = import ./vm/desk.nix { inherit domicile; };
-  # What a phase imports: `from domicile_desk import Desk`.
+  # What a phase imports: `from domicile_phone import Phone`, `from domicile_desk import Desk`.
   pythonPath = [ ../tests/vm/lib ];
 in
 rec {
@@ -49,6 +49,9 @@ rec {
         desk
         ./vm/apps.nix
       ];
+      # The PIN. `Phone` finds its keys by OCR, which reads only 0, 1, 3 and 5
+      # of the lock screen's pad.
+      users.users.alice.password = "1350";
       # The Fairphone 4's panel, at the scale its desk runs at.
       vivarium.display = {
         width = 1080;
@@ -62,8 +65,11 @@ rec {
         settings.shell_options = {
           insetsAtScale = 2.5;
           keyboardLanguage = "swedish";
-          # The longest it takes: an agent looks at the screen for longer than 30 s.
+          pinPad = true;
+          pinLength = 4;
+          # The longest they take: an agent looks at the screen for longer than 30 s.
           screenOffAfterSeconds = 590;
+          lockedScreenOffAfterSeconds = 60;
           dimAfterSeconds = 0;
         };
       };

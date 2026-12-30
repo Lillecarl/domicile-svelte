@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any
 from vivarium_runner import MachineError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Awaitable, Callable
 
     from vivarium_runner import Machine
 
@@ -102,6 +102,11 @@ class Desk:
         answer: dict[str, Any] = json.loads(await self.run("send-shell", "state"))
         return answer
 
+    async def status(self) -> dict[str, Any]:
+        """``domicile status --json``: ``locked``, ``screens_off`` and more. A locked desk answers it, and no :meth:`state`."""
+        answer: dict[str, Any] = json.loads(await self.run("status", "--json"))
+        return answer["status"]
+
     async def windows(self) -> list[dict[str, Any]]:
         """``domicile list-windows --json``."""
         rows: list[dict[str, Any]] = json.loads(
@@ -121,13 +126,15 @@ class Desk:
         return Element("app", focused, x, y, width, height)
 
     async def ready(self, timeout: float = 180) -> None:
-        """Until the shell's page answers and serves its commands."""
+        """Until the shell's page answers and serves its commands, or the desk is locked: then no page answers."""
 
         refused = ""
 
         async def commands() -> str | None:
             nonlocal refused
             try:
+                if (await self.status())["locked"]:
+                    return "locked"
                 await self.js("1")
                 return await self.run("list-shell-commands") or None
             except MachineError as error:
@@ -205,11 +212,26 @@ class Desk:
         self, what: str, check: Callable[[dict[str, Any]], bool], timeout: float = 20
     ) -> dict[str, Any]:
         """The shell's :meth:`state` once *check* takes it."""
+        return await self._once(what, self.state, check, timeout)
+
+    async def shows_status(
+        self, what: str, check: Callable[[dict[str, Any]], bool], timeout: float = 20
+    ) -> dict[str, Any]:
+        """The desk's :meth:`status` once *check* takes it."""
+        return await self._once(what, self.status, check, timeout)
+
+    async def _once(
+        self,
+        what: str,
+        read: Callable[[], Awaitable[dict[str, Any]]],
+        check: Callable[[dict[str, Any]], bool],
+        timeout: float,
+    ) -> dict[str, Any]:
         last: dict[str, Any] = {}
 
         async def met() -> dict[str, Any] | None:
             nonlocal last
-            last = await self.state()
+            last = await read()
             return last if check(last) else None
 
         async def evidence() -> str:

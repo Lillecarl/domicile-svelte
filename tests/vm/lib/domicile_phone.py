@@ -1,0 +1,254 @@
+"""The phone shell under a finger, for a phase or ``ctl exec``: say what to do, and the phone is made ready for it.
+
+Each action wakes the phone, unlocks it and clears the way first. It touches
+once for each step and waits for what the touch does, so a touch that does
+nothing fails there, with what the phone shows instead::
+
+    phone = Phone(vms.phone)
+    notes = await phone.open_app("Notes")
+    await phone.type_text("håj\\n")
+    await notes.close()
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Final
+
+import anyio
+from domicile_desk import Desk
+
+if TYPE_CHECKING:
+    from vivarium_runner import Machine
+
+type Box = tuple[float, float, float, float]
+"""Left, top, right and bottom, in the pixels of an app's window."""
+
+type Finder = Callable[[str], Awaitable[Box]]
+"""Where an app has the element of this name. It waits for it, and raises when it does not come."""
+
+SLEEP_GRACE: Final = 1.0
+"""Seconds after the screen went dark in which Domicile lets no touch light it."""
+
+KEYS: Final = {"\n": "Return", " ": "space"}
+"""The keyboard's names for characters that are not their own."""
+
+
+@dataclass(frozen=True, slots=True)
+class Phone:
+    vm: Machine
+    pin: str = "1350"
+    """What unlocks it: the PIN of ``vmTests.phone``."""
+    desk: Desk = field(init=False)
+    """The level below, for what no action here does."""
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "desk", Desk(self.vm))
+
+    async def open_app(
+        self,
+        name: str,
+        *,
+        android: bool = False,
+        find: Finder | None = None,
+        timeout: float = 20,
+    ) -> App:
+        """From home, through the drawer, until a window with the app's name as its title is in front.
+
+        *android* takes the Android app of that name: a native one can have
+        the same. *find* is for :meth:`App.tap`. *timeout* is the seconds for
+        the window: Android itself can have to start first.
+        """
+        await self.home()
+        await self._tap("button", "All apps")
+        await self.desk.shows("the drawer open", lambda s: s["drawer"] == 1)
+        await self._tap(
+            "button", f"Android app {name}" if android else name, first=True
+        )
+
+        async def window() -> str | None:
+            return next(
+                (
+                    row["id"]
+                    for row in await self.desk.windows()
+                    if row["focused"] and row["title"] == name
+                ),
+                None,
+            )
+
+        async def evidence() -> str:
+            return f"the windows are {await self.desk.windows()}"
+
+        app = App(
+            self,
+            name,
+            await self.vm.until(
+                f"a window {name!r} in front", window, timeout, evidence=evidence
+            ),
+            find,
+        )
+        await self.desk.shows(
+            f"{name} uncovered", lambda s: not s["home"] and s["drawer"] == 0
+        )
+        return app
+
+    async def home(self) -> None:
+        await self._prepare()
+        await self._tap("button", "Home, or hold for extensions")
+        await self.desk.shows(
+            "home alone",
+            lambda s: s["home"] and s["drawer"] == 0 and not s["recents"],
+        )
+
+    async def recents(self) -> None:
+        await self._prepare()
+        if not (await self.desk.state())["recents"]:
+            await self._tap("button", "Recents")
+            await self.desk.shows("Recents", lambda s: s["recents"])
+
+    async def open_shade(self) -> None:
+        """A finger pulls it down from the top edge."""
+        await self._prepare()
+        width, height = self.vm.screen.size
+        await self.vm.touch.swipe((width / 2, 2), (width / 2, height * 0.7))
+        await self.desk.shows("the shade open", lambda s: s["shade"] == 1)
+
+    async def close_shade(self) -> None:
+        await self._tap("button", "Close the notification center")
+        await self.desk.shows("the shade shut", lambda s: s["shade"] == 0)
+
+    async def type_text(self, text: str) -> None:
+        """On the shell's keyboard, which must show: a finger on each key of its first page."""
+        await self._prepare()
+        await self.desk.wait("button", "Hide the keyboard")
+        for character in text:
+            await self._tap("button", KEYS.get(character, character))
+
+    async def lock(self) -> None:
+        """From the shade's power button. The screen goes dark with it."""
+        await self.open_shade()
+        await self._tap("button", "Power")
+        await self._tap("menuitem", "Lock")
+        await self.desk.shows_status(
+            "the phone locked and dark", lambda s: s["locked"] and s["screens_off"]
+        )
+
+    async def _tap(self, role: str, name: str, first: bool = False) -> None:
+        await self.vm.touch.tap(*(await self.desk.wait(role, name, first=first)).at)
+
+    async def _prepare(self) -> None:
+        """Lit, unlocked, and the shade shut."""
+        await self.desk.ready()
+        if (await self.desk.status())["screens_off"]:
+            await self._wake()
+        if (await self.desk.status())["locked"]:
+            await self._unlock()
+        if (await self.desk.state())["shade"] != 0:
+            await self.close_shade()
+
+    async def _wake(self) -> None:
+        await anyio.sleep(SLEEP_GRACE)
+        # The Home button's place: the lock screen has nothing there.
+        width, height = self.vm.screen.size
+        await self.vm.touch.tap(width / 2, height - 40)
+        await self.desk.shows_status("the screen lit", lambda s: not s["screens_off"])
+
+    async def _unlock(self) -> None:
+        """The PIN, on the lock screen's pad.
+
+        A locked desk tells no program what its page shows, so the keys'
+        places are read from the picture of the screen.
+        """
+        read = ""
+
+        async def pad() -> dict[str, tuple[int, int]] | None:
+            nonlocal read
+            # Only the unprocessed picture: in the others OCR sees digits all over.
+            picture = (await self.vm.screen.read())[0]
+            read = picture.text
+            keys = {}
+            for digit in set(self.pin):
+                seen = picture.find(rf"(?<!\S){re.escape(digit)}(?!\S)")
+                if not seen:
+                    return None
+                # The lowest: the date above the pad can be the same digit.
+                keys[digit] = max((each.center for each in seen), key=lambda at: at[1])
+            return keys
+
+        async def evidence() -> str:
+            return f"{await self.vm.screen.screenshot()}, where OCR read:\n{read}"
+
+        # A wait: the desk says that the screen is lit before it shows a picture.
+        # OCR takes up to 14 s on a busy host.
+        keys = await self.vm.until(
+            f"the keys of {self.pin} on the lock screen", pad, 60, evidence=evidence
+        )
+        for digit in self.pin:
+            await self.vm.touch.tap(*keys[digit])
+        await self.desk.shows_status("the phone unlocked", lambda s: not s["locked"])
+
+
+@dataclass(frozen=True, slots=True)
+class App:
+    """An app that :meth:`Phone.open_app` opened."""
+
+    phone: Phone
+    name: str
+    window: str
+    """Its window's id in ``domicile list-windows``."""
+    find: Finder | None = None
+
+    async def show(self) -> None:
+        """Its window in front: from its card in Recents, if another is."""
+        await self.phone._prepare()
+        if not await self._in_front():
+            await self.phone.recents()
+            await self.phone._tap("listitem", self.name)
+
+            async def shown() -> bool | None:
+                return await self._in_front() or None
+
+            await self.phone.vm.until(
+                f"{self.name} in front", shown, 20, poll=0.2, evidence=self._evidence
+            )
+
+    async def tap(self, what: str) -> None:
+        """The element that this app's finder has under the name *what*."""
+        if self.find is None:
+            raise ValueError(f"{self.name} was opened with no `find`")
+        await self.show()
+        left, top, right, bottom = await self.find(what)
+        window = await self.phone.desk.front()
+        await self.phone.vm.touch.tap(
+            window.x + (left + right) / 2, window.y + (top + bottom) / 2
+        )
+
+    async def close(self) -> None:
+        """From its card in Recents."""
+        await self.phone.recents()
+        await self.phone._tap("button", f"Close {self.name}")
+
+        async def gone() -> bool | None:
+            rows = await self.phone.desk.windows()
+            return all(row["id"] != self.window for row in rows) or None
+
+        await self.phone.vm.until(
+            f"{self.name} closed", gone, 20, poll=0.2, evidence=self._evidence
+        )
+
+    async def _in_front(self) -> bool:
+        state = await self.phone.desk.state()
+        return (
+            not state["home"]
+            and not state["recents"]
+            and state["drawer"] == 0
+            and any(
+                row["id"] == self.window and row["focused"]
+                for row in await self.phone.desk.windows()
+            )
+        )
+
+    async def _evidence(self) -> str:
+        return f"{await self.phone.desk.state()}; the windows are {await self.phone.desk.windows()}"

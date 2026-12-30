@@ -59,7 +59,12 @@ A whole desk in a QEMU guest: greetd, Domicile, a touchscreen, native apps. `nix
 | a phase edited while it runs | `vivarium ctl --out DIR inject tests/vm/phone.py --reload ./tests/vm/lib`  |
 
 - Not in `checks`: it needs Domicile's engine of the locked revision, a rented Chromium build when no store has it.
-- `domicile_desk.Desk` (`tests/vm/lib`) in a phase or `ctl exec`: `find`/`wait` give an element by role and accessible name, in the pixels `vm.touch` takes; `js`, `cdp`, `state`, `run` read the shell, any window's page and the CLI. Input is always `vm.touch`, never a DevTools event.
+- A phone test uses `domicile_phone.Phone` (`tests/vm/lib`), one awaited call a line: `open_app` (returns the `App`: `tap`, `show`, `close`), `home`, `recents`, `open_shade`, `close_shade`, `type_text`, `lock`. Each action but `close_shade` first wakes and unlocks the phone and shuts the shade.
+  - An action touches once a step and waits for the result with evidence. Never add a retry: a touch that does nothing is a bug to report.
+  - `open_app` waits for a focused window whose title is the app's name in the drawer. `android=True` picks the Android app of that name, `find=` says where the app's own elements are (a name to a box in the window's pixels), for `App.tap`.
+  - A new action comes with the test that uses it.
+  - A locked desk answers only `Desk.status()`: no `state`, `find`, `js` or `domicile screenshot`. `Phone` finds the PIN pad by OCR, which reads only the digits 0, 1, 3 and 5 of it, so the PIN is made of those. No unlock on `phone-gpu`: nothing takes a picture of a locked desk there.
+- Below it, `domicile_desk.Desk` in a phase or `ctl exec`, for the desktop, the lock screen and what `Phone` lacks (`phone.desk`): `find`/`wait` give an element by role and accessible name, in the pixels `vm.touch` takes; `js`, `cdp`, `state`, `run` read the shell, any window's page and the CLI. Input is always `vm.touch`, never a DevTools event.
 - A shell that calls a new SDK method needs the `domicile` input at that revision or later: the SDK's layer is compiled into the engine.
 - `vmTests.lib.desk` is the guest module, for a test in another repository. Phone or desktop is `vivarium.display` and `testDesk.settings`.
 - Pictures for an agent: `vm.screen.shot(name, max_edge=1000)`; its `.tap(x, y)` takes the picture's own coordinates.
