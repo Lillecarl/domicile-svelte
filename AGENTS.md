@@ -54,6 +54,7 @@ A whole desk in a QEMU guest: greetd, Domicile, a touchscreen, native apps. `nix
 | ---------------------------- | -------------------------------------------------------------------------- |
 | verdict, sandboxed           | `pynix build --file . --attr vmTests.phone`                                |
 | pause at the first failure   | `vivarium run vmTests.phone --out DIR --break-on-failure --until-pause`    |
+| the desktop shell            | `pynix build --file . --attr vmTests.desktop`                              |
 | the same on the host's GPU   | `vivarium run vmTests.phone-gpu --out DIR` (by hand; no sandbox has a GPU) |
 | a phone to work with         | `vivarium up vmTests.phone --name phone`                                   |
 | a phase edited while it runs | `vivarium ctl --out DIR inject tests/vm/phone.py --reload ./tests/vm/lib`  |
@@ -64,6 +65,7 @@ A whole desk in a QEMU guest: greetd, Domicile, a touchscreen, native apps. `nix
   - `open_app` waits for a focused window whose title is the app's name in the drawer. `android=True` picks the Android app of that name, `find=` says where the app's own elements are (a name to a box in the window's pixels), for `App.tap`.
   - A new action comes with the test that uses it.
   - A locked desk answers only `Desk.status()`: no `state`, `find`, `js` or `domicile screenshot`. `Phone` finds the PIN pad by OCR, which reads only the digits 0, 1, 3 and 5 of it, so the PIN is made of those. No unlock on `phone-gpu`: nothing takes a picture of a locked desk there.
+- A desktop test aims with `vm.screen.click(*at)`, the absolute pointer: one call. `vm.mouse`, the relative one, only where that kind of mouse is the point: Domicile handles the two in different code, and `vmTests.desktop` presses a button with each. The guest's flat `accel_profile` makes a distance as many pixels.
 - Below it, `domicile_desk.Desk` in a phase or `ctl exec`, for the desktop, the lock screen and what `Phone` lacks (`phone.desk`): `find`/`wait` give an element by role and accessible name, in the pixels `vm.touch` takes; `js`, `cdp`, `state`, `run` read the shell, any window's page and the CLI. Input is always `vm.touch`, never a DevTools event.
 - A shell that calls a new SDK method needs the `domicile` input at that revision or later: the SDK's layer is compiled into the engine.
 - `vmTests.lib.desk` is the guest module, for a test in another repository. Phone or desktop is `vivarium.display` and `testDesk.settings`.

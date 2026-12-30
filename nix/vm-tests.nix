@@ -9,6 +9,7 @@
 {
   pkgs,
   inputs,
+  desktop,
   mobile,
   domicile ? {
     source = inputs.domicile;
@@ -29,6 +30,8 @@ let
   desk = import ./vm/desk.nix { inherit domicile; };
   # What a phase imports: `from domicile_phone import Phone`, `from domicile_desk import Desk`.
   pythonPath = [ ../tests/vm/lib ];
+  # Not in the set below: its own `desktop` is the test.
+  desktopShell = "${desktop}/desktop/shell/dist/shell.js";
 in
 rec {
   /**
@@ -81,4 +84,32 @@ rec {
     only: a build sandbox has no GPU. The guest draws in the host's QEMU.
   */
   phone-gpu = phone.extend { modules = [ { nodes.phone.vivarium.display.gpu = true; } ]; };
+
+  /**
+    The desktop shell on a 1920x1080 screen, under a mouse and a keyboard.
+  */
+  desktop = vivarium.lib.mkTest {
+    name = "domicile-svelte-desktop";
+    inherit pythonPath;
+    phases.desktop = {
+      script = ../tests/vm/desktop.py;
+      after = [ "boot" ];
+    };
+    nodes.pc = {
+      imports = [
+        desk
+        ./vm/apps.nix
+      ];
+      vivarium.display = {
+        width = 1920;
+        height = 1080;
+        mouse = true;
+      };
+      testDesk = {
+        shell = desktopShell;
+        # A distance of the relative mouse is then as many pixels.
+        settings.input.mouse.accel_profile = "flat";
+      };
+    };
+  };
 }

@@ -37,6 +37,13 @@ in
   # callPackages, not callPackage: the latter adds `override` to the set,
   # and `nix flake check` rejects a check that is not a derivation.
   checks = pkgs.callPackages ./nix/checks.nix { inherit workspace desktop mobile; };
-  vmTests = import ./nix/vm-tests.nix { inherit pkgs inputs mobile; };
+  vmTests = import ./nix/vm-tests.nix {
+    inherit
+      pkgs
+      inputs
+      desktop
+      mobile
+      ;
+  };
   formatter = tasks.fmt;
 }
