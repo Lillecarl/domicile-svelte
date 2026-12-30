@@ -1613,6 +1613,7 @@
       longPress={keyboardLongPress}
       suppressed={locked.current === true}
       keysOnly={typingKeys && nativeFocus.current !== undefined && !showingHome}
+      returnAsNewline={isAndroidWindow(shownApp)}
       complete={completeWord}
       onword={learnWord}
     />

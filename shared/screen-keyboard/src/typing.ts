@@ -11,6 +11,14 @@ export const afterLetter = (shift: Shift): Shift => (shift === "once" ? "off" : 
 
 export const cased = (text: string, shift: Shift): string => (shift === "off" ? text : text.toUpperCase());
 
+/**
+ * The text a tap key commits in place of a key press, for a field whose input method must see
+ * it: Return as a new line. A key press from the compositor is a hardware key to Android, which
+ * then leaves touch mode.
+ */
+export const tappedAsText = (key: string, returnAsNewline: boolean): string | undefined =>
+  returnAsNewline && key === "Return" ? "\n" : undefined;
+
 /** The editor's text before its cursor, whose offset counts UTF-8 bytes. */
 export const textBefore = (field: KeyboardField): string | undefined => {
   if (field.surrounding === undefined) {

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { KeyboardField } from "@domicile-desktop/sdk/screen-keyboard";
 
 import { firstPage, layoutOf } from "./layouts";
-import { afterLetter, cased, shiftFor, shiftPressed, startsSentence, textBefore } from "./typing";
+import { afterLetter, cased, shiftFor, shiftPressed, startsSentence, tappedAsText, textBefore } from "./typing";
 
 const field = (
   text: string,
@@ -66,5 +66,16 @@ describe("layouts", () => {
       .flat()
       .flatMap((key) => (key.kind === "text" ? [key.text] : []));
     expect(texts).toEqual(expect.arrayContaining(["+", "*", "#"]));
+  });
+});
+
+describe("tap keys as text", () => {
+  test("return commits a new line where the field asks for it", () => {
+    expect(tappedAsText("Return", true)).toBe("\n");
+  });
+
+  test("return is a key press elsewhere, and backspace always is", () => {
+    expect(tappedAsText("Return", false)).toBeUndefined();
+    expect(tappedAsText("BackSpace", true)).toBeUndefined();
   });
 });

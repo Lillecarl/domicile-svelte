@@ -31,7 +31,7 @@
   import { tapFeedback } from "./feedback";
   import { type Key, type Language, layoutOf, type Page, pickAt } from "./layouts";
   import { suggests, wordBefore } from "./predict";
-  import { afterLetter, textBefore } from "./typing";
+  import { afterLetter, tappedAsText, textBefore } from "./typing";
 
   const {
     onheight,
@@ -40,6 +40,7 @@
     longPress = 300,
     suppressed = false,
     keysOnly = false,
+    returnAsNewline = false,
     complete,
     onword,
   }: {
@@ -61,6 +62,11 @@
      * Android app under Waydroid: each character goes as a key tap.
      */
     keysOnly?: boolean;
+    /**
+     * Return commits a new line through the field instead of a key press, so the field's input
+     * method gets it: an Android app's turns it into the field's action, as search or go.
+     */
+    returnAsNewline?: boolean;
     /** Words that finish the one being typed, best first; without it the keyboard suggests nothing. */
     complete?: (typed: string) => readonly string[];
     /** Told each word finished in a field that takes suggestions, to learn it; never a password's. */
@@ -155,9 +161,15 @@
       case "text":
         typeText(key.text);
         return;
-      case "tap":
-        tap(key.key);
+      case "tap": {
+        const text = typing ? tappedAsText(key.key, returnAsNewline) : undefined;
+        if (text === undefined) {
+          tap(key.key);
+        } else {
+          typeText(text);
+        }
         return;
+      }
       case "shift":
         board = shiftTapped(board, performance.now());
         return;
