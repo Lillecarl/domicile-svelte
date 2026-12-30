@@ -417,7 +417,7 @@
             ? `“${offering.word}” is not learned`
             : offering.choices.length === 1
               ? `“${offering.word}”`
-              : `Forget “${offering.word}” in`}
+              : `Forget “${offering.word}”`}
         </span>
         {#each offering.choices as choice (choice.label)}
           <button class="suggestion choice-button" onpointerdown={(event) => answer(event, choice.forget)}>
@@ -535,22 +535,26 @@
   }
 
   .asked {
-    flex: 0 1 auto;
+    flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
-    padding: 0 8px;
+    padding: 0 4px;
     color: var(--ui-global-dark-foreground);
+    font-size: var(--ui-text-small);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
+  /* A choice keeps its whole name; the question shortens first. */
   .choice-button {
+    flex: 0 0 auto;
     height: 100%;
+    padding: 0 8px;
     background: var(--ui-global-light-background);
   }
 
   .keep {
-    flex: 0 0 40px;
+    flex: 0 0 32px;
   }
 
   .suggestion:active {
