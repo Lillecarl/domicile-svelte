@@ -109,6 +109,17 @@ class Desk:
         )
         return rows
 
+    async def front(self) -> Element:
+        """The focused native app's window, for what the app says of its own insides."""
+        focused = (await self.state())["focused"]
+        x, y, width, height = await self.js(
+            f"""(() => {{
+              const box = document.querySelector('app[app-id="{focused}"]').getBoundingClientRect();
+              return [box.x, box.y, box.width, box.height].map((each) => each * devicePixelRatio);
+            }})()"""
+        )
+        return Element("app", focused, x, y, width, height)
+
     async def ready(self, timeout: float = 180) -> None:
         """Until the shell's page answers and serves its commands."""
 
