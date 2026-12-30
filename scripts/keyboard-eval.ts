@@ -40,6 +40,7 @@ const { values, positionals } = parseArgs({
     learn: { type: "boolean", default: false },
     "learn-from": { type: "string", multiple: true, default: [] },
     "learned-scale": { type: "string" },
+    "pair-scale": { type: "string" },
   },
 });
 const read = (path: string) => readFileSync(path, "utf8");
@@ -48,6 +49,7 @@ const model = {
   words: wordsOf(values.words.map(read)),
   next: nextWordsOf(values.next.map(read)),
   ...(values["learned-scale"] === undefined ? {} : { learnedScale: Number(values["learned-scale"]) }),
+  ...(values["pair-scale"] === undefined ? {} : { pairScale: Number(values["pair-scale"]) }),
   ...(values.correct
     ? {
         corrector: {

@@ -6,7 +6,7 @@
 import { fold } from "@domicile-svelte/svelte";
 
 import type { Keys } from "./correct";
-import { type Learned, learnTyped, type Model, suggest } from "./predict";
+import { type Learned, learnTyped, type Model, NOTHING_LEARNED, suggest } from "./predict";
 
 /** Marks written against the word before them. */
 const ATTACHED = /^[.,;:!?)\]}%]+$/u;
@@ -53,7 +53,7 @@ const typedWords = function* (
 
 /** `learned` with every word of `sentences` learned, in order, as typed after the sentence before it. */
 export const learnSentences = (
-  { words, learned = new Map() }: Model,
+  { words, learned = NOTHING_LEARNED }: Model,
   sentences: readonly (readonly string[])[],
 ): Learned => {
   let known = learned;
@@ -78,7 +78,7 @@ export const evaluate = (
   const tally = () => Array.from({ length: letters + 1 }, () => ({ hits: 0, tries: 0 }));
   const alone = tally();
   const inContext = tally();
-  let known = model.learned ?? new Map();
+  let known = model.learned ?? NOTHING_LEARNED;
   for (const { sentence, target } of typedWords(sentences)) {
     const wanted = target.toLowerCase();
     for (let typed = 0; typed <= Math.min(letters, target.length - 1); typed++) {

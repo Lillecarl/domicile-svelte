@@ -9,6 +9,7 @@ import {
   learn,
   learnedJson,
   learnTyped,
+  NOTHING_LEARNED,
   nextWordsOf,
   previousWord,
   readLearned,
@@ -127,8 +128,8 @@ describe("fields", () => {
 
 describe("learning", () => {
   const words = wordsOf([SWEDISH, ENGLISH]);
-  const typedTimes = (word: string, times: number, from: Learned = new Map(), language?: number): Learned =>
-    Array.from({ length: times }).reduce<Learned>((learned) => learn(learned, word, language), from);
+  const typedTimes = (word: string, times: number, from: Learned = NOTHING_LEARNED, language?: number): Learned =>
+    Array.from({ length: times }).reduce<Learned>((learned) => learn(learned, word, { language }), from);
   // The fixture's lists are tiny, so a learned use must weigh more than on the phone.
   const learnedScale = 10;
 
@@ -155,14 +156,14 @@ describe("learning", () => {
   });
 
   test("a word learned in one language lifts nothing in another", () => {
-    const learned = typedTimes("how", 20, new Map(), 1);
+    const learned = typedTimes("how", 20, NOTHING_LEARNED, 1);
     expect(complete(words, "h", { learnedScale, learned, language: 0, limit: 2 })).toEqual(["här", "har"]);
     expect(complete(words, "h", { learnedScale, learned, language: 1, limit: 1 })).toEqual(["how"]);
     expect(complete(words, "h", { learnedScale, learned, limit: 1 })).toEqual(["house"]);
   });
 
   test("an unlisted word used only in another language ranks with that language's words", () => {
-    const learned = typedTimes("hulken", 2, new Map(), 1);
+    const learned = typedTimes("hulken", 2, NOTHING_LEARNED, 1);
     expect(complete(words, "hu", { learnedScale, learned, language: 0, limit: 4 })).toEqual([
       "hur",
       "huset",
@@ -173,7 +174,7 @@ describe("learning", () => {
 
   test("is learned in the text's language, or the only list that has the word", () => {
     const countsOf = (before: string, word: string) =>
-      learnTyped(words, new Map(), before, word).get(word.toLowerCase())?.counts;
+      learnTyped(words, NOTHING_LEARNED, before, word).words.get(word.toLowerCase())?.counts;
     expect(countsOf("jag ", "hus")).toEqual([0, 1]);
     expect(countsOf("the house ", "hus")).toEqual([0, 0, 1]);
     expect(countsOf("", "house")).toEqual([0, 0, 1]);
@@ -183,22 +184,73 @@ describe("learning", () => {
   });
 
   test("keeps at most the limit, dropping the least used", () => {
-    const learned = learn(typedTimes("tre", 1, typedTimes("två", 2, typedTimes("ett", 3))), "fyra", undefined, 3);
-    expect([...learned.keys()].sort()).toEqual(["ett", "fyra", "två"]);
+    const learned = learn(typedTimes("tre", 1, typedTimes("två", 2, typedTimes("ett", 3))), "fyra", { limit: 3 });
+    expect([...learned.words.keys()].sort()).toEqual(["ett", "fyra", "två"]);
   });
 
   test("a full store still takes a new word", () => {
     const full = typedTimes("två", 2, typedTimes("ett", 2));
-    expect([...learn(full, "tre", undefined, 2).keys()].sort()).toEqual(["tre", "två"]);
+    expect([...learn(full, "tre", { limit: 2 }).words.keys()].sort()).toEqual(["tre", "två"]);
   });
 
   test("survives being written and read back, and garbage reads as nothing", () => {
     const learned = typedTimes("Carl", 2);
     expect(readLearned(learnedJson(learned))).toEqual(learned);
-    expect(readLearned("not json").size).toBe(0);
-    expect(readLearned('[["ok", 1], [2, "x"], ["bad", -1], ["zero", [0, 0]]]').size).toBe(1);
-    expect(readLearned('[["Carl", 2]]').get("carl")).toEqual({ word: "Carl", counts: [2] });
-    expect(readLearned(null).size).toBe(0);
+    expect(readLearned("not json")).toEqual(NOTHING_LEARNED);
+    expect(readLearned('[["ok", 1], [2, "x"], ["bad", -1], ["zero", [0, 0]]]').words.size).toBe(1);
+    expect(readLearned('[["Carl", 2]]').words.get("carl")).toEqual({ word: "Carl", counts: [2] });
+    expect(readLearned(null)).toEqual(NOTHING_LEARNED);
+  });
+
+  test("learns which word followed which, and keeps the pairs when written and read back", () => {
+    const learned = learnTyped(words, learnTyped(words, NOTHING_LEARNED, "", "Jag"), "Jag ", "hur");
+    expect(learned.pairs).toEqual(new Map([["jag", new Map([["hur", 1]])]]));
+    expect(readLearned(learnedJson(learned))).toEqual(learned);
+    // After a sentence's end no word carries over.
+    expect(learnTyped(words, NOTHING_LEARNED, "Jag. ", "hur").pairs.size).toBe(0);
+  });
+
+  test("a full store of pairs halves every count, and drops those at 0", () => {
+    const pairsOf = (learned: Learned) =>
+      [...learned.pairs].flatMap(([first, after]) =>
+        [...after].map(([second, count]) => `${first} ${second} ${count}`),
+      );
+    const twice = ["har", "har"].reduce((known, word) => learn(known, word, { previous: "jag" }), NOTHING_LEARNED);
+    const full = learn(twice, "hus", { previous: "ett" });
+    expect(pairsOf(learn(full, "vet", { previous: "jag", pairLimit: 2 }))).toEqual(["jag har 1", "jag vet 1"]);
+    expect(pairsOf(learn(full, "har", { previous: "jag", pairLimit: 2 }))).toEqual(["jag har 3", "ett hus 1"]);
+  });
+
+  test("a word learned after the previous one comes first after it", () => {
+    const next = nextWordsOf(["jag	har det	30 20	100"]);
+    const learned = ["hur", "hur"].reduce((known, word) => learn(known, word, { previous: "jag" }), NOTHING_LEARNED);
+    expect(suggest({ words, next }, "jag ")).toEqual(["har", "det"]);
+    // The fixture's table is tiny, so a learned pair must weigh more than on the phone.
+    const model = { words, next, learned, pairScale: 5 };
+    expect(suggest(model, "jag ")).toEqual(["hur", "har", "det"]);
+    expect(suggest(model, "jag h")).toEqual(["hur", "har", "här"]);
+    // Only after that word.
+    expect(suggest(model, "det h")[0]).not.toBe("hur");
+  });
+
+  test("offers the same learned words as a store read back, as words come and go", () => {
+    const typed = ["blorp", "blarg", "blorp", "bluff", "blarg", "blimp", "bluff", "blimp", "blorp"];
+    let learned = NOTHING_LEARNED;
+    for (const word of typed) {
+      // Suggest before each word, so the store carries its index to the next.
+      complete(words, "bl", { learned, limit: 5 });
+      learned = learn(learned, word, { limit: 3 });
+      const fresh = readLearned(learnedJson(learned));
+      expect(complete(words, "bl", { learned, limit: 5 })).toEqual(complete(words, "bl", { learned: fresh, limit: 5 }));
+    }
+    // A word evicted each time it is new never reaches its second use.
+    expect(complete(words, "bl", { learned, limit: 5 })).toEqual(["blorp", "blarg"]);
+  });
+
+  test("an unlisted word learned after the previous one is offered from its second time", () => {
+    const once = learn(NOTHING_LEARNED, "blorp", { previous: "jag" });
+    expect(suggest({ words, learned: once }, "jag ")).toEqual([]);
+    expect(suggest({ words, learned: learn(once, "blorp", { previous: "jag" }) }, "jag ")).toEqual(["blorp"]);
   });
 });
 
@@ -228,7 +280,7 @@ describe("the next word", () => {
   });
 
   test("a follower that starts as typed comes before learned and listed words", () => {
-    const learned = ["huset", "huset", "huset"].reduce<Learned>((known, word) => learn(known, word), new Map());
+    const learned = ["huset", "huset", "huset"].reduce<Learned>((known, word) => learn(known, word), NOTHING_LEARNED);
     expect(complete(words, "h", { learned, learnedScale: 10, follows: ["hus", "har"] })).toEqual([
       "hus",
       "har",

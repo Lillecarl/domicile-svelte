@@ -71,11 +71,19 @@ const casedAs = (word: string, typed: string): string =>
  */
 export type LearnedWord = { readonly word: string; readonly counts: readonly number[] };
 
-/** Words the phone learned from what was typed, by the word in lower case. */
-export type Learned = ReadonlyMap<string, LearnedWord>;
+/** How often each word followed another: by the earlier word, then the later, both in lower case. */
+export type Pairs = ReadonlyMap<string, ReadonlyMap<string, number>>;
+
+/** What the phone learned from what was typed: words by the word in lower case, and word pairs. */
+export type Learned = { readonly words: ReadonlyMap<string, LearnedWord>; readonly pairs: Pairs };
+
+export const NOTHING_LEARNED: Learned = { words: new Map(), pairs: new Map() };
 
 /** How many words it keeps; the least used go first. */
 export const LEARNED_LIMIT = 5000;
+
+/** How many pairs it keeps; past it, every pair's count halves and those at 0 go (HeliBoard's way). */
+export const PAIRS_LIMIT = 20_000;
 
 /** A word not in the lists is offered from its second use, so a typo typed once never is. */
 export const OFFERED_FROM = 2;
@@ -88,62 +96,172 @@ export const OFFERED_FROM = 2;
  */
 export const LEARNED_SCALE = 10_000;
 
+/**
+ * Each time a word followed the previous one adds 1 / this to its
+ * probability after it. Measured with `pynix task eval-keyboard --learn`
+ * (domicile-svelte#151): 10, 30 and 100 score within 0.5 points; 30 is best
+ * with nothing typed.
+ */
+export const PAIR_SCALE = 30;
+
 const total = (counts: readonly number[]): number => counts.reduce((sum, count) => sum + count, 0);
 
-/** `learned` with one more use of `word`, as typed this time, in the language of list `language`, if known. */
-export const learn = (learned: Learned, word: string, language?: number, limit = LEARNED_LIMIT): Learned => {
+const pairCount = (pairs: Pairs): number => [...pairs.values()].reduce((sum, after) => sum + after.size, 0);
+
+/** `pairs` with every count halved, and those at 0 gone. */
+const halved = (pairs: Pairs): Pairs =>
+  new Map(
+    [...pairs].flatMap(([previous, after]) => {
+      const kept = [...after].flatMap(([word, count]) => (count >= 2 ? [[word, Math.floor(count / 2)] as const] : []));
+      return kept.length === 0 ? [] : [[previous, new Map(kept)] as const];
+    }),
+  );
+
+/** Learned words' keys sorted by their folded spelling, beside it. */
+type FoldedIndex = { readonly folded: readonly string[]; readonly keys: readonly string[] };
+
+// Built once per store, not per key, and carried to the next store when a
+// word is learned: folding 5000 learned words on each key took a suggestion
+// on fp4 from 3 ms to 15 ms, and sorting them after each word 23 ms
+// (domicile-svelte#151).
+const foldedIndexes = new WeakMap<ReadonlyMap<string, LearnedWord>, FoldedIndex>();
+
+const withKey = ({ folded, keys }: FoldedIndex, key: string, spelling: string): FoldedIndex => {
+  const at = firstFrom(folded, spelling);
+  return { folded: folded.toSpliced(at, 0, spelling), keys: keys.toSpliced(at, 0, key) };
+};
+
+const foldedIndex = (words: ReadonlyMap<string, LearnedWord>): FoldedIndex => {
+  const known = foldedIndexes.get(words);
+  if (known !== undefined) return known;
+  const entries = [...words].map(([key, { word }]) => ({ key, folded: fold(word) }));
+  entries.sort((a, b) => (a.folded < b.folded ? -1 : a.folded > b.folded ? 1 : 0));
+  const index = { folded: entries.map(({ folded }) => folded), keys: entries.map(({ key }) => key) };
+  foldedIndexes.set(words, index);
+  return index;
+};
+
+/** `words` with one more use of `word` in `slot`; past `limit` the least used go. */
+const withUse = (
+  words: ReadonlyMap<string, LearnedWord>,
+  word: string,
+  slot: number,
+  limit: number,
+): ReadonlyMap<string, LearnedWord> => {
   const key = word.toLowerCase();
-  const slot = language === undefined ? 0 : language + 1;
-  const counts = Array.from({ length: Math.max(slot + 1, learned.get(key)?.counts.length ?? 0) }, (_, at) => {
-    const count = learned.get(key)?.counts[at] ?? 0;
-    return at === slot ? count + 1 : count;
-  });
-  const next = new Map(learned);
+  const before = words.get(key)?.counts ?? [];
+  const counts = Array.from({ length: Math.max(slot + 1, before.length) }, (_, at) =>
+    at === slot ? (before[at] ?? 0) + 1 : (before[at] ?? 0),
+  );
+  const next = new Map(words);
   next.delete(key);
   next.set(key, { word, counts });
-  if (next.size > limit) {
-    // The word just typed stays, or a full store would never take a new one.
-    // Of the rest the least used go; among equals the oldest: Map order is
-    // oldest use first, so reversed, the stable sort keeps the newer.
-    const kept = [...learned]
-      .filter(([other]) => other !== key)
-      .reverse()
-      .sort(([, a], [, b]) => total(b.counts) - total(a.counts))
-      .slice(0, limit - 1);
-    const keys = new Set([key, ...kept.map(([other]) => other)]);
-    return new Map([...next].filter(([kept]) => keys.has(kept)));
+  if (next.size <= limit) {
+    const index = foldedIndexes.get(words);
+    if (index !== undefined) foldedIndexes.set(next, words.has(key) ? index : withKey(index, key, fold(word)));
+    return next;
   }
-  return next;
+  // The word just typed stays, or a full store would never take a new one.
+  // Of the rest the least used go; among equals the oldest: Map order is
+  // oldest use first, so reversed, the stable sort keeps the newer.
+  const kept = [...words]
+    .filter(([other]) => other !== key)
+    .reverse()
+    .sort(([, a], [, b]) => total(b.counts) - total(a.counts))
+    .slice(0, limit - 1);
+  const keys = new Set([key, ...kept.map(([other]) => other)]);
+  const trimmed = new Map([...next].filter(([kept]) => keys.has(kept)));
+  const index = foldedIndexes.get(words);
+  if (index !== undefined) {
+    const known = words.has(key) ? index : withKey(index, key, fold(word));
+    const at = known.keys.flatMap((other, place) => (keys.has(other) ? [place] : []));
+    foldedIndexes.set(trimmed, {
+      folded: at.map((place) => known.folded[place] ?? ""),
+      keys: at.map((place) => known.keys[place] ?? ""),
+    });
+  }
+  return trimmed;
 };
+
+/** `pairs` with `word` once more after `previous`; a full store halves first. */
+const withPair = (pairs: Pairs, previous: string, word: string, limit: number): Pairs => {
+  const first = previous.toLowerCase();
+  const second = word.toLowerCase();
+  const room = pairs.get(first)?.has(second) === true || pairCount(pairs) < limit ? pairs : halved(pairs);
+  const after = new Map(room.get(first));
+  after.set(second, (after.get(second) ?? 0) + 1);
+  return new Map(room).set(first, after);
+};
+
+/** Where and how much {@link learn} learns. */
+export type Learning = {
+  /** The list of the language `word` was typed in, if known. */
+  readonly language?: number | undefined;
+  /** The word typed before it, if any: the pair is learned too. */
+  readonly previous?: string;
+  readonly limit?: number;
+  readonly pairLimit?: number;
+};
+
+/** `learned` with one more use of `word`, as typed this time. */
+export const learn = (
+  { words, pairs }: Learned,
+  word: string,
+  { language, previous = "", limit = LEARNED_LIMIT, pairLimit = PAIRS_LIMIT }: Learning = {},
+): Learned => ({
+  words: withUse(words, word, language === undefined ? 0 : language + 1, limit),
+  pairs: previous === "" ? pairs : withPair(pairs, previous, word, pairLimit),
+});
 
 const isCounts = (counts: unknown): counts is number[] =>
   Array.isArray(counts) &&
   counts.every((count) => typeof count === "number" && count >= 0) &&
   counts.some((count) => count > 0);
 
+const wordsFrom = (entries: unknown): ReadonlyMap<string, LearnedWord> =>
+  new Map(
+    (Array.isArray(entries) ? entries : []).flatMap((entry: unknown) => {
+      if (!Array.isArray(entry) || typeof entry[0] !== "string") return [];
+      const counts: unknown = typeof entry[1] === "number" ? [entry[1]] : entry[1];
+      return isCounts(counts) ? [[entry[0].toLowerCase(), { word: entry[0], counts }] as const] : [];
+    }),
+  );
+
+const pairsFrom = (entries: unknown): Pairs =>
+  new Map(
+    (Array.isArray(entries) ? entries : []).flatMap((entry: unknown) => {
+      if (!Array.isArray(entry) || typeof entry[0] !== "string" || !Array.isArray(entry[1])) return [];
+      const after = (entry[1] as unknown[]).flatMap((pair) =>
+        Array.isArray(pair) && typeof pair[0] === "string" && typeof pair[1] === "number" && pair[1] > 0
+          ? [[pair[0], pair[1]] as const]
+          : [],
+      );
+      return after.length === 0 ? [] : [[entry[0], new Map(after)] as const];
+    }),
+  );
+
 /**
- * Learned words from what {@link learnedJson} wrote; anything unreadable
- * starts over. A word with one count, as an older keyboard wrote it, was
- * learned in no known language.
+ * What {@link learnedJson} wrote; anything unreadable starts over. A list
+ * of words alone, as an older keyboard wrote, holds no pairs, and a word
+ * with one count there was learned in no known language.
  */
 export const readLearned = (json: string | null): Learned => {
   try {
-    const parsed: unknown = JSON.parse(json ?? "[]");
-    if (!Array.isArray(parsed)) return new Map();
-    return new Map(
-      parsed.flatMap((entry: unknown) => {
-        if (!Array.isArray(entry) || typeof entry[0] !== "string") return [];
-        const counts: unknown = typeof entry[1] === "number" ? [entry[1]] : entry[1];
-        return isCounts(counts) ? [[entry[0].toLowerCase(), { word: entry[0], counts }] as const] : [];
-      }),
-    );
+    const parsed: unknown = JSON.parse(json ?? "{}");
+    if (Array.isArray(parsed)) return { words: wordsFrom(parsed), pairs: new Map() };
+    if (typeof parsed !== "object" || parsed === null) return NOTHING_LEARNED;
+    const { words, pairs } = parsed as { words?: unknown; pairs?: unknown };
+    return { words: wordsFrom(words), pairs: pairsFrom(pairs) };
   } catch {
-    return new Map();
+    return NOTHING_LEARNED;
   }
 };
 
-export const learnedJson = (learned: Learned): string =>
-  JSON.stringify([...learned.values()].map(({ word, counts }) => [word, counts]));
+export const learnedJson = ({ words, pairs }: Learned): string =>
+  JSON.stringify({
+    words: [...words.values()].map(({ word, counts }) => [word, counts]),
+    pairs: [...pairs].map(([previous, after]) => [previous, [...after]]),
+  });
 
 /**
  * How often `known` was used in text of no known language, and in the
@@ -299,6 +417,10 @@ export type Context = {
   readonly learned?: Learned;
   /** Each learned use adds 1 / this to a word's probability ({@link LEARNED_SCALE}). */
   readonly learnedScale?: number;
+  /** How often each word followed the previous one, as learned, by the word in lower case. */
+  readonly after?: ReadonlyMap<string, number> | undefined;
+  /** Each time adds 1 / this to a word's probability after it ({@link PAIR_SCALE}). */
+  readonly pairScale?: number;
   /** The words that most often follow the previous one, best first. */
   readonly follows?: readonly string[];
   /** How likely each word is after the previous one ({@link likelierAfter}). */
@@ -320,15 +442,17 @@ export type Context = {
  * written comes before one that matches only without diacritics, so "har"
  * offers "har" before "här". `typed` itself is left out, and nothing typed is
  * ever replaced: these are only offers. With nothing typed, the offer is
- * `follows` alone.
+ * `follows`, and the words learned `after` the previous word, ranked alike.
  */
 export const complete = (
   words: Words,
   typed: string,
   {
     limit = 3,
-    learned = new Map(),
+    learned = NOTHING_LEARNED,
     learnedScale = LEARNED_SCALE,
+    after,
+    pairScale = PAIR_SCALE,
     follows = [],
     likelier,
     language,
@@ -357,24 +481,21 @@ export const complete = (
   /**
    * A word at `cost` beside how likely it is: as common as `rank` of `of`,
    * after the previous word, and with each of its learned `uses` adding
-   * 1 / `learnedScale` (a cache model: a word in use is likelier again).
+   * 1 / `learnedScale`, and each time it was learned after the previous word
+   * 1 / `pairScale` (a cache model: a word in use is likelier again).
    */
   const ranked = (word: string, tier: number, cost: number, rank: number, of: number, uses: number): Candidate => {
-    const given = likelier?.given.get(word.toLowerCase());
-    const probability = (given ?? others * zipf(rank, of)) + uses / learnedScale;
+    const key = word.toLowerCase();
+    const given = likelier?.given.get(key);
+    const probability = (given ?? others * zipf(rank, of)) + uses / learnedScale + (after?.get(key) ?? 0) / pairScale;
     return { word, tier, value: cost + probabilityCost(probability, of) };
   };
   /** A listed word, as learned if it was; those of other languages a tier lower. */
   const fromList = (at: number, word: string, tier: number, cost: number): Candidate => {
     const { rank, of, own } = placeOf(at);
-    const known = learned.get(word.toLowerCase());
+    const known = learned.words.get(word.toLowerCase());
     return ranked(known?.word ?? word, own ? tier : tier + 2, cost, rank, of, usesIn(known, language));
   };
-  const prefix = fold(typed);
-  if (prefix === "") {
-    return follows.slice(0, limit);
-  }
-  const lower = typed.toLowerCase();
   // The best `limit` so far, kept sorted: a one-letter prefix spans thousands of words.
   const best: Candidate[] = [];
   const offer = (candidate: Candidate) => {
@@ -384,6 +505,37 @@ export const complete = (
       best.length = Math.min(best.length, limit);
     }
   };
+  /** An unlisted learned word, ranked as the last of its language's list, or nothing before {@link OFFERED_FROM} uses. */
+  const unlisted = (known: LearnedWord, tier: number, cost: number, together = 0): Candidate | undefined => {
+    const own = usesIn(known, language);
+    const uses = own >= OFFERED_FROM ? own : total(known.counts);
+    if (Math.max(uses, together) < OFFERED_FROM) return undefined;
+    // Used only in another language, it ranks with that language's words.
+    const of = own === uses ? ownSize : size;
+    return ranked(known.word, own === uses ? tier : tier + 2, cost, of, of, uses);
+  };
+  const prefix = fold(typed);
+  if (prefix === "") {
+    if (after === undefined || after.size === 0) return follows.slice(0, limit);
+    (likelier === undefined ? follows : []).forEach((word, place) => offer({ word, tier: 0, value: place }));
+    const tried = new Set(likelier === undefined ? follows.map((word) => word.toLowerCase()) : []);
+    for (const word of [...(likelier === undefined ? [] : follows), ...after.keys()]) {
+      const key = word.toLowerCase();
+      if (tried.has(key)) continue;
+      tried.add(key);
+      const at = indexOf(words, word);
+      const known = learned.words.get(key);
+      const candidate =
+        at !== -1
+          ? fromList(at, words.words[at] ?? word, 4, 0)
+          : known === undefined
+            ? undefined
+            : unlisted(known, 4, 0, after.get(key));
+      if (candidate !== undefined) offer(candidate);
+    }
+    return best.map(({ word }) => word);
+  }
+  const lower = typed.toLowerCase();
   // Each word once: as a follower, else as learned, else from the lists.
   const offered = new Set<string>();
   (likelier === undefined ? follows : []).forEach((word, place) => {
@@ -409,21 +561,13 @@ export const complete = (
       }
     }
   }
-  // A learned word no list has ranks as the last of its language's list; used
-  // only in another language, it ranks with that language's words.
-  for (const [key, known] of learned) {
-    const own = usesIn(known, language);
-    const uses = own >= OFFERED_FROM ? own : total(known.counts);
-    if (
-      key !== lower &&
-      !listed.has(key) &&
-      !offered.has(key) &&
-      uses >= OFFERED_FROM &&
-      fold(known.word).startsWith(prefix)
-    ) {
-      const tier = (key.startsWith(lower) ? 4 : 5) + (own === uses ? 0 : 2);
-      const of = own === uses ? ownSize : size;
-      offer(ranked(known.word, tier, COMPLETION, of, of, uses));
+  const index = foldedIndex(learned.words);
+  for (let at = firstFrom(index.folded, prefix); index.folded[at]?.startsWith(prefix) === true; at++) {
+    const key = index.keys[at] ?? "";
+    const known = learned.words.get(key);
+    if (known !== undefined && key !== lower && !listed.has(key) && !offered.has(key)) {
+      const candidate = unlisted(known, key.startsWith(lower) ? 4 : 5, COMPLETION, after?.get(key));
+      if (candidate !== undefined) offer(candidate);
     }
   }
   return best.map(({ word }) => casedAs(word, typed));
@@ -459,7 +603,7 @@ export const languageToLearn = (words: Words, before: string, word: string): num
 
 /** `learned` with `word` learned, as typed or picked after the text `before` it. */
 export const learnTyped = (words: Words, learned: Learned, before: string, word: string): Learned =>
-  learn(learned, word, languageToLearn(words, before, word));
+  learn(learned, word, { language: languageToLearn(words, before, word), previous: previousWord(before + word) });
 
 /** What the keyboard suggests from: the word lists, the next-word tables in the same order, and learned words. */
 export type Model = {
@@ -467,6 +611,7 @@ export type Model = {
   readonly next?: NextWords;
   readonly learned?: Learned;
   readonly learnedScale?: number;
+  readonly pairScale?: number;
   /** How to correct typos; without it, none are. */
   readonly corrector?: Corrector;
 };
@@ -477,7 +622,7 @@ export type Model = {
  * previous one, in the language of the last words.
  */
 export const suggest = (
-  { words, next = new Map(), learned, learnedScale, corrector }: Model,
+  { words, next = new Map(), learned = NOTHING_LEARNED, learnedScale, pairScale, corrector }: Model,
   text: string,
   limit = 3,
 ): string[] => {
@@ -489,6 +634,8 @@ export const suggest = (
     limit,
     learned,
     ...(learnedScale === undefined ? {} : { learnedScale }),
+    ...(pairScale === undefined ? {} : { pairScale }),
+    after: learned.pairs.get(previous.toLowerCase()),
     follows,
     likelier,
     language,

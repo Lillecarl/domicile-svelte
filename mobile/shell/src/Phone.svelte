@@ -54,6 +54,7 @@
     learn,
     learnedJson,
     learnTyped,
+    NOTHING_LEARNED,
     letterCentres,
     type NextWords,
     nextWordsOf,
@@ -87,6 +88,7 @@
     useTimers,
     watch,
     windowsHome,
+    coalesce,
     applyPreferences,
     PREFERENCES_FILE,
     preferencesSaver,
@@ -342,16 +344,23 @@
   let learned = $state.raw(readLearned(localStorage.getItem(LEARNED_WORDS)));
   $effect(() => {
     if (!learnWords) {
-      learned = new Map();
+      savingLearned.cancel();
+      learned = NOTHING_LEARNED;
       localStorage.removeItem(LEARNED_WORDS);
     }
   });
   const learnWord = (word: string, before: string) => {
     if (learnWords) {
       learned = words === undefined ? learn(learned, word) : learnTyped(words, learned, before, word);
-      localStorage.setItem(LEARNED_WORDS, learnedJson(learned));
+      savingLearned.poke();
     }
   };
+  // Written once typing pauses, and at least every half minute while it goes
+  // on: a full store is about 470 kB, 14 ms to write on fp4 (domicile-svelte#151).
+  const savingLearned = coalesce(2000, 30_000, () => {
+    if (learnWords) localStorage.setItem(LEARNED_WORDS, learnedJson(learned));
+  });
+  $effect(() => () => savingLearned.flush());
   const completeWord = $derived.by(() => {
     const loaded = words;
     const known = learned;

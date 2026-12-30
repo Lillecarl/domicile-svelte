@@ -6,6 +6,7 @@ export {
   learnTyped,
   likelierAfter,
   type NextWords,
+  NOTHING_LEARNED,
   nextWordsOf,
   readLearned,
   suggest,
