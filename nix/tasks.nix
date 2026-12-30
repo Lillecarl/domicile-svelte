@@ -4,6 +4,7 @@
 {
   lib,
   bun,
+  fetchurl,
   git,
   gnutar,
   nixfmt,
@@ -29,6 +30,43 @@ let
       '';
       meta.description = description;
     };
+
+  # Held-out sentences the keyboard is scored on: Universal Dependencies 2.15
+  # test sets (CC BY-SA 4.0). Fetched for the evaluation only; never bundled.
+  testSentences =
+    lib.mapAttrsToList
+      (
+        repo:
+        { file, hash }:
+        fetchurl {
+          url = "https://raw.githubusercontent.com/UniversalDependencies/${repo}/r2.15/${file}";
+          inherit hash;
+        }
+      )
+      {
+        UD_Swedish-Talbanken = {
+          file = "sv_talbanken-ud-test.conllu";
+          hash = "sha256-Vk/C2+4bUuF1IwIfO7iMMlubOEW7+mVwW9WRGao+OYE=";
+        };
+        UD_English-EWT = {
+          file = "en_ewt-ud-test.conllu";
+          hash = "sha256-BhLkWRQ1nks20YfvK/6vZvyJMyEJJb6YXF+/ap4xEDY=";
+        };
+      };
+  # The word lists the phone completes from (croshome hosts/fp4/pkgs/next-words).
+  wordLists =
+    lib.mapAttrsToList
+      (
+        language: hash:
+        fetchurl {
+          url = "https://raw.githubusercontent.com/hermitdave/FrequencyWords/525f9b560de45753a5ea01069454e72e9aa541c6/content/2018/${language}/${language}_50k.txt";
+          inherit hash;
+        }
+      )
+      {
+        sv = "sha256-Vm0GFKVPPCQ7ykCXybuCTUYnWr/zFYIVfnPBZrcIlQA=";
+        en = "sha256-U1H/QFsRJu9VV5HdTZeYpI4+mlAan8SBqdqVd1LPtFg=";
+      };
 
   # What `bump-svelte` moves to its latest release.
   sveltePackages = [
@@ -56,6 +94,14 @@ in
   sdk =
     task "sdk" "Rebuild .fork-sdk/sdk.tgz from the domicile checkout at REF (default octopus)"
       ''exec ${lib.getExe python3} ${./sdk.py} "$@"'';
+  eval-keyboard =
+    task "eval-keyboard"
+      "Score the keyboard's suggestions on held-out sentences; --next TABLE (repeated) adds next-word tables"
+      ''
+        exec bun scripts/keyboard-eval.ts ${
+          lib.concatMapStringsSep " " (list: "--words ${list}") wordLists
+        } "$@" ${lib.escapeShellArgs testSentences}
+      '';
   bump-svelte = task "bump-svelte" "Move Svelte and its tooling to their latest releases" ''
     bun update --latest --recursive ${lib.escapeShellArgs sveltePackages}
     bun outdated
