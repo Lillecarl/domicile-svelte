@@ -3,11 +3,11 @@
     "domicile": {
       "flake": false,
       "locked": {
-        "lastModified": 1798645625,
-        "narHash": "sha256-9bgamK41iDCslsjWIaETPaKRl2UIn7vsjfmNVk3pta4=",
+        "lastModified": 1798656682,
+        "narHash": "sha256-NRWeJZmq2UQ3ze49wXBQFAGGbury8soACNCOlRiZH58=",
         "owner": "Lillecarl",
         "repo": "domicile",
-        "rev": "d34b32e0a16f67c45facbd2ccab7db2f5908440d",
+        "rev": "db9087bce4c8148b1739a019eecd789c913cd18d",
         "type": "github"
       },
       "original": {
@@ -35,11 +35,11 @@
     "nixidae": {
       "flake": false,
       "locked": {
-        "lastModified": 1798648578,
-        "narHash": "sha256-LdtmFcov5sZDxyCioXKDnn6jTYtizs6mRt6KatopUH4=",
+        "lastModified": 1798667352,
+        "narHash": "sha256-dnyXz530Y0zIvz7PDeu4jcA/DZlirfgpbjoI/mlzau8=",
         "owner": "nixidae",
         "repo": "nixidae",
-        "rev": "7b1bde13e9697ed4c5d4b44b45c231020744236b",
+        "rev": "64f7e6103925d65e231444dec630dbcc3ab09c9f",
         "type": "github"
       },
       "original": {
