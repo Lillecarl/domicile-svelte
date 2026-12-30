@@ -31,7 +31,7 @@
   import { tapFeedback } from "./feedback";
   import { type Key, type Language, layoutOf, type Page, pickAt } from "./layouts";
   import { previousWord, suggests, wordBefore } from "./predict";
-  import { afterLetter, tappedAsText, textBefore } from "./typing";
+  import { afterLetter, markAfterPick, tappedAsText, textBefore, wordDeletion } from "./typing";
 
   const {
     onheight,
@@ -131,17 +131,29 @@
       .catch(failed(`tap ${key}`));
   };
 
+  // The space a pick typed, until anything else is typed: a mark then replaces it.
+  let afterPick = false;
+  const edit = (change: { delete?: [number, number]; commit?: string }, what: string) => {
+    keyboard
+      .typeOnScreen(change)
+      .then((result) => result.match({ Ok: () => undefined, Err: failed(what) }))
+      .catch(failed(what));
+  };
+
   const typeText = (text: string) => {
+    const mark = afterPick && typing ? markAfterPick(text, before) : undefined;
+    afterPick = false;
+    if (mark !== undefined) {
+      edit({ delete: [mark.delete, 0], commit: mark.commit }, "type");
+      return;
+    }
     if (suggesting && current !== "" && ENDS_WORD.test(text)) {
       onword?.(current);
     }
     const [commit, after] = typed(board, text);
     board = after;
     if (typing) {
-      keyboard
-        .typeOnScreen({ commit })
-        .then((result) => result.match({ Ok: () => undefined, Err: failed("type") }))
-        .catch(failed("type"));
+      edit({ commit }, "type");
     } else {
       // The compositor types a single character with the Shift it needs.
       for (const character of commit) {
@@ -157,13 +169,12 @@
     tapFeedback(dbus);
     board = { ...board, shift: afterLetter(board.shift) };
     onword?.(word);
-    keyboard
-      .typeOnScreen({ delete: [new TextEncoder().encode(current).length, 0], commit: `${word} ` })
-      .then((result) => result.match({ Ok: () => undefined, Err: failed("suggestion") }))
-      .catch(failed("suggestion"));
+    edit({ delete: [new TextEncoder().encode(current).length, 0], commit: `${word} ` }, "suggestion");
+    afterPick = true;
   };
 
   const press = (key: Key) => {
+    if (key.kind !== "text") afterPick = false;
     switch (key.kind) {
       case "text":
         typeText(key.text);
@@ -186,7 +197,11 @@
     }
   };
 
-  // A held repeating key presses again after a pause, then quickly.
+  // A held repeating key presses again after a pause, then quickly. A held
+  // backspace in a field that says its text then deletes whole words (Stevia's
+  // timing: docs/design/keyboard-prior-art.md).
+  const WORDS_AFTER = 700;
+  const WORD_EVERY = 150;
   const timers = useTimers();
   const repeat = timers.slot();
   const stopRepeat = () => repeat.cancel();
@@ -258,7 +273,19 @@
     }
     press(key);
     if (key.kind === "tap" && key.repeats === true) {
+      const since = performance.now();
       const again = () => {
+        if (
+          key.key === "BackSpace" &&
+          typing &&
+          field?.surrounding !== undefined &&
+          performance.now() - since >= WORDS_AFTER
+        ) {
+          const bytes = wordDeletion(textBefore(field) ?? "");
+          if (bytes > 0) edit({ delete: [bytes, 0] }, "delete word");
+          repeat.start(WORD_EVERY, again);
+          return;
+        }
         press(key);
         repeat.start(60, again);
       };

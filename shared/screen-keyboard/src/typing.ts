@@ -19,6 +19,24 @@ export const cased = (text: string, shift: Shift): string => (shift === "off" ? 
 export const tappedAsText = (key: string, returnAsNewline: boolean): string | undefined =>
   returnAsNewline && key === "Return" ? "\n" : undefined;
 
+/** Marks that sit against the word before them, with the space after. */
+const CLOSING_MARK = /^[.,;:?!]$/u;
+
+/**
+ * The edit that types `text` after a picked word's space, or nothing when
+ * `text` is typed as it is: a closing mark takes the space's place and puts
+ * one after itself, so "hej" picked and then "," gives "hej, ", not "hej ,".
+ */
+export const markAfterPick = (text: string, before: string): { delete: number; commit: string } | undefined =>
+  CLOSING_MARK.test(text) && before.endsWith(" ") ? { delete: 1, commit: `${text} ` } : undefined;
+
+/**
+ * How many UTF-8 bytes a word delete removes from the end of `before`: the
+ * spaces there and the word before them, or one other character.
+ */
+export const wordDeletion = (before: string): number =>
+  new TextEncoder().encode(/(?:[\p{L}\p{M}\p{N}']+|[^\s\p{L}\p{M}\p{N}'])?\s*$/u.exec(before)?.[0] ?? "").length;
+
 /** The editor's text before its cursor, whose offset counts UTF-8 bytes. */
 export const textBefore = (field: KeyboardField): string | undefined => {
   if (field.surrounding === undefined) {
