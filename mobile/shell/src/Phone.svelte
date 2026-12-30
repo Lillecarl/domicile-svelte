@@ -54,6 +54,8 @@
     complete,
     learn,
     learnedJson,
+    type NextWords,
+    nextWordsOf,
     readLearned,
     ScreenKeyboard,
     type Words,
@@ -278,6 +280,7 @@
       answerLocked = values.answerLocked;
       lockDelaySeconds = values.lockDelaySeconds;
       wordLists = values.wordLists;
+      nextWordTables = values.nextWordTables;
       learnWords = values.learnWords;
       stageSeconds = {
         dim: values.dimAfterSeconds,
@@ -309,20 +312,28 @@
   let answerLocked = $state(options.answerLocked.default);
   let lockDelaySeconds = $state(options.lockDelaySeconds.default);
   let wordLists = $state.raw(options.wordLists.default);
-  // Built once per change of lists: about 0.5 s on fp4 for two 50k-word lists.
-  let words = $state.raw<Words>();
-  $effect(() => {
-    const paths = wordLists;
+  let nextWordTables = $state.raw(options.nextWordTables.default);
+  /** The files at `paths` as `parse` reads them, or nothing when all are missing or empty; a later change wins. */
+  const loadEach = <T,>(
+    paths: readonly string[],
+    parse: (texts: string[]) => T,
+    apply: (value: T | undefined) => void,
+  ) => {
     let current = true;
     Promise.all(paths.map(async (path) => (await domicile.files.readText(path)).unwrapOr("")))
-      .then((lists) => {
-        if (current) words = lists.some((list) => list !== "") ? wordsOf(lists) : undefined;
+      .then((texts) => {
+        if (current) apply(texts.some((text) => text !== "") ? parse(texts) : undefined);
       })
-      .catch(failed("[phone] word lists"));
+      .catch(failed(`[phone] ${paths.join(", ")}`));
     return () => {
       current = false;
     };
-  });
+  };
+  // Built once per change of lists: about 0.5 s on fp4 for two 50k-word lists.
+  let words = $state.raw<Words>();
+  $effect(() => loadEach(wordLists, wordsOf, (loaded) => (words = loaded)));
+  let nextWords = $state.raw<NextWords>(new Map());
+  $effect(() => loadEach(nextWordTables, nextWordsOf, (loaded) => (nextWords = loaded ?? new Map())));
   let learnWords = $state(options.learnWords.default);
   // In the shell's own storage on this phone; nothing syncs it.
   const LEARNED_WORDS = "keyboard.learned";
@@ -342,7 +353,10 @@
   const completeWord = $derived.by(() => {
     const loaded = words;
     const known = learned;
-    return loaded === undefined ? undefined : (typed: string) => complete(loaded, typed, 3, known);
+    const next = nextWords;
+    return loaded === undefined
+      ? undefined
+      : (typed: string, previous: string) => complete(loaded, typed, 3, known, next.get(previous.toLowerCase()));
   });
   let stageSeconds = $state.raw<StageSeconds>({
     dim: options.dimAfterSeconds.default,

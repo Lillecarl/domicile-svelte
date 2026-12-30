@@ -107,21 +107,59 @@ export const readLearned = (json: string | null): Learned => {
 export const learnedJson = (learned: Learned): string =>
   JSON.stringify([...learned.values()].map(({ word, count }) => [word, count]));
 
-// Ranked by tier, then by value: learned words by use, then the lists' by rank;
-// in each, spelt as typed before a match only without diacritics.
+/** For a word in lower case, the words that most often follow it, best first. */
+export type NextWords = ReadonlyMap<string, readonly string[]>;
+
+/**
+ * Next-word tables, a line each, most common word first: a word, a tab, then
+ * the words that follow it, best first, separated by spaces. A word in several
+ * tables takes first the followers of the table it is more common in, so the
+ * Swedish "jag" offers Swedish words before the English "JAG Corps".
+ */
+export const nextWordsOf = (tables: readonly string[]): NextWords => {
+  const found = new Map<string, { readonly rank: number; readonly followers: readonly string[] }[]>();
+  for (const table of tables) {
+    let rank = 0;
+    for (const line of table.split("\n")) {
+      const [word = "", followers = ""] = line.split("\t", 2);
+      if (word !== "" && followers !== "") {
+        found.set(word, [...(found.get(word) ?? []), { rank, followers: followers.split(" ") }]);
+        rank++;
+      }
+    }
+  }
+  return new Map(
+    [...found].map(([word, lists]) => [
+      word,
+      [...new Set(lists.toSorted((a, b) => a.rank - b.rank).flatMap(({ followers }) => followers))],
+    ]),
+  );
+};
+
+// Ranked by tier, then by value: words that follow the previous one by their
+// place, learned words by use, then the lists' by rank; in each, spelt as
+// typed before a match only without diacritics.
 type Candidate = { readonly word: string; readonly tier: number; readonly value: number };
 const before = (a: Candidate, b: Candidate): boolean => a.tier < b.tier || (a.tier === b.tier && a.value < b.value);
 
 /**
- * Up to `limit` words that complete `typed`. Learned words come first, most
- * used first, then the lists' most common. A word that starts with `typed` as
- * written comes before one that matches only without diacritics, so "har"
- * offers "har" before "här". `typed` itself is left out.
+ * Up to `limit` words that complete `typed`. Words in `follows`, the ones
+ * that most often come after the previous word, come first; then learned
+ * words, most used first; then the lists' most common. A word that starts
+ * with `typed` as written comes before one that matches only without
+ * diacritics, so "har" offers "har" before "här". `typed` itself is left out.
+ * With nothing typed, the offer is `follows` alone.
  */
-export const complete = (words: Words, typed: string, limit = 3, learned: Learned = new Map()): string[] => {
+export const complete = (
+  words: Words,
+  typed: string,
+  limit = 3,
+  learned: Learned = new Map(),
+  follows: readonly string[] = [],
+): string[] => {
   const prefix = fold(typed);
   if (prefix === "") {
-    return [];
+    return follows.slice(0, limit);
   }
   const lower = typed.toLowerCase();
   // The best `limit` so far, kept sorted: a one-letter prefix spans thousands of words.
@@ -133,24 +171,39 @@ export const complete = (words: Words, typed: string, limit = 3, learned: Learne
       best.length = Math.min(best.length, limit);
     }
   };
+  // Each word once: as a follower, else as learned, else from the lists.
+  const offered = new Set<string>();
+  follows.forEach((word, place) => {
+    const key = word.toLowerCase();
+    if (key !== lower && fold(word).startsWith(prefix)) {
+      offered.add(key);
+      offer({ word, tier: key.startsWith(lower) ? 0 : 1, value: place });
+    }
+  });
   const listed = new Set<string>();
   for (let at = firstFrom(words.keys, prefix); words.keys[at]?.startsWith(prefix) === true; at++) {
     const word = words.words[at] ?? "";
     const key = word.toLowerCase();
     const known = learned.get(key);
     if (known !== undefined) listed.add(key);
-    if (key !== lower) {
+    if (key !== lower && !offered.has(key)) {
       const exact = key.startsWith(lower) ? 0 : 1;
       offer(
         known === undefined
-          ? { word, tier: 2 + exact, value: words.ranks[at] ?? 0 }
-          : { word: known.word, tier: exact, value: -known.count },
+          ? { word, tier: 4 + exact, value: words.ranks[at] ?? 0 }
+          : { word: known.word, tier: 2 + exact, value: -known.count },
       );
     }
   }
   for (const [key, { word, count }] of learned) {
-    if (key !== lower && !listed.has(key) && count >= OFFERED_FROM && fold(word).startsWith(prefix)) {
-      offer({ word, tier: key.startsWith(lower) ? 0 : 1, value: -count });
+    if (
+      key !== lower &&
+      !listed.has(key) &&
+      !offered.has(key) &&
+      count >= OFFERED_FROM &&
+      fold(word).startsWith(prefix)
+    ) {
+      offer({ word, tier: key.startsWith(lower) ? 2 : 3, value: -count });
     }
   }
   return best.map(({ word }) => casedAs(word, typed));
@@ -158,6 +211,14 @@ export const complete = (words: Words, typed: string, limit = 3, learned: Learne
 
 /** The word the cursor is at the end of: the letters and apostrophes just before it. */
 export const wordBefore = (text: string): string => /[\p{L}\p{M}']*$/u.exec(text)?.[0] ?? "";
+
+/**
+ * The word before the one the cursor is at the end of, when only spaces, or
+ * a comma and spaces, part them. After a sentence's end, a new line or
+ * nothing, it is "": no word carries over.
+ */
+export const previousWord = (text: string): string =>
+  /(?:^|[^\p{L}\p{M}'])([\p{L}\p{M}']+),? +[\p{L}\p{M}']*$/u.exec(text)?.[1] ?? "";
 
 /** A field's purposes and hints that take no suggestions: secrets, numbers, addresses, terminals. */
 const NO_SUGGESTIONS_PURPOSES: ReadonlySet<ContentPurpose> = new Set([

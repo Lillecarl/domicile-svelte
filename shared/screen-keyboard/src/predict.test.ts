@@ -1,6 +1,17 @@
 import { describe, expect, test } from "bun:test";
 
-import { complete, type Learned, learn, learnedJson, readLearned, suggests, wordBefore, wordsOf } from "./predict";
+import {
+  complete,
+  type Learned,
+  learn,
+  learnedJson,
+  nextWordsOf,
+  previousWord,
+  readLearned,
+  suggests,
+  wordBefore,
+  wordsOf,
+} from "./predict";
 
 const SWEDISH = ["jag 900", "det 800", "här 700", "har 600", "hur 500", "huset 400", "hus 300", ""].join("\n");
 const ENGLISH = ["the 900", "house 800", "how 700", "hus 1"].join("\n");
@@ -103,5 +114,44 @@ describe("learning", () => {
     expect(readLearned("not json").size).toBe(0);
     expect(readLearned('[["ok", 1], [2, "x"], ["bad", -1]]').size).toBe(1);
     expect(readLearned(null).size).toBe(0);
+  });
+});
+
+describe("the next word", () => {
+  const words = wordsOf([SWEDISH, ENGLISH]);
+  const next = nextWordsOf(["jag\thar är vet\nhur\tmår är\n\nbad line", "hur\tare is\nthe\thouse"]);
+
+  test("reads a table a word and its followers a line, and skips the rest", () => {
+    expect(next.get("jag")).toEqual(["har", "är", "vet"]);
+    expect(next.get("the")).toEqual(["house"]);
+    expect(next.has("bad line")).toBe(false);
+  });
+
+  test("a word in two tables takes first the followers of the table it is more common in", () => {
+    // "hur" is the second line of the first table and the first of the second.
+    expect(next.get("hur")).toEqual(["are", "is", "mår", "är"]);
+    expect(nextWordsOf(["jag\thar är", "x\ty\njag\tcorps"]).get("jag")).toEqual(["har", "är", "corps"]);
+  });
+
+  test("with nothing typed, offers what follows the previous word", () => {
+    expect(complete(words, "", 3, new Map(), next.get("jag"))).toEqual(["har", "är", "vet"]);
+  });
+
+  test("a follower that starts as typed comes before learned and listed words", () => {
+    const learned = learn(new Map(), "huset");
+    expect(complete(words, "h", 3, learned, ["hus", "har"])).toEqual(["hus", "har", "huset"]);
+  });
+
+  test("offers each word once", () => {
+    expect(complete(words, "hu", 3, new Map(), ["huset"])).toEqual(["huset", "hus", "hur"]);
+  });
+
+  test("the previous word is the one before the cursor's, parted by spaces or a comma", () => {
+    expect(previousWord("jag ")).toBe("jag");
+    expect(previousWord("Hej jag h")).toBe("jag");
+    expect(previousWord("ja, det")).toBe("ja");
+    expect(previousWord("Slut. Det")).toBe("");
+    expect(previousWord("rad\nny")).toBe("");
+    expect(previousWord("ensam")).toBe("");
   });
 });

@@ -30,7 +30,7 @@
   } from "./board";
   import { tapFeedback } from "./feedback";
   import { type Key, type Language, layoutOf, type Page, pickAt } from "./layouts";
-  import { suggests, wordBefore } from "./predict";
+  import { previousWord, suggests, wordBefore } from "./predict";
   import { afterLetter, tappedAsText, textBefore } from "./typing";
 
   const {
@@ -67,8 +67,11 @@
      * method gets it: an Android app's turns it into the field's action, as search or go.
      */
     returnAsNewline?: boolean;
-    /** Words that finish the one being typed, best first; without it the keyboard suggests nothing. */
-    complete?: (typed: string) => readonly string[];
+    /**
+     * Words that finish the one being typed, best first, given the word before it ("" for none);
+     * with nothing typed, the words that may come next. Without it the keyboard suggests nothing.
+     */
+    complete?: (typed: string, previous: string) => readonly string[];
     /** Told each word finished in a field that takes suggestions, to learn it; never a password's. */
     onword?: (word: string) => void;
   } = $props();
@@ -104,8 +107,12 @@
   // The strip shows for every field that takes suggestions, empty or not, so
   // the keyboard keeps its height as the words come and go.
   const suggesting = $derived(complete !== undefined && typing && field !== undefined && suggests(field));
-  const current = $derived(suggesting && field !== undefined ? wordBefore(textBefore(field) ?? "") : "");
-  const suggestions = $derived(suggesting && current !== "" ? (complete?.(current) ?? []) : []);
+  const before = $derived(suggesting && field !== undefined ? (textBefore(field) ?? "") : "");
+  const current = $derived(wordBefore(before));
+  const previous = $derived(previousWord(before));
+  const suggestions = $derived(
+    suggesting && (current !== "" || previous !== "") ? (complete?.(current, previous) ?? []) : [],
+  );
   /** A character after a word that ends it. */
   const ENDS_WORD = /^[\s.,!?;:]/u;
 
