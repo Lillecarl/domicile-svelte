@@ -28,6 +28,7 @@ import { fontChoices, type InstalledFonts } from "../fonts";
 import { decimalBytes } from "../hardware";
 import { options } from "../options";
 import { type Combo, COMBO_ACTIONS, type ComboAction, opensApp } from "../side-keys";
+import { type GrantableApp, grantPages } from "./grants";
 import type { Choice, Control, Entry, Page, SliderControl, Value } from "./registry";
 import { ROOT } from "./registry";
 
@@ -62,8 +63,8 @@ export type SettingsContext = {
   readonly setVibration: (percent: number) => void;
   /** The families fontconfig has; undefined until they are read, when the fonts are typed. */
   readonly fonts: InstalledFonts | undefined;
-  /** The installed apps, by desktop file ID and name, which a key combination can open. */
-  readonly apps: readonly { readonly id: string; readonly name: string }[];
+  /** The listed apps, by desktop file ID and name, which a key combination can open and permissions are granted to. */
+  readonly apps: readonly GrantableApp[];
 };
 
 export const PAGES: readonly Page[] = [
@@ -426,6 +427,7 @@ const META: Record<Key, Meta> = {
   search: { page: "home", title: "Search engine", about: "With %s where the words go", words: "browser web" },
   allow: {
     page: "privacy",
+    section: "As text",
     title: "Granted permissions",
     about: "A line each: an origin, then its permissions",
     words: "camera microphone location allow",
@@ -738,11 +740,13 @@ const pageLinks = (entries: readonly Entry[], pages: readonly Page[]): Entry[] =
 
 /** Every entry, links to pages included; Developer options only once shown. */
 export const phoneSettings = (context: SettingsContext): { pages: readonly Page[]; entries: readonly Entry[] } => {
+  const grants = grantPages(context.apps, context.values.allow, (lines) => context.set("allow", lines));
   const settings = [
     ...ownEntries(context),
+    ...grants.entries,
     ...(Object.keys(META) as Key[])
       .filter((key) => META[key].shown?.(context.values) ?? true)
       .map((key) => optionEntry(context, key)),
   ].filter((entry) => context.developer || entry.page !== "developer");
-  return { pages: PAGES, entries: [...settings, ...pageLinks(settings, PAGES)] };
+  return { pages: [...PAGES, ...grants.pages], entries: [...settings, ...pageLinks(settings, PAGES)] };
 };

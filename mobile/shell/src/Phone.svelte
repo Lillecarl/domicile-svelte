@@ -641,7 +641,7 @@
     },
     openDesktopSettings: () => apps.launch("domicile-settings"),
     get apps() {
-      return apps.listed.map(({ id, name }) => ({ id, name }));
+      return apps.listed.map(({ id, name }) => ({ id, name, origin: apps.originOf(id) }));
     },
     shipMode: () => {
       void shipMode(domicile).then((error) => {
