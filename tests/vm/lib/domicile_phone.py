@@ -12,15 +12,17 @@ nothing fails there, with what the phone shows instead::
 
 from __future__ import annotations
 
-import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from itertools import combinations
 from typing import TYPE_CHECKING, Final
 
 import anyio
 from domicile_desk import Desk
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from vivarium_runner import Machine
 
 type Box = tuple[float, float, float, float]
@@ -32,8 +34,47 @@ type Finder = Callable[[str], Awaitable[Box]]
 SLEEP_GRACE: Final = 1.0
 """Seconds after the screen went dark in which Domicile lets no touch light it."""
 
+TRANSFORMS: Final = {"normal": "normal", "left-up": "rotate-90", "right-up": "rotate-270"}
+"""How Domicile turns its screen for each position of the phone that turns it."""
+
 KEYS: Final = {"\n": "Return", " ": "space"}
 """The keyboard's names for characters that are not their own."""
+
+
+PAD: Final = {
+    "1": (0, 0), "2": (1, 0), "3": (2, 0),
+    "4": (0, 1), "5": (1, 1), "6": (2, 1),
+    "7": (0, 2), "8": (1, 2), "9": (2, 2),
+    "0": (1, 3),
+}  # fmt: skip
+"""The lock screen's PIN pad: each digit's column and row."""
+
+PITCH: Final = 210
+"""Pixels from one key of it to the next, at the scale of ``vmTests.phone``."""
+
+NEAR: Final = 20
+"""How far apart two keys can put the pad and still agree, in pixels."""
+
+
+def keys_of(
+    seen: Iterable[tuple[str, float, float]],
+) -> dict[str, tuple[float, float]] | None:
+    """Where every key is, from the digits that OCR saw at a place.
+
+    It reads some keys and not others, and sees digits in the clock and in
+    noise. Two different ones that put the pad at the same place are keys.
+    """
+    pads = [
+        (digit, x - PAD[digit][0] * PITCH, y - PAD[digit][1] * PITCH)
+        for digit, x, y in seen
+    ]
+    for (one, left, top), (other, x, y) in combinations(pads, 2):
+        if one != other and abs(left - x) <= NEAR and abs(top - y) <= NEAR:
+            return {
+                digit: (left + column * PITCH, top + row * PITCH)
+                for digit, (column, row) in PAD.items()
+            }
+    return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +101,10 @@ class Phone:
         *android* takes the Android app of that name: a native one can have
         the same. *find* is for :meth:`App.tap`. *timeout* is the seconds for
         the window: Android itself can have to start first.
+
+        An app that is open already comes to the front and is also run again,
+        so one that opens a window for each run then has two: see
+        :meth:`close_all`.
         """
         await self.home()
         await self._tap("button", "All apps")
@@ -108,6 +153,14 @@ class Phone:
             await self._tap("button", "Recents")
             await self.desk.shows("Recents", lambda s: s["recents"])
 
+    async def close_all(self) -> None:
+        """Every open app, from Recents."""
+        await self.home()
+        if (await self.desk.state())["windows"]:
+            await self.recents()
+            await self._tap("button", "Close all")
+            await self.desk.shows("no app open", lambda s: not s["windows"])
+
     async def open_shade(self) -> None:
         """A finger pulls it down from the top edge."""
         await self._prepare()
@@ -125,6 +178,50 @@ class Phone:
         await self.desk.wait("button", "Hide the keyboard")
         for character in text:
             await self._tap("button", KEYS.get(character, character))
+
+    async def turn(self, position: str, follows: bool = True) -> None:
+        """In the hand to ``normal``, ``left-up`` or ``right-up``, until the screen has turned with it.
+
+        ``vm.screen`` and ``vm.touch`` then have the turned screen's pixels,
+        as every action here. *follows* is false where automatic rotation is
+        off: the screen, and those pixels, stay.
+        """
+        await self._prepare()
+        before = self.vm.screen.position
+        await self.vm.motion.turn(position)
+        if follows:
+            wanted = TRANSFORMS[position]
+            wide = "innerWidth > innerHeight"
+
+            async def turned() -> bool | None:
+                return (
+                    await self.desk.transform() == wanted
+                    and await self.desk.js(wide) == (position != "normal")
+                ) or None
+
+            async def evidence() -> str:
+                return f"the display's transform is {await self.desk.transform()!r}"
+
+            await self.vm.until(
+                f"the screen turned to {position}", turned, 20, evidence=evidence
+            )
+        else:
+            self.vm.screen.turn(before)
+
+    async def auto_rotate(self, on: bool) -> None:
+        """The shade's toggle, pressed if it is not so already."""
+        await self.open_shade()
+        toggle, wanted = "Rotate the screen with the phone", str(on).lower()
+        await self.desk.wait("button", toggle)
+        pressed = f"document.querySelector('[aria-label=\"{toggle}\"]').ariaPressed"
+        if await self.desk.js(pressed) != wanted:
+            await self._tap("button", toggle)
+
+            async def set_so() -> bool | None:
+                return await self.desk.js(pressed) == wanted or None
+
+            await self.vm.until(f"automatic rotation {on=}", set_so, 20)
+        await self.close_shade()
 
     async def lock(self) -> None:
         """From the shade's power button. The screen goes dark with it."""
@@ -163,19 +260,16 @@ class Phone:
         """
         read = ""
 
-        async def pad() -> dict[str, tuple[int, int]] | None:
+        async def pad() -> dict[str, tuple[float, float]] | None:
             nonlocal read
-            # Only the unprocessed picture: in the others OCR sees digits all over.
-            picture = (await self.vm.screen.read())[0]
-            read = picture.text
-            keys = {}
-            for digit in set(self.pin):
-                seen = picture.find(rf"(?<!\S){re.escape(digit)}(?!\S)")
-                if not seen:
-                    return None
-                # The lowest: the date above the pad can be the same digit.
-                keys[digit] = max((each.center for each in seen), key=lambda at: at[1])
-            return keys
+            pictures = await self.vm.screen.read()
+            read = "\n".join(picture.text for picture in pictures)
+            return keys_of(
+                (digit, *each.center)
+                for picture in pictures
+                for digit in PAD
+                for each in picture.find(rf"(?<!\S){digit}(?!\S)")
+            )
 
         async def evidence() -> str:
             return f"{await self.vm.screen.screenshot()}, where OCR read:\n{read}"
@@ -183,7 +277,7 @@ class Phone:
         # A wait: the desk says that the screen is lit before it shows a picture.
         # OCR takes up to 14 s on a busy host.
         keys = await self.vm.until(
-            f"the keys of {self.pin} on the lock screen", pad, 60, evidence=evidence
+            "two keys of the PIN pad on the lock screen", pad, 60, evidence=evidence
         )
         for digit in self.pin:
             await self.vm.touch.tap(*keys[digit])

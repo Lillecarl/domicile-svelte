@@ -47,13 +47,16 @@ rec {
       script = ../tests/vm/phone.py;
       after = [ "boot" ];
     };
+    phases.rotation = {
+      script = ../tests/vm/rotation.py;
+      after = [ "phone" ];
+    };
     nodes.phone = {
       imports = [
         desk
         ./vm/apps.nix
       ];
-      # The PIN. `Phone` finds its keys by OCR, which reads only 0, 1, 3 and 5
-      # of the lock screen's pad.
+      # The PIN.
       users.users.alice.password = "1350";
       # The Fairphone 4's panel, at the scale its desk runs at.
       vivarium.display = {
@@ -62,11 +65,14 @@ rec {
         ppi = 410;
         touch = true;
       };
+      vivarium.sensors.accelerometer = true;
       testDesk = {
         shell = "${mobile}/mobile/shell/dist/shell.js";
         scale = 2.5;
         settings.shell_options = {
           insetsAtScale = 2.5;
+          # The camera notch of the same phone.
+          notchWidth = 72;
           keyboardLanguage = "swedish";
           pinPad = true;
           pinLength = 4;

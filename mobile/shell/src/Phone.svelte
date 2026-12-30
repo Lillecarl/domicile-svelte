@@ -126,11 +126,12 @@
   import { untrack } from "svelte";
   import { picture, Portals } from "@domicile-svelte/portals";
   import { devicePixelRatio } from "svelte/reactivity/window";
-  import { mdBell, mdKeyboard } from "@domicile-svelte/theme/glyphs";
+  import { mdBell, mdKeyboard, mdScreenRotation, mdScreenRotationLock } from "@domicile-svelte/theme/glyphs";
   import { on } from "svelte/events";
 
   import Drawer from "./Drawer.svelte";
   import DoNotDisturb from "./DoNotDisturb.svelte";
+  import QuickToggle from "./QuickToggle.svelte";
   import Flashlight from "./Flashlight.svelte";
   import PowerBank from "./PowerBank.svelte";
   import Touchpad from "./Touchpad.svelte";
@@ -174,6 +175,8 @@
   import * as P from "./power";
   import { idleStages, type StageSeconds } from "./idle-stages.svelte";
   import * as R from "./ringer";
+  import { autoRotate } from "./auto-rotate.svelte";
+  import { notchSide } from "./rotation";
   import { credited, kept, readScreenTime, type ScreenTime } from "./screen-time";
   import { options } from "./options";
   import type { QuickTile } from "./quick";
@@ -556,6 +559,12 @@
       ? { name: "screen", x: 0, y: 0, width, height }
       : { name: display.name, x: display.x, y: display.y, width: display.width, height: display.height };
   });
+  const rotation = autoRotate(
+    domicile,
+    timers,
+    () => displays.current?.[0],
+    () => P.inUse(power),
+  );
   // The display size, as the screen's scale: kept here and set again at
   // start, as a rescale lasts only until the desk restarts.
   const DISPLAY_SCALE = "phone.displayScale";
@@ -591,7 +600,10 @@
   // The status bar's lengths, measured at `insetsAtScale`, at this scale.
   const statusHeight = $derived(Math.round(atScale(statusHeightSet, insetsAtScale, scale)));
   const cornerInset = $derived(atScale(cornerInsetSet, insetsAtScale, scale));
-  const notchWidth = $derived(atScale(notchWidthSet, insetsAtScale, scale));
+  // On a turned screen the notch is at a side: the whole shell keeps clear of it there.
+  const notchAt = $derived(notchWidthSet > 0 ? notchSide(displays.current?.[0]?.transform) : undefined);
+  const notchWidth = $derived(notchAt === undefined ? atScale(notchWidthSet, insetsAtScale, scale) : 0);
+  const notchInset = $derived(notchAt === undefined ? 0 : statusHeight);
 
   let layers = $state.raw(L.initialLayers);
   const {
@@ -641,7 +653,8 @@
   // The app takes the screen between the status bar and the navigation bar,
   // less the address bar and the keyboard while shown.
   const places = $derived.by(() => {
-    const { name, x, y, width, height } = screen;
+    const { name, x, y, height } = screen;
+    const width = screen.width - notchInset;
     const bottom = NAV_HEIGHT + (keyboardOverAndroid ? 0 : keyboardHeight) + (showingBar ? barHeight : 0);
     return [
       {
@@ -1406,19 +1419,20 @@
     }
     setFeedbackProfile(domicile.dbus, quiet ? "silent" : "full");
   };
-  const quickTiles: readonly QuickTile[] = [
+  const quickTiles: readonly QuickTile[] = $derived([
     { key: "wifi", caption: "Wi-Fi", body: networkTile },
     { key: "mobile", caption: "Mobile", body: mobileTile },
     { key: "bluetooth", caption: "Bluetooth", body: bluetoothTile },
     { key: "sound", caption: "Sound", wide: true, body: soundTile },
     { key: "torch", caption: "Torch", body: torchTile },
     { key: "do-not-disturb", caption: "Do not disturb", body: doNotDisturbTile },
+    ...(rotation.present ? [{ key: "auto-rotate", caption: "Auto-rotate", body: autoRotateTile }] : []),
     { key: "stay-awake", caption: "Stay awake", body: stayAwakeTile },
     { key: "battery", caption: "Battery", wide: true, body: batteryTile },
     { key: "power-bank", caption: "USB-C power", body: powerBankTile },
     { key: "touchpad", caption: "Touchpad", body: touchpadModesTile },
     { key: "power", caption: "Power", body: powerTile },
-  ];
+  ]);
   // Heads-up toasts while the shade is shut: opening it, or the lock, takes them down.
   let heads = $state.raw(initialHeads);
   $effect(() => {
@@ -1473,7 +1487,7 @@
 
 <Root touch />
 
-<div class="phone" bind:this={screenBox}>
+<div class={["phone", notchAt && `notch-${notchAt}`]} style:--notch-inset="{notchInset}px" bind:this={screenBox}>
   <!-- A press anywhere on it pulls the notification center down. -->
   <button
     class="status"
@@ -1663,8 +1677,8 @@
     tiles={quickTiles}
   >
     {#snippet rows()}
-      <div class="row"><Brightness /></div>
-      <div class="row"><DisplaySize {scale} onchange={rescale} /></div>
+      <Brightness />
+      <DisplaySize {scale} onchange={rescale} />
     {/snippet}
   </Shade>
   <PowerSheet bind:open={powerSheet} onchosen={closeShade} />
@@ -1733,6 +1747,12 @@
 {/snippet}
 {#snippet torchTile()}<Flashlight {torch} />{/snippet}
 {#snippet doNotDisturbTile()}<DoNotDisturb on={quiet} ontoggle={toggleQuiet} />{/snippet}
+{#snippet autoRotateTile()}<QuickToggle
+    on={rotation.on}
+    label="Rotate the screen with the phone"
+    icon={rotation.on ? mdScreenRotation : mdScreenRotationLock}
+    ontoggle={rotation.toggle}
+  />{/snippet}
 {#snippet stayAwakeTile()}<Idle />{/snippet}
 {#snippet batteryTile()}<Battery />{/snippet}
 {#snippet powerBankTile()}<PowerBank />{/snippet}
@@ -1743,10 +1763,6 @@
 {#snippet powerTile()}<Power open={powerSheet} ontoggle={() => (powerSheet = !powerSheet)} />{/snippet}
 
 <style>
-  .row {
-    grid-column: 1 / -1;
-  }
-
   .dim {
     position: absolute;
     inset: 0;
@@ -1774,6 +1790,7 @@
 
   .phone {
     position: relative;
+    box-sizing: border-box;
     width: 100vw;
     height: 100vh;
     overflow: hidden;
@@ -1781,6 +1798,15 @@
     background: var(--ui-global-normal-background);
     container-type: size;
     contain: layout;
+  }
+
+  /* A border, so the layers inside, the fixed ones too, start clear of the notch. */
+  .notch-left {
+    border-left: var(--notch-inset) solid var(--ui-global-dark-background);
+  }
+
+  .notch-right {
+    border-right: var(--notch-inset) solid var(--ui-global-dark-background);
   }
 
   /* Over home, the drawer and the apps; under the shade and the sheets. */

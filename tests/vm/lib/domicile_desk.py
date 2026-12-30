@@ -114,6 +114,11 @@ class Desk:
         )
         return rows
 
+    async def transform(self) -> str:
+        """How the desk turned its first display: ``normal``, ``rotate-90``, ``rotate-180`` or ``rotate-270``."""
+        rows = json.loads(await self.run("list-displays", "--json"))
+        return rows[0]["transform"]
+
     async def front(self) -> Element:
         """The focused native app's window, for what the app says of its own insides."""
         focused = (await self.state())["focused"]
