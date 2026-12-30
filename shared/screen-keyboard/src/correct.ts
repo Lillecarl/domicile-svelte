@@ -44,6 +44,21 @@ export const CORRECTION = 0.6;
 export const frequencyCost = (rank: number, size: number): number =>
   (FREQUENCY * Math.log(rank + 1)) / Math.log(size + 1);
 
+/**
+ * How likely the word of `rank` in a list of `size` is alone, read as a
+ * Zipf list: 1 / (rank · H(size)). {@link frequencyCost} is its logarithm, so
+ * a probability in context ranks on the same scale.
+ */
+export const zipf = (rank: number, size: number): number => 1 / ((rank + 1) * (Math.log(size) + 0.5772));
+
+/**
+ * What a word `likelier` times as likely after the previous word saves on its
+ * {@link frequencyCost}: in a Zipf list a word `likelier` times as common
+ * ranks `likelier` times higher.
+ */
+export const contextSaving = (likelier: number, size: number): number =>
+  (FREQUENCY * Math.log(likelier)) / Math.log(size + 1);
+
 /** Typed words shorter than this get no corrections: a short slip has too many readings. */
 export const CORRECT_FROM = 3;
 /** From this many letters, a slip also offers the words its corrected letters start. */

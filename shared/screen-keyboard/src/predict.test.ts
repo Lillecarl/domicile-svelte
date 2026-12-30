@@ -5,6 +5,7 @@ import {
   followersOf,
   languageOf,
   type Learned,
+  likelierAfter,
   learn,
   learnedJson,
   nextWordsOf,
@@ -197,6 +198,41 @@ describe("the next word", () => {
 
   test("offers each word once", () => {
     expect(complete(words, "hu", { follows: ["huset"] })).toEqual(["huset", "hus", "hur"]);
+  });
+
+  describe("with counts", () => {
+    // After "jag", "har" follows 40 times in 100, "hus" 29 and "huset" once.
+    const counted = nextWordsOf([
+      [
+        "jag\thar hus huset\t40 29 1\t100",
+        "det\thär\t10\t100",
+        "har\tdet\t5\t50",
+        "hus\tär\t5\t50",
+        "här\tdet\t2\t20",
+        "huset\tär\t2\t10",
+      ].join("\n"),
+    ]);
+
+    test("a follower is as much likelier as it is more common after the word than alone", () => {
+      const likelier = likelierAfter(counted, "Jag");
+      expect(likelier?.given.get("har")).toBeCloseTo(0.4);
+      expect(likelier?.given.get("huset")).toBeCloseTo(0.01);
+      expect(likelierAfter(next, "jag")).toBeUndefined();
+      expect(likelierAfter(counted, "nej")).toBeUndefined();
+    });
+
+    test("leaves the rest to the other words", () => {
+      expect(likelierAfter(counted, "jag")?.left).toBeCloseTo(0.3);
+    });
+
+    test("followers rank with the listed words by it, not all before them", () => {
+      const context = { follows: followersOf(counted, "jag"), likelier: likelierAfter(counted, "jag"), language: 0 };
+      // "huset" follows "jag" once in 100, a third as often as it comes alone:
+      // the more common "hur" goes first. Without counts every follower does.
+      expect(complete(words, "hu", context)).toEqual(["hus", "hur", "huset"]);
+      expect(complete(words, "hu", { follows: context.follows, language: 0 })).toEqual(["hus", "huset", "hur"]);
+      expect(complete(words, "", context)).toEqual(["har", "hus", "huset"]);
+    });
   });
 
   test("the previous word is the one before the cursor's, parted by spaces or a comma", () => {

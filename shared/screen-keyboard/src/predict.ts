@@ -5,7 +5,7 @@
 import type { ContentHint, ContentPurpose, KeyboardField } from "@domicile-desktop/sdk/screen-keyboard";
 import { fold } from "@domicile-svelte/svelte";
 
-import { COMPLETION, corrections, type Corrector, frequencyCost } from "./correct";
+import { COMPLETION, contextSaving, corrections, type Corrector, frequencyCost, zipf } from "./correct";
 import { firstFrom } from "./sorted";
 
 /**
@@ -114,8 +114,18 @@ export const readLearned = (json: string | null): Learned => {
 export const learnedJson = (learned: Learned): string =>
   JSON.stringify([...learned.values()].map(({ word, count }) => [word, count]));
 
-/** The words that most often follow a word in one table's language, best first, and the word's rank there. */
-export type Followers = { readonly table: number; readonly rank: number; readonly followers: readonly string[] };
+/**
+ * The words that most often follow a word in one table's language, best
+ * first, and the word's rank there. With counts: how often each followed
+ * it, and how often any word did (`total`).
+ */
+export type Followers = {
+  readonly table: number;
+  readonly rank: number;
+  readonly followers: readonly string[];
+  readonly counts?: readonly number[];
+  readonly total?: number;
+};
 
 /** For a word in lower case, its followers in each table that has it, the table it is most common in first. */
 export type NextWords = ReadonlyMap<string, readonly Followers[]>;
@@ -123,21 +133,50 @@ export type NextWords = ReadonlyMap<string, readonly Followers[]>;
 /**
  * Next-word tables, one a language in the order of the word lists, a line
  * each, most common word first: a word, a tab, then the words that follow it,
- * best first, separated by spaces.
+ * best first, separated by spaces; then, optionally, a tab, how often each
+ * followed it, separated by spaces, a tab, and how often any word did.
  */
 export const nextWordsOf = (tables: readonly string[]): NextWords => {
   const found = new Map<string, Followers[]>();
   tables.forEach((text, table) => {
     let rank = 0;
     for (const line of text.split("\n")) {
-      const [word = "", followers = ""] = line.split("\t", 2);
+      const [word = "", followers = "", counts = "", total = ""] = line.split("\t");
       if (word !== "" && followers !== "") {
-        found.set(word, [...(found.get(word) ?? []), { table, rank, followers: followers.split(" ") }]);
+        const names = followers.split(" ");
+        const often = counts.split(" ").map(Number);
+        const all = Number(total);
+        const counted =
+          often.length === names.length && often.every((count) => count > 0) && all > 0
+            ? { counts: often, total: all }
+            : {};
+        found.set(word, [...(found.get(word) ?? []), { table, rank, followers: names, ...counted }]);
         rank++;
       }
     }
   });
   return new Map([...found].map(([word, lists]) => [word, lists.toSorted((a, b) => a.rank - b.rank)]));
+};
+
+/**
+ * How likely each counted follower of `word` is after it, P(w|word), and
+ * the share `left` for every other word: a first-order Markov chain. The
+ * keyboard spreads what is left over the other words as they are common
+ * alone (Katz backoff), and ranks all by how much likelier they are than
+ * alone (CleverKeys' weighting, docs/design/keyboard-prior-art.md). In a
+ * known `language` only that table's, as {@link followersOf}. Nothing for a
+ * word with no counted followers.
+ */
+export type Likelier = { readonly given: ReadonlyMap<string, number>; readonly left: number };
+
+export const likelierAfter = (next: NextWords, word: string, language?: number): Likelier | undefined => {
+  const found = next.get(word.toLowerCase()) ?? [];
+  const own = found.filter(({ table }) => table === language);
+  const entry = (own.length > 0 ? own : found).find(({ counts, total }) => counts !== undefined && total !== undefined);
+  if (entry?.counts === undefined || entry.total === undefined) return undefined;
+  const { followers, counts, total } = entry;
+  const given = new Map(followers.map((follower, place) => [follower, (counts[place] ?? 0) / total] as const));
+  return { given, left: 1 - [...given.values()].reduce((sum, each) => sum + each, 0) };
 };
 
 /**
@@ -220,6 +259,8 @@ export type Context = {
   readonly learned?: Learned;
   /** The words that most often follow the previous one, best first. */
   readonly follows?: readonly string[];
+  /** How likely each word is after the previous one ({@link likelierAfter}). */
+  readonly likelier?: Likelier | undefined;
   /** The list of the text's language: its words come before the other lists', by its ranks. */
   readonly language?: number | undefined;
   /** With it, words one slip away are offered too. */
@@ -228,10 +269,12 @@ export type Context = {
 
 /**
  * Up to `limit` words that complete `typed`. Words in `follows`, the ones
- * that most often come after the previous word, come first; then learned
- * words, most used first; then the lists' most common, those of `language`
- * first, and with `corrector` the words one slip away, ranked with them by the
- * slip's cost and how common each is. A word that starts with `typed` as
+ * that most often come after the previous word, come first, unless
+ * `likelier` says by how much: then each ranks with the lists' words, made
+ * that much more common. Then learned words, most used first; then the
+ * lists' most common, those of `language` first, and with `corrector` the
+ * words one slip away, ranked with them by the slip's cost and how common
+ * each is. A word that starts with `typed` as
  * written comes before one that matches only without diacritics, so "har"
  * offers "har" before "här". `typed` itself is left out, and nothing typed is
  * ever replaced: these are only offers. With nothing typed, the offer is
@@ -240,19 +283,37 @@ export type Context = {
 export const complete = (
   words: Words,
   typed: string,
-  { limit = 3, learned = new Map(), follows = [], language, corrector }: Context = {},
+  { limit = 3, learned = new Map(), follows = [], likelier, language, corrector }: Context = {},
 ): string[] => {
   const inLanguage = language === undefined ? undefined : words.listRanks[language];
   const size = words.sizes.reduce((most, each) => Math.max(most, each), 0);
   const ownSize = language === undefined ? size : (words.sizes[language] ?? size);
-  /** A listed word at `cost` beside how common it is; those of other languages a tier lower. */
-  const fromList = (at: number, word: string, tier: number, cost: number): Candidate => {
+  /** A listed word's rank and its list's size: in `language`'s list when it has the word. */
+  const placeOf = (at: number): { readonly rank: number; readonly of: number; readonly own: boolean } => {
     const own = inLanguage?.[at] ?? NOT_LISTED;
-    return inLanguage === undefined
-      ? { word, tier, value: cost + frequencyCost(words.ranks[at] ?? 0, size) }
-      : own !== NOT_LISTED
-        ? { word, tier, value: cost + frequencyCost(own, ownSize) }
-        : { word, tier: tier + 2, value: cost + frequencyCost(words.ranks[at] ?? 0, size) };
+    return inLanguage !== undefined && own !== NOT_LISTED
+      ? { rank: own, of: ownSize, own: true }
+      : { rank: words.ranks[at] ?? 0, of: size, own: inLanguage === undefined };
+  };
+  // The followers take `given`; every other word shares what they leave, as
+  // it is common alone: what they leave over what they would be alone.
+  const alone = [...(likelier?.given.keys() ?? [])].reduce((sum, follower) => {
+    const at = indexOf(words, follower);
+    if (at === -1) return sum;
+    const { rank, of } = placeOf(at);
+    return sum + zipf(rank, of);
+  }, 0);
+  const others = likelier === undefined || alone >= 1 ? 1 : likelier.left / (1 - alone);
+  /**
+   * A listed word at `cost` beside how common it is, and how much likelier the
+   * previous word makes it; those of other languages a tier lower.
+   */
+  const fromList = (at: number, word: string, tier: number, cost: number): Candidate => {
+    const { rank, of, own } = placeOf(at);
+    const given = likelier?.given.get(word.toLowerCase());
+    const saving =
+      likelier === undefined ? 0 : contextSaving(given === undefined ? others : given / zipf(rank, of), of);
+    return { word, tier: own ? tier : tier + 2, value: cost - saving + frequencyCost(rank, of) };
   };
   const prefix = fold(typed);
   if (prefix === "") {
@@ -270,7 +331,7 @@ export const complete = (
   };
   // Each word once: as a follower, else as learned, else from the lists.
   const offered = new Set<string>();
-  follows.forEach((word, place) => {
+  (likelier === undefined ? follows : []).forEach((word, place) => {
     const key = word.toLowerCase();
     if (key !== lower && fold(word).startsWith(prefix)) {
       offered.add(key);
@@ -342,8 +403,10 @@ export type Model = {
  */
 export const suggest = ({ words, next = new Map(), learned, corrector }: Model, text: string, limit = 3): string[] => {
   const language = languageOf(words, text);
-  const follows = followersOf(next, previousWord(text), language);
-  return complete(words, wordBefore(text), { limit, learned, follows, language, corrector });
+  const previous = previousWord(text);
+  const follows = followersOf(next, previous, language);
+  const likelier = likelierAfter(next, previous, language);
+  return complete(words, wordBefore(text), { limit, learned, follows, likelier, language, corrector });
 };
 
 /** A field's purposes and hints that take no suggestions: secrets, numbers, addresses, terminals. */
