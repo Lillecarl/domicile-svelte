@@ -10,4 +10,13 @@ export {
   type Words,
   wordsOf,
 } from "./predict";
-export { firstPage, type Key, type Language, LANGUAGES, type Layout, layoutOf, type Page } from "./layouts";
+export {
+  firstPage,
+  type Key,
+  type Language,
+  LANGUAGES,
+  type Layout,
+  layoutOf,
+  letterCentres,
+  type Page,
+} from "./layouts";

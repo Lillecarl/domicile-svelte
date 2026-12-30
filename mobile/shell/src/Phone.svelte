@@ -53,6 +53,7 @@
   import {
     learn,
     learnedJson,
+    letterCentres,
     type NextWords,
     nextWordsOf,
     readLearned,
@@ -354,9 +355,10 @@
     const loaded = words;
     const known = learned;
     const next = nextWords;
+    const corrector = { keys: letterCentres(keyboardLanguage) };
     return loaded === undefined
       ? undefined
-      : (before: string) => suggest({ words: loaded, next, learned: known }, before);
+      : (before: string) => suggest({ words: loaded, next, learned: known, corrector }, before);
   });
   let stageSeconds = $state.raw<StageSeconds>({
     dim: options.dimAfterSeconds.default,

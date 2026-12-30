@@ -108,7 +108,7 @@ in
       ''
         exec bun scripts/keyboard-eval.ts ${
           lib.concatMapStringsSep " " (list: "--words ${list}") wordLists
-        } "$@" ${lib.escapeShellArgs testSentences}
+        } --typos scripts/keyboard-typos.tsv "$@" ${lib.escapeShellArgs testSentences}
       '';
   bump-svelte = task "bump-svelte" "Move Svelte and its tooling to their latest releases" ''
     bun update --latest --recursive ${lib.escapeShellArgs sveltePackages}

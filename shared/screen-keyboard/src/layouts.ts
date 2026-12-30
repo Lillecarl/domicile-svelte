@@ -213,6 +213,34 @@ export const firstPage = (purpose: ContentPurpose, passwordPage: Page = "letters
       ? passwordPage
       : "letters";
 
+/** Where a key's centre is, in key widths from the left edge and down from the top row's centre. */
+export type Centre = { readonly x: number; readonly y: number };
+
+/**
+ * A row is as wide as the screen, so a row of fewer key widths has wider
+ * keys; it is about 1.5 key widths high (measured on fp4: 60 px rows, 39 px
+ * keys on the 11-key rows).
+ */
+const ROW_HEIGHT = 1.5;
+
+/** The centre of each letter key on a language's letter page, by its letter. */
+export const letterCentres = (language: Language): ReadonlyMap<string, Centre> => {
+  const rows = LETTERS("normal", language).slice(0, 3);
+  const widest = Math.max(...rows.map((row) => row.reduce((sum, key) => sum + (key.width ?? 1), 0)));
+  return new Map(
+    rows.flatMap((row, at) => {
+      const scale = widest / row.reduce((sum, key) => sum + (key.width ?? 1), 0);
+      let left = 0;
+      return row.flatMap((key) => {
+        const width = (key.width ?? 1) * scale;
+        const centre = { x: left + width / 2, y: at * ROW_HEIGHT };
+        left += width;
+        return key.kind === "text" ? [[key.text, centre] as const] : [];
+      });
+    }),
+  );
+};
+
 export const layoutOf = (page: Page, purpose: ContentPurpose, language: Language = "english"): Layout =>
   page === "digits"
     ? DIGITS(purpose)

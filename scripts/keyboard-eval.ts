@@ -1,16 +1,26 @@
 // The keyboard's suggestions scored on held-out sentences (CoNLL-U files):
-// how often the right word is in the top 3 with 0-3 letters typed, without
-// and with the previous word. JSON on stdout, one entry per sentence file.
+// how often the right word is in the top 3 with 0 to --letters letters typed,
+// without and with the sentence before; with one slip typed (made from the
+// Swedish letter page's keys); and for hand-written typos (--typos). JSON on
+// stdout, one entry per sentence file. --correct turns the corrector on;
+// --correct-from and --correction-cost change its two settings.
 //
 //   bun scripts/keyboard-eval.ts --words sv_50k.txt --words en_50k.txt \
-//     --next next-words-sv.tsv --next next-words-en.tsv sv-test.conllu en-test.conllu
+//     --next next-words-sv.tsv --next next-words-en.tsv --correct sv-test.conllu en-test.conllu
 //
 // `pynix task eval-keyboard` fetches the test sets and word lists.
 
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
-import { evaluate, sentencesOf } from "../shared/screen-keyboard/src/evaluate";
+import {
+  evaluate,
+  evaluatePairs,
+  evaluateTypos,
+  type Score,
+  sentencesOf,
+} from "../shared/screen-keyboard/src/evaluate";
+import { letterCentres } from "../shared/screen-keyboard/src/layouts";
 import { nextWordsOf, wordsOf } from "../shared/screen-keyboard/src/predict";
 
 const { values, positionals } = parseArgs({
@@ -18,20 +28,47 @@ const { values, positionals } = parseArgs({
   options: {
     words: { type: "string", multiple: true, default: [] },
     next: { type: "string", multiple: true, default: [] },
+    typos: { type: "string", multiple: true, default: [] },
+    letters: { type: "string", default: "3" },
+    correct: { type: "boolean", default: false },
+    "correct-from": { type: "string" },
+    "correction-cost": { type: "string" },
   },
 });
 const read = (path: string) => readFileSync(path, "utf8");
-const words = wordsOf(values.words.map(read));
-const next = nextWordsOf(values.next.map(read));
-const rate = ({ hits, tries }: { hits: number; tries: number }) =>
-  tries === 0 ? null : Math.round((1000 * hits) / tries) / 10;
+const keys = letterCentres("swedish");
+const model = {
+  words: wordsOf(values.words.map(read)),
+  next: nextWordsOf(values.next.map(read)),
+  ...(values.correct
+    ? {
+        corrector: {
+          keys,
+          ...(values["correct-from"] === undefined ? {} : { from: Number(values["correct-from"]) }),
+          ...(values["correction-cost"] === undefined ? {} : { cost: Number(values["correction-cost"]) }),
+        },
+      }
+    : {}),
+};
+const rate = ({ hits, tries }: Score) => (tries === 0 ? null : Math.round((1000 * hits) / tries) / 10);
+const rates = (scores: Readonly<Record<string, Score>>) =>
+  Object.fromEntries(Object.entries(scores).map(([slip, score]) => [slip, rate(score)]));
 const results = positionals.map((path) => {
-  const { alone, inContext } = evaluate(words, next, sentencesOf(read(path)));
+  const sentences = sentencesOf(read(path));
+  const { alone, inContext } = evaluate(model, sentences, { letters: Number(values.letters) });
+  const typos = evaluateTypos(model, keys, sentences);
   return {
     sentences: path,
     lettersTyped: alone.map((_, typed) => typed),
     words: alone.map(({ tries }) => tries),
     top3Percent: { alone: alone.map(rate), withPreviousWord: inContext.map(rate) },
+    oneSlip: {
+      words: typos.words,
+      unlistedPercent: rate({ hits: typos.unlisted, tries: typos.words }),
+      wholeTop3Percent: rates(typos.whole),
+      startTop3Percent: rates(typos.start),
+    },
   };
 });
-process.stdout.write(`${JSON.stringify(results, null, 2)}\n`);
+const handWritten = values.typos.map((path) => ({ typos: path, top3Percent: rate(evaluatePairs(model, read(path))) }));
+process.stdout.write(`${JSON.stringify({ corrector: model.corrector ?? null, results, handWritten }, null, 2)}\n`);

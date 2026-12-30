@@ -5,6 +5,9 @@
 import type { ContentHint, ContentPurpose, KeyboardField } from "@domicile-desktop/sdk/screen-keyboard";
 import { fold } from "@domicile-svelte/svelte";
 
+import { COMPLETION, corrections, type Corrector, frequencyCost } from "./correct";
+import { firstFrom } from "./sorted";
+
 /**
  * Words sorted by their folded spelling, each with its rank: 0 is the most
  * common. `listRanks` holds a word's rank in each list, one list a language,
@@ -50,17 +53,6 @@ export const wordsOf = (lists: readonly string[]): Words => {
     listRanks: lists.map((_, at) => Uint32Array.from(entries, ({ ranks }) => ranks[at] ?? NOT_LISTED)),
     sizes,
   };
-};
-
-const firstFrom = (keys: readonly string[], prefix: string): number => {
-  let low = 0;
-  let high = keys.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if ((keys[middle] ?? "") < prefix) low = middle + 1;
-    else high = middle;
-  }
-  return low;
 };
 
 /** `word` with the case `typed` has: a capital first letter, or all capitals. */
@@ -190,20 +182,23 @@ const FINISHED_WORD = /[\p{L}\p{M}']+(?=[^\p{L}\p{M}'])/gu;
 export const languageOf = (words: Words, before: string): number | undefined => {
   if (words.listRanks.length < 2) return undefined;
   const penalties = words.listRanks.map(() => 0);
-  const listed = (before.match(FINISHED_WORD) ?? []).map((word) => indexOf(words, word)).filter((at) => at !== -1);
-  listed
-    .slice(-LANGUAGE_WORDS)
-    .reverse()
-    .forEach((at, back) => {
-      const costs = words.listRanks.map((ranks, list) => {
-        const rank = ranks[at] ?? NOT_LISTED;
-        return Math.log((rank === NOT_LISTED ? (words.sizes[list] ?? 0) : rank) + 2);
-      });
-      const best = Math.min(...costs);
-      costs.forEach((cost, list) => {
-        penalties[list] = (penalties[list] ?? 0) + LANGUAGE_DECAY ** back * Math.min(cost - best, LANGUAGE_CLIP);
-      });
+  // From the end back, so a long text costs no more than six listed words.
+  const finished = before.match(FINISHED_WORD) ?? [];
+  const recent: number[] = [];
+  for (let place = finished.length - 1; place >= 0 && recent.length < LANGUAGE_WORDS; place--) {
+    const at = indexOf(words, finished[place] ?? "");
+    if (at !== -1) recent.push(at);
+  }
+  recent.forEach((at, back) => {
+    const costs = words.listRanks.map((ranks, list) => {
+      const rank = ranks[at] ?? NOT_LISTED;
+      return Math.log((rank === NOT_LISTED ? (words.sizes[list] ?? 0) : rank) + 2);
     });
+    const best = Math.min(...costs);
+    costs.forEach((cost, list) => {
+      penalties[list] = (penalties[list] ?? 0) + LANGUAGE_DECAY ** back * Math.min(cost - best, LANGUAGE_CLIP);
+    });
+  });
   const order = penalties.map((penalty, list) => ({ penalty, list })).toSorted((a, b) => a.penalty - b.penalty);
   const [first, second] = order;
   return first !== undefined && second !== undefined && second.penalty - first.penalty >= LANGUAGE_MARGIN
@@ -226,22 +221,38 @@ export type Context = {
   readonly follows?: readonly string[];
   /** The list of the text's language: its words come before the other lists', by its ranks. */
   readonly language?: number | undefined;
+  /** With it, words one slip away are offered too. */
+  readonly corrector?: Corrector | undefined;
 };
 
 /**
  * Up to `limit` words that complete `typed`. Words in `follows`, the ones
  * that most often come after the previous word, come first; then learned
  * words, most used first; then the lists' most common, those of `language`
- * first. A word that starts with `typed` as written comes before one that
- * matches only without diacritics, so "har" offers "har" before "här".
- * `typed` itself is left out. With nothing typed, the offer is `follows` alone.
+ * first, and with `corrector` the words one slip away, ranked with them by the
+ * slip's cost and how common each is. A word that starts with `typed` as
+ * written comes before one that matches only without diacritics, so "har"
+ * offers "har" before "här". `typed` itself is left out, and nothing typed is
+ * ever replaced: these are only offers. With nothing typed, the offer is
+ * `follows` alone.
  */
 export const complete = (
   words: Words,
   typed: string,
-  { limit = 3, learned = new Map(), follows = [], language }: Context = {},
+  { limit = 3, learned = new Map(), follows = [], language, corrector }: Context = {},
 ): string[] => {
   const inLanguage = language === undefined ? undefined : words.listRanks[language];
+  const size = words.sizes.reduce((most, each) => Math.max(most, each), 0);
+  const ownSize = language === undefined ? size : (words.sizes[language] ?? size);
+  /** A listed word at `cost` beside how common it is; those of other languages a tier lower. */
+  const fromList = (at: number, word: string, tier: number, cost: number): Candidate => {
+    const own = inLanguage?.[at] ?? NOT_LISTED;
+    return inLanguage === undefined
+      ? { word, tier, value: cost + frequencyCost(words.ranks[at] ?? 0, size) }
+      : own !== NOT_LISTED
+        ? { word, tier, value: cost + frequencyCost(own, ownSize) }
+        : { word, tier: tier + 2, value: cost + frequencyCost(words.ranks[at] ?? 0, size) };
+  };
   const prefix = fold(typed);
   if (prefix === "") {
     return follows.slice(0, limit);
@@ -273,14 +284,20 @@ export const complete = (
     if (known !== undefined) listed.add(key);
     if (key !== lower && !offered.has(key)) {
       const exact = key.startsWith(lower) ? 0 : 1;
-      const own = inLanguage?.[at] ?? NOT_LISTED;
       offer(
         known !== undefined
           ? { word: known.word, tier: 2 + exact, value: -known.count }
-          : inLanguage === undefined || own !== NOT_LISTED
-            ? { word, tier: 4 + exact, value: inLanguage === undefined ? (words.ranks[at] ?? 0) : own }
-            : { word, tier: 6 + exact, value: words.ranks[at] ?? 0 },
+          : fromList(at, word, 4 + exact, COMPLETION),
       );
+    }
+  }
+  if (corrector !== undefined) {
+    for (const [at, cost] of corrections(words, typed, corrector)) {
+      const word = words.words[at] ?? "";
+      const key = word.toLowerCase();
+      if (key !== lower && !offered.has(key) && words.keys[at]?.startsWith(prefix) !== true) {
+        offer(fromList(at, word, 4, cost));
+      }
     }
   }
   for (const [key, { word, count }] of learned) {
@@ -309,17 +326,23 @@ export const previousWord = (text: string): string =>
   /(?:^|[^\p{L}\p{M}'])([\p{L}\p{M}']+),? +[\p{L}\p{M}']*$/u.exec(text)?.[1] ?? "";
 
 /** What the keyboard suggests from: the word lists, the next-word tables in the same order, and learned words. */
-export type Model = { readonly words: Words; readonly next?: NextWords; readonly learned?: Learned };
+export type Model = {
+  readonly words: Words;
+  readonly next?: NextWords;
+  readonly learned?: Learned;
+  /** How to correct typos; without it, none are. */
+  readonly corrector?: Corrector;
+};
 
 /**
  * Up to `limit` words for the text before the cursor: completions of the
  * word being typed, or with nothing typed the words that follow the
  * previous one, in the language of the last words.
  */
-export const suggest = ({ words, next = new Map(), learned }: Model, text: string, limit = 3): string[] => {
+export const suggest = ({ words, next = new Map(), learned, corrector }: Model, text: string, limit = 3): string[] => {
   const language = languageOf(words, text);
   const follows = followersOf(next, previousWord(text), language);
-  return complete(words, wordBefore(text), { limit, learned, follows, language });
+  return complete(words, wordBefore(text), { limit, learned, follows, language, corrector });
 };
 
 /** A field's purposes and hints that take no suggestions: secrets, numbers, addresses, terminals. */
