@@ -35,7 +35,8 @@ export const wordsOf = (lists: readonly string[]): Words => {
     let rank = 0;
     for (const line of list.split("\n")) {
       const word = line.split(" ", 1)[0] ?? "";
-      if (word !== "") {
+      // Subtitles write a stammer as "you-": 322 such words in the English list, 13 in the Swedish.
+      if (word !== "" && !word.startsWith("-") && !word.endsWith("-")) {
         const ranks = found.get(word) ?? lists.map(() => NOT_LISTED);
         if (ranks[at] === NOT_LISTED) ranks[at] = rank;
         found.set(word, ranks);

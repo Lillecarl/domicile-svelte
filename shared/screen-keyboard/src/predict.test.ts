@@ -26,6 +26,12 @@ describe("completion", () => {
     expect(complete(words, "hu")).toEqual(["hus", "hur", "huset"]);
   });
 
+  test("a listed stammer, a word with a loose hyphen, is left out", () => {
+    const stammers = wordsOf([["because 9", "because- 8", "-bec 7", "be-cause 6"].join("\n")]);
+    expect(complete(stammers, "bec")).toEqual(["because"]);
+    expect(complete(stammers, "be")).toEqual(["because", "be-cause"]);
+  });
+
   test("a word in two lists takes its better rank", () => {
     // "hus" is 7th in Swedish but 4th in English.
     expect(complete(words, "hu", { limit: 10 })).toEqual(["hus", "hur", "huset"]);
