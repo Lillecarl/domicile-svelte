@@ -8,6 +8,8 @@
       "default": "./src/index.ts"
     },
     "./address": "./src/address.ts",
+    "./grants": "./src/grants.svelte.ts",
+    "./permissions": "./src/permissions.ts",
     "./session-file": "./src/session-file.ts",
     "./visits": "./src/visits.ts"
   },

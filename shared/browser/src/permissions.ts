@@ -15,7 +15,8 @@ const ASKS: Record<WebViewPermission, string> = {
   "automatic-downloads": "download several files",
 };
 
-const NAMES: Record<WebViewPermission, string> = {
+/** Each permission a page may ask for, by the name a user knows it by. */
+export const PERMISSION_NAMES: Readonly<Record<WebViewPermission, string>> = {
   camera: "Camera",
   microphone: "Microphone",
   location: "Location",
@@ -48,7 +49,7 @@ export const permissionMenu = (
   settings: Readonly<Record<string, string>>,
   set: (permission: WebViewPermission, setting: WebViewPermissionSetting) => void,
 ): Entry[] => {
-  const known = keysOf(NAMES).filter((permission) => Object.hasOwn(settings, permission));
+  const known = keysOf(PERMISSION_NAMES).filter((permission) => Object.hasOwn(settings, permission));
   return known.length === 0
     ? []
     : [
@@ -63,7 +64,7 @@ export const permissionMenu = (
               return {
                 kind: "item",
                 key: permission,
-                label: NAMES[permission],
+                label: PERMISSION_NAMES[permission],
                 enabled: true,
                 hint: Object.hasOwn(SETTINGS, setting) ? SETTINGS[setting as WebViewPermissionSetting] : setting,
                 submenu: keysOf(SETTINGS).map((choice): Entry => ({

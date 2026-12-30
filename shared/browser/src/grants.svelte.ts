@@ -3,7 +3,8 @@ import { optionalContext } from "@domicile-svelte/svelte";
 /** An origin's permissions, granted ahead: no prompt for them. */
 export type Grants = ReadonlyMap<string, ReadonlySet<string>>;
 
-const bare = (origin: string) => origin.replace(/\/+$/u, "");
+/** `origin` as grants key it: no trailing slash. */
+export const bare = (origin: string) => origin.replace(/\/+$/u, "");
 
 /**
  * Lines of `ORIGIN PERMISSION…`, such as
@@ -47,6 +48,24 @@ export const remember = (grants: Grants, origin: string, permissions: readonly s
   }
   return new Map(grants).set(bare(origin), known);
 };
+
+/** `grants` with `permissions` taken from `origin`; an origin left with none is dropped. */
+export const forget = (grants: Grants, origin: string, permissions: readonly string[]): Grants => {
+  const known = new Set(grants.get(bare(origin)));
+  for (const permission of permissions) {
+    known.delete(permission);
+  }
+  const next = new Map(grants);
+  if (known.size === 0) {
+    next.delete(bare(origin));
+    return next;
+  }
+  return next.set(bare(origin), known);
+};
+
+/** `grants` as the lines `parseGrants` reads: one an origin, in the order they came. */
+export const grantLines = (grants: Grants): string[] =>
+  [...grants].map(([origin, permissions]) => [origin, ...permissions].join(" "));
 
 /** What a shell allows its pages with no prompt. */
 export class PermissionGrants {

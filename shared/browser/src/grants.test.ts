@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { granted, keepsAnswers, parseGrants, remember } from "./grants.svelte";
+import { forget, grantLines, granted, keepsAnswers, parseGrants, remember } from "./grants.svelte";
 
 const CAMERA = "domicile://app-e85772abb3a1b5603f072008c5ab9c39";
 
@@ -42,6 +42,26 @@ describe("remember", () => {
     const after = remember(before, `${CAMERA}/`, ["camera"]);
     expect(granted(after, CAMERA, ["camera", "microphone"])).toBe(true);
     expect(granted(before, CAMERA, ["camera"])).toBe(false);
+  });
+});
+
+describe("forget", () => {
+  test("takes one permission and keeps the rest", () => {
+    const after = forget(parseGrants([`${CAMERA} camera microphone`]), `${CAMERA}/`, ["camera"]);
+    expect(granted(after, CAMERA, ["camera"])).toBe(false);
+    expect(granted(after, CAMERA, ["microphone"])).toBe(true);
+  });
+
+  test("drops an origin left with nothing", () => {
+    const after = forget(parseGrants([`${CAMERA} camera`, "https://meet.example camera"]), CAMERA, ["camera"]);
+    expect(grantLines(after)).toEqual(["https://meet.example camera"]);
+  });
+});
+
+describe("grantLines", () => {
+  test("read back as the same grants", () => {
+    const lines = [`${CAMERA} camera microphone`, "https://meet.example notifications"];
+    expect(grantLines(parseGrants([...lines, "", `${CAMERA}/ camera`]))).toEqual(lines);
   });
 });
 
