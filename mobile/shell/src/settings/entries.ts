@@ -65,6 +65,19 @@ export type SettingsContext = {
   readonly fonts: InstalledFonts | undefined;
   /** The listed apps, by desktop file ID and name, which a key combination can open and permissions are granted to. */
   readonly apps: readonly GrantableApp[];
+  /** The words the keyboard learned, most used first. */
+  readonly learned: readonly LearnedWordSummary[];
+  /** Forgets a learned word in every language, and the pairs it is in. */
+  readonly forgetLearned: (word: string) => void;
+  /** Forgets every learned word and pair. */
+  readonly forgetAllLearned: () => void;
+};
+
+/** A learned word as the settings list it: how often it was used, and the languages it was learned in. */
+export type LearnedWordSummary = {
+  readonly word: string;
+  readonly uses: number;
+  readonly languages: readonly string[];
 };
 
 export const PAGES: readonly Page[] = [
@@ -79,7 +92,13 @@ export const PAGES: readonly Page[] = [
     icon: mdLockOutline,
     about: "Lock delay, PIN pad, calls while locked",
   },
-  { id: "keyboard", title: "Keyboard", parent: ROOT, icon: mdKeyboardOutline, about: "Language, long press" },
+  {
+    id: "keyboard",
+    title: "Keyboard",
+    parent: ROOT,
+    icon: mdKeyboardOutline,
+    about: "Language, suggestions, corrections, learned words",
+  },
   {
     id: "buttons",
     title: "Buttons",
@@ -342,41 +361,19 @@ const META: Record<Key, Meta> = {
   },
   keyboardLanguage: {
     page: "keyboard",
+    section: "Keys",
     title: "Language",
     about: "The on-screen keyboard's letters",
     words: "layout swedish english",
     labels: { english: "English", swedish: "Svenska" },
     note: GREETER,
   },
-  wordLists: {
-    page: "keyboard",
-    title: "Word lists",
-    about: "Word frequency lists the suggestions come from, a path a line",
-    words: "suggestions prediction completion dictionary",
-  },
-  wordListLanguages: {
-    page: "keyboard",
-    title: "Word list languages",
-    about: "Each word list's language, a tag a line in the same order, such as sv",
-    words: "suggestions language forget",
-  },
-  nextWordTables: {
-    page: "keyboard",
-    title: "Next-word tables",
-    about: "Tables of the words that most often follow each word, a path a line",
-    words: "suggestions prediction next word",
-  },
-  learnWords: {
-    page: "keyboard",
-    title: "Learn typed words",
-    about: "Suggest the words you use most first; kept on this phone only, and off forgets them",
-    words: "suggestions prediction personal dictionary privacy",
-  },
   keyboardLongPressMs: {
     page: "keyboard",
+    section: "Keys",
     title: "Long press delay",
-    about: "How long a key is held before it offers é, ö and the like",
-    words: "hold accent",
+    about: "How long a key is held before it offers its digit, symbol or é, ö and the like",
+    words: "hold accent digit symbol",
     control: {
       kind: "slider",
       min: 100,
@@ -390,6 +387,88 @@ const META: Record<Key, Meta> = {
         { value: 2000, label: "Slowest" },
       ],
     },
+  },
+  keyboardDeleteWords: {
+    page: "keyboard",
+    section: "Keys",
+    title: "Held backspace deletes words",
+    about: "After 0.7 s held, a word at a time",
+    words: "backspace delete erase",
+  },
+  keyboardMarkAfterPick: {
+    page: "keyboard",
+    section: "Keys",
+    title: "Marks after a picked word",
+    about: "A . or , typed right after a pick takes the place of its space",
+    words: "punctuation space period comma",
+  },
+  keyboardSuggestions: {
+    page: "keyboard",
+    section: "Suggestions",
+    title: "Words in the strip",
+    about: "How many words it offers at once",
+    words: "suggestions prediction strip count",
+    control: { kind: "stepper", min: 1, max: 5, step: 1 },
+  },
+  keyboardNextWords: {
+    page: "keyboard",
+    section: "Suggestions",
+    title: "Next words",
+    about: "Before a word is begun, offer the words likely to come next",
+    words: "suggestions prediction next word",
+  },
+  keyboardCorrect: {
+    page: "keyboard",
+    section: "Suggestions",
+    title: "Typo corrections",
+    about: "Offer the word a typo was meant to be; nothing typed is replaced",
+    words: "autocorrect spelling typo correction",
+  },
+  keyboardCorrection: {
+    page: "keyboard",
+    section: "Suggestions",
+    title: "Corrections",
+    about: "How readily a correction comes before words that start as typed",
+    words: "autocorrect spelling typo correction strength",
+    labels: { cautious: "Cautious", balanced: "Balanced", eager: "Eager" },
+    shown: (values) => values.keyboardCorrect,
+  },
+  keyboardCorrectFrom: {
+    page: "keyboard",
+    section: "Suggestions",
+    title: "Correct from",
+    about: "The fewest letters typed before corrections are offered",
+    words: "autocorrect spelling typo correction letters",
+    control: { kind: "stepper", min: 2, max: 8, step: 1, unit: "letters" },
+    shown: (values) => values.keyboardCorrect,
+  },
+  learnWords: {
+    page: "keyboard",
+    section: "Learning",
+    title: "Learn typed words",
+    about: "Each word in its language, and which word follows which; kept on this phone only, and off forgets them",
+    words: "suggestions prediction personal dictionary privacy",
+  },
+  wordLists: {
+    page: "keyboard",
+    section: "Word lists",
+    title: "Word lists",
+    about: "Word frequency lists the suggestions come from, a path a line",
+    words: "suggestions prediction completion dictionary",
+  },
+  wordListLanguages: {
+    page: "keyboard",
+    section: "Word lists",
+    title: "Word list languages",
+    about: "Each word list's language, a tag a line in the same order, such as sv",
+    words: "suggestions language forget",
+  },
+  nextWordTables: {
+    page: "keyboard",
+    section: "Word lists",
+    title: "Next-word tables",
+    about: "Tables of the words that most often follow each word, a path a line",
+    words: "suggestions prediction next word",
   },
   navOrder: {
     page: "buttons",
@@ -725,6 +804,81 @@ const ownEntries = (context: SettingsContext): Entry[] => [
   },
 ];
 
+const LEARNED_PAGE = "keyboardLearned";
+/** The most used words the list shows; search finds no others, the strip still offers them. */
+const LEARNED_SHOWN = 300;
+
+/**
+ * The learned words page under Keyboard, its link in Learning, and a way to
+ * forget them all; nothing while the keyboard learns nothing.
+ */
+const learnedPage = (context: SettingsContext): { pages: Page[]; entries: Entry[] } => {
+  if (!context.values.learnWords) return { pages: [], entries: [] };
+  const { learned } = context;
+  const count = learned.length;
+  const words = learned.slice(0, LEARNED_SHOWN).map(({ word, uses, languages }): Entry => ({
+    key: `learned:${word}`,
+    page: LEARNED_PAGE,
+    title: word,
+    about: [`${uses.toString()} ${uses === 1 ? "use" : "uses"}`, ...languages].join(" · "),
+    words: "learned word forget",
+    control: { kind: "action", run: () => context.forgetLearned(word), confirm: "Tap again to forget it" },
+    value: () => undefined,
+  }));
+  const more: Entry[] =
+    count > LEARNED_SHOWN
+      ? [
+          {
+            key: "learned.more",
+            page: LEARNED_PAGE,
+            title: `${(count - LEARNED_SHOWN).toString()} more`,
+            about: "Used less; the strip still offers them",
+            control: { kind: "info" },
+            value: () => undefined,
+          },
+        ]
+      : [];
+  const forgetAll: Entry[] =
+    count === 0
+      ? []
+      : [
+          {
+            key: "learned.forgetAll",
+            page: "keyboard",
+            section: "Learning",
+            title: "Forget learned words",
+            about: "Every word and pair learned on this phone",
+            words: "clear delete reset learned dictionary privacy",
+            control: {
+              kind: "action",
+              run: () => context.forgetAllLearned(),
+              confirm: "Tap again to forget every learned word",
+            },
+            value: () => undefined,
+          },
+        ];
+  return {
+    pages: [
+      { id: LEARNED_PAGE, title: "Learned words", parent: "keyboard", about: "Most used first; tap one to forget it" },
+    ],
+    entries: [
+      {
+        key: `page:${LEARNED_PAGE}`,
+        page: "keyboard",
+        section: "Learning",
+        title: "Learned words",
+        about: count === 0 ? "None yet" : `${count.toString()} ${count === 1 ? "word" : "words"}; tap one to forget it`,
+        words: "learned dictionary personal",
+        control: { kind: "page", page: LEARNED_PAGE },
+        value: () => undefined,
+      },
+      ...forgetAll,
+      ...words,
+      ...more,
+    ],
+  };
+};
+
 /** Links from each page to the pages under it that hold entries. */
 const pageLinks = (entries: readonly Entry[], pages: readonly Page[]): Entry[] => {
   const holding = new Set(entries.map((entry) => entry.page));
@@ -753,12 +907,18 @@ const pageLinks = (entries: readonly Entry[], pages: readonly Page[]): Entry[] =
 /** Every entry, links to pages included; Developer options only once shown. */
 export const phoneSettings = (context: SettingsContext): { pages: readonly Page[]; entries: readonly Entry[] } => {
   const grants = grantPages(context.apps, context.values.allow, (lines) => context.set("allow", lines));
+  const learned = learnedPage(context);
   const settings = [
     ...ownEntries(context),
     ...grants.entries,
     ...(Object.keys(META) as Key[])
       .filter((key) => META[key].shown?.(context.values) ?? true)
       .map((key) => optionEntry(context, key)),
+    // After the options, so the keyboard page's Learning section follows Suggestions.
+    ...learned.entries,
   ].filter((entry) => context.developer || entry.page !== "developer");
-  return { pages: [...PAGES, ...grants.pages], entries: [...settings, ...pageLinks(settings, PAGES)] };
+  return {
+    pages: [...PAGES, ...grants.pages, ...learned.pages],
+    entries: [...settings, ...pageLinks(settings, PAGES)],
+  };
 };

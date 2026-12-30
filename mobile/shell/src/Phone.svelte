@@ -63,6 +63,7 @@
     readLearned,
     ScreenKeyboard,
     suggest,
+    wordBefore,
     type Words,
     wordsOf,
   } from "@domicile-svelte/screen-keyboard";
@@ -72,6 +73,7 @@
     tapFeedback,
     triggerFeedback,
   } from "@domicile-svelte/screen-keyboard/feedback";
+  import { CORRECTION_COSTS } from "@domicile-svelte/screen-keyboard/tuning";
   import {
     acrossLocks,
     deskArea,
@@ -296,6 +298,15 @@
       };
       keyboardLanguage = values.keyboardLanguage;
       keyboardLongPress = values.keyboardLongPressMs;
+      keyboardTweaks = {
+        suggestions: values.keyboardSuggestions,
+        nextWords: values.keyboardNextWords,
+        correct: values.keyboardCorrect,
+        correction: values.keyboardCorrection,
+        correctFrom: values.keyboardCorrectFrom,
+        deleteWords: values.keyboardDeleteWords,
+        markAfterPick: values.keyboardMarkAfterPick,
+      };
       showTouches = values.showTouches;
       hand = values.hand;
       navOrder = values.navOrder;
@@ -372,6 +383,16 @@
       tag === undefined ? undefined : new Intl.DisplayNames([tag], { type: "language", fallback: "none" }).of(tag);
     return name === undefined ? `List ${list + 1}` : (name[0]?.toLocaleUpperCase(tag) ?? "") + name.slice(1);
   };
+  /** The learned words for Settings, most used first, each with the languages it was learned in. */
+  const learnedSummaries = $derived(
+    [...learned.words.values()]
+      .map(({ word, counts }) => ({
+        word,
+        uses: counts.reduce((sum, count) => sum + count, 0),
+        languages: counts.flatMap((count, slot) => (count > 0 && slot > 0 ? [languageName(slot - 1)] : [])),
+      }))
+      .toSorted((a, b) => b.uses - a.uses || a.word.localeCompare(b.word)),
+  );
   const forgetWord = (word: string) => {
     const choices = forgettable(learned, word);
     return choices.map((where) => ({
@@ -386,10 +407,13 @@
     const loaded = words;
     const known = learned;
     const next = nextWords;
-    const corrector = { keys: letterCentres(keyboardLanguage) };
-    return loaded === undefined
-      ? undefined
-      : (before: string) => suggest({ words: loaded, next, learned: known, corrector }, before);
+    const { suggestions, nextWords: offerNext, correct, correction, correctFrom } = keyboardTweaks;
+    const corrector = correct
+      ? { keys: letterCentres(keyboardLanguage), from: correctFrom, cost: CORRECTION_COSTS[correction] }
+      : undefined;
+    if (loaded === undefined) return undefined;
+    const model = { words: loaded, next, learned: known, ...(corrector === undefined ? {} : { corrector }) };
+    return (before: string) => (!offerNext && wordBefore(before) === "" ? [] : suggest(model, before, suggestions));
   });
   let stageSeconds = $state.raw<StageSeconds>({
     dim: options.dimAfterSeconds.default,
@@ -398,6 +422,15 @@
   });
   let keyboardLanguage = $state(options.keyboardLanguage.default);
   let keyboardLongPress = $state(options.keyboardLongPressMs.default);
+  let keyboardTweaks = $state.raw({
+    suggestions: options.keyboardSuggestions.default,
+    nextWords: options.keyboardNextWords.default,
+    correct: options.keyboardCorrect.default,
+    correction: options.keyboardCorrection.default,
+    correctFrom: options.keyboardCorrectFrom.default,
+    deleteWords: options.keyboardDeleteWords.default,
+    markAfterPick: options.keyboardMarkAfterPick.default,
+  });
   let showTouches = $state(options.showTouches.default);
   let hand = $state(options.hand.default);
   let navOrder = $state(options.navOrder.default);
@@ -743,6 +776,17 @@
     },
     get fonts() {
       return installedFonts;
+    },
+    get learned() {
+      return learnedSummaries;
+    },
+    forgetLearned: (word: string) => {
+      learned = forget(learned, word, "everywhere");
+      savingLearned.poke();
+    },
+    forgetAllLearned: () => {
+      learned = NOTHING_LEARNED;
+      savingLearned.poke();
     },
   };
   const settings = $derived(phoneSettings(settingsContext));
@@ -1664,6 +1708,8 @@
       complete={completeWord}
       onword={learnWord}
       forgetting={learnWords ? forgetWord : undefined}
+      deleteWords={keyboardTweaks.deleteWords}
+      markReplacesSpace={keyboardTweaks.markAfterPick}
     />
   </div>
 

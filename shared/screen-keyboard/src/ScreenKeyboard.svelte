@@ -44,6 +44,8 @@
     complete,
     onword,
     forgetting,
+    deleteWords = true,
+    markReplacesSpace = true,
   }: {
     /**
      * Told how much of the screen it covers from the bottom, 0 while hidden, and whether a text
@@ -84,6 +86,10 @@
      * word as a tap does.
      */
     forgetting?: (word: string) => readonly { readonly label: string; readonly forget: () => void }[];
+    /** Whether a held backspace deletes whole words, in a field that says its text. */
+    deleteWords?: boolean;
+    /** Whether a mark typed right after a picked word takes the place of the space the pick added. */
+    markReplacesSpace?: boolean;
   } = $props();
 
   const { keyboard, dbus } = useDomicile();
@@ -149,7 +155,7 @@
   };
 
   const typeText = (text: string) => {
-    const mark = afterPick && typing ? markAfterPick(text, before) : undefined;
+    const mark = afterPick && typing && markReplacesSpace ? markAfterPick(text, before) : undefined;
     afterPick = false;
     if (mark !== undefined) {
       edit({ delete: [mark.delete, 0], commit: mark.commit }, "type");
@@ -282,6 +288,7 @@
       const again = () => {
         if (
           key.key === "BackSpace" &&
+          deleteWords &&
           typing &&
           field?.surrounding !== undefined &&
           performance.now() - since >= WORDS_AFTER

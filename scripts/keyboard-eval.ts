@@ -1,5 +1,5 @@
 // The keyboard's suggestions scored on held-out sentences (CoNLL-U files):
-// how often the right word is in the top 3 with 0 to --letters letters typed,
+// how often the right word is in the top 3 (--top) with 0 to --letters letters typed,
 // without and with the sentence before; with one slip typed (made from the
 // Swedish letter page's keys); and for hand-written typos (--typos). JSON on
 // stdout, one entry per sentence file. --correct turns the corrector on;
@@ -34,6 +34,7 @@ const { values, positionals } = parseArgs({
     next: { type: "string", multiple: true, default: [] },
     typos: { type: "string", multiple: true, default: [] },
     letters: { type: "string", default: "3" },
+    top: { type: "string", default: "3" },
     correct: { type: "boolean", default: false },
     "correct-from": { type: "string" },
     "correction-cost": { type: "string" },
@@ -44,6 +45,7 @@ const { values, positionals } = parseArgs({
   },
 });
 const read = (path: string) => readFileSync(path, "utf8");
+const top = Number(values.top);
 const keys = letterCentres("swedish");
 const model = {
   words: wordsOf(values.words.map(read)),
@@ -69,8 +71,12 @@ let learned = values["learn-from"].reduce(
 );
 const results = positionals.map((path) => {
   const sentences = sentencesOf(read(path));
-  const typos = evaluateTypos({ ...model, learned }, keys, sentences);
-  const scored = evaluate({ ...model, learned }, sentences, { letters: Number(values.letters), learn: values.learn });
+  const typos = evaluateTypos({ ...model, learned }, keys, sentences, { top });
+  const scored = evaluate({ ...model, learned }, sentences, {
+    letters: Number(values.letters),
+    top,
+    learn: values.learn,
+  });
   const { alone, inContext } = scored;
   learned = scored.learned;
   return {
@@ -86,5 +92,8 @@ const results = positionals.map((path) => {
     },
   };
 });
-const handWritten = values.typos.map((path) => ({ typos: path, top3Percent: rate(evaluatePairs(model, read(path))) }));
+const handWritten = values.typos.map((path) => ({
+  typos: path,
+  top3Percent: rate(evaluatePairs(model, read(path), { top })),
+}));
 process.stdout.write(`${JSON.stringify({ corrector: model.corrector ?? null, results, handWritten }, null, 2)}\n`);

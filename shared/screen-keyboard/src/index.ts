@@ -13,6 +13,7 @@ export {
   nextWordsOf,
   readLearned,
   suggest,
+  wordBefore,
   type Words,
   wordsOf,
 } from "./predict";

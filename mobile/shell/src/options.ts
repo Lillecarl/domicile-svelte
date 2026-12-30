@@ -1,5 +1,6 @@
 import { defineOptions, option } from "@domicile-desktop/sdk/options";
 import { LANGUAGES } from "@domicile-svelte/screen-keyboard/layouts";
+import { CORRECT_FROM, CORRECTION_STRENGTHS } from "@domicile-svelte/screen-keyboard/tuning";
 // Not the package index: the build reads this module, and Vite's config loader
 // cannot load the index's Svelte components.
 import { APP_ACCENTS, APP_STYLES } from "@domicile-svelte/theme/app-look";
@@ -69,7 +70,7 @@ export const options = defineOptions({
     [],
   ),
   nextWordTables: option.list(
-    "Next-word tables the keyboard suggests the following word from, a path a line: each line of a table is a word, a tab, then the words that most often follow it, best first, separated by spaces; none suggests no next word",
+    "Next-word tables the keyboard suggests the following word from, a path a line: each line of a table is a word, a tab, the words that most often follow it, best first, separated by spaces, and optionally a tab, how often each followed it, a tab, and how often any word did; none suggests no next word",
     [],
   ),
   learnWords: option.toggle(
@@ -110,6 +111,32 @@ export const options = defineOptions({
     "How long an on-screen key is held before it offers its other characters, such as é on e, in ms",
     300,
     { min: 100, max: 2000 },
+  ),
+  keyboardSuggestions: option.number("How many words the keyboard's strip offers at once", 3, { min: 1, max: 5 }),
+  keyboardNextWords: option.toggle(
+    "Whether the keyboard offers the words likely to come next, from the next-word tables and the pairs it learned, before a word is begun",
+    true,
+  ),
+  keyboardCorrect: option.toggle(
+    "Whether the keyboard's strip offers the word a typo was meant to be, one slipped key, missed, doubled or swapped letter away; nothing typed is replaced",
+    true,
+  ),
+  keyboardCorrection: option.choice(
+    "How readily the keyboard offers a correction over a word that starts as typed: cautious, balanced or eager",
+    CORRECTION_STRENGTHS,
+    "balanced",
+  ),
+  keyboardCorrectFrom: option.number("The fewest letters typed before the keyboard offers corrections", CORRECT_FROM, {
+    min: 2,
+    max: 8,
+  }),
+  keyboardDeleteWords: option.toggle(
+    "Whether a held backspace deletes whole words once held 0.7 s, in a field that says its text",
+    true,
+  ),
+  keyboardMarkAfterPick: option.toggle(
+    "Whether a mark such as . or , typed right after a picked word takes the place of the space the pick added",
+    true,
   ),
   navOrder: option.choice(
     "The order of the phone's bottom buttons: Back and Recents swap sides, Home stays in the middle",

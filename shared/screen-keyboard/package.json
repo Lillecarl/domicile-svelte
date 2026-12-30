@@ -8,7 +8,8 @@
       "default": "./src/index.ts"
     },
     "./feedback": "./src/feedback.ts",
-    "./layouts": "./src/layouts.ts"
+    "./layouts": "./src/layouts.ts",
+    "./tuning": "./src/tuning.ts"
   },
   "scripts": {
     "check": "svelte-check --tsconfig ./tsconfig.json",

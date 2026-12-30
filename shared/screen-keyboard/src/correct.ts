@@ -7,6 +7,7 @@ import { fold } from "@domicile-svelte/svelte";
 import type { Centre } from "./layouts";
 import type { Words } from "./predict";
 import { firstFrom } from "./sorted";
+import { CORRECT_FROM, CORRECTION } from "./tuning";
 
 /** Each letter key's centre, by its letter: where a slip lands decides what it costs. */
 export type Keys = ReadonlyMap<string, Centre>;
@@ -30,15 +31,6 @@ const TRANSPOSITION = 0.5608;
 /** What finishing a word costs: a completion is ranked with corrections by it. */
 export const COMPLETION = 0.4836;
 const FREQUENCY = 1.1214;
-/**
- * What any correction costs on top of its slips: the typed letters are more
- * likely right than not. Measured with `pynix task eval-keyboard --correct`
- * (domicile-svelte#104): at 0, corrections took the strip from completions of
- * correctly typed starts (3 letters: 64.5 % to 53.7 % top 3 in English); at
- * 0.6 they cost at most 0.3 points there, and still recover 71–94 % of one
- * slip typed whole; at 1.0, 1–2 points less of those.
- */
-export const CORRECTION = 0.6;
 
 /**
  * How likely the word of `rank` in a list of `size` is alone, read as a
@@ -55,8 +47,6 @@ export const zipf = (rank: number, size: number): number => 1 / ((rank + 1) * (M
 export const probabilityCost = (probability: number, size: number): number =>
   (-FREQUENCY * Math.log(probability * (Math.log(size) + 0.5772))) / Math.log(size + 1);
 
-/** Typed words shorter than this get no corrections: a short slip has too many readings. */
-export const CORRECT_FROM = 3;
 /** From this many letters, a slip also offers the words its corrected letters start. */
 const PREFIX_FROM = 4;
 /** How many words each corrected start offers at most, in spelling order. */

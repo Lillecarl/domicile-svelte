@@ -43,6 +43,9 @@ const context = (extra: Partial<SettingsContext> = {}) => {
     setRadio: () => undefined,
     fonts: undefined,
     apps: [],
+    learned: [],
+    forgetLearned: () => undefined,
+    forgetAllLearned: () => undefined,
     ...extra,
   };
   return { context: base, opened, overrides: () => overrides };
@@ -236,6 +239,49 @@ describe("phoneSettings", () => {
       .entries.find((entry) => entry.key === "monoFont")
       ?.set?.('"FreeMono"');
     expect(c.values.monoFont).toBe('"FreeMono"');
+  });
+
+  test("the keyboard page groups its rows, and corrections' tuning shows only with corrections on", () => {
+    const { context: c } = context();
+    const keyboard = () => phoneSettings(c).entries.filter((entry) => entry.page === "keyboard");
+    expect([...new Set(keyboard().map((entry) => entry.section))]).toEqual([
+      "Keys",
+      "Suggestions",
+      "Learning",
+      "Word lists",
+    ]);
+    expect(keyboard().some((entry) => entry.key === "keyboardCorrection")).toBe(true);
+    c.set("keyboardCorrect", false);
+    expect(keyboard().some((entry) => entry.key === "keyboardCorrection" || entry.key === "keyboardCorrectFrom")).toBe(
+      false,
+    );
+  });
+
+  test("lists the learned words, forgets one or all only after a question, and hides while nothing is learned", () => {
+    const forgot: string[] = [];
+    const learned = [
+      { word: "hus", uses: 3, languages: ["Svenska", "English"] },
+      { word: "Carl", uses: 1, languages: [] },
+    ];
+    const { context: c } = context({
+      learned,
+      forgetLearned: (word) => forgot.push(word),
+      forgetAllLearned: () => forgot.push("*"),
+    });
+    const { pages, entries } = phoneSettings(c);
+    expect(pages.some((page) => page.id === "keyboardLearned" && page.parent === "keyboard")).toBe(true);
+    const link = entries.find((entry) => entry.key === "page:keyboardLearned");
+    expect([link?.section, link?.about]).toEqual(["Learning", "2 words; tap one to forget it"]);
+    const hus = entries.find((entry) => entry.key === "learned:hus");
+    expect([hus?.page, hus?.about]).toEqual(["keyboardLearned", "3 uses · Svenska · English"]);
+    expect(hus?.control).toMatchObject({ kind: "action", confirm: "Tap again to forget it" });
+    if (hus?.control.kind === "action") hus.control.run();
+    const all = entries.find((entry) => entry.key === "learned.forgetAll");
+    if (all?.control.kind === "action") all.control.run();
+    expect(forgot).toEqual(["hus", "*"]);
+    expect(search(entries, pages, "learned hus").map((entry) => entry.key)).toContain("learned:hus");
+    c.set("learnWords", false);
+    expect(phoneSettings(c).entries.some((entry) => entry.key.startsWith("learned"))).toBe(false);
   });
 
   test("finds a setting by a word that is not in its title", () => {
