@@ -64,6 +64,10 @@ export const options = defineOptions({
     "Word frequency lists the keyboard completes words from, a path a line: each line of a list is a word and its count, most common first, such as OpenSubtitles' (hermitdave/FrequencyWords); none suggests nothing",
     [],
   ),
+  wordListLanguages: option.list(
+    "The language of each word list, in the same order, as a language tag a line, such as `sv`: the keyboard names them when it offers to forget a word learned in more than one",
+    [],
+  ),
   nextWordTables: option.list(
     "Next-word tables the keyboard suggests the following word from, a path a line: each line of a table is a word, a tab, then the words that most often follow it, best first, separated by spaces; none suggests no next word",
     [],

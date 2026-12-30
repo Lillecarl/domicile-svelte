@@ -213,6 +213,49 @@ export const learn = (
   pairs: previous === "" ? pairs : withPair(pairs, previous, word, pairLimit),
 });
 
+/** What a hold on a learned word can forget it in: a word list's language, or everywhere. */
+export type Forgetting = number | "everywhere";
+
+/**
+ * Where `word` can be forgotten: nothing when it was not learned; everywhere
+ * alone when it was learned in one language, or in none known; each language
+ * and everywhere when it was learned in several.
+ */
+export const forgettable = ({ words }: Learned, word: string): readonly Forgetting[] => {
+  const known = words.get(word.toLowerCase());
+  if (known === undefined) return [];
+  const languages = known.counts.flatMap((count, slot) => (slot > 0 && count > 0 ? [slot - 1] : []));
+  return languages.length < 2 ? ["everywhere"] : [...languages, "everywhere"];
+};
+
+/**
+ * `learned` without `word`'s uses in `where`, and without the pairs that lead
+ * to it, so no previous word brings it back. Its uses in text of no known
+ * language count in every language, so forgetting it in one forgets those
+ * too. Everywhere also drops the pairs that start from it. A listed word stays
+ * in its list: only what was learned is forgotten.
+ */
+export const forget = ({ words, pairs }: Learned, word: string, where: Forgetting): Learned => {
+  const key = word.toLowerCase();
+  const known = words.get(key);
+  const counts =
+    known === undefined || where === "everywhere"
+      ? []
+      : known.counts.map((count, slot) => (slot === 0 || slot === where + 1 ? 0 : count));
+  const kept = new Map(words);
+  if (counts.some((count) => count > 0) && known !== undefined) kept.set(key, { ...known, counts });
+  else kept.delete(key);
+  const left = new Map(
+    [...pairs].flatMap(([previous, after]) => {
+      if (where === "everywhere" && previous === key) return [];
+      if (!after.has(key)) return [[previous, after] as const];
+      const rest = new Map([...after].filter(([next]) => next !== key));
+      return rest.size === 0 ? [] : [[previous, rest] as const];
+    }),
+  );
+  return { words: kept, pairs: left };
+};
+
 const isCounts = (counts: unknown): counts is number[] =>
   Array.isArray(counts) &&
   counts.every((count) => typeof count === "number" && count >= 0) &&

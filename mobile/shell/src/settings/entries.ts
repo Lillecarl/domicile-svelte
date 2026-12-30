@@ -354,6 +354,12 @@ const META: Record<Key, Meta> = {
     about: "Word frequency lists the suggestions come from, a path a line",
     words: "suggestions prediction completion dictionary",
   },
+  wordListLanguages: {
+    page: "keyboard",
+    title: "Word list languages",
+    about: "Each word list's language, a tag a line in the same order, such as sv",
+    words: "suggestions language forget",
+  },
   nextWordTables: {
     page: "keyboard",
     title: "Next-word tables",

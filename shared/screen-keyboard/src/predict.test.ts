@@ -8,6 +8,8 @@ import {
   likelierAfter,
   learn,
   learnedJson,
+  forget,
+  forgettable,
   learnTyped,
   NOTHING_LEARNED,
   nextWordsOf,
@@ -245,6 +247,43 @@ describe("learning", () => {
     }
     // A word evicted each time it is new never reaches its second use.
     expect(complete(words, "bl", { learned, limit: 5 })).toEqual(["blorp", "blarg"]);
+  });
+
+  describe("forgetting", () => {
+    const inBoth = ["jag", "the"].reduce(
+      (known, previous, language) => learn(learn(known, "hus", { language, previous }), "hus", { language, previous }),
+      NOTHING_LEARNED,
+    );
+
+    test("offers each language a word was learned in, and everywhere; one language is everywhere", () => {
+      expect(forgettable(inBoth, "Hus")).toEqual([0, 1, "everywhere"]);
+      expect(forgettable(typedTimes("hus", 2, NOTHING_LEARNED, 0), "hus")).toEqual(["everywhere"]);
+      expect(forgettable(typedTimes("hus", 2), "hus")).toEqual(["everywhere"]);
+      expect(forgettable(inBoth, "blorp")).toEqual([]);
+    });
+
+    test("in one language keeps the other's uses, and drops the pairs that lead to the word", () => {
+      const left = forget(inBoth, "hus", 0);
+      expect(left.words.get("hus")?.counts).toEqual([0, 0, 2]);
+      expect(left.pairs.size).toBe(0);
+      expect(complete(words, "hu", { learnedScale, learned: left, language: 0 })).toEqual(["hur", "huset", "hus"]);
+    });
+
+    test("everywhere drops the word and every pair it is in; a listed word stays listed", () => {
+      const learned = learn(inBoth, "jag", { previous: "hus" });
+      const left = forget(learned, "hus", "everywhere");
+      expect(left.words.has("hus")).toBe(false);
+      expect(left.pairs.size).toBe(0);
+      expect(complete(words, "hu", { learned: left })).toContain("hus");
+    });
+
+    test("an unlisted word forgotten everywhere is no longer offered", () => {
+      const learned = typedTimes("hulken", 3);
+      expect(complete(words, "hu", { learnedScale, learned })).toContain("hulken");
+      expect(complete(words, "hu", { learnedScale, learned: forget(learned, "hulken", "everywhere") })).not.toContain(
+        "hulken",
+      );
+    });
   });
 
   test("an unlisted word learned after the previous one is offered from its second time", () => {

@@ -43,6 +43,7 @@
     returnAsNewline = false,
     complete,
     onword,
+    forgetting,
   }: {
     /**
      * Told how much of the screen it covers from the bottom, 0 while hidden, and whether a text
@@ -77,6 +78,12 @@
      * to learn it; never a password's.
      */
     onword?: (word: string, before: string) => void;
+    /**
+     * What holding a suggestion offers: a choice for each way to forget the
+     * word, none for a word that was not learned. Without it a hold takes the
+     * word as a tap does.
+     */
+    forgetting?: (word: string) => readonly { readonly label: string; readonly forget: () => void }[];
   } = $props();
 
   const { keyboard, dbus } = useDomicile();
@@ -164,10 +171,7 @@
   };
 
   /** The word being typed becomes `word`, and a space follows. */
-  const take = (event: PointerEvent, word: string) => {
-    // The editor keeps the keyboard focus.
-    event.preventDefault();
-    tapFeedback(dbus);
+  const take = (word: string) => {
     board = { ...board, shift: afterLetter(board.shift) };
     onword?.(word, beforeCurrent);
     edit({ delete: [new TextEncoder().encode(current).length, 0], commit: `${word} ` }, "suggestion");
@@ -319,6 +323,57 @@
   };
   $effect(() => cancel);
 
+  /**
+   * A suggestion is taken when it is let go: held for `longPress` ms, the
+   * strip offers to forget it instead, until the text changes.
+   */
+  let pressed = $state.raw<{ word: string; pointer: number; timer: Cancel | undefined }>();
+  let offered = $state.raw<{
+    word: string;
+    before: string;
+    choices: readonly { readonly label: string; readonly forget: () => void }[];
+  }>();
+  const offering = $derived(offered?.before === before ? offered : undefined);
+  const pressSuggestion = (event: PointerEvent, word: string) => {
+    // The editor keeps the keyboard focus.
+    event.preventDefault();
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    tapFeedback(dbus);
+    pressed?.timer?.();
+    pressed = {
+      word,
+      pointer: event.pointerId,
+      timer:
+        forgetting === undefined
+          ? undefined
+          : timers.after(longPress, () => {
+              if (pressed?.word !== word) return;
+              pressed = undefined;
+              offered = { word, before, choices: forgetting(word) };
+              tapFeedback(dbus);
+            }),
+    };
+  };
+  const letSuggestionGo = (event: PointerEvent) => {
+    if (pressed?.pointer !== event.pointerId) return;
+    const { word, timer } = pressed;
+    timer?.();
+    pressed = undefined;
+    take(word);
+  };
+  const dropSuggestion = () => {
+    pressed?.timer?.();
+    pressed = undefined;
+  };
+  $effect(() => dropSuggestion);
+  /** A tap on the forget row, which keeps the editor's focus. */
+  const answer = (event: PointerEvent, then: () => void) => {
+    event.preventDefault();
+    tapFeedback(dbus);
+    offered = undefined;
+    then();
+  };
+
   /** A popup cell's width: at least a key's, so a finger can pick one. */
   const CELL = 40;
   const popupBox = $derived.by(() => {
@@ -355,10 +410,36 @@
     >
       ⌄
     </button>
-    {#if suggesting}
+    {#if suggesting && offering !== undefined}
+      <div class="suggestions forget" role="group" aria-label="Forget {offering.word}">
+        <span class="asked">
+          {offering.choices.length === 0
+            ? `“${offering.word}” is not learned`
+            : offering.choices.length === 1
+              ? `“${offering.word}”`
+              : `Forget “${offering.word}” in`}
+        </span>
+        {#each offering.choices as choice (choice.label)}
+          <button class="suggestion choice-button" onpointerdown={(event) => answer(event, choice.forget)}>
+            {choice.label}
+          </button>
+        {/each}
+        <button class="suggestion keep" aria-label="Keep it" onpointerdown={(event) => answer(event, () => undefined)}>
+          ✕
+        </button>
+      </div>
+    {:else if suggesting}
       <div class="suggestions">
         {#each suggestions as word (word)}
-          <button class="suggestion" onpointerdown={(event) => take(event, word)}>{word}</button>
+          <button
+            class="suggestion"
+            onpointerdown={(event) => pressSuggestion(event, word)}
+            onpointerup={letSuggestionGo}
+            onpointercancel={dropSuggestion}
+            oncontextmenu={(event) => event.preventDefault()}
+          >
+            {word}
+          </button>
         {/each}
       </div>
     {/if}
@@ -446,6 +527,30 @@
     font-size: var(--ui-text);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .forget {
+    align-items: center;
+    gap: 4px;
+  }
+
+  .asked {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0 8px;
+    color: var(--ui-global-dark-foreground);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .choice-button {
+    height: 100%;
+    background: var(--ui-global-light-background);
+  }
+
+  .keep {
+    flex: 0 0 40px;
   }
 
   .suggestion:active {

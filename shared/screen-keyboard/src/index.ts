@@ -1,5 +1,8 @@
 export { default as ScreenKeyboard } from "./ScreenKeyboard.svelte";
 export {
+  forget,
+  forgettable,
+  type Forgetting,
   type Learned,
   learn,
   learnedJson,

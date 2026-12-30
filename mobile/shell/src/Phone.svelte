@@ -51,6 +51,8 @@
     watchModem,
   } from "@domicile-svelte/modem";
   import {
+    forget,
+    forgettable,
     learn,
     learnedJson,
     learnTyped,
@@ -284,6 +286,7 @@
       answerLocked = values.answerLocked;
       lockDelaySeconds = values.lockDelaySeconds;
       wordLists = values.wordLists;
+      wordListLanguages = values.wordListLanguages;
       nextWordTables = values.nextWordTables;
       learnWords = values.learnWords;
       stageSeconds = {
@@ -316,6 +319,7 @@
   let answerLocked = $state(options.answerLocked.default);
   let lockDelaySeconds = $state(options.lockDelaySeconds.default);
   let wordLists = $state.raw(options.wordLists.default);
+  let wordListLanguages = $state.raw(options.wordListLanguages.default);
   let nextWordTables = $state.raw(options.nextWordTables.default);
   /** The files at `paths` as `parse` reads them, or nothing when all are missing or empty; a later change wins. */
   const loadEach = <T,>(
@@ -361,6 +365,23 @@
     if (learnWords) localStorage.setItem(LEARNED_WORDS, learnedJson(learned));
   });
   $effect(() => () => savingLearned.flush());
+  /** A word list's language in its own name, from its tag: "Svenska" for sv. */
+  const languageName = (list: number): string => {
+    const tag = wordListLanguages[list];
+    const name =
+      tag === undefined ? undefined : new Intl.DisplayNames([tag], { type: "language", fallback: "none" }).of(tag);
+    return name === undefined ? `List ${list + 1}` : (name[0]?.toLocaleUpperCase(tag) ?? "") + name.slice(1);
+  };
+  const forgetWord = (word: string) => {
+    const choices = forgettable(learned, word);
+    return choices.map((where) => ({
+      label: where !== "everywhere" ? languageName(where) : choices.length === 1 ? "Forget" : "Everywhere",
+      forget: () => {
+        learned = forget(learned, word, where);
+        savingLearned.poke();
+      },
+    }));
+  };
   const completeWord = $derived.by(() => {
     const loaded = words;
     const known = learned;
@@ -1642,6 +1663,7 @@
       returnAsNewline={isAndroidWindow(shownApp)}
       complete={completeWord}
       onword={learnWord}
+      forgetting={learnWords ? forgetWord : undefined}
     />
   </div>
 
