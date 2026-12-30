@@ -4,6 +4,9 @@
 // Swedish letter page's keys); and for hand-written typos (--typos). JSON on
 // stdout, one entry per sentence file. --correct turns the corrector on;
 // --correct-from and --correction-cost change its two settings.
+// --learn-from FILE (repeated) learns a file's sentences before any scoring;
+// --learn learns each word once scored, from one file into the next, as the
+// phone does. Typos are scored with what was learned before their file.
 //
 //   bun scripts/keyboard-eval.ts --words sv_50k.txt --words en_50k.txt \
 //     --next next-words-sv.tsv --next next-words-en.tsv --correct sv-test.conllu en-test.conllu
@@ -17,11 +20,12 @@ import {
   evaluate,
   evaluatePairs,
   evaluateTypos,
+  learnSentences,
   type Score,
   sentencesOf,
 } from "../shared/screen-keyboard/src/evaluate";
 import { letterCentres } from "../shared/screen-keyboard/src/layouts";
-import { nextWordsOf, wordsOf } from "../shared/screen-keyboard/src/predict";
+import { nextWordsOf, readLearned, wordsOf } from "../shared/screen-keyboard/src/predict";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -33,6 +37,8 @@ const { values, positionals } = parseArgs({
     correct: { type: "boolean", default: false },
     "correct-from": { type: "string" },
     "correction-cost": { type: "string" },
+    learn: { type: "boolean", default: false },
+    "learn-from": { type: "string", multiple: true, default: [] },
   },
 });
 const read = (path: string) => readFileSync(path, "utf8");
@@ -53,10 +59,16 @@ const model = {
 const rate = ({ hits, tries }: Score) => (tries === 0 ? null : Math.round((1000 * hits) / tries) / 10);
 const rates = (scores: Readonly<Record<string, Score>>) =>
   Object.fromEntries(Object.entries(scores).map(([slip, score]) => [slip, rate(score)]));
+let learned = values["learn-from"].reduce(
+  (known, path) => learnSentences({ ...model, learned: known }, sentencesOf(read(path))),
+  readLearned(null),
+);
 const results = positionals.map((path) => {
   const sentences = sentencesOf(read(path));
-  const { alone, inContext } = evaluate(model, sentences, { letters: Number(values.letters) });
-  const typos = evaluateTypos(model, keys, sentences);
+  const typos = evaluateTypos({ ...model, learned }, keys, sentences);
+  const scored = evaluate({ ...model, learned }, sentences, { letters: Number(values.letters), learn: values.learn });
+  const { alone, inContext } = scored;
+  learned = scored.learned;
   return {
     sentences: path,
     lettersTyped: alone.map((_, typed) => typed),

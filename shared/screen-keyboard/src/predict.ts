@@ -111,6 +111,10 @@ export const readLearned = (json: string | null): Learned => {
   }
 };
 
+/** `learned` with `word` learned as typed or picked after the text `before` it. */
+export const learnTyped = (_words: Words, learned: Learned, _before: string, word: string): Learned =>
+  learn(learned, word);
+
 export const learnedJson = (learned: Learned): string =>
   JSON.stringify([...learned.values()].map(({ word, count }) => [word, count]));
 

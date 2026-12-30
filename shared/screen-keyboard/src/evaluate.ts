@@ -6,7 +6,7 @@
 import { fold } from "@domicile-svelte/svelte";
 
 import type { Keys } from "./correct";
-import { type Model, suggest } from "./predict";
+import { type Learned, learnTyped, type Model, suggest } from "./predict";
 
 /** Marks written against the word before them. */
 const ATTACHED = /^[.,;:!?)\]}%]+$/u;
@@ -40,39 +40,61 @@ export type Score = { readonly hits: number; readonly tries: number };
 /** Scores by typed letters (index 0 to `letters`), without and with the previous word. */
 export type Evaluation = { readonly alone: readonly Score[]; readonly inContext: readonly Score[] };
 
+/** Each word of `sentences` with the sentence before it, as typed. */
+const typedWords = function* (
+  sentences: readonly (readonly string[])[],
+): Generator<{ readonly sentence: string; readonly target: string }> {
+  for (const tokens of sentences) {
+    for (const [at, target] of tokens.entries()) {
+      if (WORD.test(target)) yield { sentence: at === 0 ? "" : `${textOf(tokens.slice(0, at))} `, target };
+    }
+  }
+};
+
+/** `learned` with every word of `sentences` learned, in order, as typed after the sentence before it. */
+export const learnSentences = (
+  { words, learned = new Map() }: Model,
+  sentences: readonly (readonly string[])[],
+): Learned => {
+  let known = learned;
+  for (const { sentence, target } of typedWords(sentences)) known = learnTyped(words, known, sentence, target);
+  return known;
+};
+
 /**
  * How often each word of `sentences` is among the `top` words offered. A
  * word counts for each number of typed letters shorter than itself. Alone,
  * the keyboard sees only the typed letters; in context, the sentence before
- * them too, as typed. Nothing is learned.
+ * them too, as typed, and the model's learned words. With `learn`, each word
+ * is learned once scored, as the phone does: `learned` is what the model
+ * knows after the last.
  */
 export const evaluate = (
-  { words, next, corrector }: Model,
+  model: Model,
   sentences: readonly (readonly string[])[],
-  { letters = 3, top = 3 }: { letters?: number; top?: number } = {},
-): Evaluation => {
+  { letters = 3, top = 3, learn = false }: { letters?: number; top?: number; learn?: boolean } = {},
+): Evaluation & { readonly learned: Learned } => {
+  const { words, corrector } = model;
   const tally = () => Array.from({ length: letters + 1 }, () => ({ hits: 0, tries: 0 }));
   const alone = tally();
   const inContext = tally();
-  for (const tokens of sentences) {
-    tokens.forEach((target, at) => {
-      if (!WORD.test(target)) return;
-      const sentence = at === 0 ? "" : `${textOf(tokens.slice(0, at))} `;
-      const wanted = target.toLowerCase();
-      for (let typed = 0; typed <= Math.min(letters, target.length - 1); typed++) {
-        const prefix = target.slice(0, typed);
-        const score = (scores: { hits: number; tries: number }[], offered: readonly string[]) => {
-          const tried = scores[typed];
-          if (tried === undefined) return;
-          tried.tries++;
-          if (offered.some((word) => word.toLowerCase() === wanted)) tried.hits++;
-        };
-        score(alone, suggest({ words, corrector }, prefix, top));
-        score(inContext, suggest({ words, next, corrector }, sentence + prefix, top));
-      }
-    });
+  let known = model.learned ?? new Map();
+  for (const { sentence, target } of typedWords(sentences)) {
+    const wanted = target.toLowerCase();
+    for (let typed = 0; typed <= Math.min(letters, target.length - 1); typed++) {
+      const prefix = target.slice(0, typed);
+      const score = (scores: { hits: number; tries: number }[], offered: readonly string[]) => {
+        const tried = scores[typed];
+        if (tried === undefined) return;
+        tried.tries++;
+        if (offered.some((word) => word.toLowerCase() === wanted)) tried.hits++;
+      };
+      score(alone, suggest({ words, corrector }, prefix, top));
+      score(inContext, suggest({ ...model, learned: known }, sentence + prefix, top));
+    }
+    if (learn) known = learnTyped(words, known, sentence, target);
   }
-  return { alone, inContext };
+  return { alone, inContext, learned: known };
 };
 
 /** How a word is mistyped: a neighbouring key, a letter left out, one typed twice, two swapped. */
