@@ -81,6 +81,10 @@ const OWN_ITEMS: ReadonlySet<string> = new Set(["browser", "files", "settings"])
 /** Whether a launcher item runs an Android app: Waydroid names its desktop entries `waydroid.<package>`. */
 export const isAndroid = (itemKey: string): boolean => itemKey.startsWith("app:waydroid.");
 
+/** Whether a window's `app` is Android's: one app's, or `Waydroid`, Android's whole screen. */
+export const isAndroidWindow = (app: string | undefined): boolean =>
+  app !== undefined && (app === "Waydroid" || isAndroid(`app:${app}`));
+
 /** What decides where the keys go: the windows, and who the layers give them to. */
 export type HomeKeys = { readonly count: number; readonly to: KeysTo };
 

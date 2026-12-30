@@ -1,6 +1,23 @@
 import { describe, expect, test } from "bun:test";
 
-import { keysMove, browserHome, closedRecent, isAndroid, itemOfApp, keepSlots, openWindowOf, readSlots } from "./home";
+import {
+  keysMove,
+  browserHome,
+  closedRecent,
+  isAndroid,
+  isAndroidWindow,
+  itemOfApp,
+  keepSlots,
+  openWindowOf,
+  readSlots,
+} from "./home";
+
+test("Waydroid's windows are Android's; others are not", () => {
+  expect(isAndroidWindow("waydroid.com.android.contacts")).toBe(true);
+  expect(isAndroidWindow("Waydroid")).toBe(true);
+  expect(isAndroidWindow("foot")).toBe(false);
+  expect(isAndroidWindow(undefined)).toBe(false);
+});
 
 test("a Waydroid entry is an Android app; the phone's own apps are not", () => {
   expect(isAndroid("app:waydroid.com.google.android.apps.messaging.desktop")).toBe(true);

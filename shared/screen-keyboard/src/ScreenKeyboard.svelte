@@ -43,8 +43,11 @@
     complete,
     onword,
   }: {
-    /** Told how much of the screen it covers from the bottom, 0 while hidden, each time that changes. */
-    onheight?: (height: number) => void;
+    /**
+     * Told how much of the screen it covers from the bottom, 0 while hidden, and whether a text
+     * field has it, not `keysOnly`, each time that changes.
+     */
+    onheight?: (height: number, field: boolean) => void;
     /** The page a password field opens on: "digits" for a PIN; its ABC key goes to the letters. */
     passwordPage?: Page;
     /** The letters it types: "swedish" adds å, ä and ö. */
@@ -80,7 +83,7 @@
   const shown = $derived((typing || keysOnly) && !board.dismissed && !suppressed && standIns?.active !== true);
   let drawn = $state(0);
   const height = $derived(shown ? drawn : 0);
-  $effect(() => onheight?.(height));
+  $effect(() => onheight?.(height, typing));
 
   $effect(() => {
     board = fieldHeard(

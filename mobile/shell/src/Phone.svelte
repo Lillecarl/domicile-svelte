@@ -68,6 +68,7 @@
   import {
     acrossLocks,
     deskArea,
+    describe,
     failed,
     fromListening,
     grabGestures,
@@ -131,6 +132,7 @@
   import Touches from "./Touches.svelte";
   import Recents from "./Recents.svelte";
   import { type About, readAbout } from "./about";
+  import { AndroidKeyboard } from "./android-keyboard";
   import { FC_MONO, FC_TEXT, families, type InstalledFonts } from "./fonts";
   import { setStrength, watchStrength } from "./haptics";
   import { applyStrengths } from "./feedbackd";
@@ -143,6 +145,7 @@
     closedRecent,
     type HomeKeys,
     isAndroid,
+    isAndroidWindow,
     itemOfApp,
     keysMove,
     keepSlots,
@@ -382,6 +385,8 @@
   );
   provideKeyboardStandIns();
   let keyboardHeight = $state(0);
+  // Whether a text field has the keyboard, not the bottom row's button.
+  let keyboardForField = $state(false);
   const locked = watch(domicile.session, "lockchange", () => domicile.session.locked);
   $effect(() => {
     if (locked.current === false) {
@@ -537,11 +542,27 @@
   // window shows; an app window has none. Its height while drawn.
   const showingBar = $derived(pageBar.controls !== undefined && !pageBar.title && !showingHome && !showingRecents);
   let barHeight = $state(0);
+  // The app the screen shows, if Home or Recents does not cover it.
+  const shownApp = $derived.by(() => {
+    if (showingHome || showingRecents) return undefined;
+    const shown = layout.shownWindow();
+    return layout.listing().find(({ key }) => key === shown)?.app;
+  });
+  // Android lays the keyboard over its app and moves the app's own content
+  // clear of it. A game that only takes keys has no field to move.
+  const keyboardOverAndroid = $derived(keyboardForField && isAndroidWindow(shownApp));
+  const androidKeyboard = new AndroidKeyboard(async (argv) =>
+    (await domicile.processes.run(argv)).match({
+      Ok: ({ code, stderr }) => (code === 0 ? undefined : stderr),
+      Err: describe,
+    }),
+  );
+  $effect(() => androidKeyboard.tell(keyboardOverAndroid ? Math.round(keyboardHeight * (scale ?? 1)) : 0));
   // The app takes the screen between the status bar and the navigation bar,
   // less the address bar and the keyboard while shown.
   const places = $derived.by(() => {
     const { name, x, y, width, height } = screen;
-    const bottom = NAV_HEIGHT + keyboardHeight + (showingBar ? barHeight : 0);
+    const bottom = NAV_HEIGHT + (keyboardOverAndroid ? 0 : keyboardHeight) + (showingBar ? barHeight : 0);
     return [
       {
         name,
@@ -1261,11 +1282,7 @@
     screenTime = time;
     localStorage.setItem(SCREEN_TIME, JSON.stringify(time));
   };
-  const inFront = $derived.by(() => {
-    if (!P.inUse(power) || showingHome || showingRecents) return undefined;
-    const shown = layout.shownWindow();
-    return layout.listing().find(({ key }) => key === shown)?.app;
-  });
+  const inFront = $derived(P.inUse(power) ? shownApp : undefined);
   $effect(() => {
     const app = inFront;
     void clock.current;
@@ -1588,7 +1605,10 @@
   <div class="input" style:bottom="{NAV_HEIGHT}px">
     <ScreenKeyboard
       bind:this={keyboard}
-      onheight={(height) => (keyboardHeight = height)}
+      onheight={(height, field) => {
+        keyboardHeight = height;
+        keyboardForField = field;
+      }}
       language={keyboardLanguage}
       longPress={keyboardLongPress}
       suppressed={locked.current === true}
