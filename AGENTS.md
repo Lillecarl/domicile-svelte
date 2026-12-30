@@ -46,6 +46,23 @@ Nested desks (`scripts/screens-probe.py SHELL --hold N` prints a socket for `DOM
 - A swallowed error needs a reason: an expected failure (parse fallback) says why in a line; anything else logs through `failed("[pkg] what failed")` or `describe(error)` from @domicile-svelte/svelte; failure-owners.test.ts refuses a raw `console.*(…, error)` handler.
 - Every `<webview>`/`<app>` is made by `makeWebview` or marked with `{@attach marksMoving(…)}` (shared/svelte/src/embed.ts): while a view moves it carries `resizing`, or the engine holds the shell's frame for the page; embed-owners.test.ts enforces it.
 
+## VM tests
+
+A whole desk in a QEMU guest: greetd, Domicile, a touchscreen, native apps. `nix/vm-tests.nix`, on vivarium (its skill has the run and probe commands).
+
+| job                          | command                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------- |
+| verdict, sandboxed           | `pynix build --file . --attr vmTests.phone`                               |
+| pause at the first failure   | `vivarium run vmTests.phone --out DIR --break-on-failure --until-pause`   |
+| a phone to work with         | `vivarium up vmTests.phone --name phone`                                  |
+| a phase edited while it runs | `vivarium ctl --out DIR inject tests/vm/phone.py --reload ./tests/vm/lib` |
+
+- Not in `checks`: it needs Domicile's engine of the locked revision, a rented Chromium build when no store has it.
+- `domicile_desk.Desk` (`tests/vm/lib`) in a phase or `ctl exec`: `find`/`wait` give an element by role and accessible name, in the pixels `vm.touch` takes; `js`, `cdp`, `state`, `run` read the shell, any window's page and the CLI. Input is always `vm.touch`, never a DevTools event.
+- A shell that calls a new SDK method needs the `domicile` input at that revision or later: the SDK's layer is compiled into the engine.
+- `vmTests.lib.desk` is the guest module, for a test in another repository. Phone or desktop is `vivarium.display` and `testDesk.settings`.
+- Pictures for an agent: `vm.screen.shot(name, max_edge=1000)`; its `.tap(x, y)` takes the picture's own coordinates.
+
 ## Svelte 5
 
 - Runes only: `$state.raw` for anything only reassigned (arrays, maps, records), `$state` only where code mutates in place, `$derived`, `$props`, `$effect`. No `export let`, `$:`, `on:event`, `<slot>`, `createEventDispatcher`.

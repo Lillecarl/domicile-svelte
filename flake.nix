@@ -5,6 +5,17 @@
     nixpkgs.url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.xz";
     # Read by nix/compat.nix, so default.nix uses this same lock.
     flake-compatish.url = "github:lillecarl/flake-compatish";
+    # Only for vmTests: Domicile as the desks run it, and vivarium, the VM test
+    # runner in nixidae. Source trees, so neither brings inputs of its own.
+    # Domicile's revision is that of .fork-sdk/sdk.tgz, or a later one.
+    domicile = {
+      url = "github:Lillecarl/domicile/octopus";
+      flake = false;
+    };
+    nixidae = {
+      url = "github:nixidae/nixidae";
+      flake = false;
+    };
   };
 
   # A wrapper: every output is an attribute of default.nix.
