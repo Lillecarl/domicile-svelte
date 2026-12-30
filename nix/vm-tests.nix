@@ -30,7 +30,7 @@ let
   # What a phase imports: `from domicile_desk import Desk`.
   pythonPath = [ ../tests/vm/lib ];
 in
-{
+rec {
   /**
     The guest module and the phases' Python, for a test in another
     repository.
@@ -69,4 +69,10 @@ in
       };
     };
   };
+
+  /**
+    `phone` on the host's GPU, for WebGL and what else needs one. By hand
+    only: a build sandbox has no GPU. The guest draws in the host's QEMU.
+  */
+  phone-gpu = phone.extend { modules = [ { nodes.phone.vivarium.display.gpu = true; } ]; };
 }

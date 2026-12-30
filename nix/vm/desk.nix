@@ -13,6 +13,24 @@
 let
   cfg = config.testDesk;
   json = pkgs.formats.json { };
+  domicileExe = lib.getExe' config.programs.domicile.package "domicile";
+
+  # The desk's own picture of its screens, as root: QEMU reads no frame that
+  # the host's GPU drew.
+  takeScreen = pkgs.writeShellApplication {
+    name = "take-screen";
+    runtimeInputs = [
+      pkgs.imagemagick
+      pkgs.util-linux
+    ];
+    text = ''
+      work=$(mktemp -d)
+      trap 'rm -rf "$work"' EXIT
+      chown alice "$work"
+      runuser -u alice -- env XDG_RUNTIME_DIR=/run/user/1000 ${domicileExe} screenshot "$work/screen.png"
+      magick "$work/screen.png" -alpha off -depth 8 "ppm:$1"
+    '';
+  };
 in
 {
   imports = [
@@ -39,7 +57,10 @@ in
   config = {
     vivarium = {
       backend = "qemu";
-      display.enable = true;
+      display = {
+        enable = true;
+        capture = lib.mkIf config.vivarium.display.gpu [ (lib.getExe takeScreen) ];
+      };
       memory = lib.mkDefault "4096M";
       cpus = lib.mkDefault 4;
     };
@@ -76,7 +97,7 @@ in
       settings.default_session = {
         user = "alice";
         # Nobody sits at this desk to answer the dialog an agent opens.
-        command = "${lib.getExe' config.programs.domicile.package "domicile"} --agents-full-control ${cfg.shell} --config /etc/domicile/vm.json";
+        command = "${domicileExe} --agents-full-control ${cfg.shell} --config /etc/domicile/vm.json";
       };
     };
     fonts.enableDefaultPackages = true;
