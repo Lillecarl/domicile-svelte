@@ -131,7 +131,12 @@
 </script>
 
 {#if locked.current !== false}
-  <div bind:this={cover} class={["lock", { pictured: background !== undefined }]} role="dialog" aria-label="Locked">
+  <div
+    bind:this={cover}
+    class={["lock", { pictured: background !== undefined, beside: pinPad && background === undefined }]}
+    role="dialog"
+    aria-label="Locked"
+  >
     {#if background !== undefined}
       <div class="picture" style:background-image={`url("${background}")`}></div>
     {/if}
@@ -171,6 +176,35 @@
     background: var(--ui-global-dark-background);
     color: var(--ui-global-normal-foreground);
     font-family: var(--ui-font);
+  }
+
+  /* A phone on its side has no height for the clock over the PIN pad: the
+     field and the pad take the right half, everything else the left. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .beside {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr repeat(6, auto) 1fr;
+      gap: 0;
+      justify-items: center;
+    }
+
+    /* Takes the first row, so the rest starts at the second. */
+    .beside::before {
+      content: "";
+    }
+
+    .beside::before,
+    .beside > :global(*) {
+      grid-column: 1;
+    }
+
+    .beside > form {
+      grid-column: 2;
+      grid-row: 1 / -1;
+      align-self: center;
+      gap: 8px;
+    }
   }
 
   /* The picture takes the height the clock and the field leave. */

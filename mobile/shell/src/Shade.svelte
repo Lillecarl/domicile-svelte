@@ -274,8 +274,8 @@
           </div>
         </div>
       {/if}
-      {@render rows()}
     </div>
+    <div class="rows">{@render rows()}</div>
     <div class={["list", { bottom: listAtBottom }]} bind:clientWidth={listWidth} {@attach followBottom}>
       {#each recordings as recording (recording.id)}
         <RecordingCard {recording} />
@@ -351,6 +351,50 @@
     border-radius: 0 0 16px 16px;
     transition: translate 180ms ease-out;
     touch-action: none;
+  }
+
+  .rows {
+    display: grid;
+    gap: 12px;
+  }
+
+  /* A phone on its side: the tiles left; the sliders and the notifications right. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .shade {
+      display: grid;
+      grid-template:
+        "header rows" auto
+        "quick rows" auto
+        "quick list" minmax(0, 1fr)
+        "quick foot" auto
+        "handle handle" auto / 1fr 1fr;
+      column-gap: 32px;
+    }
+
+    header {
+      grid-area: header;
+    }
+
+    .quick {
+      grid-area: quick;
+    }
+
+    .rows {
+      grid-area: rows;
+    }
+
+    .list {
+      grid-area: list;
+    }
+
+    .foot {
+      grid-area: foot;
+    }
+
+    .handle {
+      grid-area: handle;
+      justify-self: center;
+    }
   }
 
   .dragging {

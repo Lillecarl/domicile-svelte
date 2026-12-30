@@ -583,6 +583,22 @@
     font-size: var(--ui-text-heading);
   }
 
+  /* A phone on its side: the text typed into keeps some of the height. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .keyboard {
+      gap: 4px;
+      padding-bottom: 4px;
+    }
+
+    .suggestions {
+      height: 32px;
+    }
+
+    .key {
+      height: 36px;
+    }
+  }
+
   .key:active {
     background: var(--ui-accent-normal);
     color: var(--ui-accent-on);

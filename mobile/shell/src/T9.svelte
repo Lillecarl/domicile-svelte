@@ -144,6 +144,32 @@
     list-style: none;
   }
 
+  /* A phone on its side: what is found left, the keys right. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .t9 {
+      display: grid;
+      grid-template: "hits typed" auto "hits keypad" minmax(0, 1fr) / 1fr 1fr;
+      column-gap: 16px;
+    }
+
+    .hits {
+      grid-area: hits;
+    }
+
+    .typed {
+      grid-area: typed;
+    }
+
+    .keypad {
+      grid-area: keypad;
+      align-content: start;
+    }
+
+    .keypad .key {
+      height: 56px;
+    }
+  }
+
   .hit,
   .contact {
     display: flex;

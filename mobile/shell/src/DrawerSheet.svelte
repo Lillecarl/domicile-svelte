@@ -180,7 +180,8 @@
 
   .grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    /* Four on an upright phone, more on its side. */
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
     gap: 14px 4px;
   }
 
