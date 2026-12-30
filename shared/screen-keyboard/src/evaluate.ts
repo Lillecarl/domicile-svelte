@@ -3,7 +3,14 @@
 // typed, with and without the word before it (domicile-svelte#104). The
 // method is CleverKeys' static evaluation (docs/design/keyboard-prior-art.md).
 
-import { complete, type NextWords, type Words } from "./predict";
+import { type NextWords, suggest, type Words } from "./predict";
+
+/** Marks written against the word before them. */
+const ATTACHED = /^[.,;:!?)\]}%]+$/u;
+
+/** Tokens as typed: a space between them, none before a mark that ends a word. */
+const textOf = (tokens: readonly string[]): string =>
+  tokens.map((token, at) => (at === 0 || ATTACHED.test(token) ? token : ` ${token}`)).join("");
 
 /** A word the keyboard can offer: letters, marks and apostrophes. */
 const WORD = /^[\p{L}\p{M}']+$/u;
@@ -32,9 +39,9 @@ export type Evaluation = { readonly alone: readonly Score[]; readonly inContext:
 
 /**
  * How often each word of `sentences` is among the `top` words offered. A
- * word counts for each number of typed letters shorter than itself. The
- * previous word is the token before, past one comma, as the keyboard reads
- * it; a sentence start has none. Nothing is learned.
+ * word counts for each number of typed letters shorter than itself. Alone,
+ * the keyboard sees only the typed letters; in context, the sentence before
+ * them too, as typed. Nothing is learned.
  */
 export const evaluate = (
   words: Words,
@@ -48,9 +55,7 @@ export const evaluate = (
   for (const tokens of sentences) {
     tokens.forEach((target, at) => {
       if (!WORD.test(target)) return;
-      const before = tokens[at - 1] === "," ? tokens[at - 2] : tokens[at - 1];
-      const previous = before !== undefined && WORD.test(before) ? before : "";
-      const follows = next.get(previous.toLowerCase());
+      const sentence = at === 0 ? "" : `${textOf(tokens.slice(0, at))} `;
       const wanted = target.toLowerCase();
       for (let typed = 0; typed <= Math.min(letters, target.length - 1); typed++) {
         const prefix = target.slice(0, typed);
@@ -60,8 +65,8 @@ export const evaluate = (
           tried.tries++;
           if (offered.some((word) => word.toLowerCase() === wanted)) tried.hits++;
         };
-        score(alone, complete(words, prefix, top));
-        score(inContext, complete(words, prefix, top, new Map(), follows));
+        score(alone, suggest({ words }, prefix, top));
+        score(inContext, suggest({ words, next }, sentence + prefix, top));
       }
     });
   }

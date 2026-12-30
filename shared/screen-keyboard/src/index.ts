@@ -1,12 +1,12 @@
 export { default as ScreenKeyboard } from "./ScreenKeyboard.svelte";
 export {
-  complete,
   type Learned,
   learn,
   learnedJson,
   type NextWords,
   nextWordsOf,
   readLearned,
+  suggest,
   type Words,
   wordsOf,
 } from "./predict";

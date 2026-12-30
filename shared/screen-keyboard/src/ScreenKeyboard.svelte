@@ -30,7 +30,7 @@
   } from "./board";
   import { tapFeedback } from "./feedback";
   import { type Key, type Language, layoutOf, type Page, pickAt } from "./layouts";
-  import { previousWord, suggests, wordBefore } from "./predict";
+  import { suggests, wordBefore } from "./predict";
   import { afterLetter, markAfterPick, tappedAsText, textBefore, wordDeletion } from "./typing";
 
   const {
@@ -68,10 +68,10 @@
      */
     returnAsNewline?: boolean;
     /**
-     * Words that finish the one being typed, best first, given the word before it ("" for none);
-     * with nothing typed, the words that may come next. Without it the keyboard suggests nothing.
+     * Words for the text before the cursor, best first: ones that finish the word being typed,
+     * or with nothing typed the words that may come next. Without it the keyboard suggests nothing.
      */
-    complete?: (typed: string, previous: string) => readonly string[];
+    complete?: (before: string) => readonly string[];
     /** Told each word finished in a field that takes suggestions, to learn it; never a password's. */
     onword?: (word: string) => void;
   } = $props();
@@ -109,10 +109,7 @@
   const suggesting = $derived(complete !== undefined && typing && field !== undefined && suggests(field));
   const before = $derived(suggesting && field !== undefined ? (textBefore(field) ?? "") : "");
   const current = $derived(wordBefore(before));
-  const previous = $derived(previousWord(before));
-  const suggestions = $derived(
-    suggesting && (current !== "" || previous !== "") ? (complete?.(current, previous) ?? []) : [],
-  );
+  const suggestions = $derived(suggesting ? (complete?.(before) ?? []) : []);
   /** A character after a word that ends it. */
   const ENDS_WORD = /^[\s.,!?;:]/u;
 

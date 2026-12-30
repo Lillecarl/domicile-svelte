@@ -2,12 +2,15 @@ import { describe, expect, test } from "bun:test";
 
 import {
   complete,
+  followersOf,
+  languageOf,
   type Learned,
   learn,
   learnedJson,
   nextWordsOf,
   previousWord,
   readLearned,
+  suggest,
   suggests,
   wordBefore,
   wordsOf,
@@ -25,7 +28,7 @@ describe("completion", () => {
 
   test("a word in two lists takes its better rank", () => {
     // "hus" is 7th in Swedish but 4th in English.
-    expect(complete(words, "hu", 10)).toEqual(["hus", "hur", "huset"]);
+    expect(complete(words, "hu", { limit: 10 })).toEqual(["hus", "hur", "huset"]);
   });
 
   test("spelt as typed comes before a match without diacritics", () => {
@@ -47,7 +50,46 @@ describe("completion", () => {
   });
 
   test("offers at most the limit", () => {
-    expect(complete(words, "h", 2)).toEqual(["house", "här"]);
+    expect(complete(words, "h", { limit: 2 })).toEqual(["house", "här"]);
+  });
+});
+
+describe("the text's language", () => {
+  const words = wordsOf([SWEDISH, ENGLISH]);
+  const next = nextWordsOf(["i\tdag huset", "i\thave think"]);
+
+  test("is the list the last finished words rank best in", () => {
+    expect(languageOf(words, "jag ")).toBe(0);
+    expect(languageOf(words, "the house ")).toBe(1);
+  });
+
+  test("is unknown from shared, unlisted or unfinished words alone", () => {
+    expect(languageOf(words, "hus ")).toBeUndefined();
+    expect(languageOf(words, "blorp ")).toBeUndefined();
+    expect(languageOf(words, "jag")).toBeUndefined();
+    expect(languageOf(wordsOf([SWEDISH]), "jag ")).toBeUndefined();
+  });
+
+  test("follows the newer words when the text changes language", () => {
+    expect(languageOf(words, "jag det the house ")).toBe(1);
+  });
+
+  test("puts its own words before the other lists'", () => {
+    // "house" is more common in English than "här" is in Swedish.
+    expect(complete(words, "h", { limit: 2 })).toEqual(["house", "här"]);
+    expect(complete(words, "h", { limit: 2, language: 0 })).toEqual(["här", "har"]);
+    expect(complete(words, "ho", { language: 0 })).toEqual(["house", "how"]);
+  });
+
+  test('picks the followers: Swedish text after "i" gets no English words', () => {
+    expect(suggest({ words, next }, "jag är i ")).toEqual(["dag", "huset"]);
+    expect(suggest({ words, next }, "the house i ")).toEqual(["have", "think"]);
+  });
+
+  test("a lone i stays as typed: no English capital in Swedish text", () => {
+    const both = wordsOf([SWEDISH, ["I 900", "in 800"].join("\n")]);
+    expect(suggest({ words: both }, "jag är i")).not.toContain("I");
+    expect(suggest({ words: both }, "i")).not.toContain("I");
   });
 });
 
@@ -81,21 +123,21 @@ describe("learning", () => {
     Array.from({ length: times }).reduce<Learned>((learned) => learn(learned, word), from);
 
   test("a listed word typed once comes first", () => {
-    expect(complete(words, "hu", 3, typedTimes("huset", 1))).toEqual(["huset", "hus", "hur"]);
+    expect(complete(words, "hu", { learned: typedTimes("huset", 1) })).toEqual(["huset", "hus", "hur"]);
   });
 
   test("the most used learned word comes first", () => {
     const learned = typedTimes("hur", 3, typedTimes("huset", 1));
-    expect(complete(words, "hu", 3, learned)).toEqual(["hur", "huset", "hus"]);
+    expect(complete(words, "hu", { learned })).toEqual(["hur", "huset", "hus"]);
   });
 
   test("an unlisted word is offered from its second use, so a typo typed once is not", () => {
-    expect(complete(words, "hu", 3, typedTimes("hulken", 1))).toEqual(["hus", "hur", "huset"]);
-    expect(complete(words, "hu", 3, typedTimes("hulken", 2))).toEqual(["hulken", "hus", "hur"]);
+    expect(complete(words, "hu", { learned: typedTimes("hulken", 1) })).toEqual(["hus", "hur", "huset"]);
+    expect(complete(words, "hu", { learned: typedTimes("hulken", 2) })).toEqual(["hulken", "hus", "hur"]);
   });
 
   test("keeps a name's capital as typed", () => {
-    expect(complete(words, "ca", 3, typedTimes("Carl", 2))).toEqual(["Carl"]);
+    expect(complete(words, "ca", { learned: typedTimes("Carl", 2) })).toEqual(["Carl"]);
   });
 
   test("keeps at most the limit, dropping the least used", () => {
@@ -122,28 +164,33 @@ describe("the next word", () => {
   const next = nextWordsOf(["jag\thar är vet\nhur\tmår är\n\nbad line", "hur\tare is\nthe\thouse"]);
 
   test("reads a table a word and its followers a line, and skips the rest", () => {
-    expect(next.get("jag")).toEqual(["har", "är", "vet"]);
-    expect(next.get("the")).toEqual(["house"]);
+    expect(followersOf(next, "jag")).toEqual(["har", "är", "vet"]);
+    expect(followersOf(next, "The")).toEqual(["house"]);
     expect(next.has("bad line")).toBe(false);
   });
 
   test("a word in two tables takes first the followers of the table it is more common in", () => {
     // "hur" is the second line of the first table and the first of the second.
-    expect(next.get("hur")).toEqual(["are", "is", "mår", "är"]);
-    expect(nextWordsOf(["jag\thar är", "x\ty\njag\tcorps"]).get("jag")).toEqual(["har", "är", "corps"]);
+    expect(followersOf(next, "hur")).toEqual(["are", "is", "mår", "är"]);
+    expect(followersOf(nextWordsOf(["jag\thar är", "x\ty\njag\tcorps"]), "jag")).toEqual(["har", "är", "corps"]);
+  });
+
+  test("in a known language, only that table's followers, while it has the word", () => {
+    expect(followersOf(next, "hur", 0)).toEqual(["mår", "är"]);
+    expect(followersOf(next, "the", 0)).toEqual(["house"]);
   });
 
   test("with nothing typed, offers what follows the previous word", () => {
-    expect(complete(words, "", 3, new Map(), next.get("jag"))).toEqual(["har", "är", "vet"]);
+    expect(complete(words, "", { follows: followersOf(next, "jag") })).toEqual(["har", "är", "vet"]);
   });
 
   test("a follower that starts as typed comes before learned and listed words", () => {
     const learned = learn(new Map(), "huset");
-    expect(complete(words, "h", 3, learned, ["hus", "har"])).toEqual(["hus", "har", "huset"]);
+    expect(complete(words, "h", { learned, follows: ["hus", "har"] })).toEqual(["hus", "har", "huset"]);
   });
 
   test("offers each word once", () => {
-    expect(complete(words, "hu", 3, new Map(), ["huset"])).toEqual(["huset", "hus", "hur"]);
+    expect(complete(words, "hu", { follows: ["huset"] })).toEqual(["huset", "hus", "hur"]);
   });
 
   test("the previous word is the one before the cursor's, parted by spaces or a comma", () => {

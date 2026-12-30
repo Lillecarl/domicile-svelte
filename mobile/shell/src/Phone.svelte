@@ -51,13 +51,13 @@
     watchModem,
   } from "@domicile-svelte/modem";
   import {
-    complete,
     learn,
     learnedJson,
     type NextWords,
     nextWordsOf,
     readLearned,
     ScreenKeyboard,
+    suggest,
     type Words,
     wordsOf,
   } from "@domicile-svelte/screen-keyboard";
@@ -356,7 +356,7 @@
     const next = nextWords;
     return loaded === undefined
       ? undefined
-      : (typed: string, previous: string) => complete(loaded, typed, 3, known, next.get(previous.toLowerCase()));
+      : (before: string) => suggest({ words: loaded, next, learned: known }, before);
   });
   let stageSeconds = $state.raw<StageSeconds>({
     dim: options.dimAfterSeconds.default,

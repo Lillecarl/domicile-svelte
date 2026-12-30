@@ -53,20 +53,28 @@ let
           hash = "sha256-BhLkWRQ1nks20YfvK/6vZvyJMyEJJb6YXF+/ap4xEDY=";
         };
       };
-  # The word lists the phone completes from (croshome hosts/fp4/pkgs/next-words).
+  # The word lists the phone completes from (croshome hosts/fp4/pkgs/next-words),
+  # Swedish then English: the order of the next-word tables `--next` gets.
+  # A list, not an attrset, which would sort them by name.
   wordLists =
-    lib.mapAttrsToList
+    map
       (
-        language: hash:
+        { language, hash }:
         fetchurl {
           url = "https://raw.githubusercontent.com/hermitdave/FrequencyWords/525f9b560de45753a5ea01069454e72e9aa541c6/content/2018/${language}/${language}_50k.txt";
           inherit hash;
         }
       )
-      {
-        sv = "sha256-Vm0GFKVPPCQ7ykCXybuCTUYnWr/zFYIVfnPBZrcIlQA=";
-        en = "sha256-U1H/QFsRJu9VV5HdTZeYpI4+mlAan8SBqdqVd1LPtFg=";
-      };
+      [
+        {
+          language = "sv";
+          hash = "sha256-Vm0GFKVPPCQ7ykCXybuCTUYnWr/zFYIVfnPBZrcIlQA=";
+        }
+        {
+          language = "en";
+          hash = "sha256-U1H/QFsRJu9VV5HdTZeYpI4+mlAan8SBqdqVd1LPtFg=";
+        }
+      ];
 
   # What `bump-svelte` moves to its latest release.
   sveltePackages = [

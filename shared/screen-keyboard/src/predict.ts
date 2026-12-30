@@ -5,36 +5,50 @@
 import type { ContentHint, ContentPurpose, KeyboardField } from "@domicile-desktop/sdk/screen-keyboard";
 import { fold } from "@domicile-svelte/svelte";
 
-/** Words sorted by their folded spelling, each with its rank: 0 is the most common. */
+/**
+ * Words sorted by their folded spelling, each with its rank: 0 is the most
+ * common. `listRanks` holds a word's rank in each list, one list a language,
+ * {@link NOT_LISTED} where the list lacks it; `sizes` how many words each list has.
+ */
 export type Words = {
   readonly words: readonly string[];
   readonly keys: readonly string[];
   readonly ranks: Uint32Array;
+  readonly listRanks: readonly Uint32Array[];
+  readonly sizes: readonly number[];
 };
+
+export const NOT_LISTED = 0xffff_ffff;
 
 /**
  * Words from frequency lists, one word and its count a line, most common
- * first, such as OpenSubtitles' (hermitdave/FrequencyWords). A word in several
- * lists takes its best rank, so the lists interleave.
+ * first, such as OpenSubtitles' (hermitdave/FrequencyWords), one list a
+ * language. A word in several lists takes its best rank, so the lists
+ * interleave when the text's language is not known.
  */
 export const wordsOf = (lists: readonly string[]): Words => {
-  const best = new Map<string, number>();
-  for (const list of lists) {
+  const found = new Map<string, number[]>();
+  const sizes = lists.map((list, at) => {
     let rank = 0;
     for (const line of list.split("\n")) {
       const word = line.split(" ", 1)[0] ?? "";
       if (word !== "") {
-        best.set(word, Math.min(best.get(word) ?? rank, rank));
+        const ranks = found.get(word) ?? lists.map(() => NOT_LISTED);
+        if (ranks[at] === NOT_LISTED) ranks[at] = rank;
+        found.set(word, ranks);
         rank++;
       }
     }
-  }
-  const entries = [...best].map(([word, rank]) => ({ word, rank, key: fold(word) }));
+    return rank;
+  });
+  const entries = [...found].map(([word, ranks]) => ({ word, ranks, rank: Math.min(...ranks), key: fold(word) }));
   entries.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : a.rank - b.rank));
   return {
     words: entries.map(({ word }) => word),
     keys: entries.map(({ key }) => key),
     ranks: Uint32Array.from(entries, ({ rank }) => rank),
+    listRanks: lists.map((_, at) => Uint32Array.from(entries, ({ ranks }) => ranks[at] ?? NOT_LISTED)),
+    sizes,
   };
 };
 
@@ -107,56 +121,127 @@ export const readLearned = (json: string | null): Learned => {
 export const learnedJson = (learned: Learned): string =>
   JSON.stringify([...learned.values()].map(({ word, count }) => [word, count]));
 
-/** For a word in lower case, the words that most often follow it, best first. */
-export type NextWords = ReadonlyMap<string, readonly string[]>;
+/** The words that most often follow a word in one table's language, best first, and the word's rank there. */
+export type Followers = { readonly table: number; readonly rank: number; readonly followers: readonly string[] };
+
+/** For a word in lower case, its followers in each table that has it, the table it is most common in first. */
+export type NextWords = ReadonlyMap<string, readonly Followers[]>;
 
 /**
- * Next-word tables, a line each, most common word first: a word, a tab, then
- * the words that follow it, best first, separated by spaces. A word in several
- * tables takes first the followers of the table it is more common in, so the
- * Swedish "jag" offers Swedish words before the English "JAG Corps".
+ * Next-word tables, one a language in the order of the word lists, a line
+ * each, most common word first: a word, a tab, then the words that follow it,
+ * best first, separated by spaces.
  */
 export const nextWordsOf = (tables: readonly string[]): NextWords => {
-  const found = new Map<string, { readonly rank: number; readonly followers: readonly string[] }[]>();
-  for (const table of tables) {
+  const found = new Map<string, Followers[]>();
+  tables.forEach((text, table) => {
     let rank = 0;
-    for (const line of table.split("\n")) {
+    for (const line of text.split("\n")) {
       const [word = "", followers = ""] = line.split("\t", 2);
       if (word !== "" && followers !== "") {
-        found.set(word, [...(found.get(word) ?? []), { rank, followers: followers.split(" ") }]);
+        found.set(word, [...(found.get(word) ?? []), { table, rank, followers: followers.split(" ") }]);
         rank++;
       }
     }
+  });
+  return new Map([...found].map(([word, lists]) => [word, lists.toSorted((a, b) => a.rank - b.rank)]));
+};
+
+/**
+ * The words that most often follow `word`, best first. In a known `language`
+ * only that table's, when it has the word, so Swedish text gets no English
+ * followers. Otherwise every table's, first those of the table the word is
+ * more common in: the Swedish "jag" offers Swedish words before the English
+ * "JAG Corps".
+ */
+export const followersOf = (next: NextWords, word: string, language?: number): readonly string[] => {
+  const found = next.get(word.toLowerCase()) ?? [];
+  const own = found.filter(({ table }) => table === language);
+  return [...new Set((own.length > 0 ? own : found).flatMap(({ followers }) => followers))];
+};
+
+/** The index of `word` in `words`, by its spelling in lower case, or -1. */
+const indexOf = (words: Words, word: string): number => {
+  const lower = word.toLowerCase();
+  const key = fold(word);
+  for (let at = firstFrom(words.keys, key); words.keys[at] === key; at++) {
+    if (words.words[at]?.toLowerCase() === lower) return at;
   }
-  return new Map(
-    [...found].map(([word, lists]) => [
-      word,
-      [...new Set(lists.toSorted((a, b) => a.rank - b.rank).flatMap(({ followers }) => followers))],
-    ]),
-  );
+  return -1;
+};
+
+// Six listed words back decide, each worth 0.6 of the one after it; one word
+// says at most e³ (a rank 20 times better) for a language, so one rare word
+// cannot outvote the rest; a language wins by e¹ or more, else none does.
+// `pynix task eval-keyboard` scores them (domicile-svelte#149).
+const LANGUAGE_WORDS = 6;
+const LANGUAGE_DECAY = 0.6;
+const LANGUAGE_CLIP = 3;
+const LANGUAGE_MARGIN = 1;
+
+/** Each finished word: letters, marks and apostrophes with a character after them. */
+const FINISHED_WORD = /[\p{L}\p{M}']+(?=[^\p{L}\p{M}'])/gu;
+
+/**
+ * The list, so the language, that the last words of `before` come from: the
+ * one where they rank best, when it is clearly better than the others. A
+ * word no list has says nothing; the word being typed is left out.
+ */
+export const languageOf = (words: Words, before: string): number | undefined => {
+  if (words.listRanks.length < 2) return undefined;
+  const penalties = words.listRanks.map(() => 0);
+  const listed = (before.match(FINISHED_WORD) ?? []).map((word) => indexOf(words, word)).filter((at) => at !== -1);
+  listed
+    .slice(-LANGUAGE_WORDS)
+    .reverse()
+    .forEach((at, back) => {
+      const costs = words.listRanks.map((ranks, list) => {
+        const rank = ranks[at] ?? NOT_LISTED;
+        return Math.log((rank === NOT_LISTED ? (words.sizes[list] ?? 0) : rank) + 2);
+      });
+      const best = Math.min(...costs);
+      costs.forEach((cost, list) => {
+        penalties[list] = (penalties[list] ?? 0) + LANGUAGE_DECAY ** back * Math.min(cost - best, LANGUAGE_CLIP);
+      });
+    });
+  const order = penalties.map((penalty, list) => ({ penalty, list })).toSorted((a, b) => a.penalty - b.penalty);
+  const [first, second] = order;
+  return first !== undefined && second !== undefined && second.penalty - first.penalty >= LANGUAGE_MARGIN
+    ? first.list
+    : undefined;
 };
 
 // Ranked by tier, then by value: words that follow the previous one by their
-// place, learned words by use, then the lists' by rank; in each, spelt as
-// typed before a match only without diacritics.
+// place, learned words by use, then the lists' by rank, the text's language
+// before the others; in each, spelt as typed before a match only without
+// diacritics.
 type Candidate = { readonly word: string; readonly tier: number; readonly value: number };
 const before = (a: Candidate, b: Candidate): boolean => a.tier < b.tier || (a.tier === b.tier && a.value < b.value);
+
+/** What {@link complete} offers from besides the lists, and how many. */
+export type Context = {
+  readonly limit?: number;
+  readonly learned?: Learned;
+  /** The words that most often follow the previous one, best first. */
+  readonly follows?: readonly string[];
+  /** The list of the text's language: its words come before the other lists', by its ranks. */
+  readonly language?: number | undefined;
+};
 
 /**
  * Up to `limit` words that complete `typed`. Words in `follows`, the ones
  * that most often come after the previous word, come first; then learned
- * words, most used first; then the lists' most common. A word that starts
- * with `typed` as written comes before one that matches only without
- * diacritics, so "har" offers "har" before "här". `typed` itself is left out.
- * With nothing typed, the offer is `follows` alone.
+ * words, most used first; then the lists' most common, those of `language`
+ * first. A word that starts with `typed` as written comes before one that
+ * matches only without diacritics, so "har" offers "har" before "här".
+ * `typed` itself is left out. With nothing typed, the offer is `follows` alone.
  */
 export const complete = (
   words: Words,
   typed: string,
-  limit = 3,
-  learned: Learned = new Map(),
-  follows: readonly string[] = [],
+  { limit = 3, learned = new Map(), follows = [], language }: Context = {},
 ): string[] => {
+  const inLanguage = language === undefined ? undefined : words.listRanks[language];
   const prefix = fold(typed);
   if (prefix === "") {
     return follows.slice(0, limit);
@@ -188,10 +273,13 @@ export const complete = (
     if (known !== undefined) listed.add(key);
     if (key !== lower && !offered.has(key)) {
       const exact = key.startsWith(lower) ? 0 : 1;
+      const own = inLanguage?.[at] ?? NOT_LISTED;
       offer(
-        known === undefined
-          ? { word, tier: 4 + exact, value: words.ranks[at] ?? 0 }
-          : { word: known.word, tier: 2 + exact, value: -known.count },
+        known !== undefined
+          ? { word: known.word, tier: 2 + exact, value: -known.count }
+          : inLanguage === undefined || own !== NOT_LISTED
+            ? { word, tier: 4 + exact, value: inLanguage === undefined ? (words.ranks[at] ?? 0) : own }
+            : { word, tier: 6 + exact, value: words.ranks[at] ?? 0 },
       );
     }
   }
@@ -219,6 +307,20 @@ export const wordBefore = (text: string): string => /[\p{L}\p{M}']*$/u.exec(text
  */
 export const previousWord = (text: string): string =>
   /(?:^|[^\p{L}\p{M}'])([\p{L}\p{M}']+),? +[\p{L}\p{M}']*$/u.exec(text)?.[1] ?? "";
+
+/** What the keyboard suggests from: the word lists, the next-word tables in the same order, and learned words. */
+export type Model = { readonly words: Words; readonly next?: NextWords; readonly learned?: Learned };
+
+/**
+ * Up to `limit` words for the text before the cursor: completions of the
+ * word being typed, or with nothing typed the words that follow the
+ * previous one, in the language of the last words.
+ */
+export const suggest = ({ words, next = new Map(), learned }: Model, text: string, limit = 3): string[] => {
+  const language = languageOf(words, text);
+  const follows = followersOf(next, previousWord(text), language);
+  return complete(words, wordBefore(text), { limit, learned, follows, language });
+};
 
 /** A field's purposes and hints that take no suggestions: secrets, numbers, addresses, terminals. */
 const NO_SUGGESTIONS_PURPOSES: ReadonlySet<ContentPurpose> = new Set([
