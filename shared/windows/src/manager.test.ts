@@ -90,6 +90,7 @@ describe("WindowManager", () => {
       listing: () => [],
       recent: () => [],
       previewOf: () => undefined,
+      goTo: () => false,
       saveSession: async () => undefined,
       inTurn: (step) => step(),
     };

@@ -59,9 +59,13 @@ rec {
       script = ../tests/vm/calls.py;
       after = [ "rotation" ];
     };
+    phases.requests = {
+      script = ../tests/vm/requests.py;
+      after = [ "calls" ];
+    };
     phases.lock = {
       script = ../tests/vm/lock.py;
-      after = [ "calls" ];
+      after = [ "requests" ];
     };
     phases.presses = {
       script = ../tests/vm/presses.py;

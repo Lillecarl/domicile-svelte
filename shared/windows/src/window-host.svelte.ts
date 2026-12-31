@@ -54,7 +54,7 @@ export type Facts = {
 };
 
 /** A page's frame, as BrowserWindow binds it. */
-type PageFrame = { focus: () => void };
+type PageFrame = { focus: () => void; goTo: (url: string) => void };
 
 /** The key of a browser window; a native window's is its appId. */
 export const keyOf = (page: Page): string => `browser:${page.id}`;
@@ -151,6 +151,16 @@ export class WindowHost {
   readonly frameOf = (key: string): PageFrame | null | undefined => this.#frames[key];
   readonly setFrame = (key: string, frame: PageFrame | null) => {
     this.#frames[key] = frame;
+  };
+
+  /** Send `key`'s page to `url`, once it shows; false where it has none: a native window, or a page asleep. */
+  readonly goTo = (key: string, url: string): boolean => {
+    const frame = this.#frames[key];
+    if (this.pageOf(key) === undefined || frame === undefined || frame === null) {
+      return false;
+    }
+    frame.goTo(url);
+    return true;
   };
 
   readonly isOwn = (key: string): boolean => this.own.some((each) => each.key === key);

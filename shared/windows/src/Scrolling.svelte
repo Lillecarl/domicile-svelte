@@ -968,6 +968,7 @@
       listing,
       recent,
       previewOf: (key) => presence.stillFor(key),
+      goTo: host.goTo,
       toggleFloating,
       toggleOverview,
       isOverview,

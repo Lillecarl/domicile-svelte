@@ -47,6 +47,8 @@ export type CoreLayout = {
   listing: () => Listed[];
   recent: () => Listed[];
   previewOf: (key: string) => Promise<string | undefined> | undefined;
+  /** Sends a window's page to an address, once it shows; false where the window has no page to send. */
+  goTo: (key: string, url: string) => boolean;
   /** Writes the session now; settles once it is on disk. */
   saveSession: () => Promise<void>;
   /** Runs `step` in its turn among the actions, so it reads the state the actions before it leave. */
@@ -218,6 +220,7 @@ export class WindowManager {
   listing = (): Listed[] => this.#ask([], (l) => l.listing());
   recent = (): Listed[] => this.#ask([], (l) => l.recent());
   previewOf = (key: string): Promise<string | undefined> | undefined => this.#ask(undefined, (l) => l.previewOf(key));
+  goTo = (key: string, url: string): boolean => this.#ask(false, (l) => l.goTo(key, url));
   toggleFloating = () => this.#strip("toggleFloating", (l) => l.toggleFloating());
   toggleOverview = () => this.#strip("toggleOverview", (l) => l.toggleOverview());
   isOverview = (): boolean => this.#stripAsk("isOverview", false, (l) => l.isOverview());

@@ -2,7 +2,7 @@
      Back, the on-screen button or the phone's, goes up one view. -->
 <script lang="ts">
   import { isRegistered, MessageState, numberKey, segments, when } from "@domicile-svelte/modem";
-  import { every, typeNow } from "@domicile-svelte/svelte";
+  import { every, followRequests, typeNow } from "@domicile-svelte/svelte";
   import { followPageTheme } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import { tick, untrack } from "svelte";
@@ -29,20 +29,37 @@
   const back = () => history.back();
   $effect(() => {
     const onPop = () => {
-      const depth = typeof history.state === "number" ? history.state : 1;
-      views = views.slice(0, Math.max(1, depth));
+      // Null: a request's entry, which followRequests below reads.
+      if (typeof history.state === "number") {
+        views = views.slice(0, Math.max(1, history.state));
+      }
     };
     history.replaceState(1, "");
+    const stopPops = on(window, "popstate", onPop);
     // Opened as `messages.js#sms:<number>`, as the shell's T9 keypad and a
     // text's notification do: the conversation with that number, empty if
     // there is none yet, ready for a reply.
-    const opened = decodeURIComponent(location.hash.slice(1));
-    if (opened.startsWith("sms:")) {
-      const number = opened.slice("sms:".length);
-      untrack(() => open({ kind: "thread", number }));
-      void tick().then(() => composer?.focus());
-    }
-    return on(window, "popstate", onPop);
+    const stopRequests = followRequests((request, added) =>
+      untrack(() => {
+        const number = request.startsWith("sms:") ? request.slice("sms:".length) : undefined;
+        if (number === undefined || (view.kind === "thread" && numberKey(view.number) === numberKey(number))) {
+          // The entry the request added shows nothing new.
+          if (added) {
+            history.back();
+          }
+        } else if (added) {
+          views = [...views, { kind: "thread", number }];
+          history.replaceState(views.length, "");
+        } else {
+          open({ kind: "thread", number });
+        }
+        void tick().then(() => composer?.focus());
+      }),
+    );
+    return () => {
+      stopPops();
+      stopRequests();
+    };
   });
 
   $effect(() => inbox.start());
@@ -72,7 +89,13 @@
     }
   });
 
-  let draft = $state("");
+  // A text half written stays with its conversation, as a notification opens another.
+  let drafts = $state.raw<Readonly<Record<string, string>>>({});
+  const draftKey = $derived(view.kind === "thread" ? numberKey(view.number) : "new");
+  const draft = $derived(drafts[draftKey] ?? "");
+  const write = (text: string) => {
+    drafts = { ...drafts, [draftKey]: text };
+  };
   let to = $state("");
   const length = $derived(segments(draft));
 
@@ -96,7 +119,7 @@
     if (text === "" || number.trim() === "") {
       return;
     }
-    draft = "";
+    write("");
     void inbox.send(number.trim(), text);
     if (view.kind === "new") {
       replace({ kind: "thread", number: number.trim() });
@@ -255,7 +278,7 @@
     >
       <textarea
         bind:this={composer}
-        bind:value={draft}
+        bind:value={() => draft, write}
         rows="1"
         aria-label="Text message"
         placeholder={online ? "Text message" : "Text message (no network)"}

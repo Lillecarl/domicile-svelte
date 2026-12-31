@@ -419,6 +419,10 @@
     asking.hear(hears);
     frame.append(view);
     page = view;
+    if (sentTo !== undefined) {
+      view.src = sentTo;
+      sentTo = undefined;
+    }
     changed();
     return () => {
       stop.abort();
@@ -456,6 +460,17 @@
     }
     wasFullscreen = fullscreen;
   });
+
+  // Where `goTo` sends a page no view shows, for the view it gets.
+  let sentTo: string | undefined;
+  /** Send the page to `url`, once a view shows it. */
+  export const goTo = (url: string) => {
+    if (page === undefined) {
+      sentTo = url;
+    } else {
+      page.src = url;
+    }
+  };
 
   const blank = (url: string) => url === "" || url === "about:blank";
 

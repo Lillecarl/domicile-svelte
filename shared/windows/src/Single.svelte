@@ -385,6 +385,7 @@
       listing: recent,
       recent,
       previewOf: (key) => presence.stillFor(key),
+      goTo: host.goTo,
       saveSession: () => session.save(),
       inTurn: (step: () => void) => actions.run(step),
     }),

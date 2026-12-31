@@ -33,7 +33,8 @@
     KEYPAD,
     when,
   } from "@domicile-svelte/modem";
-  import { every, tapOrHold } from "@domicile-svelte/svelte";
+  import { every, followRequests, tapOrHold } from "@domicile-svelte/svelte";
+  import { onDestroy } from "svelte";
   import { followPageTheme } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
 
@@ -100,10 +101,17 @@
 
   // Opened as `phone.js#tel:<number>`, as the shell's T9 keypad does: the
   // number waits on the keypad for a press of Call.
-  const opened = decodeURIComponent(location.hash.slice(1));
-  if (opened.startsWith("tel:")) {
-    pick(opened.slice("tel:".length));
-  }
+  onDestroy(
+    followRequests((request, added) => {
+      if (request.startsWith("tel:")) {
+        pick(request.slice("tel:".length));
+      }
+      // A number on the keypad is no view: the phone's Back leaves for Home at once.
+      if (added) {
+        history.back();
+      }
+    }),
+  );
 
   const nameOrNumber = (n: string) => dialer.nameOf(n) ?? n;
 

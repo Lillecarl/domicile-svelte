@@ -922,7 +922,19 @@
       layers = L.waitedOut(layers, launch);
     });
   };
+  /** Runs app module `app` at `fragment`: in the window it has open, if any. */
   const runAt = (app: string, fragment: string) => {
+    const windows = openWindows();
+    const open = windows.find(({ key }) => key === openWindowOf(windows, `app:${app}`));
+    if (open?.url !== undefined) {
+      if (layout.goTo(open.key, `${open.url.replace(/#.*/u, "")}#${fragment}`)) {
+        layers = L.appShown(L.ranAt(layers));
+        layout.show(open.key);
+        return;
+      }
+      // Asleep since the last session: it has no page to send, and the new window takes its place.
+      layout.closeWindow(open.key);
+    }
     layers = L.ranAt(layers);
     waitForLaunch();
     if (!apps.runAt(app, fragment)) {
