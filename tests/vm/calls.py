@@ -5,16 +5,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from domicile_fakes import CallState, Feedback, Modem
-from domicile_phone import Phone
+from domicile_phone import ANSWER, HANG_UP, Phone
 
 if TYPE_CHECKING:
     from vivarium_runner import Machines
 
 FRIEND = "+46701234567"
-
-ANSWER = (0.65, 0.932)
-HANG_UP = (0.5, 0.932)
-"""On the locked phone's call card, in parts of the screen: OCR does not read dark text on a bright button."""
 
 
 async def test(vms: Machines) -> None:

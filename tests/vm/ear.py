@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import anyio
 from domicile_fakes import CallState, Modem
-from domicile_phone import Phone
+from domicile_phone import ANSWER, HANG_UP, Phone
 
 if TYPE_CHECKING:
     from vivarium_runner import Machines
@@ -67,4 +67,28 @@ async def test(vms: Machines) -> None:
     await screen(True, "lit after the call")
     assert not (await phone.desk.status())["locked"], "locked after the call"
     await vm.motion.away()
+
+    # The same on the locked phone. On the host's GPU nothing takes a picture of a locked desk.
+    device = vm.controls.screen
+    if device is not None and device.capture is None:
+        width, height = vm.screen.size
+        hang_up = (width * HANG_UP[0], height * HANG_UP[1])
+        await phone.lock()
+        call = await modem.rings(FRIEND)
+        await screen(True, "lit by the call")
+        await vm.screen.wait("Incoming call")
+        await vm.touch.tap(width * ANSWER[0], height * ANSWER[1])
+        await modem.until(call, CallState.ACTIVE)
+        await vm.motion.near()
+        await screen(False, "dark at the ear, locked")
+        await anyio.sleep(GRACE)
+        await vm.touch.tap(*hang_up)
+        await vm.touch.tap(*hang_up)
+        await screen(False, "dark after a cheek's touches, locked")
+        assert (await modem.calls())[call][1] is CallState.ACTIVE, "a cheek hung up"
+        await vm.motion.away()
+        await screen(True, "lit away from the ear, locked")
+        await vm.touch.tap(*hang_up)
+        await modem.until(call, CallState.OVER)
+        assert (await phone.desk.status())["locked"], "a call unlocked the phone"
     await phone.close_all()
