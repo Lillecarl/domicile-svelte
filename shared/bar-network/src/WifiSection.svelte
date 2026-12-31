@@ -2,7 +2,8 @@
   The Wi-Fi section, ported from manganese's: a switch for the radio, the
   connection with its details folded away and Disconnect, then the other
   networks in range, each joined with a click; a new secured one asks for
-  its passphrase first. The saved networks, with auto-join and forget, fold
+  its passphrase first, and so does a saved one whose passphrase was wrong.
+  The saved networks, with auto-join and forget, fold
   out from the heading. Scans when opened. A refusal shows where it was
   asked, with the service's words in its tooltip. Nothing without a Wi-Fi
   device.
@@ -12,7 +13,6 @@
   import type { SystemError } from "@domicile-desktop/sdk/system";
   import type { Addressing } from "@domicile-desktop/system-network/interfaces";
   import {
-    connectWifi,
     disconnectWifi,
     forgetWifi,
     scanWifi,
@@ -34,6 +34,7 @@
 
   import Details from "./Details.svelte";
   import { addressRowsOf, needsPassphrase, signalOf, speedOf, summaryOf } from "./network";
+  import { type JoinError, JoinErrorKind, joinWifi } from "./wifi-join";
 
   const {
     reading,
@@ -46,6 +47,8 @@
 
   const domicile = useDomicile();
   const requests = new Requests<SystemError>();
+  // By the network's path.
+  const joins = new Requests<JoinError>();
 
   const failure = $derived(reading?.match({ Ok: () => undefined, Err: (error) => error }));
   const wifi = $derived(
@@ -92,10 +95,10 @@
     const device = wifi;
     asking = undefined;
     passphrase = "";
-    requests.run(network.path, () => connectWifi(domicile, device, network, secret));
+    joins.run(network.path, () => joinWifi(domicile, device, network, secret));
   };
   const pick = (network: WifiNetwork) => {
-    if (needsPassphrase(network)) {
+    if (needsPassphrase(network) || joins.failed(network.path)?.kind === JoinErrorKind.Password) {
       asking = asking === network.path ? undefined : network.path;
       passphrase = "";
     } else {
@@ -230,8 +233,8 @@
       {#if others.length > 0}
         <ul>
           {#each others as network (network.path)}
-            {const pending = $derived(requests.pending(network.path))}
-            {const failed = $derived(requests.failed(network.path))}
+            {const pending = $derived(joins.pending(network.path))}
+            {const failed = $derived(joins.failed(network.path))}
             <li>
               <button
                 type="button"
@@ -270,7 +273,11 @@
                 </form>
               {/if}
               {#if failed !== undefined}
-                <p class="failure" title={failed.message}>Couldn't connect to {network.ssid}</p>
+                <p class="failure" title={failed.message}>
+                  {failed.kind === JoinErrorKind.Password
+                    ? `Wrong password for ${network.ssid}`
+                    : `Couldn't connect to ${network.ssid}`}
+                </p>
               {/if}
             </li>
           {/each}
