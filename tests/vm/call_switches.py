@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from domicile_fakes import ON_EARPIECE, CallSound, Ims
-from domicile_phone import ANSWER, HANG_UP, MUTE, Phone
+from domicile_phone import ANSWER, HANG_UP, MUTE, STOP_RECORDING, Phone
 
 if TYPE_CHECKING:
     from vivarium_runner import Machines
@@ -64,6 +64,8 @@ async def test(vms: Machines) -> None:
         await vm.until("the card of an open call", shows_open, 20)
         await touch(MUTE)
         await ims.until_switched(call, muted=True, recording=True)
+        await touch(STOP_RECORDING)
+        await ims.until_switched(call, muted=True, recording=False)
         await touch(HANG_UP)
         await ims.until(call, None)
 
