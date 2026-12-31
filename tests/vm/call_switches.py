@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from domicile_fakes import ON_EARPIECE, CallSound, Ims
-from domicile_phone import ANSWER, HANG_UP, Phone
+from domicile_phone import ANSWER, HANG_UP, MUTE, Phone
 
 if TYPE_CHECKING:
     from vivarium_runner import Machines
@@ -53,6 +53,17 @@ async def test(vms: Machines) -> None:
         await vm.screen.screenshot("call-recording-locked")
         # Finds the pad only if the card leaves all its digits free.
         await phone.pin_pad()
+
+        async def shows_open() -> bool | None:
+            return "Muted" not in await vm.screen.text() or None
+
+        await vm.screen.wait("Muted")
+        await touch(MUTE)
+        await ims.until_switched(call, muted=False, recording=True)
+        # The button turns round what the card shows, which follows imsd.
+        await vm.until("the card of an open call", shows_open, 20)
+        await touch(MUTE)
+        await ims.until_switched(call, muted=True, recording=True)
         await touch(HANG_UP)
         await ims.until(call, None)
 

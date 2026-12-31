@@ -64,6 +64,7 @@ FACE: Final = 60
 ANSWER = (0.65, 0.932)
 DECLINE = (0.35, 0.932)
 HANG_UP, SPEAKER = DECLINE, ANSWER
+MUTE = (0.87, 0.932)
 """On the locked phone's call card, in parts of the screen: OCR does not read dark text on a bright button."""
 
 
