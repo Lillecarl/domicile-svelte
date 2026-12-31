@@ -266,7 +266,7 @@ def Calls(_self):
 def Texts(_self, number, text):
     """A text from *number* comes in."""
     now = (
-        datetime.datetime.now(datetime.timezone.utc)
+        datetime.datetime.now(datetime.UTC)
         .astimezone()
         .isoformat(timespec="seconds")
     )

@@ -9,6 +9,7 @@ from __future__ import annotations
 import dbus
 import dbus.service
 from dbusmock import MOCK_IFACE, mockobject
+from gi.repository import GLib
 
 BUS_NAME = "org.freedesktop.NetworkManager"
 MAIN_OBJ = "/org/freedesktop/NetworkManager"
@@ -29,12 +30,14 @@ IP4_IFACE = f"{BUS_NAME}.IP4Config"
 NONE = "/"
 WIFI = 2
 # NMDeviceState and the NMDeviceStateReason of a wrong password.
-DISCONNECTED, ACTIVATED, FAILED = 30, 100, 120
+DISCONNECTED, PREPARE, NEED_AUTH, ACTIVATED, FAILED = 30, 40, 60, 100, 120
 NO_SECRETS = 7
 # NMConnectivityState.
 NO_NETWORK, FULL = 1, 4
 # WPA2 with a password: pairwise and group CCMP, and PSK.
 RSN_PSK = 0x188
+# How long a join takes, in milliseconds.
+JOINING = 400
 
 passwords: dict[str, str] = {}
 """The networks in the air by name, with the password of each; empty for an open one."""
@@ -55,6 +58,21 @@ def _new(kind):
 
 def _paths(paths):
     return dbus.Array([dbus.ObjectPath(path) for path in paths], signature="o")
+
+
+def _update(held, interface, values):
+    """dbusmock's UpdateProperties fails on an object path."""
+    held.props[interface].update(values)
+    held.EmitSignal(
+        dbus.PROPERTIES_IFACE,
+        "PropertiesChanged",
+        "sa{sv}as",
+        [
+            interface,
+            dbus.Dictionary(values, signature="sv"),
+            dbus.Array([], signature="s"),
+        ],
+    )
 
 
 def _name(ssid):
@@ -79,8 +97,9 @@ def _refresh():
     on = bool(_object(MAIN_OBJ).props[MAIN_IFACE]["WirelessEnabled"])
     seen = _points() if on else {}
     device = _object(DEVICE)
-    device.UpdateProperties(WIRELESS_IFACE, {"AccessPoints": _paths(seen.values())})
-    device.UpdateProperties(
+    _update(device, WIRELESS_IFACE, {"AccessPoints": _paths(seen.values())})
+    _update(
+        device,
         DEVICE_IFACE,
         {
             "AvailableConnections": _paths(
@@ -90,51 +109,61 @@ def _refresh():
     )
 
 
-def _link(active, point, state, reason=0):
+def _state(state, reason=0):
     device = _object(DEVICE)
     old = device.props[DEVICE_IFACE]["State"]
-    device.UpdateProperties(
-        WIRELESS_IFACE,
-        {
-            "ActiveAccessPoint": dbus.ObjectPath(point),
-            "Bitrate": dbus.UInt32(0 if point == NONE else 433_300),
-        },
-    )
-    device.UpdateProperties(
-        DEVICE_IFACE,
-        {
-            "State": dbus.UInt32(state),
-            "ActiveConnection": dbus.ObjectPath(active),
-            "Ip4Config": dbus.ObjectPath(NONE if point == NONE else IP4),
-        },
-    )
+    _update(device, DEVICE_IFACE, {"State": dbus.UInt32(state)})
     device.EmitSignal(
         DEVICE_IFACE,
         "StateChanged",
         "uuu",
         [dbus.UInt32(state), old, dbus.UInt32(reason)],
     )
-    _object(MAIN_OBJ).UpdateProperties(
+
+
+def _link(active, point, state):
+    device = _object(DEVICE)
+    _update(
+        device,
+        WIRELESS_IFACE,
+        {
+            "ActiveAccessPoint": dbus.ObjectPath(point),
+            "Bitrate": dbus.UInt32(0 if point == NONE else 433_300),
+        },
+    )
+    _update(
+        device,
+        DEVICE_IFACE,
+        {
+            "ActiveConnection": dbus.ObjectPath(active),
+            "Ip4Config": dbus.ObjectPath(NONE if point == NONE else IP4),
+        },
+    )
+    _state(state)
+    _update(
+        _object(MAIN_OBJ),
         MAIN_IFACE,
         {
             "PrimaryConnection": dbus.ObjectPath(active),
             "ActiveConnections": _paths([] if active == NONE else [active]),
-            "Connectivity": dbus.UInt32(
-                NO_NETWORK if active == NONE else connectivity
-            ),
+            "Connectivity": dbus.UInt32(NO_NETWORK if active == NONE else connectivity),
         },
     )
 
 
-def _leave(state=DISCONNECTED, reason=0):
+def _leave():
     active = _object(MAIN_OBJ).props[MAIN_IFACE]["PrimaryConnection"]
-    _link(NONE, NONE, state, reason)
+    _link(NONE, NONE, DISCONNECTED)
     if active != NONE:
         _object(MAIN_OBJ).RemoveObject(active)
 
 
 def _join(profile):
-    """Joins the network of *profile*, or fails on its password as NetworkManager does: the profile stays."""
+    """Starts to join the network of *profile*, as NetworkManager does: the caller has its answer first.
+
+    A wrong password fails later, as a state of the device, and the profile
+    stays.
+    """
     name = _ssid_of(profile)
     if name not in passwords:
         raise dbus.exceptions.DBusException(
@@ -157,11 +186,20 @@ def _join(profile):
         [],
     )
     given = profiles[profile].get("802-11-wireless-security", {}).get("psk", "")
-    if given == passwords[name]:
-        _link(active, point, ACTIVATED)
-    else:
-        _object(MAIN_OBJ).RemoveObject(active)
-        _leave(FAILED, NO_SECRETS)
+
+    def settle():
+        if active in mockobject.objects:
+            if given == passwords.get(name):
+                _link(active, point, ACTIVATED)
+            else:
+                _state(NEED_AUTH)
+                _object(MAIN_OBJ).RemoveObject(active)
+                _state(FAILED, NO_SECRETS)
+                _state(DISCONNECTED)
+        return GLib.SOURCE_REMOVE
+
+    _state(PREPARE)
+    GLib.timeout_add(JOINING, settle)
     return dbus.ObjectPath(active)
 
 
@@ -343,7 +381,7 @@ def Appears(self, name, strength, password):
     passwords[str(name)] = str(password)
     point = _points().get(name)
     if point is not None:
-        _object(point).UpdateProperties(POINT_IFACE, {"Strength": dbus.Byte(strength)})
+        _update(_object(point), POINT_IFACE, {"Strength": dbus.Byte(strength)})
         return
     path = _new("AccessPoint")
     secured = password != ""

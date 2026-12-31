@@ -42,6 +42,16 @@ _ON_TOP = """(boxes) => boxes.map(([x, y, width, height]) => {
 })"""
 
 
+# The boxes, in the page's own screen pixels, of the visible elements with a
+# name; of one inside another, as the word in a button, the inner one.
+_NAMED = """(name) => [...document.querySelectorAll("body *")]
+  .filter((each) => (each.ariaLabel ?? each.placeholder ?? each.textContent.trim()) === name)
+  .filter((each, _at, all) => !all.some((other) => other !== each && each.contains(other)))
+  .map((each) => each.getBoundingClientRect())
+  .filter(({ width, height }) => width > 0 && height > 0)
+  .map(({ left, top, right, bottom }) => [left, top, right, bottom].map((edge) => edge * devicePixelRatio))"""
+
+
 @dataclass(frozen=True, slots=True)
 class Element:
     """What the accessibility tree says of an element, and where it is on the screen."""
@@ -120,15 +130,47 @@ class Desk:
         return rows[0]["transform"]
 
     async def front(self) -> Element:
-        """The focused native app's window, for what the app says of its own insides."""
-        focused = (await self.state())["focused"]
+        """The focused window, an app's or a page's, for what it says of its own insides."""
+        row = next(row for row in await self.windows() if row["focused"])
+        if row["kind"] == "browser":
+            focused, selector = (
+                row["engine_id"],
+                f'webview[window="{row["engine_id"]}"]',
+            )
+        else:
+            focused = (await self.state())["focused"]
+            selector = f'app[app-id="{focused}"]'
         x, y, width, height = await self.js(
             f"""(() => {{
-              const box = document.querySelector('app[app-id="{focused}"]').getBoundingClientRect();
+              const box = document.querySelector({json.dumps(selector)}).getBoundingClientRect();
               return [box.x, box.y, box.width, box.height].map((each) => each * devicePixelRatio);
             }})()"""
         )
         return Element("app", focused, x, y, width, height)
+
+    async def element(
+        self, window: str, name: str, timeout: float = 20
+    ) -> tuple[float, float, float, float]:
+        """Where a page has the one control or text of this *name*, once it rests: left, top, right and bottom, in its pixels.
+
+        The name is the control's label or placeholder, or the whole text of
+        an element.
+        """
+        before: list[tuple[float, float, float, float]] = []
+
+        async def rests() -> tuple[float, float, float, float] | None:
+            nonlocal before
+            now = await self.js(f"({_NAMED})({json.dumps(name)})", window)
+            still, before = now == before, now
+            return tuple(now[0]) if still and len(now) == 1 else None
+
+        async def evidence() -> str:
+            shown = await self.js("document.body.innerText", window)
+            return f"{len(before)} matched; the page shows:\n{shown}"
+
+        return await self.vm.until(
+            f"one element {name!r}", rests, timeout, poll=0.2, evidence=evidence
+        )
 
     async def ready(self, timeout: float = 180) -> None:
         """Until the shell's page answers and serves its commands, or the desk is locked: then no page answers."""
@@ -177,7 +219,9 @@ class Desk:
             if node["ignored"] or box is None:
                 continue
             element = Element(
-                node["role"]["value"], node.get("name", {}).get("value", ""), *box
+                node["role"]["value"],
+                node.get("name", {}).get("value", "").strip(),
+                *box,
             )
             if (
                 element.name

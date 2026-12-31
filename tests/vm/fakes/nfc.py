@@ -32,22 +32,22 @@ class Tag:
             CC_FILE: bytes.fromhex(f"000f2000{MAX_READ:02x}00340406e1040fff00ff"),
             NDEF_FILE: len(ndef).to_bytes(2) + ndef,
         }
-        self.selected: bytes | None = None
+        self.app = False
+        self.file: bytes | None = None
 
     def answer(self, apdu: bytes) -> bytes:
-        match apdu[:4]:
-            case b"\x00\xa4\x04\x00" if apdu[5 : 5 + apdu[4]] == NDEF_APP:
-                self.selected = b""
-                return OK
-            case b"\x00\xa4\x00\x0c" if self.selected is not None:
-                self.selected = self.files.get(int.from_bytes(apdu[5:7]))
-                return NOT_FOUND if self.selected is None else OK
-            case bytes((0x00, 0xB0, high, low)) if self.selected:
+        match tuple(apdu[:4]):
+            case (0x00, 0xA4, 0x04, _):
+                self.app = apdu[5 : 5 + apdu[4]] == NDEF_APP
+                self.file = None
+                return OK if self.app else NOT_FOUND
+            case (0x00, 0xA4, 0x00, 0x0C) if self.app:
+                self.file = self.files.get(int.from_bytes(apdu[5:7]))
+                return NOT_FOUND if self.file is None else OK
+            case (0x00, 0xB0, high, low) if self.file is not None:
                 start = high << 8 | low
-                return (
-                    self.selected[start : start + min(apdu[4] or 256, MAX_READ)] + OK
-                )
-        return NOT_FOUND if apdu[1] == 0xA4 else UNSUPPORTED
+                return self.file[start : start + min(apdu[4] or 256, MAX_READ)] + OK
+        return UNSUPPORTED
 
 
 tag: Tag | None = None

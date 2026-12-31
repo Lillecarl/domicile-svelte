@@ -1,5 +1,5 @@
-# The phone's services that a guest has no hardware for, on the guest's system
-# bus: python-dbusmock with a template of ../../tests/vm/fakes each. They
+# The phone's services that a guest has no hardware for, on the guest's own
+# buses: python-dbusmock with a template of ../../tests/vm/fakes each. They
 # behave as the real ones do, and a phase says what the world does to them
 # with `domicile_fakes` (tests/vm/lib).
 {
@@ -20,6 +20,19 @@ let
     nfc = "dev.lillecarl.plugd.Nfc";
     power = "dev.lillecarl.plugd.Power";
   };
+  # On the session's bus, which asks for no policy.
+  sessionFakes = {
+    callaudio = "org.mobian_project.CallAudio";
+    feedback = "org.sigxcpu.Feedback";
+  };
+  service = template: name: {
+    description = "Fake ${name}";
+    serviceConfig = {
+      Type = "dbus";
+      BusName = name;
+      ExecStart = "${lib.getExe python} ${../../tests/vm/fakes}/serve.py --template ${../../tests/vm/fakes}/${template}.py";
+    };
+  };
   # The system bus gives a name, and lets others call it, only by policy.
   policy = pkgs.writeTextDir "share/dbus-1/system.d/domicile-fakes.conf" ''
     <!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
@@ -33,23 +46,41 @@ let
   '';
 in
 {
-  options.testDesk.fakes = lib.mkEnableOption "the phone's services, faked on the system bus";
+  options.testDesk.fakes = lib.mkEnableOption "the phone's services, faked on the guest's buses";
 
   config = lib.mkIf cfg {
     services.dbus.packages = [ policy ];
-    systemd.services = lib.mapAttrs' (
-      template: name:
-      lib.nameValuePair "fake-${template}" {
-        description = "Fake ${name}";
-        wantedBy = [ "multi-user.target" ];
-        # The desk finds them there when it starts, as on the phone.
-        before = [ "greetd.service" ];
-        serviceConfig = {
-          Type = "dbus";
-          BusName = name;
-          ExecStart = "${lib.getExe python} -m dbusmock --template ${../../tests/vm/fakes + "/${template}.py"}";
+    # Where the shell asks whether a captive portal holds the network, and the portal.
+    networking.hosts."127.0.0.1" = [
+      "www.gstatic.com"
+      "portal.test"
+    ];
+    systemd.services =
+      lib.mapAttrs' (
+        template: name:
+        lib.nameValuePair "fake-${template}" (
+          service template name
+          // {
+            wantedBy = [ "multi-user.target" ];
+            # The desk finds them there when it starts, as on the phone.
+            before = [ "greetd.service" ];
+          }
+        )
+      ) fakes
+      // {
+        fake-internet = {
+          description = "Fake internet, or a captive portal before it";
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig = {
+            RuntimeDirectory = "fake-internet";
+            ExecStartPre = "${pkgs.coreutils}/bin/touch /run/fake-internet/open";
+            ExecStart = "${lib.getExe python} ${../../tests/vm/fakes}/internet.py /run/fake-internet/open";
+          };
         };
-      }
-    ) fakes;
+      };
+    systemd.user.services = lib.mapAttrs' (
+      template: name:
+      lib.nameValuePair "fake-${template}" (service template name // { wantedBy = [ "default.target" ]; })
+    ) sessionFakes;
   };
 }

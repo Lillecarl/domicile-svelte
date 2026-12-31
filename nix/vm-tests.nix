@@ -55,11 +55,24 @@ rec {
       script = ../tests/vm/calls.py;
       after = [ "rotation" ];
     };
+    phases.wifi = {
+      script = ../tests/vm/wifi.py;
+      after = [ "nfc" ];
+    };
+    phases.nfc = {
+      script = ../tests/vm/nfc.py;
+      after = [ "calls" ];
+    };
+    phases.recording = {
+      script = ../tests/vm/recording.py;
+      after = [ "wifi" ];
+    };
     nodes.phone = {
       imports = [
         desk
         ./vm/apps.nix
         ./vm/fakes.nix
+        ./vm/sound.nix
         (import ./vm/mobile-apps.nix { inherit mobile; })
       ];
       # The PIN.

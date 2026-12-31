@@ -23,12 +23,22 @@ MOCK: Final = "org.freedesktop.DBus.Mock"
 
 
 async def ask(
-    vm: Machine, service: str, path: str, method: str, signature: str = "", *args: object
+    vm: Machine,
+    service: str,
+    path: str,
+    method: str,
+    signature: str = "",
+    *args: object,
+    user: str | None = None,
 ) -> Any:
-    """Call *method* of a fake's mock interface. Its answer has any shape that D-Bus can carry."""
+    """Call *method* of a fake's mock interface: on the system bus, or on the session's of *user*.
+
+    Its answer has any shape that D-Bus can carry.
+    """
     words = [service, path, MOCK, method, signature, *(str(arg) for arg in args)]
+    bus = "--system" if user is None else f"--user --machine={user}@.host"
     said = await vm.succeed(
-        f"busctl --system --json=short call {shlex.join(words if signature else words[:4])}"
+        f"busctl {bus} --json=short call {shlex.join(words if signature else words[:4])}"
     )
     return json.loads(said.stdout)["data"] if said.stdout.strip() else None
 
@@ -120,3 +130,145 @@ class Power:
             mode,
             str(charger).lower(),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class Feedback:
+    """What rings and shakes the phone, as feedbackd is told."""
+
+    vm: Machine
+    user: str = "alice"
+
+    async def _ask(self, method: str) -> list[str]:
+        (events,) = await ask(
+            self.vm,
+            "org.sigxcpu.Feedback",
+            "/org/sigxcpu/Feedback",
+            method,
+            user=self.user,
+        )
+        return [str(event) for event in events]
+
+    async def heard(self) -> list[str]:
+        """Every event so far, in order."""
+        return await self._ask("Heard")
+
+    async def until_rings(self, on: bool) -> None:
+        """The ring of a call that comes in, which repeats until something ends it."""
+
+        async def so() -> bool | None:
+            return ("phone-incoming-call" in await self._ask("Playing")) == on or None
+
+        async def evidence() -> str:
+            return f"playing: {await self._ask('Playing')}, heard: {await self.heard()}"
+
+        await self.vm.until(f"the phone rings: {on}", so, 20, 0.2, evidence)
+
+
+def ndef(text: str) -> bytes:
+    """An NDEF message of one English text record."""
+    payload = b"\x02en" + text.encode()
+    return bytes((0xD1, 1, len(payload))) + b"T" + payload
+
+
+@dataclass(frozen=True, slots=True)
+class Reader:
+    """What is held to the phone's NFC reader."""
+
+    vm: Machine
+
+    async def _ask(self, method: str, signature: str = "", *args: object) -> Any:
+        return await ask(
+            self.vm,
+            "dev.lillecarl.plugd.Nfc",
+            "/dev/lillecarl/plugd/nfc",
+            method,
+            signature,
+            *args,
+        )
+
+    async def hold(
+        self, message: bytes, uid: bytes = bytes.fromhex("04a1b2c3d4e580")
+    ) -> None:
+        """A tag to the phone's back, with an NDEF *message* on it: see :func:`ndef`."""
+        await self._ask("Holds", "ss", uid.hex(), message.hex())
+
+    async def take(self) -> None:
+        """The tag away."""
+        await self._ask("Takes")
+
+    async def in_use(self) -> bool:
+        """Whether an app holds the reader, which costs power and keeps it from Android."""
+        (held,) = await self._ask("Held")
+        return bool(held)
+
+
+@dataclass(frozen=True, slots=True)
+class Air:
+    """The Wi-Fi networks around the phone, as NetworkManager tells them."""
+
+    vm: Machine
+
+    async def _ask(self, method: str, signature: str = "", *args: object) -> Any:
+        return await ask(
+            self.vm,
+            "org.freedesktop.NetworkManager",
+            "/org/freedesktop/NetworkManager",
+            method,
+            signature,
+            *args,
+        )
+
+    async def appears(self, name: str, password: str = "", strength: int = 80) -> None:
+        """A network in range, open without a *password*; or its new *strength* in percent."""
+        await self._ask("Appears", "sys", name, strength, password)
+
+    async def vanishes(self, name: str) -> None:
+        await self._ask("Vanishes", "s", name)
+
+    async def joined(self) -> str:
+        """The network that the phone is on; empty for none."""
+        (name,) = await self._ask("Joined")
+        return str(name)
+
+    async def saved(self) -> list[str]:
+        """The networks that the phone keeps a password or a profile for."""
+        (names,) = await self._ask("Saved")
+        return [str(name) for name in names]
+
+    async def until_joined(self, name: str) -> None:
+        async def there() -> bool | None:
+            return await self.joined() == name or None
+
+        async def evidence() -> str:
+            return f"it is on {await self.joined()!r}, and has {await self.saved()}"
+
+        await self.vm.until(f"the phone on {name!r}", there, 20, 0.2, evidence)
+
+
+MUSIC: Final = 1000
+"""The tone that ``nix/vm/sound.nix`` plays on the speaker, in hertz."""
+VOICE: Final = 440
+"""The tone in the room, at the microphone."""
+
+
+@dataclass(frozen=True, slots=True)
+class Sound:
+    """What there is to hear: music on the guest's speaker, and a voice at its microphone."""
+
+    vm: Machine
+
+    async def plays(self, on: bool = True) -> None:
+        """The music starts, or stops. The room is never quiet."""
+        verb = "start" if on else "stop"
+        await self.vm.succeed(
+            f"systemctl --user --machine=alice@.host {verb} fake-music"
+        )
+
+    async def heard(self, file: str) -> set[int] | None:
+        """Which of :data:`MUSIC` and :data:`VOICE` a recording has; ``None`` without a sound track."""
+        said = await self.vm.succeed(
+            shlex.join(["tones", "heard", file, str(MUSIC), str(VOICE)])
+        )
+        loud = json.loads(said.stdout)
+        return loud and {int(tone) for tone, level in loud.items() if level > 0.02}

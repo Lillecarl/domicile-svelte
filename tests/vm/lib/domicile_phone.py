@@ -34,7 +34,11 @@ type Finder = Callable[[str], Awaitable[Box]]
 SLEEP_GRACE: Final = 1.0
 """Seconds after the screen went dark in which Domicile lets no touch light it."""
 
-TRANSFORMS: Final = {"normal": "normal", "left-up": "rotate-90", "right-up": "rotate-270"}
+TRANSFORMS: Final = {
+    "normal": "normal",
+    "left-up": "rotate-90",
+    "right-up": "rotate-270",
+}
 """How Domicile turns its screen for each position of the phone that turns it."""
 
 KEYS: Final = {"\n": "Return", " ": "space"}
@@ -113,6 +117,13 @@ class Phone:
             "button", f"Android app {name}" if android else name, first=True
         )
 
+        return await self.opened(name, find=find, timeout=timeout)
+
+    async def opened(
+        self, name: str, *, find: Finder | None = None, timeout: float = 20
+    ) -> App:
+        """The app that comes to the front by itself, as Phone does for a call."""
+
         async def window() -> str | None:
             return next(
                 (
@@ -173,8 +184,10 @@ class Phone:
         await self.desk.shows("the shade shut", lambda s: s["shade"] == 0)
 
     async def type_text(self, text: str) -> None:
-        """On the shell's keyboard, which must show: a finger on each key of its first page."""
-        await self._prepare()
+        """On the shell's keyboard, which must show: a finger on each key of its first page.
+
+        It leaves the shade as it is: a field in the shade takes text too.
+        """
         await self.desk.wait("button", "Hide the keyboard")
         for character in text:
             await self._tap("button", KEYS.get(character, character))
@@ -231,6 +244,21 @@ class Phone:
         await self.desk.shows_status(
             "the phone locked and dark", lambda s: s["locked"] and s["screens_off"]
         )
+
+    async def press(self, name: str, role: str = "button") -> None:
+        """A button, or another control, of the shell itself, as the phone shows it now."""
+        await self._tap(role, name)
+
+    async def shows(self, text: str, shown: bool = True, timeout: float = 20) -> None:
+        """Until the shell's own page has *text* somewhere, or no longer with *shown* false."""
+
+        async def page() -> str:
+            return str(await self.desk.js("document.body.innerText"))
+
+        async def there() -> bool | None:
+            return (text in await page()) == shown or None
+
+        await self.vm.until(f"{text!r} {shown=}", there, timeout, 0.2, page)
 
     async def _tap(self, role: str, name: str, first: bool = False) -> None:
         await self.vm.touch.tap(*(await self.desk.wait(role, name, first=first)).at)
@@ -309,15 +337,32 @@ class App:
             )
 
     async def tap(self, what: str) -> None:
-        """The element that this app's finder has under the name *what*."""
-        if self.find is None:
-            raise ValueError(f"{self.name} was opened with no `find`")
+        """The element that this app's finder has under the name *what*.
+
+        An app module needs no finder: *what* is a label, a placeholder or a
+        text of its page.
+        """
         await self.show()
-        left, top, right, bottom = await self.find(what)
+        left, top, right, bottom = await (
+            self.find(what) if self.find else self.phone.desk.element(self.window, what)
+        )
         window = await self.phone.desk.front()
         await self.phone.vm.touch.tap(
             window.x + (left + right) / 2, window.y + (top + bottom) / 2
         )
+
+    async def shows(self, text: str, timeout: float = 20) -> None:
+        """Until the app module's page has *text* somewhere."""
+
+        async def there() -> bool | None:
+            return text in await self._page() or None
+
+        await self.phone.vm.until(
+            f"{text!r} in {self.name}", there, timeout, 0.2, self._page
+        )
+
+    async def _page(self) -> str:
+        return str(await self.phone.desk.js("document.body.innerText", self.window))
 
     async def close(self) -> None:
         """From its card in Recents."""
