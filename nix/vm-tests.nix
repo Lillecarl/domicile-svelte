@@ -17,7 +17,6 @@
       (import "${inputs.domicile}/nix/native.nix" {
         inherit (pkgs.stdenv.hostPlatform) system;
         inherit (inputs.domicile) rev;
-        cached = true;
       }).domicile;
   },
 }:
