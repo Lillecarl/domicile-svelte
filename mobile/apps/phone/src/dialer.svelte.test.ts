@@ -1,4 +1,6 @@
-import { CallLine, CallOutcome, CallState, FakeModem, memoryFiles } from "@domicile-svelte/modem";
+import { Err } from "@cprussin/option-result";
+import { type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
+import { accept, appendCalls, CallLine, CallOutcome, CallState, FakeModem, memoryFiles } from "@domicile-svelte/modem";
 import { expect, test } from "bun:test";
 
 import { Dialer } from "./dialer.svelte";
@@ -34,4 +36,73 @@ test("an emergency number goes to ModemManager though imsd is registered", async
   stop();
   expect(fake.log.some(({ member }) => member === "CreateCall")).toBe(true);
   expect(fake.log.some(({ member }) => member === "Dial")).toBe(false);
+});
+
+/** A phone whose desk a test locks: the modem says the calls alone, and no file is read or written. */
+const lockable = () => {
+  const fake = new FakeModem({ step: 5 });
+  const files = memoryFiles();
+  const refused = Err<never, SystemError>({ kind: SystemErrorKind.Locked, message: "locked" });
+  const guarded = {
+    ...files,
+    readText: async (path: string) => (fake.locked ? refused : files.readText(path)),
+    createDir: async (path: string) => (fake.locked ? refused : files.createDir(path)),
+    write: async (path: string, data: string) => (fake.locked ? refused : files.write(path, data)),
+  };
+  return { fake, files, desktop: { bus: fake, files: guarded as never } };
+};
+
+test("a call that ends on the locked phone is the shell's to log, and shows once it did", async () => {
+  const { fake, files, desktop } = lockable();
+  const dialer = new Dialer(desktop);
+  const stop = dialer.start();
+  await wait(10);
+  fake.locked = true;
+  const missed = fake.ring("+46700000001");
+  await wait(20);
+  fake.farHangup(missed);
+  await wait(20);
+  expect(dialer.problem).toBeUndefined();
+
+  fake.locked = false;
+  const entry = {
+    id: "shell",
+    number: "+46700000001",
+    incoming: true,
+    at: "2026-12-31T04:00:00.000Z",
+    outcome: CallOutcome.Missed,
+    seconds: 0,
+  };
+  await appendCalls(files, [entry]);
+  await wait(20);
+  expect(dialer.log).toEqual([entry]);
+
+  // The next one ends unlocked: the app adds it to what the shell wrote.
+  const next = fake.ring("+46700000003");
+  await wait(20);
+  fake.farHangup(next);
+  await wait(20);
+  expect(dialer.log.map(({ number }) => number)).toEqual(["+46700000001", "+46700000003"]);
+  expect(fake.log.filter(({ member }) => member === "DeleteCall").map(({ body }) => body?.[0])).toEqual(
+    expect.arrayContaining([missed, next]),
+  );
+  stop();
+});
+
+test("a call answered on the locked phone gets the sound card's call mode at the unlock", async () => {
+  const { fake, desktop } = lockable();
+  const dialer = new Dialer(desktop);
+  const stop = dialer.start();
+  await wait(10);
+  fake.locked = true;
+  const path = fake.ring("+46700000001");
+  await wait(20);
+  await accept(fake, { path, line: CallLine.Modem });
+  await wait(20);
+  expect(dialer.problem).toBeUndefined();
+  fake.locked = false;
+  fake.ring("+46700000002");
+  await wait(20);
+  expect(fake.log.filter(({ member }) => member === "SelectMode").map(({ body }) => body)).toEqual([[1]]);
+  stop();
 });

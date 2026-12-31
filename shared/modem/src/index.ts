@@ -4,6 +4,7 @@ export * from "./contacts";
 export * from "./data";
 export * from "./demo";
 export * from "./fake";
+export * from "./following";
 export * from "./ims";
 export * from "./logs";
 export * from "./memory-files";

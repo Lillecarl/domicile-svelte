@@ -16,6 +16,7 @@ import {
   CALL,
   type Call,
   CallLine,
+  CallState,
   callOf,
   isLive,
   MESSAGING,
@@ -91,8 +92,13 @@ const readImsCalls = async (bus: ModemBus): Promise<Call[]> =>
     },
   });
 
-const readImsRegistered = async (bus: ModemBus): Promise<boolean> =>
-  (await ims(bus, "GetStatus")).match({ Ok: ({ body }) => imsRegisteredOf(body), Err: () => false });
+/** Whether imsd is registered; undefined where a locked desk may not ask. */
+const askImsRegistered = async (bus: ModemBus): Promise<boolean | undefined> =>
+  (await ims(bus, "GetStatus")).match({
+    Ok: ({ body }) => imsRegisteredOf(body),
+    Err: ({ kind }) => (kind === SystemErrorKind.Locked ? undefined : false),
+  });
+const readImsRegistered = async (bus: ModemBus): Promise<boolean> => (await askImsRegistered(bus)) ?? false;
 
 const paths = (body: readonly unknown[]): string[] => {
   const [list] = body;
@@ -208,6 +214,42 @@ export const watchCalls = (
     retryMs,
   });
 
+/** What the Phone app follows: {@link ModemSnapshot} without the texts, which a locked desk may not read. */
+export type LineSnapshot = Pick<ModemSnapshot, "modem" | "calls"> & {
+  /** As in {@link ModemSnapshot}; undefined while the desk is locked, which tells no more than the calls. */
+  ims: boolean | undefined;
+};
+
+/** The modem and the calls now, and whether imsd is registered. */
+export const readLine = async (bus: ModemBus): Promise<Result<LineSnapshot, SystemError>> =>
+  (await readModemOnly(bus)).match({
+    Err: async (error) => Err(error),
+    Ok: async ({ modem }) => {
+      const [calls, registered] = await Promise.all([callsOf(bus, modem), askImsRegistered(bus)]);
+      return calls.map((c): LineSnapshot => ({ modem, calls: c, ims: registered }));
+    },
+  });
+
+/** As {@link watchModem}, for the Phone app: it goes on while the desk is locked, and reads again after. */
+export const watchLine = (
+  bus: ModemBus,
+  onLine: (line: Result<LineSnapshot, SystemError>) => void,
+  retryMs = RETRY_MS,
+): (() => void) =>
+  watchService({
+    dbus: bus,
+    sender: SERVICE,
+    also: [IMS_SIGNALS],
+    read: () => readLine(bus),
+    onValue: onLine,
+    onRefused: (error) => onLine(Err(error)),
+    // Nothing signals the unlock to an app's page.
+    again: (line) =>
+      line.match({ Err: () => true, Ok: ({ calls, ims: known }) => known === undefined || needsWatching(calls) }),
+    tag: "line",
+    retryMs,
+  });
+
 type Done = Promise<Result<"done", SystemError>>;
 const done = <T extends NonNullable<unknown>>(answer: Result<T, SystemError>) => answer.map(() => "done" as const);
 
@@ -293,3 +335,10 @@ export const setModes = async (bus: ModemBus, modem: string, { allowed, preferre
 /** Forget a finished call: the call log keeps it. imsd forgets its own calls as they end. */
 export const deleteCall = async (bus: ModemBus, modem: string, { path, line }: CallRef): Done =>
   line === CallLine.Ims ? Ok("done") : done(await call(bus, modem, VOICE, "DeleteCall", "o", [path]));
+
+/** Lets the modem at `modem` forget the calls that ended: it keeps each until then. */
+export const forgetEnded = async (bus: ModemBus, modem: string, calls: readonly Call[]): Promise<void> => {
+  for (const each of calls.filter(({ state }) => state === CallState.Terminated)) {
+    await deleteCall(bus, modem, each);
+  }
+};

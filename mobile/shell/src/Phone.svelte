@@ -181,6 +181,7 @@
   import { EXPLODE, EXPLODE_FRAMES, EXPLODE_MS, explode } from "./explode";
   import { notice, notify } from "./notify";
   import SignIn from "./SignIn.svelte";
+  import { callLog } from "./call-log.svelte";
   import { inCall, newRing, newTexts, ringingIn, senderOf, shownOverLock, textKey } from "./incoming";
   import LockCall from "./LockCall.svelte";
   import * as L from "./layers";
@@ -1081,12 +1082,15 @@
   // texts, which a locked desk does not read.
   let calling = $state(false);
   let calls = $state.raw<readonly Call[]>([]);
+  const ended = callLog(domicile, localStorage, () => layout.listing().some(({ title }) => title === "Phone"));
   const answerOverLock = (call: Call) =>
     void accept(domicile.dbus, call).then((done) => done.match({ Ok: () => undefined, Err: failed("[phone] answer") }));
-  const endOverLock = (call: Call) =>
+  const endOverLock = (call: Call) => {
+    ended.hungUp(call);
     void hangup(domicile.dbus, call).then((done) =>
       done.match({ Ok: () => undefined, Err: failed("[phone] hang up") }),
     );
+  };
   let ringer = $state.raw(R.initialRinger);
   payOwed(
     () => ringer,
@@ -1202,6 +1206,7 @@
       read.match({
         Ok: (now) => {
           calls = now;
+          ended.read(now);
           if (calling && !inCall(now)) {
             power = P.callEnded(power, performance.now());
           }

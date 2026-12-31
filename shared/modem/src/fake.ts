@@ -51,6 +51,17 @@ type Voice = { state: CallState; reason: CallStateReason; direction: CallDirecti
 /** An imsd call: its state and reason as imsd's strings. */
 type ImsVoice = { state: string; reason: string; direction: "incoming" | "outgoing"; number: string };
 
+/** What a locked desk lets through of all that the fake answers. */
+const READOUTS: ReadonlySet<string> = new Set([
+  "GetManagedObjects",
+  "ListCalls",
+  "GetAll",
+  "Accept",
+  "Hangup",
+  "HangUp",
+  "GetCalls",
+]);
+
 const v = (signature: string, value: unknown) => ({ signature, value });
 
 export type FakeOptions = {
@@ -64,6 +75,8 @@ export type FakeOptions = {
 export class FakeModem implements Pick<Dbus, "call" | "match"> {
   readonly log: DbusCall[] = [];
   registered: boolean;
+  /** Whether the desk is locked, and refuses all but the calls (domicile docs/LOCK.md). */
+  locked = false;
   #texts = new Map<string, Text>();
   #calls = new Map<string, Voice>();
   #imsCalls = new Map<string, ImsVoice>();
@@ -121,6 +134,9 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
   }
 
   async call(call: DbusCall): Promise<Result<DbusBody, SystemError>> {
+    if (this.locked && !READOUTS.has(call.member)) {
+      return Err({ kind: SystemErrorKind.Locked, message: "locked" });
+    }
     this.log.push(call);
     const answer = this.#answer(call);
     return answer instanceof Error

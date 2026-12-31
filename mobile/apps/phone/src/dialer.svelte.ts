@@ -4,53 +4,54 @@
  * dropped from ModemManager. Call audio follows the calls the modem carries;
  * imsd plays and records its calls through PipeWire itself.
  */
+import type { Result } from "@cprussin/option-result";
 import type { Files } from "@domicile-desktop/sdk/desktop/files";
 import { tapFeedback } from "@domicile-svelte/screen-keyboard/feedback";
 import {
   accept,
+  appendCalls,
   AudioMode,
   type Call,
+  callKey,
   CallLine,
   type CallRecord,
   CallState,
   type Contact,
   contactFor,
-  deleteCall,
   dial,
   enableSpeaker,
+  type Ended,
+  follow,
+  type Following,
+  forgetEnded,
   hangup,
+  hungUp,
   isLive,
+  type LineSnapshot,
   lineFor,
-  loadCalls,
   loadContacts,
   type LogFiles,
   type Modem,
   type ModemBus,
-  type ModemSnapshot,
   muteMic,
-  recordOf,
-  saveCalls,
   selectMode,
   sendTones,
-  watchModem,
+  watchCallLog,
+  watchLine,
 } from "@domicile-svelte/modem";
+import { type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
 import { InOrder, Timers, failed } from "@domicile-svelte/svelte";
 
 export type DialerDesktop = {
   bus: ModemBus;
-  files: LogFiles & Pick<Files, "readDir">;
+  files: LogFiles & Pick<Files, "readDir" | "watch">;
 };
-
-/** `last` as last seen: imsd forgets a call as it ends, before a read sees it terminated. */
-type Followed = { startedAt: Date; answeredAt: Date | undefined; declined: boolean; last: Call };
 
 /** How long a call that ended stays on screen, in ms. */
 const ENDED_SHOWN = 2000;
 
 /** Calls that need the sound card in call mode: the modem's, but one still ringing in. */
 const needsAudio = (call: Call) => call.line === CallLine.Modem && isLive(call) && call.state !== CallState.RingingIn;
-
-const key = ({ line, path }: Call) => `${line}:${path}`;
 
 export class Dialer {
   modem = $state<Modem>();
@@ -82,10 +83,9 @@ export class Dialer {
   readonly recents = $derived([...this.log].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)));
 
   #desktop: DialerDesktop;
-  #ready: Promise<boolean>;
-  #followed = new Map<string, Followed>();
-  readonly #writes = new InOrder();
-  // Snapshots apart from writes: a snapshot waits on its own writes.
+  /** Ended calls that are not in the log yet. */
+  #unlogged: readonly CallRecord[] = [];
+  #following: Following = new Map();
   readonly #snapshots = new InOrder();
   #audio = false;
   // The page makes one Dialer and keeps it until it closes, so its timers never end before it.
@@ -93,21 +93,25 @@ export class Dialer {
 
   constructor(desktop: DialerDesktop) {
     this.#desktop = desktop;
-    this.#ready = this.#load();
   }
 
-  async #load(): Promise<boolean> {
-    const [log, contacts] = await Promise.all([loadCalls(this.#desktop.files), loadContacts(this.#desktop.files)]);
-    this.contacts = contacts;
-    return log.match({
+  /** The log on disk, which the shell writes too, for a call that ends on the locked phone. */
+  #read(log: Result<CallRecord[], SystemError>): void {
+    log.match({
       Ok: (entries) => {
         this.log = entries;
+        if (!this.loaded) {
+          loadContacts(this.#desktop.files)
+            .then((contacts) => (this.contacts = contacts))
+            .catch(failed("[call] contacts"));
+        }
         this.loaded = true;
-        return true;
       },
       Err: (error) => {
-        this.problem = `The call log can't be read: ${error.message}`;
-        return false;
+        // The watch reads it again after the unlock.
+        if (error.kind !== SystemErrorKind.Locked) {
+          this.problem = `The call log can't be read: ${error.message}`;
+        }
       },
     });
   }
@@ -119,7 +123,8 @@ export class Dialer {
 
   /** Watch the modem until the answer is called. */
   start(): () => void {
-    return watchModem(this.#desktop.bus, (snapshot) =>
+    const stopLog = watchCallLog(this.#desktop.files, (log) => this.#read(log));
+    const stopLine = watchLine(this.#desktop.bus, (snapshot) =>
       snapshot.match({
         Ok: (read) => {
           this.heard = true;
@@ -135,54 +140,45 @@ export class Dialer {
         },
       }),
     );
+    return () => {
+      stopLog();
+      stopLine();
+    };
   }
 
-  async #take({ modem, calls, ims }: ModemSnapshot): Promise<void> {
+  async #take({ modem, calls, ims }: LineSnapshot): Promise<void> {
+    const locked = ims === undefined;
     this.modem = modem;
-    this.ims = ims;
+    this.ims = ims ?? this.ims;
     this.calls = [...calls];
-    const now = new Date();
-    // A call that ended before the app saw it, such as one left from an
-    // earlier run, is not followed: there is nothing true to log of it.
-    for (const call of calls.filter((each) => isLive(each) || this.#followed.has(key(each)))) {
-      const followed = this.#followed.get(key(call)) ?? {
-        startedAt: now,
-        answeredAt: undefined,
-        declined: false,
-        last: call,
-      };
-      followed.last = call;
-      if (call.state === CallState.Active && followed.answeredAt === undefined) {
-        followed.answeredAt = now;
-      }
-      this.#followed.set(key(call), followed);
-    }
+    const { following, ended } = follow(this.#following, calls, new Date());
+    this.#following = following;
     const shown = this.calls.find(isLive);
-    this.answeredAt = shown === undefined ? undefined : this.#followed.get(key(shown))?.answeredAt;
-    await this.#route();
-    // A call that ended, or that went away before it was seen to end.
-    const live = new Set(calls.filter(isLive).map(key));
-    for (const [each, followed] of [...this.#followed].filter(([each]) => !live.has(each))) {
-      this.#followed.delete(each);
-      await this.#finish(calls.find((call) => key(call) === each) ?? followed.last, followed, now);
+    this.answeredAt = shown === undefined ? undefined : following.get(callKey(shown))?.answeredAt;
+    if (!locked) {
+      await this.#route();
+    }
+    ended.forEach((each) => this.#show(each));
+    if (locked) {
+      // The shell logs these: it runs also where no Phone window does.
+      return;
+    }
+    this.#unlogged = [...this.#unlogged, ...ended.map(({ record }) => record)];
+    if (this.#unlogged.length > 0) {
+      await this.#save();
+    }
+    if (modem !== undefined) {
+      await forgetEnded(this.#desktop.bus, modem.path, calls);
     }
   }
 
-  async #finish(call: Call, followed: Followed, now: Date): Promise<void> {
-    const record = recordOf(call, followed.startedAt, followed.answeredAt, now, followed.declined);
-    this.ended = { call, record };
+  #show(ended: Ended): void {
+    this.ended = ended;
     this.#timers.after(ENDED_SHOWN, () => {
-      if (this.ended?.record.id === record.id) {
+      if (this.ended?.record.id === ended.record.id) {
         this.ended = undefined;
       }
     });
-    if (await this.#ready) {
-      this.log = [...this.log, record];
-      await this.#save();
-    }
-    if (this.modem !== undefined) {
-      await deleteCall(this.#desktop.bus, this.modem.path, call);
-    }
   }
 
   /** Put the sound card in call mode while a call needs it, and back after. */
@@ -201,21 +197,16 @@ export class Dialer {
     }
   }
 
-  #save(): Promise<boolean> {
-    return this.#writes
-      .run(async () =>
-        (await saveCalls(this.#desktop.files, $state.snapshot(this.log))).match({
-          Ok: () => true,
-          Err: (error) => {
-            this.problem = `The call log can't be written: ${error.message}`;
-            return false;
-          },
-        }),
-      )
-      .catch((error: unknown) => {
-        this.problem = `The call log can't be written: ${String(error)}`;
-        return false;
-      });
+  async #save(): Promise<void> {
+    (await appendCalls(this.#desktop.files, this.#unlogged)).match({
+      Ok: (log) => {
+        this.log = log;
+        this.#unlogged = [];
+      },
+      Err: (error) => {
+        this.problem = `The call log can't be written: ${error.message}`;
+      },
+    });
   }
 
   /** The contact's name for `number`, or undefined. */
@@ -242,10 +233,7 @@ export class Dialer {
   }
 
   async hangup(call: Call): Promise<void> {
-    const followed = this.#followed.get(key(call));
-    if (followed !== undefined && call.state === CallState.RingingIn) {
-      followed.declined = true;
-    }
+    this.#following = hungUp(this.#following, call);
     (await hangup(this.#desktop.bus, call)).match({
       Ok: () => undefined,
       Err: (error) => (this.problem = `The call did not hang up: ${error.message}`),

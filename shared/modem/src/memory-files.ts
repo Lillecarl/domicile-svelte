@@ -4,13 +4,14 @@
  */
 import { Err, Ok } from "@cprussin/option-result";
 import type { Files } from "@domicile-desktop/sdk/desktop/files";
-import { type DirEntry, FileType, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
+import { type DirEntry, FileType, Listened, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
 
-export type MemoryFiles = Pick<Files, "readText" | "write" | "createDir" | "readDir">;
+export type MemoryFiles = Pick<Files, "readText" | "write" | "createDir" | "readDir" | "watch">;
 
 /** Files at the paths `seed` names, with their text. */
 export const memoryFiles = (seed: Readonly<Record<string, string>> = {}): MemoryFiles => {
   const held = new Map(Object.entries(seed));
+  const watching = new Set<ReadableStreamDefaultController<Listened<string>>>();
   const missing = (path: string): SystemError => ({ kind: SystemErrorKind.NotFound, message: path });
   return {
     readText: async (path) => {
@@ -19,7 +20,21 @@ export const memoryFiles = (seed: Readonly<Record<string, string>> = {}): Memory
     },
     write: async (path, data) => {
       held.set(path, typeof data === "string" ? data : new TextDecoder().decode(data));
+      watching.forEach((each) => each.enqueue(Listened.Heard(`/home/${path}`)));
       return Ok("written");
+    },
+    // Every write, whatever the path: a watcher looks at the name.
+    watch: async () => {
+      let stop = (): void => undefined;
+      const items = new ReadableStream<Listened<string>>({
+        start: (controller) => {
+          watching.add(controller);
+          stop = () => {
+            if (watching.delete(controller)) controller.close();
+          };
+        },
+      });
+      return Ok({ items, stop: () => stop(), ended: new Promise(() => undefined) });
     },
     createDir: async () => Ok("created"),
     readDir: async (path) => {
