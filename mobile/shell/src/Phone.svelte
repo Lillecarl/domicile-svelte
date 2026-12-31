@@ -45,8 +45,10 @@
     type Contact,
     dialable,
     hangup,
+    hearIms,
     hearTexts,
     isReceived,
+    isRegistered,
     loadContacts,
     type Modem,
     readText,
@@ -202,6 +204,7 @@
   import {
     appModes,
     type Arrived,
+    type LockCard,
     lockCards,
     modeOf,
     readNotifiers,
@@ -214,6 +217,7 @@
   import { onceDrawn } from "./once-drawn";
   import * as P from "./power";
   import { idleStages, type StageSeconds } from "./idle-stages.svelte";
+  import * as Reach from "./reach";
   import * as R from "./ringer";
   import { atEar } from "./at-ear.svelte";
   import { autoRotate } from "./auto-rotate.svelte";
@@ -1319,17 +1323,41 @@
     const number = textedBy.get(notification.id);
     if (number !== undefined) {
       textNumber(number);
+    } else if (reachNotice.is(notification.id)) {
+      showPhone();
     } else if (portalNotice.is(notification.id)) {
       layers = L.signInShown(layers);
       portals.again();
     }
   };
+  const IMS_REGISTERED = "phone.imsRegistered";
+  let reach = $state.raw(Reach.readReach(localStorage.getItem(IMS_REGISTERED)));
+  const setReach = (change: (reach: Reach.Reach, at: number) => Reach.Reach) => {
+    // Untracked: a watch tells its last value within the effect that starts it.
+    const before = untrack(() => reach);
+    const next = change(before, Date.now());
+    if (next.registeredAt !== undefined && next.registeredAt !== before.registeredAt) {
+      localStorage.setItem(IMS_REGISTERED, String(next.registeredAt));
+    }
+    reach = next;
+  };
+  $effect(() =>
+    hearIms(domicile.dbus, (news) => {
+      if (news === "registered") {
+        setReach(Reach.reached);
+      } else if (news === "gone") {
+        setReach(Reach.lost);
+      }
+      // Dropped with the network too: the modem watch tells which, once unlocked.
+    }),
+  );
   const modemWatch = provideModemWatch(domicile);
   $effect(() =>
     modemWatch((read) =>
       read.match({
-        Ok: ({ modem: now, texts }) => {
+        Ok: ({ modem: now, texts, ims }) => {
           modem = now;
+          setReach(ims ? Reach.reached : now !== undefined && isRegistered(now) ? Reach.lost : Reach.offNetwork);
           if (textsSeen === undefined) {
             textsSeen = new Set(texts.map(textKey));
           } else {
@@ -1589,6 +1617,19 @@
   });
 
   const clock = minutes();
+  const unreachable = $derived(Reach.unreachable(reach, clock.current.getTime()));
+  const reachNotice = notice(domicile.dbus);
+  let reachTold = false;
+  $effect(() => {
+    // The desk refuses a notification while locked, and the closing of one.
+    if (lockedSince !== undefined || unreachable === reachTold) return;
+    reachTold = unreachable;
+    if (unreachable) {
+      reachNotice.post({ ...Reach.UNREACHABLE, icon: "call-stop" });
+    } else {
+      reachNotice.close();
+    }
+  });
 
   // The app in front while someone uses the phone, credited when it changes
   // and each minute, so a shell that stops loses a minute at most.
@@ -1673,23 +1714,40 @@
       }
     });
   });
+  // Tells nothing private, so no choice of what a locked phone shows hides it.
+  const reachCards = $derived<LockCard[]>(
+    unreachable && reach.downSince !== undefined
+      ? [
+          {
+            key: "unreachable",
+            app: Reach.UNREACHABLE.app,
+            title: Reach.UNREACHABLE.summary,
+            text: Reach.UNREACHABLE.body,
+            time: reach.downSince,
+            count: 1,
+          },
+        ]
+      : [],
+  );
   const lockNews = $derived(
     lockedSince === undefined
       ? []
-      : lockCards(
-          [
-            ...lockedTexts,
-            ...(heads.before ?? []).map((each): Arrived => ({
-              key: keyOf(each),
-              app: each.appName,
-              title: each.summary,
-              text: each.body,
-              time: each.time,
-              secret: heads.fromPrivate.has(each.id),
-            })),
-          ],
-          lockedSince,
-          lockChoice,
+      : reachCards.concat(
+          lockCards(
+            [
+              ...lockedTexts,
+              ...(heads.before ?? []).map((each): Arrived => ({
+                key: keyOf(each),
+                app: each.appName,
+                title: each.summary,
+                text: each.body,
+                time: each.time,
+                secret: heads.fromPrivate.has(each.id),
+              })),
+            ],
+            lockedSince,
+            lockChoice,
+          ),
         ),
   );
   const TOASTS = 3;
@@ -1763,7 +1821,7 @@
         </span>
       {/each}
     </span>
-    <span class="side icons"><Microphone /><StatusIcons /><Battery warn /></span>
+    <span class="side icons"><Microphone /><StatusIcons {unreachable} /><Battery warn /></span>
   </button>
 
   <div class="toasts" style:top="{statusHeight + 8}px">

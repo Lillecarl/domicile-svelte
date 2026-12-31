@@ -73,6 +73,14 @@ const ims = (bus: ModemBus, member: string, signature = "", body: readonly unkno
 /** imsd's signals, matched as a locked desk allows: by sender, path and interface. */
 const IMS_SIGNALS = { sender: IMS_SERVICE, path: IMS_PATH, interface: IMS } as const;
 
+/** Names that come to the bus and leave it, matched as a locked desk allows: any less is refused there. */
+const NAMES = {
+  sender: "org.freedesktop.DBus",
+  path: "/org/freedesktop/DBus",
+  interface: "org.freedesktop.DBus",
+  member: "NameOwnerChanged",
+} as const;
+
 /** A refusal that says there are no imsd calls to show: no imsd here, or a locked desk that may not ask it. */
 const expectedRefusal = (error: SystemError): boolean =>
   error.kind === SystemErrorKind.Locked ||
@@ -151,6 +159,38 @@ export const hearTexts = (bus: ModemBus, onText: (path: string) => void): (() =>
       onText(path);
     }
   });
+};
+
+/** What says that imsd's registration changed. */
+export type ImsNews = "registered" | "dropped" | "gone";
+
+/**
+ * Calls `onNews` as imsd registers, loses its registration or leaves the bus,
+ * which it does as it dies and says nothing else of. A locked desk hears
+ * these too.
+ */
+export const hearIms = (bus: ModemBus, onNews: (news: ImsNews) => void): (() => void) => {
+  const stops = [
+    fromListening(
+      () => bus.match({ bus: Bus.System, ...IMS_SIGNALS }),
+      "imsd",
+    )((heard) => {
+      if (heard.kind === ListenedKind.Heard && heard.item.member === "RegistrationChanged") {
+        onNews(heard.item.body[0] === true ? "registered" : "dropped");
+      }
+    }),
+    fromListening(
+      () => bus.match({ bus: Bus.System, ...NAMES }),
+      "imsd's name",
+    )((heard) => {
+      if (heard.kind !== ListenedKind.Heard) return;
+      const [name, , owner] = heard.item.body;
+      if (name === IMS_SERVICE && owner === "") onNews("gone");
+    }),
+  ];
+  return () => {
+    for (const stop of stops) stop();
+  };
 };
 
 /** The text at `path`; an `Err` where a locked desk may not read it. */

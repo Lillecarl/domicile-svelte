@@ -1,7 +1,8 @@
-import { Err } from "@cprussin/option-result";
+import { Err, Ok } from "@cprussin/option-result";
 import {
+  Bus,
   type DbusSignal,
-  type Listened,
+  Listened,
   type Listening,
   type SystemError,
   SystemErrorKind,
@@ -14,6 +15,7 @@ import {
   deleteCall,
   dial,
   hangup,
+  hearIms,
   hearTexts,
   lineFor,
   type ModemBus,
@@ -296,6 +298,55 @@ test("a locked desk hears that a text came, and may not read it", async () => {
     "+46701234567",
     "hello",
   ]);
+});
+
+test("imsd is heard to register, to be dropped and to die, in matches a locked desk allows", async () => {
+  const fake = new FakeModem({ step: 1 });
+  const matches: unknown[] = [];
+  const tell: ((member: string, body: unknown[]) => void)[] = [];
+  const heard: string[] = [];
+  const stop = hearIms(
+    {
+      call: fake.call.bind(fake),
+      match: async (wanted) => {
+        matches.push(wanted);
+        const items = new ReadableStream<Listened<DbusSignal>>({
+          start: (controller) => {
+            tell.push((member, body) =>
+              controller.enqueue(
+                Listened.Heard({ sender: ":1.1", path: "/", interface: "x", member, signature: "", body }),
+              ),
+            );
+          },
+        });
+        return Ok({ items, stop: () => undefined, ended: new Promise(() => undefined) });
+      },
+    },
+    (news) => heard.push(news),
+  );
+  await sleep(5);
+  expect(matches).toEqual([
+    { bus: Bus.System, sender: IMS_SERVICE, path: IMS_PATH, interface: IMS },
+    {
+      bus: Bus.System,
+      sender: "org.freedesktop.DBus",
+      path: "/org/freedesktop/DBus",
+      interface: "org.freedesktop.DBus",
+      member: "NameOwnerChanged",
+    },
+  ]);
+  const [imsd, names] = tell;
+  imsd?.("CallDeleted", ["ims-call-1"]);
+  imsd?.("RegistrationChanged", [true]);
+  await sleep(1);
+  imsd?.("RegistrationChanged", [false]);
+  await sleep(1);
+  names?.("NameOwnerChanged", ["org.other", ":1.4", ""]);
+  names?.("NameOwnerChanged", [IMS_SERVICE, "", ":1.5"]);
+  names?.("NameOwnerChanged", [IMS_SERVICE, ":1.5", ""]);
+  await sleep(1);
+  stop();
+  expect(heard).toEqual(["registered", "dropped", "gone"]);
 });
 
 test("the calls watch sees a call ring in while the desk is locked", async () => {
