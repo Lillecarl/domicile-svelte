@@ -30,7 +30,8 @@ export const listen = <Value>(watch: Watch<Value>): { readonly current: Value | 
 /**
  * A {@link Watch} over a desktop call that answers with a stream, such as
  * `keyboard.keymaps`. A failure to start or a broken stream is logged, and the
- * value stays at the last one heard.
+ * value stays at the last one heard. After the stop it tells nothing, not even
+ * what a call that was still starting then answers.
  */
 export const fromListening =
   <Value, Failure extends NonNullable<unknown>>(
@@ -39,6 +40,7 @@ export const fromListening =
   ): Watch<Value> =>
   (onValue) => {
     const fail = failed(`could not watch ${what}`);
+    let stopped = false;
     const started = start().then((result) =>
       result.match<Listening<Value> | undefined>({
         Err: (error) => {
@@ -46,12 +48,17 @@ export const fromListening =
           return undefined;
         },
         Ok: (listening) => {
-          eachOf(listening.items, onValue).catch(fail);
+          eachOf(listening.items, (item) => {
+            if (!stopped) {
+              onValue(item);
+            }
+          }).catch(fail);
           return listening;
         },
       }),
     );
     return () => {
+      stopped = true;
       started.then((listening) => listening?.stop()).catch(fail);
     };
   };
