@@ -1,13 +1,25 @@
 <!--
   What an application may record: a monitor, a window, or a browser window's
   page. Nothing is picked at first. Enter shares, Escape cancels.
+
+  The shell's own recording asks here too. It starts with the only monitor
+  picked, and offers the desktop's sound and the microphone, one switch each.
 -->
 <script lang="ts">
-  import { CastSource, CastSourceKind, PortalAnswer, type ScreenCastBody } from "@domicile-desktop/sdk/portal";
+  import {
+    CastSource,
+    CastSourceKind,
+    PortalAnswer,
+    type ScreenCastBody,
+    SHELL_APP_ID,
+  } from "@domicile-desktop/sdk/portal";
   import { useDomicile } from "@domicile-svelte/svelte";
   import Modal from "@domicile-svelte/theme/modal";
+  import Switch from "@domicile-svelte/theme/switch";
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
+
+  import { RECORDING, recordingOf, type Takes, takesOf } from "./recording";
 
   const {
     appId,
@@ -26,6 +38,14 @@
   // A new request gets a new component, so its body never changes here. The
   // browser windows are read once too: a pick is an index into the list.
   const asked = untrack(() => body);
+  const record = untrack(() => appId === SHELL_APP_ID);
+  const title = record ? "Record your screen" : "Share your screen";
+
+  let takes = $state.raw(takesOf(localStorage.getItem(RECORDING)));
+  const take = (next: Takes) => {
+    takes = next;
+    localStorage.setItem(RECORDING, JSON.stringify(next));
+  };
 
   type Offer = { icon: string; label: string; detail: string; source: CastSource };
   const offer = (source: CastSource): Offer[] => {
@@ -56,7 +76,8 @@
     .flatMap(offer)
     .toSorted((a, b) => Number(a.icon !== "🖥") - Number(b.icon !== "🖥"));
 
-  const picked = new SvelteSet<number>();
+  const monitors = offers.filter(({ source }) => source.kind === CastSourceKind.Monitor);
+  const picked = new SvelteSet<number>(record && monitors.length === 1 ? [0] : []);
   let at = $state(0);
 
   const pick = (index: number) => {
@@ -74,11 +95,16 @@
 
   const share = () => {
     if (picked.size > 0) {
-      answer(PortalAnswer.ScreenCast(offers.filter((_, index) => picked.has(index)).map(({ source }) => source)));
+      const sources = offers.filter((_, index) => picked.has(index)).map(({ source }) => source);
+      answer(record ? recordingOf(sources, takes) : PortalAnswer.ScreenCast(sources));
     }
   };
 
   const keydown = (event: KeyboardEvent) => {
+    // Space on a switch turns the switch.
+    if (event.key === " " && event.target instanceof HTMLInputElement) {
+      return;
+    }
     switch (event.key) {
       case "Enter":
         share();
@@ -100,7 +126,7 @@
 </script>
 
 <Modal
-  label="Share your screen"
+  label={title}
   width="680px"
   maxHeight="560px"
   danger
@@ -108,8 +134,10 @@
   onkeydown={keydown}
 >
   <header>
-    {#if to === undefined}
-      <strong>Share your screen</strong> <span>{appId || "An application"} asks to see it</span>
+    {#if record}
+      <strong>{title}</strong>
+    {:else if to === undefined}
+      <strong>{title}</strong> <span>{appId || "An application"} asks to see it</span>
     {:else}
       <strong>Cast to {to}</strong>
     {/if}
@@ -131,10 +159,24 @@
       </li>
     {/each}
   </ul>
+  {#if record}
+    <div class="takes">
+      <span aria-hidden="true">Sound</span>
+      <Switch label="Sound" checked={takes.sound} onchange={() => take({ ...takes, sound: !takes.sound })} />
+      <span aria-hidden="true">Microphone</span>
+      <Switch
+        label="Microphone"
+        checked={takes.microphone}
+        onchange={() => take({ ...takes, microphone: !takes.microphone })}
+      />
+    </div>
+  {/if}
   <footer>
     <span class="note">Arrows move, Space picks</span>
     <button type="button" tabindex="-1" onclick={() => answer(PortalAnswer.Canceled())}>Cancel</button>
-    <button type="button" tabindex="-1" class="accept" disabled={picked.size === 0} onclick={share}>Share</button>
+    <button type="button" tabindex="-1" class="accept" disabled={picked.size === 0} onclick={share}>
+      {record ? "Record" : "Share"}
+    </button>
   </footer>
 </Modal>
 
@@ -145,6 +187,19 @@
     gap: 12px;
     align-items: center;
     padding: 10px 12px;
+  }
+
+  .takes {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 12px;
+    align-items: center;
+    padding: 4px 12px;
+    border-block-end: 1px solid var(--ui-global-light-background);
+  }
+
+  .takes > span {
+    line-height: var(--ui-row);
   }
 
   header span,
