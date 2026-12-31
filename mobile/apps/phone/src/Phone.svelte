@@ -47,7 +47,9 @@
   type Tab = "keypad" | "recents" | "contacts";
   let tab = $state<Tab>("keypad");
   let number = $state("");
-  let tones = $state(false);
+  /** The call whose tones are open: the next one starts without. */
+  let tonesFor = $state<string>();
+  const tones = $derived(tonesFor !== undefined && tonesFor === dialer.current?.path);
 
   let now = $state(new Date());
   $effect(() => every(1000, () => (now = new Date())));
@@ -196,7 +198,7 @@
             >
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={MIC_OFF} /></svg>Mute
             </button>
-            <button class="control" onclick={() => (tones = true)}>
+            <button class="control" onclick={() => (tonesFor = call.path)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={DIALPAD} /></svg>Keypad
             </button>
             <button
@@ -210,7 +212,7 @@
         {/if}
         <div class="answer-row">
           {#if tones}
-            <button class="text" onclick={() => (tones = false)}>Hide keypad</button>
+            <button class="text" onclick={() => (tonesFor = undefined)}>Hide keypad</button>
           {/if}
           <button class="round red" aria-label="Hang up" onclick={() => void dialer.hangup(call)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={HANGUP} /></svg>
