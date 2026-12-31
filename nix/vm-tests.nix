@@ -124,9 +124,13 @@ rec {
       script = ../tests/vm/dark.py;
       after = [ "lock" ];
     };
+    phases.lock_notices = {
+      script = ../tests/vm/lock_notices.py;
+      after = [ "dark" ];
+    };
     phases.nfc = {
       script = ../tests/vm/nfc.py;
-      after = [ "dark" ];
+      after = [ "lock_notices" ];
     };
     phases.data = {
       script = ../tests/vm/data.py;
