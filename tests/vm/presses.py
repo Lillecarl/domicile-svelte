@@ -80,6 +80,20 @@ async def test(vms: Machines) -> None:
     await turned("two thumbs, the last one up first", [first, second])
     await phone.close_shade()
 
+    # A quick pull leaves no unseen glide that takes the next tap for its stop.
+    await phone.home()
+    home = await phone.desk.wait("button", "Home, or hold for extensions")
+    width, height = vm.screen.size
+    for pull in range(3):
+        await vm.touch.swipe((width / 2, height * 0.6), (width / 2, height * 0.1))
+        await phone.desk.shows("the drawer pulled up", lambda s: s["drawer"] == 1)
+        await vm.touch.tap(*home.at)
+        await phone.desk.shows(
+            f"the drawer shut by the tap after pull {pull}",
+            lambda s: s["drawer"] == 0,
+            timeout=3,
+        )
+
     # An icon is an image, which a finger that rests on it could drag instead.
     await phone.close_all()
     await drawer()
