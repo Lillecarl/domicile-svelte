@@ -56,9 +56,13 @@ rec {
       script = ../tests/vm/recents.py;
       after = [ "phone" ];
     };
+    phases.covered = {
+      script = ../tests/vm/covered.py;
+      after = [ "recents" ];
+    };
     phases.zoom = {
       script = ../tests/vm/zoom.py;
-      after = [ "recents" ];
+      after = [ "covered" ];
     };
     phases.rotation = {
       script = ../tests/vm/rotation.py;

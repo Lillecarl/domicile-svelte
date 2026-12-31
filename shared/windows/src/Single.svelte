@@ -51,7 +51,7 @@
     drawOwn?: Snippet<[OwnWindow, OwnWindowHooks]>;
     /** How long a page is out of view before the engine may unload it, in milliseconds. */
     letGoAfter?: number;
-    /** The shell draws over every window, as Home and Recents do: no page is shown, and the keyboard is the shell's. */
+    /** The shell draws over every window, as Home and Recents do: no window draws, and the keyboard is the shell's. */
     covered?: boolean;
   } = $props();
 
@@ -307,11 +307,12 @@
     },
     domicile,
   );
-  // The lock screen covers every window, so none draws until unlock. Not
-  // `!== false`: a page that does not know yet would hide every window.
+  // The lock screen covers every window, as the shell's own cover does, so
+  // none draws until it goes. Not `!== false`: a page that does not know yet
+  // would hide every window.
   const locked = watch(lock, "lockchange", () => lock.locked);
   followAppBounds(
-    { apps: () => apps, shownBox: (appId) => (locked.current === true ? undefined : shownBox(appId)) },
+    { apps: () => apps, shownBox: (appId) => (covered || locked.current === true ? undefined : shownBox(appId)) },
     domicile,
   );
   followConfinement(

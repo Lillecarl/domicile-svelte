@@ -163,7 +163,7 @@
     flex-direction: column;
     gap: 16px;
     box-sizing: border-box;
-    /* Opaque: an Android app under Recents still draws, and would show through. */
+    /* Opaque: a native window under Recents keeps its last frame, which would show through. */
     background: var(--ui-global-dark-background);
     color: var(--ui-global-normal-foreground);
   }
