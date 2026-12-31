@@ -59,6 +59,10 @@ rec {
       script = ../tests/vm/lock.py;
       after = [ "calls" ];
     };
+    phases.presses = {
+      script = ../tests/vm/presses.py;
+      after = [ "recording" ];
+    };
     phases.wifi = {
       script = ../tests/vm/wifi.py;
       after = [ "nfc" ];

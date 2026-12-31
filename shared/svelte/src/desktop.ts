@@ -1,6 +1,7 @@
 import type { Domicile, Shell } from "@domicile-desktop/sdk/shell";
 import { type Component, createContext, mount } from "svelte";
 import { Retained, setRetained } from "./retained.svelte";
+import { touchPresses } from "./touch-press";
 
 const [getDomicile, setDomicile, hasDomicile] = createContext<Domicile>();
 
@@ -31,5 +32,6 @@ export const mountShell =
       return root(...args);
     };
     mount(shell, { target });
+    touchPresses();
     start?.(domicile);
   };
