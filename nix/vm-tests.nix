@@ -195,15 +195,22 @@ rec {
   desktop = vivarium.lib.mkTest {
     name = "domicile-svelte-desktop";
     inherit pythonPath;
+    # To look at pictures of the screen.
+    python.packages = [ pkgs.python3Packages.pillow ];
     phases.desktop = {
       script = ../tests/vm/desktop.py;
       after = [ "boot" ];
+    };
+    phases.desktop_dark = {
+      script = ../tests/vm/desktop_dark.py;
+      after = [ "desktop" ];
     };
     nodes.pc = {
       imports = [
         desk
         ./vm/apps.nix
       ];
+      users.users.alice.password = "opensesame";
       vivarium.display = {
         width = 1920;
         height = 1080;
