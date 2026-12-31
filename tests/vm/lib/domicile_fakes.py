@@ -155,18 +155,19 @@ class Modem:
         """The modem finds or loses the network, by itself."""
         await self._ask("Network", "iu", state, signal)
 
+    async def state(self) -> ModemState:
+        """What the modem is now."""
+        (number,) = await self._ask("State")
+        return ModemState(number)
+
     async def until_state(self, state: ModemState) -> None:
         """The phone, or the network, brought the modem there."""
 
-        async def now() -> ModemState:
-            (number,) = await self._ask("State")
-            return ModemState(number)
-
         async def there() -> bool | None:
-            return await now() is state or None
+            return await self.state() is state or None
 
         async def evidence() -> str:
-            return f"the modem is {(await now()).name}"
+            return f"the modem is {(await self.state()).name}"
 
         await self.vm.until(f"the modem {state.name}", there, 20, 0.2, evidence)
 

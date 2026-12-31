@@ -96,9 +96,13 @@ rec {
       script = ../tests/vm/locked_ims.py;
       after = [ "ims" ];
     };
+    phases.locked_quiet = {
+      script = ../tests/vm/locked_quiet.py;
+      after = [ "locked_ims" ];
+    };
     phases.unreachable = {
       script = ../tests/vm/unreachable.py;
-      after = [ "locked_ims" ];
+      after = [ "locked_quiet" ];
     };
     phases.call_sound = {
       script = ../tests/vm/call_sound.py;
