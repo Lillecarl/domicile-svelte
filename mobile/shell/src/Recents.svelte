@@ -260,11 +260,11 @@
     overflow: hidden;
   }
 
+  /* The window's whole width: a window lower than the card, as over the
+     keyboard, leaves room under it and loses no side. */
   .still {
+    display: block;
     width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: top;
   }
 
   .big {
