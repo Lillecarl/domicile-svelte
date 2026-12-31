@@ -47,10 +47,10 @@ test("a profile roams unless it is for home only, and one for Wi-Fi is none", ()
 
 test("the profile is the one in use, else the last used that the modem can use", () => {
   const [old, late, other] = [profileOf({}, 1, "/s/1"), profileOf({}, 2, "/s/2"), profileOf({}, 3, "/s/3")];
-  expect(profileInUse([old, late, other], "/s/1", [])).toBe(old);
-  expect(profileInUse([old, late, other], undefined, ["/s/1", "/s/2"])).toBe(late);
-  expect(profileInUse([old, late, other], undefined, [])).toBe(other);
-  expect(profileInUse([], undefined, [])).toBeUndefined();
+  expect(profileInUse([old, late, other], ["/s/1"], [])).toBe(old);
+  expect(profileInUse([old, late, other], [], ["/s/1", "/s/2"])).toBe(late);
+  expect(profileInUse([old, late, other], [], [])).toBe(other);
+  expect(profileInUse([], [], [])).toBeUndefined();
 });
 
 describe("settingsWith", () => {
@@ -122,8 +122,11 @@ test("choices are read back, and anything else is none", () => {
   }
 });
 
+/** NMActiveConnectionState: activating, activated and deactivating. */
+const [STARTING, UP, GOING] = [1, 2, 3];
+
 /** NetworkManager with one modem and a profile for it; `asked` holds each write and activation. */
-const manager = (up: boolean) => {
+const manager = (state: number | undefined) => {
   const asked: string[] = [];
   let gsm: Record<string, unknown> = { apn: s("own.example") };
   let refuses = false;
@@ -139,9 +142,18 @@ const manager = (up: boolean) => {
         case "GetSettings":
           return answer(settings(gsm));
         case "Get":
-          return answer(path === "/d/2" ? { signature: "u", value: 8 } : { signature: "o", value: "/s/1" });
+          return answer(
+            path === "/d/2"
+              ? { signature: "u", value: 8 }
+              : { signature: "ao", value: state === undefined ? [] : ["/a/1"] },
+          );
         case "GetAll":
-          return answer({ ActiveConnection: { signature: "o", value: up ? "/a/1" : "/" } });
+          return answer(
+            path === "/a/1"
+              ? { Connection: { signature: "o", value: "/s/1" }, State: { signature: "u", value: state } }
+              : // The device names none while one goes and the next has not begun.
+                { ActiveConnection: { signature: "o", value: "/" } },
+          );
         case "Update2":
           asked.push("write");
           if (refuses) {
@@ -180,8 +192,8 @@ const manager = (up: boolean) => {
   };
 };
 
-const kept = (up: boolean, choices: Choices = {}) => {
-  const nm = manager(up);
+const kept = (state: number | undefined, choices: Choices = {}) => {
+  const nm = manager(state);
   let held = choices;
   let now: DataSettings | undefined;
   const keeper = keepDataSettings(
@@ -202,8 +214,8 @@ const kept = (up: boolean, choices: Choices = {}) => {
 };
 
 describe("keepDataSettings", () => {
-  test("writes a choice once, and makes a connection that is up again", async () => {
-    const { keeper, settle, asked, gsm, now } = kept(true);
+  test.each([STARTING, UP])("writes a choice once, and makes a connection in state %d again", async (state) => {
+    const { keeper, settle, asked, gsm, now } = kept(state);
     await settle();
     expect(now()?.profile?.values).toEqual({ roaming: true, apn: "own.example" });
     expect(asked).toEqual([]);
@@ -215,8 +227,8 @@ describe("keepDataSettings", () => {
     keeper.stop();
   });
 
-  test("leaves data off that is off", async () => {
-    const { keeper, settle, asked } = kept(false);
+  test.each([undefined, GOING])("leaves data off that is off, or going: %p", async (state) => {
+    const { keeper, settle, asked } = kept(state);
     await settle();
     keeper.choose("apn", "x");
     await settle();
@@ -225,7 +237,7 @@ describe("keepDataSettings", () => {
   });
 
   test("puts a kept choice back at the start, and each time the profile is declared again", async () => {
-    const { keeper, settle, asked, gsm, declare } = kept(false, { u: { roaming: { set: false, own: true } } });
+    const { keeper, settle, asked, gsm, declare } = kept(undefined, { u: { roaming: { set: false, own: true } } });
     await settle();
     expect(gsm()["home-only"]).toEqual(b(true));
     declare();
@@ -236,7 +248,7 @@ describe("keepDataSettings", () => {
   });
 
   test("hands the profile's own value back, and keeps nothing of it", async () => {
-    const { keeper, settle, gsm, held } = kept(false);
+    const { keeper, settle, gsm, held } = kept(undefined);
     await settle();
     keeper.choose("apn", "x");
     await settle();
@@ -249,7 +261,7 @@ describe("keepDataSettings", () => {
   });
 
   test("tells a refusal, does not ask again by itself, and does when it is chosen again", async () => {
-    const { keeper, settle, asked, now, refuse } = kept(false);
+    const { keeper, settle, asked, now, refuse } = kept(undefined);
     await settle();
     refuse(true);
     keeper.choose("roaming", false);

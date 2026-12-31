@@ -167,12 +167,14 @@ def _active(device):
 def _tell_active():
     """The connections in use; Wi-Fi goes before the modem, by its route metric."""
     active = [path for path in map(_active, (DEVICE, MODEM_DEVICE)) if path != NONE]
+    # One on its way is in the list from its start, and is no primary one yet.
+    starting = [path for path in [*waiting, *pending] if path in mockobject.objects]
     _update(
         _object(MAIN_OBJ),
         MAIN_IFACE,
         {
             "PrimaryConnection": dbus.ObjectPath(active[0] if active else NONE),
-            "ActiveConnections": _paths(active),
+            "ActiveConnections": _paths([*active, *starting]),
             "Connectivity": dbus.UInt32(connectivity if active else NO_NETWORK),
         },
     )
@@ -233,6 +235,7 @@ def _connect_modem():
         _ask_modem("Disconnect", "o", dbus.ObjectPath(NONE))
     else:
         _begin(active)
+    _tell_active()
     return dbus.ObjectPath(active)
 
 
@@ -268,7 +271,9 @@ def _follow_modem(old, new, _reason):
     if new == MODEM_REGISTERED and waiting:
         _begin(waiting.pop())
     elif new == MODEM_CONNECTED and pending:
-        _modem_link(pending.pop(), ACTIVATED)
+        active = pending.pop()
+        _update(_object(active), ACTIVE_IFACE, {"State": dbus.UInt32(2)})
+        _modem_link(active, ACTIVATED)
     elif new < MODEM_CONNECTING <= old and (pending or _active(MODEM_DEVICE) != NONE):
         _fail_modem()
 

@@ -57,10 +57,10 @@ export const dataProfileOf = (path: string, settings: unknown): DataProfile | un
 /** The profile that carries data, else the one NetworkManager takes for it: the last used that the modem can use. */
 export const profileInUse = (
   profiles: readonly DataProfile[],
-  active: string | undefined,
+  active: readonly string[],
   available: readonly string[],
 ): DataProfile | undefined =>
-  profiles.find(({ path }) => path === active) ??
+  profiles.find(({ path }) => active.includes(path)) ??
   profiles.toSorted(
     (a, b) => Number(available.includes(b.path)) - Number(available.includes(a.path)) || b.used - a.used,
   )[0];
@@ -205,32 +205,42 @@ export const wantedOf = (choices: Choices, { uuid, values }: DataProfile): DataV
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((each): each is string => typeof each === "string") : [];
 
-type Device = { readonly device?: string; readonly active?: string; readonly available: readonly string[] };
+const all = async (bus: NmBus, path: string, iface: string) =>
+  (await nm(bus, path, PROPERTIES, "GetAll", "s", [iface])).match({
+    Ok: ({ body }) => propertiesOf(body),
+    Err: () => undefined,
+  });
 
-/** The modem's device in NetworkManager, the profile it uses now, and those it can use. */
+/** NMActiveConnectionState's Activating and Activated. */
+const GOING_UP: readonly unknown[] = [1, 2];
+
+/**
+ * The profiles of the connections that are up, or on their way: such a one
+ * has the profile's values from when it began. The device names none between
+ * one and the next.
+ */
+const profilesUp = async (bus: NmBus): Promise<readonly string[]> => {
+  const listed = (await nm(bus, NM_ROOT, PROPERTIES, "Get", "ss", [NM, "ActiveConnections"])).match({
+    Ok: ({ body: [paths] }) => strings(valueOf({ paths }, "paths")),
+    Err: () => [],
+  });
+  const read = await Promise.all(listed.map((path) => all(bus, path, `${NM}.Connection.Active`)));
+  return strings(
+    read.flatMap((each) => (GOING_UP.includes(valueOf(each, "State")) ? [valueOf(each, "Connection")] : [])),
+  );
+};
+
+type Device = { readonly device?: string; readonly available: readonly string[] };
+
+/** The modem's device in NetworkManager, and the profiles it can use. */
 const deviceOf = async (bus: NmBus): Promise<Device> =>
   (await modemDevice(bus)).match<Promise<Device>>({
     // No device, as before the modem started: there can be a profile.
     Err: async () => ({ available: [] }),
-    Ok: async (device) => {
-      const properties = (await nm(bus, device, PROPERTIES, "GetAll", "s", [DEVICE])).match({
-        Ok: ({ body }) => propertiesOf(body),
-        Err: () => undefined,
-      });
-      const using = valueOf(properties, "ActiveConnection");
-      const active =
-        typeof using === "string" && using !== "/"
-          ? (await nm(bus, using, PROPERTIES, "Get", "ss", [`${NM}.Connection.Active`, "Connection"])).match({
-              Ok: ({ body: [path] }) => valueOf({ path }, "path"),
-              Err: () => undefined,
-            })
-          : undefined;
-      return {
-        device,
-        ...(typeof active === "string" ? { active } : {}),
-        available: strings(valueOf(properties, "AvailableConnections")),
-      };
-    },
+    Ok: async (device) => ({
+      device,
+      available: strings(valueOf(await all(bus, device, DEVICE), "AvailableConnections")),
+    }),
   });
 
 /** The profile for mobile data now; undefined while NetworkManager has none. */
@@ -240,8 +250,9 @@ export const readDataProfile = async (
   (await nm(bus, `${NM_ROOT}/Settings`, SETTINGS, "ListConnections")).match({
     Err: async (error) => Err(error),
     Ok: async ({ body: [paths] }) => {
-      const [{ active, available }, read] = await Promise.all([
+      const [{ available }, active, read] = await Promise.all([
         deviceOf(bus),
+        profilesUp(bus),
         Promise.all(
           strings(paths).map(async (path) =>
             // One can go between the two calls.
@@ -273,8 +284,8 @@ export const writeDataProfile = async (
     Err: async (error) => Err(error),
     Ok: async () => {
       // Read after the write: a connection that began before it has the old values.
-      const { device, active } = await deviceOf(bus);
-      return device === undefined || active !== profile.path
+      const [{ device }, active] = await Promise.all([deviceOf(bus), profilesUp(bus)]);
+      return device === undefined || !active.includes(profile.path)
         ? Ok("done")
         : (await nm(bus, NM_ROOT, NM, "ActivateConnection", "ooo", [profile.path, device, "/"])).map(
             () => "done" as const,
