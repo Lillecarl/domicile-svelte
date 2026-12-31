@@ -118,3 +118,12 @@ test("what is asked for while it writes, or is locked, is written once, the last
   await settled();
   expect(state.writes).toEqual(["three"]);
 });
+
+test("the same text asked for again stops no later write", async () => {
+  const { state, files, lock } = desk();
+  const save = sessionWriter(files, lock, thrown);
+  await save("one");
+  await save("one");
+  await save("two");
+  expect(state.writes).toEqual(["one", "two"]);
+});

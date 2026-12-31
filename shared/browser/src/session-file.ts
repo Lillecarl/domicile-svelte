@@ -95,6 +95,10 @@ export const stateWriter = (
 
   return (text) => {
     wanted = text;
+    if (running === undefined && text === written) {
+      // Such a run ends before it returns: kept as `running`, it would hold back each later write.
+      return Promise.resolve();
+    }
     running ??= run();
     return running;
   };
