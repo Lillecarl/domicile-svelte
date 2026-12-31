@@ -60,6 +60,7 @@ NEAR: Final = 20
 """How far apart two keys can put the pad and still agree, in pixels."""
 
 ANSWER = (0.65, 0.932)
+DECLINE = (0.35, 0.932)
 HANG_UP = (0.5, 0.932)
 """On the locked phone's call card, in parts of the screen: OCR does not read dark text on a bright button."""
 

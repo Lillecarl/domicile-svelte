@@ -69,6 +69,10 @@ rec {
     };
     phases.lock = {
       script = ../tests/vm/lock.py;
+      after = [ "locked_calls" ];
+    };
+    phases.locked_calls = {
+      script = ../tests/vm/locked_calls.py;
       after = [ "ear" ];
     };
     phases.ear = {
