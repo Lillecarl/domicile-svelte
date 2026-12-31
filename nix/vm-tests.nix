@@ -47,9 +47,13 @@ rec {
       script = ../tests/vm/phone.py;
       after = [ "boot" ];
     };
+    phases.recents = {
+      script = ../tests/vm/recents.py;
+      after = [ "phone" ];
+    };
     phases.rotation = {
       script = ../tests/vm/rotation.py;
-      after = [ "phone" ];
+      after = [ "recents" ];
     };
     phases.calls = {
       script = ../tests/vm/calls.py;

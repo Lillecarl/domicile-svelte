@@ -106,9 +106,8 @@ class Phone:
         the same. *find* is for :meth:`App.tap`. *timeout* is the seconds for
         the window: Android itself can have to start first.
 
-        An app that is open already comes to the front and is also run again,
-        so one that opens a window for each run then has two: see
-        :meth:`close_all`.
+        An app that is open already comes to the front. Only Android's also
+        runs again.
         """
         await self.home()
         await self._tap("button", "All apps")
