@@ -49,6 +49,15 @@ export const openWindowOf = (
   return id === undefined ? undefined : windows.find(({ app }) => app !== undefined && bareApp(app) === id)?.key;
 };
 
+/** `windows`, each with the app `appAt` finds at its page's address where it names none: an app module's. */
+export const withModules = <T extends { readonly app: string; readonly url?: string }>(
+  windows: readonly T[],
+  appAt: (url: string) => string | undefined,
+): T[] =>
+  windows.map((window) =>
+    window.app === "" && window.url !== undefined ? { ...window, app: appAt(window.url) ?? "" } : window,
+  );
+
 const bareApp = (app: string): string => app.replace(/\.desktop$/, "");
 
 /** The app a window of this item names, without `.desktop`; undefined for an item no window names. */

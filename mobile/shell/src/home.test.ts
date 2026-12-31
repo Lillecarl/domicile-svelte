@@ -10,6 +10,7 @@ import {
   keepSlots,
   openWindowOf,
   readSlots,
+  withModules,
 } from "./home";
 
 test("Waydroid's windows are Android's; others are not", () => {
@@ -82,6 +83,21 @@ describe("an app that runs already", () => {
   test("the browser and Files come back to the window used last", () => {
     expect(openWindowOf(windows, "browser")).toBe("w2");
     expect(openWindowOf(windows, "files")).toBe("w6");
+  });
+
+  test("an app module is found by its page's origin, a web app by its id", () => {
+    const appAt = (url: string) => (url.startsWith("domicile://app-1/") ? "domicile-phone" : undefined);
+    const named = withModules(
+      [
+        { key: "w1", app: "", url: "domicile://app-2/" },
+        { key: "w2", app: "", url: "domicile://app-1/#tel:1" },
+        { key: "w3", app: "spotify", url: "https://open.spotify.com/" },
+        { key: "w4", app: "foot" },
+      ],
+      appAt,
+    );
+    expect(named.map(({ app }) => app)).toEqual(["", "domicile-phone", "spotify", "foot"]);
+    expect(openWindowOf(named, "app:domicile-phone.desktop")).toBe("w2");
   });
 
   test("an app with no window, and a web search, open a new one", () => {

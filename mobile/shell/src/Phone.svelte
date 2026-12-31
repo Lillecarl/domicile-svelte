@@ -168,6 +168,7 @@
     keysMove,
     keepSlots,
     openWindowOf,
+    withModules,
     readSlots,
   } from "./home";
   import { atScale, readScale } from "./display-size";
@@ -883,7 +884,8 @@
   // The apps launched last, which Recents offers once their windows close.
   const RECENT = "phone.recent";
   let recent = $state.raw(readRecent(localStorage.getItem(RECENT)));
-  const recentClosed = $derived(closedRecent(recent, allApps, layout.recent(), 5));
+  const openWindows = () => withModules(layout.recent(), apps.appAt);
+  const recentClosed = $derived(closedRecent(recent, allApps, openWindows(), 5));
 
   const web = (query: string): Item | undefined => {
     const address = addressOf(query, search.engine);
@@ -954,15 +956,15 @@
       recent = ranRecently(recent, item.key);
       localStorage.setItem(RECENT, JSON.stringify(recent));
     }
-    const open = openWindowOf(layout.recent(), item.key);
+    const open = openWindowOf(openWindows(), item.key);
     if (open === undefined) {
       layers = L.ran(layers);
       waitForLaunch(isAndroid(item.key) ? ANDROID_LAUNCH_WAIT_MS : LAUNCH_WAIT_MS);
     } else {
       layers = L.appShown(L.ran(layers));
       layout.show(open);
-      // An app runs again: Waydroid raises its task only then. The browser and Files show already.
-      if (!item.key.startsWith("app:")) {
+      // Waydroid raises an app's task only when it runs again; any other app would open a second window.
+      if (!isAndroid(item.key)) {
         return;
       }
     }

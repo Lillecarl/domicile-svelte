@@ -333,6 +333,7 @@ export class WindowHost {
       // An app window's id is its desktop entry's, as croshome writes them;
       // an app module's window has none, and is no browser either.
       app: page.isApp ? page.appId : "browser",
+      url: page.url,
       private: page.isPrivate,
     }));
     // The session keeps no private page, so none sleeps.
@@ -340,6 +341,7 @@ export class WindowHost {
       key,
       title: title || url,
       app: isApp ? appId : "browser",
+      url,
       private: false,
     }));
     const drawn = this.own.map(({ key, kind, title }) => ({ key, title, app: kind, private: false }));

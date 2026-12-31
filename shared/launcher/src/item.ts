@@ -76,3 +76,7 @@ export const matching = <T>(items: readonly T[], query: string, texts: (item: T)
     .sort((a, b) => first(a.lowered) - first(b.lowered) || a.index - b.index)
     .map(({ index }) => items[index] as T);
 };
+
+/** The app of `origins`, each app's origin by its id, whose page `url` is. */
+export const appAtOrigin = (origins: ReadonlyMap<string, string>, url: string): string | undefined =>
+  [...origins].find(([, origin]) => url === origin || url.startsWith(`${origin}/`))?.[0];

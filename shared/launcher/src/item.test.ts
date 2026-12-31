@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { appsSource, joined, matching } from "./item";
+import { appAtOrigin, appsSource, joined, matching } from "./item";
 
 const windows = [
   { title: "pymux ~", app: "kitty" },
@@ -11,6 +11,16 @@ const texts = (window: (typeof windows)[number]) => [window.title, window.app];
 
 test("a blank query keeps every item in order", () => {
   expect(matching(windows, "  ", texts)).toEqual(windows);
+});
+
+test("a page's app is the one at its origin, whole", () => {
+  const origins = new Map([
+    ["phone", "domicile://app-1"],
+    ["nfc", "domicile://app-12"],
+  ]);
+  expect(appAtOrigin(origins, "domicile://app-12/#tag")).toBe("nfc");
+  expect(appAtOrigin(origins, "domicile://app-1")).toBe("phone");
+  expect(appAtOrigin(origins, "domicile://app-123/")).toBeUndefined();
 });
 
 test("every word must appear in some text, in any case", () => {

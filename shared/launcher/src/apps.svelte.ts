@@ -9,7 +9,7 @@ import { omitting } from "@domicile-desktop/system-apps/omit";
 
 import { failed, rerun } from "@domicile-svelte/svelte";
 
-import type { Item, Source } from "./item";
+import { appAtOrigin, type Item, type Source } from "./item";
 
 export type InstalledSource = Source & {
   /** Reads again; calls while a read runs fold into one more read. */
@@ -29,6 +29,8 @@ export type InstalledSource = Source & {
   launch: (id: string) => boolean;
   /** The `domicile://` origin app `id` runs at, which its permissions are granted to; none for another app. */
   originOf: (id: string) => string | undefined;
+  /** The app whose origin `url` is at, by its desktop file ID without `.desktop`; none for another page. */
+  appAt: (url: string) => string | undefined;
   /**
    * The icon of the app named `name`, for a window that names its app only
    * by title: an app module's window has no desktop file ID.
@@ -125,6 +127,7 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
   };
 
   const originOf = (id: string) => origins.get(bareId(id));
+  const appAt = (url: string) => appAtOrigin(origins, url);
   const entryOf = (id: string) => entries.find((entry) => entry.id === id || entry.id === `${id}.desktop`);
   const appIcon = (id: string) => icon(entryOf(id)?.icon);
   // Two apps may share a name, such as Waydroid's Messages beside the
@@ -166,6 +169,7 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
     runAt,
     launch,
     originOf,
+    appAt,
     iconNamed,
     get listed() {
       return listed;

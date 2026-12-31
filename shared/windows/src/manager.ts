@@ -19,6 +19,8 @@ export type Listed = {
   title: string;
   /** The desktop file ID; an app window's app id; "browser" for another browser window. */
   app: string;
+  /** A page's address; none for a window with no page. An app module's window has no `app`: its origin tells which it is. */
+  url?: string;
   parked: boolean;
   /** A private browser window: its title is not for agents. */
   private: boolean;
