@@ -9,6 +9,19 @@
   import { mdBackspace, mdKeyboardReturn } from "@domicile-svelte/theme/glyphs";
 
   const { onkey, enterLabel = "Unlock" }: { onkey: (key: PadKey) => void; enterLabel?: string } = $props();
+
+  /**
+   * The key's touch ends without a click. One that closes the pad would give
+   * it to whatever is under the finger then. On the key itself, not `ontouchend`:
+   * Svelte listens for that at the root, which a key that is gone never reaches.
+   */
+  const noTap = (key: HTMLElement) => {
+    key.addEventListener("touchend", (event) => {
+      if (event.cancelable) {
+        event.preventDefault();
+      }
+    });
+  };
 </script>
 
 <div class="pad" role="group" aria-label="PIN" data-solid>
@@ -26,6 +39,7 @@
           onkey(key);
         }
       }}
+      {@attach noTap}
       onclick={(event) => {
         if (event.detail === 0) {
           onkey(key);
