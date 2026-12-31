@@ -31,6 +31,14 @@
     font-size: var(--ui-text-title);
   }
 
+  /* The PIN field of a phone on its side is in that corner. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .battery {
+      right: auto;
+      left: 24px;
+    }
+  }
+
   .icon {
     font-size: var(--ui-text-heading);
   }
