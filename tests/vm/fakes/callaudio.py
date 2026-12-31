@@ -22,6 +22,17 @@ def _set(name, value):
     return setter
 
 
+def _mode(audio, wanted):
+    """The end of a call opens the microphone, and leaves the loudspeaker."""
+    after = (
+        {}
+        if wanted
+        else {"SpeakerState": dbus.UInt32(OFF), "MicState": dbus.UInt32(ON)}
+    )
+    audio.UpdateProperties(MAIN_IFACE, {"AudioMode": dbus.UInt32(wanted), **after})
+    return True
+
+
 def load(mock, _parameters):
     mock.AddProperties(
         MAIN_IFACE,
@@ -34,7 +45,7 @@ def load(mock, _parameters):
     mock.AddMethods(
         MAIN_IFACE,
         [
-            ("SelectMode", "u", "b", _set("AudioMode", int)),
+            ("SelectMode", "u", "b", _mode),
             ("EnableSpeaker", "b", "b", _set("SpeakerState", int)),
             ("MuteMic", "b", "b", _set("MicState", lambda mute: OFF if mute else ON)),
         ],

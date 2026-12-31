@@ -86,9 +86,17 @@ rec {
       script = ../tests/vm/ims.py;
       after = [ "presses" ];
     };
+    phases.locked_ims = {
+      script = ../tests/vm/locked_ims.py;
+      after = [ "ims" ];
+    };
+    phases.call_sound = {
+      script = ../tests/vm/call_sound.py;
+      after = [ "locked_ims" ];
+    };
     phases.restart = {
       script = ../tests/vm/restart.py;
-      after = [ "ims" ];
+      after = [ "call_sound" ];
     };
     phases.presses = {
       script = ../tests/vm/presses.py;
@@ -124,6 +132,7 @@ rec {
         ./vm/apps.nix
         ./vm/fakes.nix
         ./vm/sound.nix
+        ./vm/call-card.nix
         (import ./vm/mobile-apps.nix { inherit mobile; })
       ];
       # The PIN.

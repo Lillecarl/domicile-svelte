@@ -21,6 +21,10 @@ if TYPE_CHECKING:
 
 MOCK: Final = "org.freedesktop.DBus.Mock"
 
+ON_EARPIECE: Final = "HiFi (Earpiece, Mic)"
+ON_SPEAKER: Final = "HiFi (Mic, Speaker)"
+"""The profiles of the phone's card for a call over IMS; all else plays on the second."""
+
 
 async def ask(
     vm: Machine,
@@ -448,6 +452,77 @@ MUSIC: Final = 1000
 """The tone that ``nix/vm/sound.nix`` plays on the speaker, in hertz."""
 VOICE: Final = 440
 """The tone in the room, at the microphone."""
+
+
+@dataclass(frozen=True, slots=True)
+class CallSound:
+    """Where a call plays: the card of a Fairphone 4 and callaudiod."""
+
+    vm: Machine
+
+    async def _as_user(self, *command: str) -> str:
+        done = await self.vm.succeed(
+            "runuser -u alice -- env XDG_RUNTIME_DIR=/run/user/1000 "
+            + shlex.join(command)
+        )
+        return done.stdout
+
+    async def _state(self) -> tuple[str, bool]:
+        """The card's profile, and whether the microphone is muted."""
+        listed = json.loads(await self._as_user("pactl", "-f", "json", "list"))
+        # PipeWire finds the card a moment after the desk starts.
+        profile = next(
+            (
+                each["active_profile"]
+                for each in listed["cards"]
+                if each["name"].startswith("alsa_card.")
+            ),
+            "no card",
+        )
+        microphone = next(
+            each for each in listed["sources"] if each["name"] == "fake-microphone"
+        )
+        return profile, microphone["mute"]
+
+    async def until(self, why: str, profile: str, muted: bool = False) -> None:
+        """Until the card is on *profile* and the microphone's mute is *muted*."""
+
+        async def there() -> bool | None:
+            return await self._state() == (profile, muted) or None
+
+        async def evidence() -> str:
+            return f"the card and the mute are {await self._state()}"
+
+        await self.vm.until(why, there, 15, 0.3, evidence)
+
+    async def of_modem(self) -> dict[str, int]:
+        """callaudiod's ``AudioMode``, ``SpeakerState`` and ``MicState``."""
+        said = await self._as_user(
+            "busctl",
+            "--user",
+            "--json=short",
+            "call",
+            "org.mobian_project.CallAudio",
+            "/org/mobian_project/CallAudio",
+            "org.freedesktop.DBus.Properties",
+            "GetAll",
+            "s",
+            "org.mobian_project.CallAudio",
+        )
+        return {
+            name: value["data"] for name, value in json.loads(said)["data"][0].items()
+        }
+
+    async def until_modem(self, why: str, **wanted: int) -> None:
+        """Until callaudiod's properties are as *wanted*."""
+
+        async def there() -> bool | None:
+            return wanted.items() <= (await self.of_modem()).items() or None
+
+        async def evidence() -> str:
+            return f"callaudiod says {await self.of_modem()}"
+
+        await self.vm.until(why, there, 15, 0.3, evidence)
 
 
 @dataclass(frozen=True, slots=True)
