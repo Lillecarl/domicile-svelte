@@ -35,6 +35,8 @@ async def test(vms: Machines) -> None:
     await vm.screen.wait("Incoming call")
     await vm.touch.tap(width * ANSWER[0], height * ANSWER[1])
     await modem.until(call, CallState.ACTIVE)
+    # Hang up is where Decline was: pressed before the card says this, it declines.
+    await vm.screen.wait("On a call")
     await vm.touch.tap(width * HANG_UP[0], height * HANG_UP[1])
     await modem.until(call, CallState.OVER)
 
