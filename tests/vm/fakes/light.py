@@ -18,7 +18,12 @@ class Light(dbus.service.Object):
     def Set(self, on: bool) -> str:
         Light.asked += 1
         (STATE / "asked").write_text(str(Light.asked))
+        self.Turned(on)
         return "on" if on else "off"
+
+    @dbus.service.signal(IFACE, signature="b")
+    def Turned(self, on: bool) -> None:
+        pass
 
     @dbus.service.method(IFACE, out_signature="b")
     def Armed(self) -> bool:

@@ -1,4 +1,13 @@
 polkit.addRule(function(action, subject) {
+  if (action.id == "org.domicile.lock.dbus-match" &&
+      action.lookup("bus") == "system" &&
+      action.lookup("sender") == "net.example.Light" &&
+      action.lookup("interface") == "net.example.Light1") {
+    return polkit.Result.YES;
+  }
+});
+
+polkit.addRule(function(action, subject) {
   if (action.id != "org.domicile.lock.dbus-call" ||
       action.lookup("bus") != "system" ||
       action.lookup("destination") != "net.example.Light" ||

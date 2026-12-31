@@ -1,4 +1,4 @@
-"""A polkit rule opens one call to the locked desk, by a fact of the moment, and never holds the passphrase."""
+"""A polkit rule opens one service to the locked desk, by a fact of the moment, and never holds the passphrase."""
 
 from __future__ import annotations
 
@@ -73,11 +73,19 @@ async def test(vms: Machines) -> None:
     print(f"unlocked in {took:.1f} s, the rule still running: {bool(still)}")
     assert still, "the rule had ended, so this shows nothing"
 
+    # The match started while locked, and hears each call that was made.
+    answers = await desk.js("testAnswers()")
+    matches = {a["member"]: a for a in answers if a["member"].startswith("match ")}
+    assert "ok" in matches["match net.example.Light"], matches
+    assert "err" in matches["match net.example.Other"], matches
+    assert all(a["locked"] for a in matches.values()), matches
+
     async def looped() -> list[Any] | None:
         answers = await desk.js("testAnswers()")
         return answers if any(a["member"] == "Loop" for a in answers) else None
 
     answers = await vm.until("the endless rule's answer", looped, 10)
+    answers = [a for a in answers if not a["member"].startswith("match ")]
     for answer in answers[:4] + answers[-3:]:
         print(answer)
     while_locked = [
@@ -99,6 +107,25 @@ async def test(vms: Machines) -> None:
     )
     assert notices == made
     assert await asked(vm) == made + 1
+    assert await desk.js("testHeard()") == ["Turned"] * made
+
+    # Locked again, a rule that never ends holds up the other rules' calls until
+    # polkitd ends it, and nothing that needs no rule.
+    await vm.files.write_text("/run/light/armed", "")
+    await desk.js(
+        "globalThis.testOutage = true; document.querySelector('#lock').click()"
+    )
+    await vm.until("the desk locked again", locked, 20)
+    before = await asked(vm)
+    await vm.until("a rule's call is made again", lambda: grew(before), 40)
+    await vm.screen.send_chars("opensesame\n")
+    await vm.until("the desk opens again", opened, 20)
+    cost = await desk.js("globalThis.testCost")
+    print("a rule that never ends:", cost)
+    assert cost["readout"]["ok"]
+    assert cost["readout"]["ms"] < 500
+    assert cost["locked"]
+    assert cost["back"] < 20_000
 
     # Another user is no owner of the action, so cannot ask it with a call's fields.
     bob = await vm.execute(
