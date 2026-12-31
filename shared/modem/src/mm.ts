@@ -4,7 +4,7 @@
  */
 
 import { type Modes, modesOf, supportedModesOf } from "./modes";
-import { type SimAsk, simAskOf } from "./sim";
+import { type SimAsk, simAskOf, type SimLock, simLockOf } from "./sim";
 
 export const SERVICE = "org.freedesktop.ModemManager1";
 export const ROOT = "/org/freedesktop/ModemManager1";
@@ -132,6 +132,8 @@ export type Modem = {
   supportedModes: readonly Modes[];
   /** The code its SIM waits for; it carries only emergency calls until then. */
   simAsk: SimAsk | undefined;
+  /** Its SIM's PIN, on or off; undefined while the SIM waits for a code, or the modem does not tell. */
+  simLock: SimLock | undefined;
 };
 
 /** The first modem among `objects`, as the phone has one. */
@@ -146,6 +148,7 @@ export const modemOf = (objects: Objects): Modem | undefined => {
   const modem = ifaces[MODEM];
   const quality = valueOf(modem, "SignalQuality");
   const ownNumbers = valueOf(modem, "OwnNumbers");
+  const [lock, retries, sim] = ["UnlockRequired", "UnlockRetries", "Sim"].map((name) => valueOf(modem, name));
   return {
     path,
     state: number(valueOf(modem, "State"), ModemState.Unknown),
@@ -158,7 +161,8 @@ export const modemOf = (objects: Objects): Modem | undefined => {
     emergencyOnly: valueOf(ifaces[VOICE], "EmergencyOnly") === true,
     modes: modesOf(valueOf(modem, "CurrentModes")),
     supportedModes: supportedModesOf(valueOf(modem, "SupportedModes")),
-    simAsk: simAskOf(valueOf(modem, "UnlockRequired"), valueOf(modem, "UnlockRetries"), valueOf(modem, "Sim")),
+    simAsk: simAskOf(lock, retries, sim),
+    simLock: simLockOf(lock, retries, sim, valueOf(ifaces[MODEM_3GPP], "EnabledFacilityLocks")),
   };
 };
 

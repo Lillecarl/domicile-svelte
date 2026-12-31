@@ -33,7 +33,7 @@ import {
   smsOf,
   VOICE,
 } from "./mm";
-import type { SimAnswer } from "./sim";
+import { type SimAnswer, type SimAsk, SimChange, SimCode } from "./sim";
 
 /** Calls to read again without a signal: imsd's, for it says nothing as it dies. */
 const needsWatching = (calls: readonly Call[]): boolean =>
@@ -335,16 +335,26 @@ export const setModes = async (bus: ModemBus, modem: string, { allowed, preferre
   done(await call(bus, modem, MODEM, "SetCurrentModes", "(uu)", [[allowed, preferred]]));
 
 /**
- * Give the SIM at `sim` its PIN, or its PUK with the PIN to set. A wrong one
- * costs a try. The modem starts again after the right one, and finds its
- * network some seconds later.
+ * Give the SIM the code that `ask` is about, with the PIN to set if there is
+ * one. A wrong code costs a try. After the right one for a SIM that was shut,
+ * the modem starts again, and finds its network some seconds later.
  */
-export const unlockSim = async (bus: Pick<ModemBus, "call">, sim: string, { puk, pin }: SimAnswer): Done =>
-  done(
-    puk === undefined
-      ? await call(bus, sim, SIM, "SendPin", "s", [pin])
-      : await call(bus, sim, SIM, "SendPuk", "ss", [puk, pin]),
-  );
+export const answerSim = async (
+  bus: Pick<ModemBus, "call">,
+  { sim, code: asked, change }: SimAsk,
+  { code, fresh = "" }: SimAnswer,
+): Done => {
+  const send = (member: string, signature: string, body: unknown[]) => call(bus, sim, SIM, member, signature, body);
+  switch (change) {
+    case SimChange.TurnOn:
+    case SimChange.TurnOff:
+      return done(await send("EnablePin", "sb", [code, change === SimChange.TurnOn]));
+    case SimChange.Another:
+      return done(await send("ChangePin", "ss", [code, fresh]));
+    case undefined:
+      return done(await (asked === SimCode.Pin ? send("SendPin", "s", [code]) : send("SendPuk", "ss", [code, fresh])));
+  }
+};
 
 /** Forget a finished call: the call log keeps it. imsd forgets its own calls as they end. */
 export const deleteCall = async (bus: ModemBus, modem: string, { path, line }: CallRef): Done =>

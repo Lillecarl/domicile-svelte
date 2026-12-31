@@ -2,7 +2,7 @@
 
 What the network does is on the mock's own interface: ``Rings``, ``Picks``,
 ``Ends``, ``Texts``, ``Network``, ``CarriesData`` and ``AsksPin``. ``Sent`` says
-which texts the phone sent.
+which texts the phone sent, and ``SimPin`` what the SIM's PIN is.
 """
 
 from __future__ import annotations
@@ -39,6 +39,8 @@ UNKNOWN_REASON, USER_REQUESTED = 0, 1
 # MMModemLock, which are also the keys of the tries that are left.
 NO_LOCK, SIM_PIN, SIM_PUK = 1, 2, 4
 PIN_TRIES, PUK_TRIES = 3, 10
+# MM_MODEM_3GPP_FACILITY_SIM, in EnabledFacilityLocks.
+PIN_ON = 1
 # How long the network takes over a data connection, in milliseconds.
 CONNECTS = 400
 # MMCallState, MMCallStateReason and MMCallDirection.
@@ -274,29 +276,59 @@ def _unlocked():
     GLib.timeout_add(CONNECTS, started)
 
 
-def _try_code(lock, code):
-    """One try on the SIM. The last wrong PIN makes it ask for the PUK."""
+def _asks_for(lock):
     if _modem().props[MODEM_IFACE]["UnlockRequired"] != lock:
         raise dbus.exceptions.DBusException(
             "Cannot send PIN: device is not SIM-PIN locked",
             name="org.freedesktop.ModemManager1.Error.Core.WrongState",
         )
+
+
+def _try_code(lock, code):
+    """One try on the SIM. The last wrong PIN makes it ask for the PUK."""
     if code == codes[lock]:
         return
     tries[lock] -= 1
     if lock == SIM_PIN and tries[lock] == 0:
         _lock_is(SIM_PUK)
         raise _sim_error("SimPuk", "blocked")
-    _lock_is(lock)
+    _lock_is(_modem().props[MODEM_IFACE]["UnlockRequired"])
     raise _sim_error("IncorrectPassword", "incorrect")
 
 
+def _pin_is_on(on):
+    _modem().UpdateProperties(
+        GPP_IFACE, {"EnabledFacilityLocks": dbus.UInt32(PIN_ON if on else 0)}
+    )
+
+
+def _right_pin(pin):
+    _try_code(SIM_PIN, pin)
+    tries[SIM_PIN] = PIN_TRIES
+    _lock_is(NO_LOCK)
+
+
+def _enable_pin(_sim, pin, enabled):
+    """The SIM stays open: the PIN counts from the next start."""
+    _right_pin(pin)
+    _pin_is_on(enabled)
+
+
+def _change_pin(_sim, old, new):
+    if not _modem().props[GPP_IFACE]["EnabledFacilityLocks"] & PIN_ON:
+        raise _wrong_state("possible: the SIM has no PIN on")
+    _right_pin(old)
+    codes[SIM_PIN] = str(new)
+
+
 def _send_pin(_sim, pin):
+    _asks_for(SIM_PIN)
     _try_code(SIM_PIN, pin)
     _unlocked()
 
 
 def _send_puk(_sim, puk, pin):
+    _asks_for(SIM_PUK)
     _try_code(SIM_PUK, puk)
     codes[SIM_PIN] = str(pin)
     tries[SIM_PUK] = PUK_TRIES
@@ -342,8 +374,15 @@ def load(mock, parameters):
     modem.AddMethods(MODEM_IFACE, [("SetCurrentModes", "(uu)", "", _set_modes)])
     mockobject.objects[modem.props[MODEM_IFACE]["Sim"]].AddMethods(
         upstream.SIM_IFACE,
-        [("SendPin", "s", "", _send_pin), ("SendPuk", "ss", "", _send_puk)],
+        [
+            ("SendPin", "s", "", _send_pin),
+            ("SendPuk", "ss", "", _send_puk),
+            ("EnablePin", "sb", "", _enable_pin),
+            ("ChangePin", "ss", "", _change_pin),
+        ],
     )
+    modem.AddProperty(GPP_IFACE, "EnabledFacilityLocks", dbus.UInt32(0))
+    _lock_is(NO_LOCK)
     modem.AddMethods(
         SIMPLE_IFACE,
         [("Connect", "a{sv}", "o", _connect), ("Disconnect", "o", "", _disconnect)],
@@ -447,8 +486,16 @@ def AsksPin(_self, pin, puk):
     tries.update({SIM_PIN: PIN_TRIES, SIM_PUK: PUK_TRIES})
     messaging = _modem().props.pop(MESSAGING_IFACE)
     _tell_messaging(False)
+    _pin_is_on(True)
     _lock_is(SIM_PIN)
     _modem_state(LOCKED, UNKNOWN_REASON)
+
+
+@dbus.service.method(MOCK_IFACE, in_signature="", out_signature="bs")
+def SimPin(_self):
+    """Whether the SIM asks for its PIN at the next start, and that PIN."""
+    locks = _modem().props[GPP_IFACE]["EnabledFacilityLocks"]
+    return bool(locks & PIN_ON), codes[SIM_PIN]
 
 
 @dbus.service.method(MOCK_IFACE, in_signature="b", out_signature="")

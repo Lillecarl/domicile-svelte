@@ -121,6 +121,11 @@ class Modem:
         """The SIM is locked, as when the phone starts; the *puk* opens it after three wrong ones."""
         await self._ask("AsksPin", "ss", pin, puk)
 
+    async def sim_pin(self) -> tuple[bool, str]:
+        """Whether the SIM asks for its PIN when the phone starts, and that PIN."""
+        on, pin = await self._ask("SimPin")
+        return bool(on), str(pin)
+
     async def network(self, state: ModemState, signal: int = 70) -> None:
         """The modem finds or loses the network, by itself."""
         await self._ask("Network", "iu", state, signal)

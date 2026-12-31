@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readOptions } from "@domicile-desktop/sdk/options";
 
-import { G3, G4, G5, type Modes } from "@domicile-svelte/modem";
+import { G3, G4, G5, type Modes, SimChange } from "@domicile-svelte/modem";
 
 import { options } from "../options";
 import { phoneSettings, type SettingsContext } from "./entries";
@@ -41,6 +41,8 @@ const context = (extra: Partial<SettingsContext> = {}) => {
     },
     radio: undefined,
     setRadio: () => undefined,
+    simLock: undefined,
+    changeSim: () => undefined,
     fonts: undefined,
     apps: [],
     learned: [],
@@ -190,6 +192,28 @@ describe("phoneSettings", () => {
     expect(preferred?.value()).toBe(String(G5));
     preferred?.set?.(String(G4));
     expect(set).toEqual([{ allowed: G4 | G5, preferred: G4 }]);
+  });
+
+  test("the SIM's PIN turns on and off, and changes only while it is on", () => {
+    const asked: SimChange[] = [];
+    const entriesOf = (simLock: SettingsContext["simLock"]) =>
+      phoneSettings(context({ simLock, changeSim: (change) => asked.push(change) }).context).entries;
+    const sims = (entries: ReturnType<typeof entriesOf>) => entries.filter(({ key }) => key.startsWith("sim."));
+
+    expect(sims(entriesOf(undefined))).toEqual([]);
+    const off = entriesOf({ sim: "/sim/0", on: false, left: 3 });
+    expect(off.map(({ key }) => key)).toContain("page:mobile");
+    expect(sims(off).map(({ key }) => key)).toEqual(["sim.lock"]);
+    expect(sims(off)[0]?.value()).toBe(false);
+    sims(off)[0]?.set?.(true);
+
+    const [lock, another] = sims(entriesOf({ sim: "/sim/0", on: true, left: 3 }));
+    expect(lock?.value()).toBe(true);
+    lock?.set?.(false);
+    if (another?.control.kind === "action") {
+      another.control.run();
+    }
+    expect(asked).toEqual([SimChange.TurnOn, SimChange.TurnOff, SimChange.Another]);
   });
 
   test("offers vibration strength only where plugd answers for it", () => {

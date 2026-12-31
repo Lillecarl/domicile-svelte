@@ -155,6 +155,13 @@ rec {
           screenOffAfterSeconds = 590;
           lockedScreenOffAfterSeconds = 60;
           dimAfterSeconds = 0;
+          # As on the phone: its own Settings is the only one, and power is on the power key.
+          omitApps = [
+            "domicile-settings.desktop"
+            "domicile-logout.desktop"
+            "domicile-reboot.desktop"
+            "domicile-shutdown.desktop"
+          ];
         };
       };
     };

@@ -1,4 +1,7 @@
-"""A SIM that asks for its PIN: put off, opened from the shade, blocked by wrong ones, and opened with the PUK."""
+"""A SIM that asks for its PIN: put off, opened from the shade, blocked by wrong ones, and opened with the PUK.
+
+Then its PIN from Settings: another one, off and on again.
+"""
 
 from __future__ import annotations
 
@@ -64,5 +67,50 @@ async def test(vms: Machines) -> None:
     await types(NEW)
     await types(NEW)
     await modem.until_state(ModemState.REGISTERED)
+    await phone.shows("The SIM is blocked", shown=False)
+
+    await phone.open_settings("Mobile network 2G to 5G, the SIM's PIN")
+    await phone.press("Change SIM PIN Takes the PIN in use, then a new one")
+    await types(WRONG)
+    await types(PIN)
+    await types(PIN)
+    await phone.shows("Wrong PIN")
+    await phone.shows("2 tries left")
+    assert await modem.sim_pin() == (True, NEW)
+    await phone.press("2")
+    # The signal is told anew while the PIN is half typed.
+    await modem.network(ModemState.REGISTERED, 40)
+    await types(NEW[1:])
+    await phone.shows("New SIM PIN")
+    await vm.screen.screenshot("sim-change")
+    await types(PIN)
+    await types(PIN)
+    await phone.shows("Change the SIM PIN", shown=False)
+    assert await modem.sim_pin() == (True, PIN)
+
+    await phone.press("SIM PIN", role="switch")
+    await phone.shows("Turn off the SIM PIN")
+    await phone.press("Cancel")
+    await phone.shows("Turn off the SIM PIN", shown=False)
+    assert await modem.sim_pin() == (True, PIN)
+    await phone.press("SIM PIN", role="switch")
+    await types(PIN)
+    await phone.shows("Change SIM PIN", shown=False)
+    assert await modem.sim_pin() == (False, PIN)
+    await phone.press("SIM PIN", role="switch")
+    await types(PIN)
+    await phone.shows("Change SIM PIN")
+    assert await modem.sim_pin() == (True, PIN)
+
+    # Three wrong ones block it here too, and the SIM asks for the PUK by itself.
+    await phone.press("SIM PIN", role="switch")
+    for left in ("2 tries left", "Last try. After that the SIM asks for its PUK."):
+        await types(WRONG)
+        await phone.shows(left)
+    await types(WRONG)
+    await phone.shows("The SIM is blocked")
+    await types(PUK)
+    await types(PIN)
+    await types(PIN)
     await phone.shows("The SIM is blocked", shown=False)
     await phone.close_all()

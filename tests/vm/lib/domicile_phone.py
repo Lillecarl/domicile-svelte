@@ -123,6 +123,25 @@ class Phone:
 
         return await self.opened(name, find=find, timeout=timeout)
 
+    async def open_settings(self, page: str) -> None:
+        """The shell's own Settings, on *page*: the name of its link, the line under the title included.
+
+        No :class:`App`: the desk lists no window that the shell draws itself.
+        """
+        await self.home()
+        await self._tap("button", "All apps")
+        await self.desk.shows("the drawer open", lambda s: s["drawer"] == 1)
+        await self._tap("button", "Settings", first=True)
+        await self.desk.shows(
+            "Settings in front",
+            lambda s: (
+                not s["home"]
+                and s["drawer"] == 0
+                and s["windows"][0].startswith("own:settings:")
+            ),
+        )
+        await self._tap("button", page)
+
     async def opened(
         self, name: str, *, find: Finder | None = None, timeout: float = 20
     ) -> App:

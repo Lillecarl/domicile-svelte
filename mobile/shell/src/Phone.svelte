@@ -49,6 +49,7 @@
     setModes,
     type Sms,
     watchCalls,
+    type SimChange,
     watchModem,
   } from "@domicile-svelte/modem";
   import {
@@ -812,6 +813,10 @@
         );
       }
     },
+    get simLock() {
+      return modem?.simLock;
+    },
+    changeSim: (change: SimChange) => simPin?.change(change),
     get vibration() {
       return vibration;
     },

@@ -17,7 +17,16 @@ import {
   mdShieldLockOutline,
   mdVibrate,
 } from "@domicile-svelte/theme/glyphs";
-import { MODE_NAMES, type Modes, preferredChoices, switchable, toggled, withPreferred } from "@domicile-svelte/modem";
+import {
+  MODE_NAMES,
+  type Modes,
+  preferredChoices,
+  SimChange,
+  type SimLock,
+  switchable,
+  toggled,
+  withPreferred,
+} from "@domicile-svelte/modem";
 import { PICTURE_EXTENSIONS } from "@domicile-svelte/portals";
 import { PHONE_FAMILY } from "@domicile-svelte/theme/css";
 import { SCHEMES } from "@domicile-svelte/theme/schemes";
@@ -58,6 +67,10 @@ export type SettingsContext = {
   readonly radio: { readonly modes: Modes; readonly supported: readonly Modes[] } | undefined;
   /** Lets the modem use `modes`: it registers again, so data and calls drop for a few seconds. */
   readonly setRadio: (modes: Modes) => void;
+  /** The SIM's PIN; undefined without an open SIM. */
+  readonly simLock: SimLock | undefined;
+  /** Asks for the PIN, then makes `change`. */
+  readonly changeSim: (change: SimChange) => void;
   /** Every vibration's strength in percent; undefined without plugd's haptics. */
   readonly vibration: number | undefined;
   readonly setVibration: (percent: number) => void;
@@ -107,7 +120,7 @@ export const PAGES: readonly Page[] = [
     about: "Key combinations and what they do",
   },
   { id: "home", title: "Home screen", parent: ROOT, icon: mdHomeOutline, about: "Hand, hidden apps, search" },
-  { id: "mobile", title: "Mobile network", parent: ROOT, icon: mdAntenna, about: "2G to 5G, and which to prefer" },
+  { id: "mobile", title: "Mobile network", parent: ROOT, icon: mdAntenna, about: "2G to 5G, the SIM's PIN" },
   { id: "screenTime", title: "Screen time", parent: ROOT, icon: mdChartBar, about: "Time in each app, per day" },
   {
     id: "privacy",
@@ -718,9 +731,34 @@ const radio = (context: SettingsContext): Entry[] => {
   return [preferred, ...switches];
 };
 
+const sim = ({ simLock, changeSim }: SettingsContext): Entry[] => {
+  if (simLock === undefined) return [];
+  const at = { page: "mobile", section: "SIM card", words: "sim pin code lock security" };
+  const lock: Entry = {
+    ...at,
+    key: "sim.lock",
+    title: "SIM PIN",
+    about: "Ask for the SIM's PIN when the phone starts",
+    control: { kind: "toggle" },
+    value: () => simLock.on,
+    set: (on) => changeSim(on === true ? SimChange.TurnOn : SimChange.TurnOff),
+  };
+  const another: Entry = {
+    ...at,
+    key: "sim.pin",
+    title: "Change SIM PIN",
+    about: "Takes the PIN in use, then a new one",
+    control: { kind: "action", run: () => changeSim(SimChange.Another) },
+    value: () => undefined,
+  };
+  // A SIM takes another PIN only while it asks for one (3GPP TS 31.101, CHANGE PIN).
+  return simLock.on ? [lock, another] : [lock];
+};
+
 const ownEntries = (context: SettingsContext): Entry[] => [
   ...vibration(context),
   ...radio(context),
+  ...sim(context),
   {
     key: "displaySize",
     page: "display",
