@@ -17,6 +17,7 @@ import {
   type Call,
   CallLine,
   callOf,
+  isLive,
   MESSAGING,
   MODEM,
   type Modem,
@@ -30,6 +31,10 @@ import {
   smsOf,
   VOICE,
 } from "./mm";
+
+/** Calls to read again without a signal: imsd's, for it says nothing as it dies. */
+const needsWatching = (calls: readonly Call[]): boolean =>
+  calls.some((call) => call.line === CallLine.Ims && isLive(call));
 
 /** The bus calls the client makes: the desktop's `dbus`, or a FakeModem. */
 export type ModemBus = Pick<Dbus, "call" | "match">;
@@ -180,7 +185,7 @@ export const watchModem = (
     onRefused: (error) => onModem(Err(error)),
     // A read refused now, as while the desk is locked, is read again:
     // nothing may signal for a long while after.
-    failed: (snapshot) => snapshot.isErr(),
+    again: (snapshot) => snapshot.match({ Err: () => true, Ok: ({ calls }) => needsWatching(calls) }),
     tag: "modem",
     retryMs,
   });
@@ -198,7 +203,7 @@ export const watchCalls = (
     read: () => readCalls(bus),
     onValue: onCalls,
     onRefused: (error) => onCalls(Err(error)),
-    failed: (calls) => calls.isErr(),
+    again: (calls) => calls.match({ Err: () => true, Ok: needsWatching }),
     tag: "calls",
     retryMs,
   });

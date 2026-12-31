@@ -2,7 +2,7 @@ import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import { Bus, type DbusMatch, ListenedKind, type SystemError } from "@domicile-desktop/sdk/system";
 
 import { Timers } from "./timers";
-import { failed as logFailure } from "./failure";
+import { failed } from "./failure";
 
 /**
  * `run` behind a call that never overlaps it: a call while it runs asks for
@@ -55,8 +55,11 @@ export interface ServiceWatch<V> {
   readonly onValue: (value: V) => void;
   /** The match was refused, as on a locked desk, or the service is gone. */
   readonly onRefused?: (error: SystemError) => void;
-  /** Whether a value is a failed read worth reading again in `retryMs`. */
-  readonly failed?: (value: V) => boolean;
+  /**
+   * Whether to read again in `retryMs` with no signal: after a failed read, or
+   * while the value can change with nothing to say so.
+   */
+  readonly again?: (value: V) => boolean;
   /** Owner tag for logs. */
   readonly tag: string;
   readonly retryMs?: number;
@@ -78,7 +81,7 @@ export const watchService = <V>({
   read,
   onValue,
   onRefused,
-  failed,
+  again,
   tag,
   retryMs = RETRY_MS,
 }: ServiceWatch<V>): (() => void) => {
@@ -86,8 +89,7 @@ export const watchService = <V>({
   const stops = new Set<() => void>();
   const timers = new Timers();
   const retry = timers.slot();
-  // `failed` here is the option, not failure.ts's.
-  const report = logFailure(`[${tag}]`);
+  const report = failed(`[${tag}]`);
   const reread: () => void = rerun(async () => {
     if (stopped) {
       return;
@@ -97,7 +99,7 @@ export const watchService = <V>({
       return;
     }
     onValue(value);
-    if (failed?.(value) === true && !retry.pending) {
+    if (again?.(value) === true && !retry.pending) {
       retry.start(retryMs, reread);
     }
   }, report);

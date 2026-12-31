@@ -6,6 +6,7 @@ import {
   type SystemError,
   SystemErrorKind,
 } from "@domicile-desktop/sdk/system";
+import { sleep } from "@domicile-svelte/svelte";
 import { expect, test } from "bun:test";
 
 import {
@@ -26,7 +27,7 @@ import { contactFor, parseVcards } from "./contacts";
 import { G3, G4, G5 } from "./modes";
 import { FakeModem } from "./fake";
 import { IMS, IMS_PATH, IMS_SERVICE, imsCallsOf, imsRegisteredOf } from "./ims";
-import { accessOf, CALL, CallLine, ROOT, VOICE } from "./mm";
+import { accessOf, CALL, type Call, CallLine, ROOT, VOICE } from "./mm";
 import {
   CallOutcome,
   conversations,
@@ -414,6 +415,37 @@ test("an imsd that does not answer hides none of ModemManager's calls", async ()
     match: fake.match.bind(fake),
   };
   expect((await readCalls(bus)).unwrapOr([]).map(({ path }) => path)).toEqual([ringing]);
+});
+
+test("a call whose imsd dies ends, though nothing says so", async () => {
+  const fake = new FakeModem({ step: 1, ims: true });
+  fake.ringOverIms("+46701740605");
+  let dead = false;
+  let reads = 0;
+  const bus: ModemBus = {
+    call: async (request) => {
+      if (request.destination !== IMS_SERVICE) {
+        return fake.call(request);
+      }
+      reads += 1;
+      return dead
+        ? Err({ kind: SystemErrorKind.Dbus, message: "org.freedesktop.DBus.Error.ServiceUnknown: gone" })
+        : fake.call(request);
+    },
+    match: fake.match.bind(fake),
+  };
+  let calls: readonly Call[] = [];
+  const stop = watchCalls(bus, (read) => (calls = read.unwrapOr([])), 5);
+  await sleep(20);
+  expect(calls).toHaveLength(1);
+  dead = true;
+  await sleep(20);
+  expect(calls).toEqual([]);
+  // Only while there is such a call.
+  const before = reads;
+  await sleep(20);
+  stop();
+  expect(reads).toBe(before);
 });
 
 test("a locked desk sees an IMS call ring in and answers it; without the lane it still reads the modem's", async () => {
