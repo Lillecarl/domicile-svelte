@@ -55,13 +55,17 @@ rec {
       script = ../tests/vm/calls.py;
       after = [ "rotation" ];
     };
+    phases.lock = {
+      script = ../tests/vm/lock.py;
+      after = [ "calls" ];
+    };
     phases.wifi = {
       script = ../tests/vm/wifi.py;
       after = [ "nfc" ];
     };
     phases.nfc = {
       script = ../tests/vm/nfc.py;
-      after = [ "calls" ];
+      after = [ "lock" ];
     };
     phases.recording = {
       script = ../tests/vm/recording.py;

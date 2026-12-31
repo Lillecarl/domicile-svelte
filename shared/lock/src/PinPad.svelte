@@ -13,12 +13,24 @@
 
 <div class="pad" role="group" aria-label="PIN" data-solid>
   {#each PAD as key (key)}
-    <!-- Presses take no focus: the field keeps it. -->
+    <!-- A finger's key counts as it lands: a touch gives no click when it
+         lasts, or when the other thumb is still down. Presses take no focus:
+         the field keeps it. A click without a pointer is a keyboard's or a
+         screen reader's. -->
     <button
       type="button"
       aria-label={key === "erase" ? "Erase" : key === "enter" ? enterLabel : key}
-      onpointerdown={(event) => event.preventDefault()}
-      onclick={() => onkey(key)}
+      onpointerdown={(event) => {
+        event.preventDefault();
+        if (event.button === 0) {
+          onkey(key);
+        }
+      }}
+      onclick={(event) => {
+        if (event.detail === 0) {
+          onkey(key);
+        }
+      }}
     >
       {key === "erase" ? mdBackspace : key === "enter" ? mdKeyboardReturn : key}
     </button>

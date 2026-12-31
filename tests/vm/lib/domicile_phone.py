@@ -267,21 +267,22 @@ class Phone:
         """Lit, unlocked, and the shade shut."""
         await self.desk.ready()
         if (await self.desk.status())["screens_off"]:
-            await self._wake()
+            await self.wake()
         if (await self.desk.status())["locked"]:
             await self._unlock()
         if (await self.desk.state())["shade"] != 0:
             await self.close_shade()
 
-    async def _wake(self) -> None:
+    async def wake(self) -> None:
+        """A touch lights the dark screen. It stays locked."""
         await anyio.sleep(SLEEP_GRACE)
         # The Home button's place: the lock screen has nothing there.
         width, height = self.vm.screen.size
         await self.vm.touch.tap(width / 2, height - 40)
         await self.desk.shows_status("the screen lit", lambda s: not s["screens_off"])
 
-    async def _unlock(self) -> None:
-        """The PIN, on the lock screen's pad.
+    async def pin_pad(self) -> dict[str, tuple[float, float]]:
+        """Where the locked phone, once lit, has the key of each digit.
 
         A locked desk tells no program what its page shows, so the keys'
         places are read from the picture of the screen.
@@ -304,9 +305,12 @@ class Phone:
 
         # A wait: the desk says that the screen is lit before it shows a picture.
         # OCR takes up to 14 s on a busy host.
-        keys = await self.vm.until(
+        return await self.vm.until(
             "two keys of the PIN pad on the lock screen", pad, 60, evidence=evidence
         )
+
+    async def _unlock(self) -> None:
+        keys = await self.pin_pad()
         for digit in self.pin:
             await self.vm.touch.tap(*keys[digit])
         await self.desk.shows_status("the phone unlocked", lambda s: not s["locked"])
