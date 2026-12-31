@@ -87,6 +87,10 @@ rec {
       script = ../tests/vm/ims.py;
       after = [ "presses" ];
     };
+    phases.restart = {
+      script = ../tests/vm/restart.py;
+      after = [ "ims" ];
+    };
     phases.presses = {
       script = ../tests/vm/presses.py;
       after = [ "recording" ];
