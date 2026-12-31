@@ -180,8 +180,11 @@
         <span class="avatar big" aria-hidden="true">{(name ?? "#").slice(0, 1).toUpperCase()}</span>
         <h1>{name ?? call.number}</h1>
         {#if name !== undefined}<span class="sub">{call.number}</span>{/if}
-        <span class="status">{status}</span>
-        {#if call.recording === true}<span class="recording">Recording this call</span>{/if}
+        <!-- On one line: the buttons below must not move under a finger as a recording starts. -->
+        <span class="status">
+          {status}
+          {#if call.recording === true}· <span class="recording">Recording this call</span>{/if}
+        </span>
         {#if dialer.other !== undefined}
           {const other = $derived(dialer.other)}
           {const held = $derived(other.state === CallState.Held)}

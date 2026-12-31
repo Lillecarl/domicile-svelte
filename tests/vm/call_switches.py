@@ -29,9 +29,19 @@ async def test(vms: Machines) -> None:
     await ims.until_switched(call, muted=True, recording=False)
     # The microphone itself stays open.
     await sound.until("Mute pressed", ON_EARPIECE)
+
+    async def mute_at() -> object:
+        return await phone.desk.js(
+            "JSON.stringify([...document.querySelectorAll('button')]"
+            ".find((each) => each.innerText.trim() === 'Mute').getBoundingClientRect())",
+            dialer.window,
+        )
+
+    before = await mute_at()
     await dialer.tap("Record")
     await ims.until_switched(call, muted=True, recording=True)
     await dialer.shows(RECORDING)
+    assert await mute_at() == before, "the buttons moved as the recording started"
     await vm.screen.screenshot("call-recording")
     await phone.home()
     # In the status bar, which is one button: its icons are no elements of their own.
