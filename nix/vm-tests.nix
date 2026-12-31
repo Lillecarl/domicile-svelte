@@ -29,6 +29,11 @@ let
   desk = import ./vm/desk.nix { inherit domicile; };
   # What a phase imports: `from domicile_phone import Phone`, `from domicile_desk import Desk`.
   pythonPath = [ ../tests/vm/lib ];
+  # To look at pictures of the screen and read them, which `domicile_phone` does.
+  pythonPackages = [
+    pkgs.python3Packages.pillow
+    pkgs.python3Packages.pytesseract
+  ];
   # Not in the set below: its own `desktop` is the test.
   desktopShell = "${desktop}/desktop/shell/dist/shell.js";
 in
@@ -37,13 +42,12 @@ rec {
     The guest module and the phases' Python, for a test in another
     repository.
   */
-  lib = { inherit desk pythonPath; };
+  lib = { inherit desk pythonPath pythonPackages; };
 
   phone = vivarium.lib.mkTest {
     name = "domicile-svelte-phone";
     inherit pythonPath;
-    # To look at pictures of the screen.
-    python.packages = [ pkgs.python3Packages.pillow ];
+    python.packages = pythonPackages;
     phases.phone = {
       script = ../tests/vm/phone.py;
       after = [ "boot" ];
@@ -199,8 +203,7 @@ rec {
   desktop = vivarium.lib.mkTest {
     name = "domicile-svelte-desktop";
     inherit pythonPath;
-    # To look at pictures of the screen.
-    python.packages = [ pkgs.python3Packages.pillow ];
+    python.packages = pythonPackages;
     phases.desktop = {
       script = ../tests/vm/desktop.py;
       after = [ "boot" ];

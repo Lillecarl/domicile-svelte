@@ -22,7 +22,9 @@ async def test(vms: Machines) -> None:
     async def locked_pad() -> dict[str, tuple[float, float]]:
         await phone.lock()
         await phone.wake()
-        return await phone.pin_pad()
+        keys = await phone.pin_pad()
+        await phone.lit()
+        return keys
 
     async def unlocked(how: str) -> None:
         await phone.desk.shows_status(f"unlocked, {how}", lambda s: not s["locked"])

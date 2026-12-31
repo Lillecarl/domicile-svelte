@@ -14,15 +14,14 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from itertools import combinations
 from typing import TYPE_CHECKING, Final
 
 import anyio
+import pytesseract
 from domicile_desk import Desk
+from PIL import Image
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
-
     from vivarium_runner import Machine
 
 type Box = tuple[float, float, float, float]
@@ -59,8 +58,8 @@ PAD: Final = {
 PITCH: Final = 210
 """Pixels from one key of it to the next, at the scale of ``vmTests.phone``."""
 
-NEAR: Final = 20
-"""How far apart two keys can put the pad and still agree, in pixels."""
+FACE: Final = 60
+"""Pixels from the middle of a key to its bare face, past the digit and inside the round edge."""
 
 ANSWER = (0.65, 0.932)
 DECLINE = (0.35, 0.932)
@@ -68,25 +67,76 @@ HANG_UP, SPEAKER = DECLINE, ANSWER
 """On the locked phone's call card, in parts of the screen: OCR does not read dark text on a bright button."""
 
 
-def keys_of(
-    seen: Iterable[tuple[str, float, float]],
-) -> dict[str, tuple[float, float]] | None:
-    """Where every key is, from the digits that OCR saw at a place.
+def keys_of(picture: Image.Image) -> dict[str, tuple[float, float]] | None:
+    """Where every key of the PIN pad is in a picture of the locked phone.
 
-    It reads some keys and not others, and sees digits in the clock and in
-    noise. Two different ones that put the pad at the same place are keys.
+    The pad is the one place with ten faces of one colour, a pitch apart, and
+    another colour in the corners between them.
     """
-    pads = [
-        (digit, x - PAD[digit][0] * PITCH, y - PAD[digit][1] * PITCH)
-        for digit, x, y in seen
+    grey = picture.convert("L")
+    width, height = grey.size
+    pixels = grey.load()
+    if pixels is None:
+        return None
+    faces = [
+        (column * PITCH + side, row * PITCH)
+        for column, row in PAD.values()
+        for side in (-FACE, FACE)
     ]
-    for (one, left, top), (other, x, y) in combinations(pads, 2):
-        if one != other and abs(left - x) <= NEAR and abs(top - y) <= NEAR:
-            return {
-                digit: (left + column * PITCH, top + row * PITCH)
-                for digit, (column, row) in PAD.items()
-            }
-    return None
+    corners = [
+        (column * PITCH + PITCH // 2, row * PITCH + PITCH // 2)
+        for column in range(2)
+        for row in range(3)
+    ]
+    step = 4
+    found = [
+        (left, top)
+        for top in range(FACE, height - 3 * PITCH - FACE, step)
+        for left in range(FACE, width - 2 * PITCH - FACE, step)
+        if (face := pixels[left - FACE, top])
+        != pixels[left + PITCH // 2, top + PITCH // 2]
+        and all(pixels[left + x, top + y] == face for x, y in faces)
+        and len({pixels[left + x, top + y] for x, y in corners}) == 1
+    ]
+    if not found:
+        return None
+    # Each place a few pixels off fits too: the middle one is the pad's.
+    left = sum(x for x, _ in found) / len(found)
+    top = sum(y for _, y in found) / len(found)
+    return {
+        digit: (left + column * PITCH, top + row * PITCH)
+        for digit, (column, row) in PAD.items()
+    }
+
+
+ABOVE_PAD: Final = (240, 280)
+"""Pixels that the status bar takes at the top, and the passphrase field over the middle of the pad's first row."""
+
+
+def lines_above(picture: Image.Image, pad_top: float) -> dict[str, tuple[float, float]]:
+    """The lines of text over the PIN pad and the middle of each, from the top down.
+
+    Of that part alone: in a picture of the whole screen OCR misses most of them.
+    """
+    bar, field_height = ABOVE_PAD
+    part = picture.convert("L").crop(
+        (0, bar, picture.width, round(pad_top) - field_height)
+    )
+    read = pytesseract.image_to_data(
+        part, config="--psm 6", output_type=pytesseract.Output.DICT
+    )
+    lines: dict[tuple[int, int, int], list[int]] = {}
+    for at, word in enumerate(read["text"]):
+        if word.strip():
+            line = (read["block_num"][at], read["par_num"][at], read["line_num"][at])
+            lines.setdefault(line, []).append(at)
+    return {
+        " ".join(read["text"][at] for at in words): (
+            read["left"][words[0]] + read["width"][words[0]] / 2,
+            bar + read["top"][words[0]] + read["height"][words[0]] / 2,
+        )
+        for words in lines.values()
+    }
 
 
 @dataclass(frozen=True, slots=True)
@@ -299,8 +349,7 @@ class Phone:
     async def _prepare(self) -> None:
         """Lit, unlocked, and the shade shut."""
         await self.desk.ready()
-        if (await self.desk.status())["screens_off"]:
-            await self.wake()
+        await self.lit()
         if (await self.desk.status())["locked"]:
             await self._unlock()
         if (await self.desk.state())["shade"] != 0:
@@ -314,36 +363,40 @@ class Phone:
         await self.vm.touch.tap(width / 2, height - 40)
         await self.desk.shows_status("the screen lit", lambda s: not s["screens_off"])
 
+    async def lit(self) -> None:
+        """Lights the screen if it is dark: OCR can take longer than the lock screen stays lit, and the next touch would only wake it."""
+        if (await self.desk.status())["screens_off"]:
+            await self.wake()
+
     async def pin_pad(self) -> dict[str, tuple[float, float]]:
-        """Where the locked phone, once lit, has the key of each digit.
+        """Where the locked phone has the key of each digit; it lights the screen for that.
 
         A locked desk tells no program what its page shows, so the keys'
         places are read from the picture of the screen.
         """
-        read = ""
 
         async def pad() -> dict[str, tuple[float, float]] | None:
-            nonlocal read
-            pictures = await self.vm.screen.read()
-            read = "\n".join(picture.text for picture in pictures)
-            return keys_of(
-                (digit, *each.center)
-                for picture in pictures
-                for digit in PAD
-                for each in picture.find(rf"(?<!\S){digit}(?!\S)")
-            )
+            await self.lit()
+            with Image.open(await self.vm.screen.screenshot("pin-pad")) as picture:
+                return keys_of(picture)
 
         async def evidence() -> str:
-            return f"{await self.vm.screen.screenshot()}, where OCR read:\n{read}"
+            return str(await self.vm.screen.screenshot())
 
         # A wait: the desk says that the screen is lit before it shows a picture.
-        # OCR takes up to 14 s on a busy host.
         return await self.vm.until(
-            "two keys of the PIN pad on the lock screen", pad, 60, evidence=evidence
+            "the PIN pad on the lock screen", pad, 20, evidence=evidence
         )
+
+    async def locked_lines(self) -> dict[str, tuple[float, float]]:
+        """What the locked phone says over its PIN pad: each line, and where to touch it."""
+        pad = await self.pin_pad()
+        with Image.open(await self.vm.screen.screenshot("locked-lines")) as picture:
+            return await anyio.to_thread.run_sync(lines_above, picture, pad["1"][1])
 
     async def _unlock(self) -> None:
         keys = await self.pin_pad()
+        await self.lit()
         for digit in self.pin:
             await self.vm.touch.tap(*keys[digit])
         await self.desk.shows_status("the phone unlocked", lambda s: not s["locked"])
