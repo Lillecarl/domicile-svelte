@@ -526,10 +526,15 @@
       power = asleep ? P.adopted(power, performance.now()) : P.relit(power);
     }),
   );
+  /** The calls ringing in now, by path. */
+  let ringing = $state.raw<ReadonlySet<string>>(new Set());
+  // One value for every read without a call: a new set must not start the idle watch again.
+  const rings = $derived(ringing.size > 0);
   const stages = idleStages(
     domicile.session,
     () => stageSeconds,
     () => locked.current === true,
+    () => rings,
     () => {
       power = P.idled(power, performance.now());
     },
@@ -1040,7 +1045,6 @@
   // call stops ringing. While locked, Phone waits behind the lock screen and
   // the lock screen shows the call. The calls are watched apart from the
   // texts, which a locked desk does not read.
-  let ringing = new Set<string>();
   let calling = $state(false);
   let calls = $state.raw<readonly Call[]>([]);
   const answerOverLock = (path: string) =>

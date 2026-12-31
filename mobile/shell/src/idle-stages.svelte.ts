@@ -4,7 +4,7 @@
 // once and the shell keeps no timer of its own.
 
 import type { Session } from "@domicile-desktop/sdk/desktop/session";
-import { fromListening } from "@domicile-svelte/svelte";
+import { after, fromListening } from "@domicile-svelte/svelte";
 
 /** How long without input each stage waits, in seconds; dim 0 never dims. */
 export type StageSeconds = {
@@ -25,18 +25,26 @@ export const dims = (seconds: StageSeconds): boolean => seconds.dim >= 1 && seco
  * Watches the idle clock for each stage of `seconds()`, and calls `off` each
  * time the screen-off wait passes: `lockedOff` on the lock screen, `off`
  * otherwise. A changed wait, or a lock change, starts that watch again.
+ *
+ * No stage comes while `held()`, as while a call rings: the idle clock counts
+ * on from when the call lit the screen, for nobody touches a phone that only
+ * rings. A watch started as the hold ends would so be due at once. The screen
+ * stays lit for the wait once more first, and shows how the call ended.
  */
 export const idleStages = (
   session: Pick<Session, "idleAfter">,
   seconds: () => StageSeconds,
   locked: () => boolean,
+  held: () => boolean,
   off: () => void,
 ): IdleStages => {
   let dimmed = $state(false);
+  // Between a hold and the end of the wait after it.
+  let resting = $state(false);
 
   $effect(() => {
     const wait = seconds();
-    if (!dims(wait)) {
+    if (held() || resting || !dims(wait)) {
       return;
     }
     const stop = fromListening(
@@ -51,10 +59,20 @@ export const idleStages = (
     };
   });
 
+  const offWait = () => (locked() ? seconds().lockedOff : seconds().off);
   $effect(() => {
-    const wait = locked() ? seconds().lockedOff : seconds().off;
+    if (held()) {
+      resting = true;
+    } else if (resting) {
+      return after(offWait() * 1000, () => (resting = false));
+    }
+  });
+  $effect(() => {
+    if (held() || resting) {
+      return;
+    }
     return fromListening(
-      () => session.idleAfter(wait),
+      () => session.idleAfter(offWait()),
       "the screen-off wait",
     )((idle) => {
       if (idle) {

@@ -31,6 +31,7 @@ const STAGES: StageSeconds = { dim: 20, off: 30, lockedOff: 10 };
 const run = (session: never, initial: StageSeconds = STAGES) => {
   let seconds = $state(initial);
   let locked = $state(false);
+  let held = $state(false);
   let offs = 0;
   let stages: ReturnType<typeof idleStages> | undefined;
   const stop = $effect.root(() => {
@@ -38,6 +39,7 @@ const run = (session: never, initial: StageSeconds = STAGES) => {
       session,
       () => seconds,
       () => locked,
+      () => held,
       () => offs++,
     );
   });
@@ -51,6 +53,10 @@ const run = (session: never, initial: StageSeconds = STAGES) => {
     },
     lock: (to: boolean) => {
       locked = to;
+      flushSync();
+    },
+    hold: (to: boolean) => {
+      held = to;
       flushSync();
     },
     set: (to: StageSeconds) => {
@@ -132,5 +138,40 @@ test("a watch the desktop refuses leaves the stages quiet", async () => {
   await settle();
   expect(phone.dimmed).toBe(false);
   expect(phone.offs).toBe(0);
+  phone.stop();
+});
+
+test("a hold stops every stage, and the screen then waits once more before it goes off", async () => {
+  const { session, live, watches } = clock();
+  const phone = run(session, { dim: 0, off: 30, lockedOff: 0.02 });
+  phone.lock(true);
+  await settle();
+  live(0.02)?.push(true);
+  await settle();
+  expect(phone.offs).toBe(1);
+  phone.hold(true);
+  await settle();
+  expect(live(0.02)).toBeUndefined();
+  const before = watches.length;
+  phone.hold(false);
+  await settle();
+  expect(watches.length).toBe(before);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  live(0.02)?.push(true);
+  await settle();
+  expect(phone.offs).toBe(2);
+  phone.stop();
+});
+
+test("a hold ends the dim", async () => {
+  const { session, live } = clock();
+  const phone = run(session);
+  await settle();
+  live(20)?.push(true);
+  await settle();
+  expect(phone.dimmed).toBe(true);
+  phone.hold(true);
+  await settle();
+  expect(phone.dimmed).toBe(false);
   phone.stop();
 });
