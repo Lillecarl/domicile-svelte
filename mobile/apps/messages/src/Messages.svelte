@@ -2,7 +2,7 @@
      Back, the on-screen button or the phone's, goes up one view. -->
 <script lang="ts">
   import { isRegistered, MessageState, numberKey, segments, when } from "@domicile-svelte/modem";
-  import { every, followRequests, typeNow } from "@domicile-svelte/svelte";
+  import { every, failed, followRequests, typeNow, useTimers } from "@domicile-svelte/svelte";
   import { followPageTheme } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import { tick, untrack } from "svelte";
@@ -13,7 +13,8 @@
   const { inbox }: { inbox: Inbox } = $props();
   followPageTheme();
 
-  type View = { kind: "list" } | { kind: "thread"; number: string } | { kind: "new" };
+  /** `held`: the text whose actions show, so Back puts them away first. */
+  type View = { kind: "list" } | { kind: "thread"; number: string; held?: string } | { kind: "new" };
   let views = $state.raw<View[]>([{ kind: "list" }]);
   const view = $derived<View>(views.at(-1) ?? { kind: "list" });
   // Each view is a history entry: the phone shell's Back steps an app
@@ -81,6 +82,40 @@
   const thread = $derived(
     view.kind === "thread" ? inbox.conversations.find((each) => each.key === numberKey(view.number)) : undefined,
   );
+
+  const held = $derived(
+    view.kind === "thread" && view.held !== undefined
+      ? thread?.messages.find((message) => message.id === view.held)
+      : undefined,
+  );
+  const hold = (id: string) => {
+    if (view.kind === "thread") {
+      const next = { ...view, held: id };
+      if (view.held === undefined) {
+        open(next);
+      } else {
+        replace(next);
+      }
+    }
+  };
+  const COPIED_MS = 2_000;
+  /** What the last copy came to, for a moment. */
+  let copied = $state<string>();
+  const telling = useTimers().slot();
+  const tell = (outcome: string) => {
+    copied = outcome;
+    telling.start(COPIED_MS, () => (copied = undefined));
+  };
+  const copy = (text: string) => {
+    navigator.clipboard.writeText(text).then(
+      () => tell("Copied"),
+      (error: unknown) => {
+        failed("[messages] copy")(error);
+        tell("Not copied");
+      },
+    );
+    back();
+  };
 
   // Reading a conversation marks it read, and so does a text arriving while it shows.
   $effect(() => {
@@ -208,19 +243,31 @@
     </button>
   {:else}
     <header>
-      <button class="back" aria-label="Back" onclick={back}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z" />
-        </svg>
-      </button>
-      {#if view.kind === "thread"}
-        {const name = $derived(inbox.nameOf(view.number))}
-        <div class="title">
-          <h1>{name}</h1>
-          {#if name !== view.number}<span class="sub">{view.number}</span>{/if}
-        </div>
+      {#if held !== undefined}
+        <button class="back" aria-label="Close" onclick={back}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+            />
+          </svg>
+        </button>
+        <span class="gap"></span>
+        <button class="action" onclick={() => copy(held.text)}>Copy</button>
       {:else}
-        <h1>New message</h1>
+        <button class="back" aria-label="Back" onclick={back}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z" />
+          </svg>
+        </button>
+        {#if view.kind === "thread"}
+          {const name = $derived(inbox.nameOf(view.number))}
+          <div class="title">
+            <h1>{name}</h1>
+            {#if name !== view.number}<span class="sub">{view.number}</span>{/if}
+          </div>
+        {:else}
+          <h1>New message</h1>
+        {/if}
       {/if}
     </header>
 
@@ -250,12 +297,25 @@
             <div class="day">{day(message.at)}</div>
           {/if}
           {const out = $derived(message.state !== MessageState.Received)}
-          <div class={["bubble", { out, failed: message.state === MessageState.Failed }]}>
-            <p>{message.text}</p>
+          <!-- A finger's tap does nothing; a key's press, whose detail is 0, stands for the hold. -->
+          <button
+            type="button"
+            class={["bubble", { out, failed: message.state === MessageState.Failed, held: message.id === held?.id }]}
+            oncontextmenu={(event) => {
+              event.preventDefault();
+              hold(message.id);
+            }}
+            onclick={(event) => {
+              if (event.detail === 0) {
+                hold(message.id);
+              }
+            }}
+          >
+            <span class="body">{message.text}</span>
             <span class="time">
               {new Date(message.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
             </span>
-          </div>
+          </button>
           {#if out && (at === thread.messages.length - 1 || message.state !== MessageState.Sent)}
             {#if message.state === MessageState.Failed}
               <button class="state failed" onclick={() => void inbox.retry(message.id)}>
@@ -267,6 +327,9 @@
           {/if}
         {/each}
       {/if}
+    </div>
+    <div class="copied" role="status">
+      {#if copied !== undefined}<span>{copied}</span>{/if}
     </div>
 
     <form
@@ -372,6 +435,19 @@
     display: grid;
     place-items: center;
     border-radius: 50%;
+  }
+  .gap {
+    flex: 1;
+  }
+  .action {
+    min-height: var(--ui-target);
+    padding-inline: 1rem;
+    border-radius: calc(var(--ui-target) / 2);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .action:active {
+    background: var(--surface);
   }
   .network {
     font-size: var(--ui-text-small);
@@ -534,6 +610,8 @@
     max-width: 80%;
     padding: 8px 12px;
     border-radius: 18px 18px 18px 4px;
+    text-align: start;
+    cursor: default;
     background: var(--surface);
     display: flex;
     flex-direction: column;
@@ -547,8 +625,26 @@
   .bubble.failed {
     background: color-mix(in srgb, var(--danger) 45%, var(--surface));
   }
-  .bubble p {
-    margin: 0;
+  .bubble.held {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+  .copied {
+    position: relative;
+    height: 0;
+  }
+  .copied span {
+    position: absolute;
+    inset-block-end: 0.5rem;
+    inset-inline-start: 50%;
+    translate: -50% 0;
+    padding: 0.5rem 1rem;
+    border-radius: 1rem;
+    background: var(--raised);
+    box-shadow: var(--ui-shadow-md);
+    font-size: var(--ui-text-small);
+  }
+  .bubble .body {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
