@@ -20,6 +20,12 @@ export enum AudioMode {
 
 /** callaudiod's CallAudioSpeakerState for a call on the loudspeaker; 0 is off, and 255 not known. */
 const SPEAKER_ON = 1;
+/** callaudiod's CallAudioMicState for a muted microphone; 1 is open, and 255 not known. */
+const MIC_OFF = 0;
+
+/** What a call's Speaker and Mute are switched to. */
+export type CallSwitches = { readonly speaker: boolean; readonly muted: boolean };
+export const SWITCHES_OFF: CallSwitches = { speaker: false, muted: false };
 
 type Done = Promise<Result<"done", SystemError>>;
 
@@ -38,12 +44,17 @@ const call = async (dbus: Pick<Dbus, "call">, member: string, signature: string,
 
 export const selectMode = (dbus: Pick<Dbus, "call">, mode: AudioMode): Done => call(dbus, "SelectMode", "u", mode);
 export const enableSpeaker = (dbus: Pick<Dbus, "call">, on: boolean): Done => call(dbus, "EnableSpeaker", "b", on);
-/** Whether calls are on the loudspeaker. */
-export const watchSpeaker =
-  (dbus: Pick<Dbus, "call" | "match">): Watch<boolean> =>
+/** The switches of the modem's calls. */
+export const watchSwitches =
+  (dbus: Pick<Dbus, "call" | "match">): Watch<CallSwitches> =>
   (onValue) =>
     fromListening(
       () => watchProperties(dbus, { bus: Bus.Session, destination: SERVICE, path: PATH, interface: SERVICE }),
-      "the call's loudspeaker",
-    )((properties) => onValue(properties["SpeakerState"]?.value === SPEAKER_ON));
+      "the call's switches",
+    )((properties) =>
+      onValue({
+        speaker: properties["SpeakerState"]?.value === SPEAKER_ON,
+        muted: properties["MicState"]?.value === MIC_OFF,
+      }),
+    );
 export const muteMic = (dbus: Pick<Dbus, "call">, mute: boolean): Done => call(dbus, "MuteMic", "b", mute);

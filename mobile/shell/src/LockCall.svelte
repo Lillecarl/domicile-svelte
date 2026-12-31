@@ -13,8 +13,11 @@
     calls,
     contacts,
     answerLocked,
+    speaker,
+    muted,
     onanswer,
     onend,
+    onspeaker,
   }: {
     calls: readonly Call[];
     /** Names for the numbers, as read before the lock. */
@@ -23,6 +26,11 @@
     answerLocked: boolean;
     onanswer: (call: Call) => void;
     onend: (call: Call) => void;
+    /** Whether the call is on the loudspeaker. */
+    speaker: boolean;
+    /** Whether the microphone is muted: a locked desk refuses to open it. */
+    muted: boolean;
+    onspeaker: () => void;
   } = $props();
 
   const id = $props.id();
@@ -35,6 +43,7 @@
   <section class="call" data-solid aria-labelledby="{id}-who" aria-live="assertive">
     <p class="what">{ringing ? "Incoming call" : "On a call"}</p>
     <p class="who" id="{id}-who">{senderOf(shown.number, contacts)}</p>
+    {#if muted && !ringing}<p class="what">Muted. Unlock to unmute</p>{/if}
     {#if !answerLocked}
       <p class="what">Unlock to {ringing ? "answer" : "hang up"}</p>
     {:else}
@@ -49,6 +58,17 @@
         {:else}
           <button class="end" type="button" tabindex="-1" onpointerdown={keepFocus} onclick={() => onend(shown)}>
             Hang up
+          </button>
+          <!-- Where Answer was: a second touch there must not end the call. -->
+          <button
+            class={["speaker", { on: speaker }]}
+            type="button"
+            tabindex="-1"
+            aria-pressed={speaker}
+            onpointerdown={keepFocus}
+            onclick={onspeaker}
+          >
+            Speaker
           </button>
         {/if}
       </div>
@@ -112,6 +132,16 @@
   .answer {
     background: var(--ui-status-success);
     color: var(--ui-status-success-on);
+  }
+
+  .speaker {
+    background: var(--ui-global-normal-background);
+    color: var(--ui-global-normal-foreground);
+  }
+
+  .speaker.on {
+    background: var(--ui-global-normal-foreground);
+    color: var(--ui-global-normal-background);
   }
 
   .end {

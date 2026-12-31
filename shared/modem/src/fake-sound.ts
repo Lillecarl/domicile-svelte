@@ -2,12 +2,12 @@
  * A sound server in memory with the Fairphone 4's card: the earpiece and the
  * loudspeaker in separate HiFi profiles, and one microphone.
  */
-import { Ok, type Result } from "@cprussin/option-result";
+import { Err, Ok, type Result } from "@cprussin/option-result";
 import { Asked } from "@domicile-desktop/system-audio/asked";
 import type { Audio, AudioCard } from "@domicile-desktop/system-audio/audio";
-import type { AudioError } from "@domicile-desktop/system-audio/audio-error";
+import { AudioError } from "@domicile-desktop/system-audio/audio-error";
 
-import type { CallSound } from "./dialer.svelte";
+import type { CallSound } from "./call-sound";
 
 export const SPEAKER_PROFILE = "HiFi (Mic, Speaker)";
 export const EARPIECE_PROFILE = "HiFi (Earpiece, Mic)";
@@ -25,6 +25,10 @@ export class FakeSound implements CallSound {
     profile: SPEAKER_PROFILE,
   };
   muted = false;
+  /** Whether the desk is locked, and refuses the microphone's mute (domicile docs/LOCK.md). */
+  locked = false;
+  /** Whether changes are told only by `report`, as a busy phone's server tells them late. */
+  late = false;
   readonly #listeners = new Set<(audio: Audio) => void>();
 
   #audio(): Audio {
@@ -42,6 +46,12 @@ export class FakeSound implements CallSound {
   }
 
   #changed(): void {
+    if (!this.late) {
+      this.report();
+    }
+  }
+
+  report(): void {
     const audio = this.#audio();
     this.#listeners.forEach((listener) => listener(audio));
   }
@@ -60,7 +70,10 @@ export class FakeSound implements CallSound {
     return done();
   };
 
-  setMuted = async (id: string, muted: boolean) => {
+  setMuted = async (id: string, muted: boolean): Promise<Result<Asked, AudioError>> => {
+    if (this.locked) {
+      return Err(AudioError.Refused("locked"));
+    }
     if (id === MICROPHONE) {
       this.muted = muted;
       this.#changed();

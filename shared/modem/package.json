@@ -12,6 +12,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@domicile-desktop/system-audio": "^1.1.2",
     "@domicile-svelte/svelte": "workspace:*"
   },
   "peerDependencies": {

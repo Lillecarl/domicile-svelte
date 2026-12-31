@@ -122,6 +122,7 @@
     "mobile/shell": {
       "name": "@domicile-svelte/mobile",
       "dependencies": {
+        "@domicile-desktop/system-audio": "^1.1.2",
         "@domicile-svelte/bar": "workspace:*",
         "@domicile-svelte/bar-bluetooth": "workspace:*",
         "@domicile-svelte/bar-extensions": "workspace:*",
@@ -567,6 +568,7 @@
     "shared/modem": {
       "name": "@domicile-svelte/modem",
       "dependencies": {
+        "@domicile-desktop/system-audio": "^1.1.2",
         "@domicile-svelte/svelte": "workspace:*",
       },
       "peerDependencies": {

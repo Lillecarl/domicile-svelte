@@ -8,6 +8,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
+    "@domicile-desktop/system-audio": "^1.1.2",
     "@domicile-svelte/bar": "workspace:*",
     "@domicile-svelte/bar-bluetooth": "workspace:*",
     "@domicile-svelte/bar-media": "workspace:*",

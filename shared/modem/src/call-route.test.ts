@@ -37,3 +37,7 @@ test("a card without an earpiece, or on a profile without devices, has no route"
   expect(callRoute({ cards: [card("pro-audio", ...FP4)] })).toBeUndefined();
   expect(callRoute({ cards: [] })).toBeUndefined();
 });
+
+test("a card that callaudiod has for the modem's call is not imsd's to move", () => {
+  expect(callRoute({ cards: [card("Voice Call (Earpiece, Mic)", ...FP4)] })).toBeUndefined();
+});

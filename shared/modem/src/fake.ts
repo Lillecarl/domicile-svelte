@@ -9,6 +9,7 @@ import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import {
   type DbusBody,
   type DbusCall,
+  type DbusMatch,
   type DbusSignal,
   Listened,
   type Listening,
@@ -37,6 +38,8 @@ import {
 import { G3, G4, G5, type Modes } from "./modes";
 
 const MODEM_PATH = `${ROOT}/Modem/0`;
+const CALL_AUDIO = "org.mobian_project.CallAudio";
+const CALL_AUDIO_PATH = "/org/mobian_project/CallAudio";
 
 // 3G to 5G in every mix, as the FP4 offers them, each preferring none or one of its own.
 const MIXES = [G3, G4, G5, G3 | G4, G3 | G5, G4 | G5, G3 | G4 | G5];
@@ -60,6 +63,8 @@ const READOUTS: ReadonlySet<string> = new Set([
   "Hangup",
   "HangUp",
   "GetCalls",
+  "SelectMode",
+  "EnableSpeaker",
 ]);
 
 const v = (signature: string, value: unknown) => ({ signature, value });
@@ -84,7 +89,9 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
   #next = 0;
   #modes: Modes = { allowed: G3 | G4 | G5, preferred: G5 };
   #step: number;
-  #listeners = new Set<ReadableStreamDefaultController<Listened<DbusSignal>>>();
+  /** callaudiod's state, as it keeps it. */
+  readonly callAudio = { AudioMode: 0, SpeakerState: 0, MicState: 1 };
+  #listeners = new Map<ReadableStreamDefaultController<Listened<DbusSignal>>, Partial<DbusMatch>>();
 
   constructor({ step = 1500, registered = true, ims = false }: FakeOptions = {}) {
     this.#step = step;
@@ -144,12 +151,12 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
       : Ok({ signature: "", body: answer });
   }
 
-  async match(): Promise<Result<Listening<Listened<DbusSignal>>, SystemError>> {
+  async match(wanted: Partial<DbusMatch> = {}): Promise<Result<Listening<Listened<DbusSignal>>, SystemError>> {
     let controller: ReadableStreamDefaultController<Listened<DbusSignal>> | undefined;
     const items = new ReadableStream<Listened<DbusSignal>>({
       start: (c) => {
         controller = c;
-        this.#listeners.add(c);
+        this.#listeners.set(c, wanted);
       },
     });
     let end: (value: Result<"stopped", SystemError>) => void = () => undefined;
@@ -171,8 +178,14 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
 
   #signal(path: string, iface: string, member: string, signature: string, body: unknown[]): void {
     const signal: DbusSignal = { sender: ":1.1", path, interface: iface, member, signature, body };
-    for (const listener of this.#listeners) {
-      listener.enqueue(Listened.Heard(signal));
+    for (const [listener, wanted] of this.#listeners) {
+      if (
+        (wanted.path ?? path) === path &&
+        (wanted.interface ?? iface) === iface &&
+        (wanted.member ?? member) === member
+      ) {
+        listener.enqueue(Listened.Heard(signal));
+      }
     }
   }
 
@@ -244,9 +257,28 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
     }
   }
 
+  /** callaudiod opens the microphone and leaves the loudspeaker as a call ends. */
+  #answerCallAudio(member: string, wanted: unknown): unknown[] {
+    const state = this.callAudio;
+    if (member === "GetAll") {
+      return [Object.fromEntries(Object.entries(state).map(([name, value]) => [name, v("u", value)]))];
+    }
+    const changed =
+      member === "SelectMode"
+        ? { AudioMode: Number(wanted), ...(wanted === 0 && { SpeakerState: 0, MicState: 1 }) }
+        : member === "EnableSpeaker"
+          ? { SpeakerState: Number(wanted) }
+          : { MicState: Number(wanted !== true) };
+    Object.assign(state, changed);
+    const told = Object.fromEntries(Object.entries(changed).map(([name, value]) => [name, v("u", value)]));
+    const properties = "org.freedesktop.DBus.Properties";
+    this.#signal(CALL_AUDIO_PATH, properties, "PropertiesChanged", "sa{sv}as", [CALL_AUDIO, told, []]);
+    return [true];
+  }
+
   #answer({ destination, path, interface: iface, member, body = [] }: DbusCall): unknown[] | Error {
-    if (destination === "org.mobian_project.CallAudio") {
-      return [true];
+    if (destination === CALL_AUDIO) {
+      return this.#answerCallAudio(member, body[0]);
     }
     if (destination === IMS_SERVICE && this.#ims) {
       return path === IMS_PATH && iface === IMS

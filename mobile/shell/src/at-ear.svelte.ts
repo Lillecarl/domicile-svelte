@@ -2,7 +2,6 @@
 // Mute or Hang up. The proximity sensor says when.
 
 import type { Domicile } from "@domicile-desktop/sdk/shell";
-import { watchSpeaker } from "@domicile-svelte/modem";
 import { acrossLocks, type Watch } from "@domicile-svelte/svelte";
 import { untrack } from "svelte";
 
@@ -16,34 +15,20 @@ export const watchNear = (dbus: SensorBus): Watch<boolean> => {
 
 /**
  * Tells `onnear` when something comes before the screen and leaves it, while
- * `calling()` and the call is not on the loudspeaker. When that ends it tells
- * that nothing is near. The sensor measures at no other time.
- *
- * A locked desk may use the sensor, not callaudiod: a call answered there is
- * on the earpiece, and one that was on the loudspeaker before the lock stays.
+ * `calling()` and the call is not `loud()`, on the loudspeaker. When that ends
+ * it tells that nothing is near. The sensor measures at no other time.
  */
 export const atEar = (
   domicile: Pick<Domicile, "dbus" | "session">,
   calling: () => boolean,
+  loud: () => boolean,
   onnear: (near: boolean) => void,
 ): void => {
   const near = acrossLocks(domicile.session, watchNear(domicile.dbus));
-  const speaker = acrossLocks(domicile.session, watchSpeaker(domicile.dbus));
-  let loud = $state(false);
   let covered = $state(false);
 
   $effect(() => {
-    if (!calling()) {
-      return;
-    }
-    const stop = speaker((on) => (loud = on));
-    return () => {
-      stop();
-      loud = false;
-    };
-  });
-  $effect(() => {
-    if (!calling() || loud) {
+    if (!calling() || loud()) {
       return;
     }
     const stop = near((is) => (covered = is));

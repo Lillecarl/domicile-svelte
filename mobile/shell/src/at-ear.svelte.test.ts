@@ -9,11 +9,13 @@ const phone = async () => {
   const bus = new SensorBus();
   const heard: boolean[] = [];
   let calling = $state(false);
+  let loud = $state(false);
   const domicile = { dbus: bus.dbus, session: { locked: false, on: () => () => undefined } } as never;
   const stop = $effect.root(() =>
     atEar(
       domicile,
       () => calling,
+      () => loud,
       (near) => heard.push(near),
     ),
   );
@@ -37,7 +39,8 @@ const phone = async () => {
       await done();
     },
     speaker: async (on: boolean) => {
-      bus.speaker(on);
+      loud = on;
+      flushSync();
       await done();
     },
   };
@@ -94,6 +97,7 @@ test("the end of a call is told with the state as it is then", async () => {
     atEar(
       domicile,
       () => calling,
+      () => false,
       (near) => {
         power = { ...power, near };
       },

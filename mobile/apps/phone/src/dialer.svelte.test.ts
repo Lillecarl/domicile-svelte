@@ -1,10 +1,19 @@
 import { Err } from "@cprussin/option-result";
 import { type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
-import { accept, appendCalls, CallLine, CallOutcome, CallState, FakeModem, memoryFiles } from "@domicile-svelte/modem";
+import {
+  appendCalls,
+  CallLine,
+  CallOutcome,
+  CallState,
+  EARPIECE_PROFILE,
+  FakeModem,
+  FakeSound,
+  memoryFiles,
+  SPEAKER_PROFILE,
+} from "@domicile-svelte/modem";
 import { expect, test } from "bun:test";
 
 import { Dialer } from "./dialer.svelte";
-import { EARPIECE_PROFILE, FakeSound, SPEAKER_PROFILE } from "./fake-sound";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -90,25 +99,7 @@ test("a call that ends on the locked phone is the shell's to log, and shows once
   stop();
 });
 
-test("a call answered on the locked phone gets the sound card's call mode at the unlock", async () => {
-  const { fake, desktop } = lockable();
-  const dialer = new Dialer(desktop);
-  const stop = dialer.start();
-  await wait(10);
-  fake.locked = true;
-  const path = fake.ring("+46700000001");
-  await wait(20);
-  await accept(fake, { path, line: CallLine.Modem });
-  await wait(20);
-  expect(dialer.problem).toBeUndefined();
-  fake.locked = false;
-  fake.ring("+46700000002");
-  await wait(20);
-  expect(fake.log.filter(({ member }) => member === "SelectMode").map(({ body }) => body)).toEqual([[1]]);
-  stop();
-});
-
-test("an imsd call plays on the earpiece, Speaker and Mute move the card, and the end puts both back", async () => {
+test("in an imsd call Speaker and Mute switch the card, and show what another switched", async () => {
   const fake = new FakeModem({ step: 5, ims: true });
   const sound = new FakeSound();
   const dialer = new Dialer({ bus: fake, files: memoryFiles(), sound });
@@ -116,7 +107,10 @@ test("an imsd call plays on the earpiece, Speaker and Mute move the card, and th
   await wait(10);
   await dialer.dial("90510");
   await wait(30);
-  expect(sound.card.profile).toBe(EARPIECE_PROFILE);
+  expect(sound.card.profile).toBe(SPEAKER_PROFILE);
+  // As the shell does, which routes the call.
+  await sound.setProfile(sound.card.id, EARPIECE_PROFILE);
+  expect(dialer.speaker).toBe(false);
   await dialer.toggleSpeaker();
   expect([sound.card.profile, dialer.speaker]).toEqual([SPEAKER_PROFILE, true]);
   await dialer.toggleSpeaker();
@@ -125,26 +119,27 @@ test("an imsd call plays on the earpiece, Speaker and Mute move the card, and th
   expect([sound.muted, dialer.muted]).toEqual([true, true]);
   await dialer.hangup(dialer.current!);
   await wait(20);
+  expect([dialer.speaker, dialer.muted, dialer.problem]).toEqual([false, false, undefined]);
+  // The shell puts the card back.
+  expect(sound.card.profile).toBe(EARPIECE_PROFILE);
   stop();
-  expect([sound.card.profile, sound.muted, dialer.speaker, dialer.muted]).toEqual([
-    SPEAKER_PROFILE,
-    false,
-    false,
-    false,
-  ]);
-  expect(dialer.problem).toBeUndefined();
 });
 
-test("a call on the modem leaves the card's profile to callaudiod", async () => {
+test("in a call on the modem Speaker and Mute are callaudiod's", async () => {
   const fake = new FakeModem({ step: 5 });
   const sound = new FakeSound();
   const dialer = new Dialer({ bus: fake, files: memoryFiles(), sound });
   const stop = dialer.start();
   await wait(10);
+  expect(fake.log.some(({ destination }) => destination === "org.mobian_project.CallAudio")).toBe(false);
   await dialer.dial("90510");
   await wait(30);
   await dialer.toggleSpeaker();
+  await dialer.toggleMute();
+  await wait(5);
+  expect([dialer.speaker, dialer.muted]).toEqual([true, true]);
+  expect(fake.callAudio).toMatchObject({ SpeakerState: 1, MicState: 0 });
   stop();
   expect(sound.card.profile).toBe(SPEAKER_PROFILE);
-  expect(fake.log.some(({ member }) => member === "EnableSpeaker")).toBe(true);
+  expect(fake.log.some(({ member }) => member === "SelectMode")).toBe(false);
 });

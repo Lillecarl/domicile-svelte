@@ -189,6 +189,8 @@
   import { notice, notify } from "./notify";
   import SignIn from "./SignIn.svelte";
   import SimPin from "./SimPin.svelte";
+  import { soundServer } from "@domicile-desktop/system-audio/sound-server";
+  import { callAudio } from "./call-audio.svelte";
   import { callLog } from "./call-log.svelte";
   import { inCall, newRing, newTexts, ringingIn, senderOf, shownOverLock, textKey } from "./incoming";
   import LockCall from "./LockCall.svelte";
@@ -558,6 +560,7 @@
   atEar(
     domicile,
     () => calling,
+    () => callSound.speaker,
     (near) => {
       power = P.neared(power, near, performance.now());
     },
@@ -1132,6 +1135,7 @@
   // texts, which a locked desk does not read.
   let calling = $state(false);
   let calls = $state.raw<readonly Call[]>([]);
+  const callSound = callAudio(domicile, soundServer(domicile), localStorage, () => calls);
   const ended = callLog(domicile, localStorage, () => layout.listing().some(({ title }) => title === "Phone"));
   const answerOverLock = (call: Call) =>
     void accept(domicile.dbus, call).then((done) => done.match({ Ok: () => undefined, Err: failed("[phone] answer") }));
@@ -1830,7 +1834,16 @@
 
   <Lock {pinPad} {pinLength} ontap={() => tapFeedback(domicile.dbus, "org.domicile.Lock")}>
     <LockBattery />
-    <LockCall {calls} {contacts} {answerLocked} onanswer={answerOverLock} onend={endOverLock} />
+    <LockCall
+      {calls}
+      {contacts}
+      {answerLocked}
+      speaker={callSound.speaker}
+      muted={callSound.muted}
+      onanswer={answerOverLock}
+      onend={endOverLock}
+      onspeaker={callSound.toggleSpeaker}
+    />
     <!-- At the bottom, out of the column: what plays must not move the PIN pad under the thumb. -->
     {#if shownOverLock(calls) === undefined}<div class="lock-media"><LockMedia /></div>{/if}
     <!-- Here too: the lock takes the touches of all that is outside it. -->

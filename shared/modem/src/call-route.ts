@@ -24,6 +24,9 @@ export type CallRoute = {
  */
 const PROFILE = /^(?<verb>.+) \((?<devices>.+)\)$/;
 
+/** While callaudiod has the card on this verb, the card is the modem's. */
+const MODEM_VERB = "Voice Call";
+
 const parts = (name: string) => {
   const groups = PROFILE.exec(name)?.groups;
   return groups === undefined ? undefined : { verb: groups.verb, devices: groups.devices?.split(", ") ?? [] };
@@ -32,7 +35,7 @@ const parts = (name: string) => {
 const routeOf = (card: AudioCard): CallRoute | undefined => {
   const now = card.profile;
   const verb = now === undefined ? undefined : parts(now)?.verb;
-  if (now === undefined || verb === undefined) {
+  if (now === undefined || verb === undefined || verb === MODEM_VERB) {
     return undefined;
   }
   const withDevice = (device: string) =>
