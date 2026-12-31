@@ -1,11 +1,11 @@
-"""The locked phone asks its modem nothing while only the signal's strength changes, and its apps see the unlock."""
+"""The locked phone asks its modem nothing while only the signal's strength changes, and plugd once a change; its apps see the unlock."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
 import anyio
-from domicile_fakes import Ims, Modem
+from domicile_fakes import Ims, Modem, Power
 from domicile_phone import Phone
 
 if TYPE_CHECKING:
@@ -52,6 +52,18 @@ async def test(vms: Machines) -> None:
     await modem.network(state)
     print(f"{len(said)} questions in {SECONDS} s")
     assert len(said) <= 8, f"{len(said)} questions in {SECONDS} s: {said}"
+
+    # Everything that shows the battery shares one read of plugd.
+    start = await now()
+    await Power(vm).battery(61)
+    await anyio.sleep(2)
+    done = await vm.execute(
+        f"journalctl -u fake-power --since '{start}' -o cat --no-pager | grep GetAll"
+    )
+    reads_of_power = done.stdout.splitlines()
+    await Power(vm).battery(80)
+    print(f"{len(reads_of_power)} reads of plugd for one change")
+    assert len(reads_of_power) == 1, reads_of_power
 
     # Each page learns of the unlock as it comes to the front: Phone that imsd
     # carries no call now, and Messages that it may read the modem again.

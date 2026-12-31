@@ -4,8 +4,9 @@
      supply as a power bank. plugd ends supplying at its battery floor or
      when hot. Hidden where plugd's power plugin does not run. -->
 <script lang="ts">
-  import { type PortMode, type PowerDetails, setPortMode, watchPlugd } from "@domicile-svelte/plugd-power/plugd";
-  import { acrossLocks, failed, listen, useDomicile } from "@domicile-svelte/svelte";
+  import { type PortMode, setPortMode } from "@domicile-svelte/plugd-power/plugd";
+  import { plugdPower } from "@domicile-svelte/plugd-power/plugd-power";
+  import { failed, useDomicile, useRetained } from "@domicile-svelte/svelte";
   import { mdBatteryArrowDown, mdBatteryArrowUp, mdSwapHorizontal } from "@domicile-svelte/theme/glyphs";
 
   const CHOICES: readonly { mode: PortMode; icon: string; label: string; hint: string }[] = [
@@ -15,7 +16,7 @@
   ];
 
   const domicile = useDomicile();
-  const plugd = listen(acrossLocks<PowerDetails>(domicile.session, (on) => watchPlugd(domicile, on)));
+  const plugd = useRetained(plugdPower);
   const mode = $derived(plugd.current?.portMode ?? "sink");
   const shown = $derived(CHOICES.find((choice) => choice.mode === mode) ?? CHOICES[0]);
   let open = $state(false);

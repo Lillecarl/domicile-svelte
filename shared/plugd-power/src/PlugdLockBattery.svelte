@@ -4,12 +4,12 @@
 -->
 <script lang="ts">
   import LockBatteryView from "@domicile-svelte/bar-battery/lock-view";
-  import { acrossLocks, listen, useDomicile } from "@domicile-svelte/svelte";
+  import { useRetained } from "@domicile-svelte/svelte";
 
-  import { batteryOf, flowOf, type PowerDetails, watchPlugd } from "./plugd";
+  import { batteryOf, flowOf } from "./plugd";
+  import { plugdPower } from "./plugd-power";
 
-  const domicile = useDomicile();
-  const plugd = listen(acrossLocks<PowerDetails>(domicile.session, (on) => watchPlugd(domicile, on)));
+  const plugd = useRetained(plugdPower);
 </script>
 
 <LockBatteryView

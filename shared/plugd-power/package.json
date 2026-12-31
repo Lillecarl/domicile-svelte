@@ -11,7 +11,8 @@
       "svelte": "./src/PlugdLockBattery.svelte",
       "default": "./src/PlugdLockBattery.svelte"
     },
-    "./plugd": "./src/plugd.ts"
+    "./plugd": "./src/plugd.ts",
+    "./plugd-power": "./src/plugd-power.ts"
   },
   "scripts": {
     "check": "svelte-check --tsconfig ./tsconfig.json",

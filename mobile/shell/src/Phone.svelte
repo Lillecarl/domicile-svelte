@@ -6,7 +6,8 @@
   import type { SystemError } from "@domicile-desktop/sdk/system";
   import Battery from "@domicile-svelte/plugd-power";
   import LockBattery from "@domicile-svelte/plugd-power/lock";
-  import { plugEvent, type PowerDetails, shipMode, watchPlugd } from "@domicile-svelte/plugd-power/plugd";
+  import { plugEvent, type PowerDetails, shipMode } from "@domicile-svelte/plugd-power/plugd";
+  import { plugdPower } from "@domicile-svelte/plugd-power/plugd-power";
   import Network from "@domicile-svelte/bar-network";
   import { followPortals } from "@domicile-svelte/bar-network/portal";
   import Bluetooth from "@domicile-svelte/bar-bluetooth";
@@ -104,6 +105,7 @@
     reducedMotion,
     serveCommands,
     useDomicile,
+    useRetained,
     useTimers,
     watch,
     windowsHome,
@@ -1319,16 +1321,19 @@
   });
   const listedIcon = (app: string) => apps.listed.find(({ name }) => name === app)?.icon;
   // A cable in or out vibrates (croshome#54), at feedbackd's profile and strength.
+  const plugd = useRetained(plugdPower);
   let plugRead: PowerDetails | undefined;
-  $effect(() =>
-    acrossLocks<PowerDetails>(domicile.session, (on) => watchPlugd(domicile, on))((read) => {
-      const event = plugEvent(plugRead, read);
-      plugRead = read;
-      if (event !== undefined) {
-        void triggerFeedback(domicile.dbus, "org.domicile.Phone", event, -1);
-      }
-    }),
-  );
+  $effect(() => {
+    const read = plugd.current;
+    if (read === undefined) {
+      return;
+    }
+    const event = plugEvent(plugRead, read);
+    plugRead = read;
+    if (event !== undefined) {
+      void triggerFeedback(domicile.dbus, "org.domicile.Phone", event, -1);
+    }
+  });
   const pressedNotification = (notification: Notification) => {
     const number = textedBy.get(notification.id);
     if (number !== undefined) {

@@ -6,9 +6,10 @@
 <script lang="ts">
   import BatteryItem from "@domicile-svelte/bar-battery/item";
   import { type Power, watchPower } from "@domicile-svelte/bar-battery/upower";
-  import { acrossLocks, listen, useDomicile } from "@domicile-svelte/svelte";
+  import { acrossLocks, listen, useDomicile, useRetained } from "@domicile-svelte/svelte";
 
-  import { batteryOf, flowOf, type PowerDetails, watchPlugd } from "./plugd";
+  import { batteryOf, flowOf } from "./plugd";
+  import { plugdPower } from "./plugd-power";
   import PlugdDetails from "./PlugdDetails.svelte";
 
   const {
@@ -19,7 +20,7 @@
   } = $props();
 
   const domicile = useDomicile();
-  const plugd = listen(acrossLocks<PowerDetails>(domicile.session, (on) => watchPlugd(domicile, on)));
+  const plugd = useRetained(plugdPower);
   const power = listen(acrossLocks<Power>(domicile.session, (on) => watchPower(domicile, on)));
   const reading = $derived(plugd.current);
 </script>
