@@ -1,7 +1,10 @@
-"""NetworkManager with one Wi-Fi radio, as a python-dbusmock template: it finds networks, joins them and keeps profiles.
+"""NetworkManager with a Wi-Fi radio and a modem, as a python-dbusmock template.
 
-What is in the air is on the mock's own interface: ``Appears``, ``Vanishes``
-and ``Connectivity``. No packet moves: the guest's own network stays.
+It finds networks, joins them and keeps profiles, and connects the modem that
+``modem.py`` has.
+
+What is in the air is on the mock's own interface: ``Appears`` and
+``Vanishes``; ``Subscribed`` gives or takes the profile for mobile data. No packet moves: the guest's own network stays.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ DEVICE_IFACE = f"{BUS_NAME}.Device"
 WIRELESS_IFACE = f"{BUS_NAME}.Device.Wireless"
 POINT_IFACE = f"{BUS_NAME}.AccessPoint"
 ACTIVE_IFACE = f"{BUS_NAME}.Connection.Active"
+MODEM_DEVICE = f"{MAIN_OBJ}/Devices/2"
 SETTINGS = f"{MAIN_OBJ}/Settings"
 SETTINGS_IFACE = f"{BUS_NAME}.Settings"
 PROFILE_IFACE = f"{BUS_NAME}.Settings.Connection"
@@ -28,10 +32,14 @@ IP4 = f"{MAIN_OBJ}/IP4Config/1"
 IP4_IFACE = f"{BUS_NAME}.IP4Config"
 
 NONE = "/"
-WIFI = 2
-# NMDeviceState and the NMDeviceStateReason of a wrong password.
+WIFI, MODEM = 2, 8
+MM = "org.freedesktop.ModemManager1"
+MM_MODEM = "/org/freedesktop/ModemManager1/Modem/0"
+# MMModemState.
+MODEM_REGISTERED, MODEM_CONNECTING, MODEM_CONNECTED = 8, 10, 11
+# NMDeviceState and the NMDeviceStateReason of a wrong password, and of a modem without a carrier.
 DISCONNECTED, PREPARE, NEED_AUTH, ACTIVATED, FAILED = 30, 40, 60, 100, 120
-NO_SECRETS = 7
+NO_SECRETS, NO_CARRIER = 7, 25
 # NMConnectivityState.
 NO_NETWORK, FULL = 1, 4
 # WPA2 with a password: pairwise and group CCMP, and PSK.
@@ -43,6 +51,10 @@ passwords: dict[str, str] = {}
 """The networks in the air by name, with the password of each; empty for an open one."""
 profiles: dict[str, dbus.Dictionary] = {}
 connectivity = FULL
+subscription = "Mobile"
+"""The profile for mobile data; empty for none."""
+pending: list[str] = []
+"""The modem's connection while it is on its way up."""
 count = 0
 
 
@@ -109,8 +121,8 @@ def _refresh():
     )
 
 
-def _state(state, reason=0):
-    device = _object(DEVICE)
+def _state(state, reason=0, of=DEVICE):
+    device = _object(of)
     old = device.props[DEVICE_IFACE]["State"]
     _update(device, DEVICE_IFACE, {"State": dbus.UInt32(state)})
     device.EmitSignal(
@@ -140,19 +152,109 @@ def _link(active, point, state):
         },
     )
     _state(state)
+    _tell_active()
+
+
+def _active(device):
+    return _object(device).props[DEVICE_IFACE]["ActiveConnection"]
+
+
+def _tell_active():
+    """The connections in use; Wi-Fi goes before the modem, by its route metric."""
+    active = [path for path in map(_active, (DEVICE, MODEM_DEVICE)) if path != NONE]
     _update(
         _object(MAIN_OBJ),
         MAIN_IFACE,
         {
-            "PrimaryConnection": dbus.ObjectPath(active),
-            "ActiveConnections": _paths([] if active == NONE else [active]),
-            "Connectivity": dbus.UInt32(NO_NETWORK if active == NONE else connectivity),
+            "PrimaryConnection": dbus.ObjectPath(active[0] if active else NONE),
+            "ActiveConnections": _paths(active),
+            "Connectivity": dbus.UInt32(connectivity if active else NO_NETWORK),
         },
     )
 
 
+def _modem_link(active, state, reason=0):
+    device = _object(MODEM_DEVICE)
+    old = _active(MODEM_DEVICE)
+    _update(device, DEVICE_IFACE, {"ActiveConnection": dbus.ObjectPath(active)})
+    _state(state, reason, of=MODEM_DEVICE)
+    _tell_active()
+    if old not in (NONE, active):
+        _object(MAIN_OBJ).RemoveObject(old)
+
+
+def _ask_modem(method, signature, *arguments):
+    """Asks ModemManager, and does not wait: how it ends is the modem's state."""
+    dbus.SystemBus().call_async(
+        MM,
+        MM_MODEM,
+        f"{MM}.Modem.Simple",
+        method,
+        signature,
+        arguments,
+        lambda *_: None,
+        lambda _error: _fail_modem(),
+    )
+
+
+def _connect_modem():
+    if not subscription:
+        raise dbus.exceptions.DBusException(
+            "The device 'wwan0' has no connections available for activation.",
+            name=f"{MAIN_IFACE}.UnknownConnection",
+        )
+    active = _new("ActiveConnection")
+    _object(MAIN_OBJ).AddObject(
+        active,
+        ACTIVE_IFACE,
+        {
+            "Id": dbus.String(subscription),
+            "Type": dbus.String("gsm"),
+            "SpecificObject": dbus.ObjectPath(NONE),
+            "Connection": dbus.ObjectPath(f"{SETTINGS}/modem"),
+            "Devices": _paths([MODEM_DEVICE]),
+            "State": dbus.UInt32(1),
+        },
+        [],
+    )
+    _state(PREPARE, of=MODEM_DEVICE)
+    _ask_modem("Connect", "a{sv}", dbus.Dictionary({}, signature="sv"))
+    pending.append(active)
+    return dbus.ObjectPath(active)
+
+
+def _fail_modem():
+    while pending:
+        _object(MAIN_OBJ).RemoveObject(pending.pop())
+    _state(FAILED, NO_CARRIER, of=MODEM_DEVICE)
+    _modem_link(NONE, DISCONNECTED)
+
+
+def _disconnect_modem(device):
+    if device.props[DEVICE_IFACE]["State"] <= DISCONNECTED:
+        raise dbus.exceptions.DBusException(
+            "This device is not active", name=f"{DEVICE_IFACE}.NotActive"
+        )
+    _ask_modem("Disconnect", "o", dbus.ObjectPath(NONE))
+    _modem_link(NONE, DISCONNECTED)
+
+
+def _follow_modem(old, new, _reason):
+    """What the modem did, as ``modem_state_cb`` in NetworkManager takes it."""
+    if new == MODEM_CONNECTED and pending:
+        _modem_link(pending.pop(), ACTIVATED)
+    elif new < MODEM_CONNECTING <= old and (pending or _active(MODEM_DEVICE) != NONE):
+        _fail_modem()
+
+
+def _activate(_manager, profile, device, _specific):
+    if device == MODEM_DEVICE:
+        return _connect_modem()
+    return _join(profile)
+
+
 def _leave():
-    active = _object(MAIN_OBJ).props[MAIN_IFACE]["PrimaryConnection"]
+    active = _active(DEVICE)
     _link(NONE, NONE, DISCONNECTED)
     if active != NONE:
         _object(MAIN_OBJ).RemoveObject(active)
@@ -262,7 +364,7 @@ def _update_profile(profile, settings):
 
 
 def _delete_profile(profile):
-    active = _object(MAIN_OBJ).props[MAIN_IFACE]["PrimaryConnection"]
+    active = _active(DEVICE)
     if (
         active != NONE
         and _object(active).props[ACTIVE_IFACE]["Connection"] == profile.path
@@ -304,20 +406,15 @@ def load(mock, _parameters):
             "Connectivity": dbus.UInt32(NO_NETWORK),
             "PrimaryConnection": dbus.ObjectPath(NONE),
             "ActiveConnections": _paths([]),
-            "Devices": _paths([DEVICE]),
+            "Devices": _paths([DEVICE, MODEM_DEVICE]),
         },
     )
     mock.AddMethods(
         MAIN_IFACE,
         [
-            ("GetDevices", "", "ao", lambda _manager: _paths([DEVICE])),
+            ("GetDevices", "", "ao", lambda _manager: _paths([DEVICE, MODEM_DEVICE])),
             ("AddAndActivateConnection", "a{sa{sv}}oo", "oo", _add_and_activate),
-            (
-                "ActivateConnection",
-                "ooo",
-                "o",
-                lambda _manager, profile, _device, _point: _join(profile),
-            ),
+            ("ActivateConnection", "ooo", "o", _activate),
             ("DeactivateConnection", "o", "", lambda _manager, _active: _leave()),
         ],
     )
@@ -345,6 +442,23 @@ def load(mock, _parameters):
         },
     )
     device.AddMethods(WIRELESS_IFACE, [("RequestScan", "a{sv}", "", "")])
+    mock.AddObject(
+        MODEM_DEVICE,
+        DEVICE_IFACE,
+        {
+            "DeviceType": dbus.UInt32(MODEM),
+            "Interface": dbus.String("wwan0"),
+            "HwAddress": dbus.String(""),
+            "State": dbus.UInt32(DISCONNECTED),
+            "Ip4Config": dbus.ObjectPath(NONE),
+            "ActiveConnection": dbus.ObjectPath(NONE),
+            "AvailableConnections": _paths([]),
+        },
+        [("Disconnect", "", "", _disconnect_modem)],
+    )
+    dbus.SystemBus().add_signal_receiver(
+        _follow_modem, "StateChanged", f"{MM}.Modem", MM, MM_MODEM
+    )
     mock.AddObject(
         SETTINGS,
         SETTINGS_IFACE,
@@ -416,6 +530,13 @@ def Vanishes(self, name):
     _object(DEVICE).EmitSignal(
         WIRELESS_IFACE, "AccessPointRemoved", "o", [dbus.ObjectPath(point)]
     )
+
+
+@dbus.service.method(MOCK_IFACE, in_signature="s", out_signature="")
+def Subscribed(_self, name):
+    """The profile for mobile data has this name; none, for an empty one."""
+    global subscription
+    subscription = str(name)
 
 
 @dbus.service.method(MOCK_IFACE, in_signature="", out_signature="s")

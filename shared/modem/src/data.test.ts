@@ -2,7 +2,7 @@ import { Ok } from "@cprussin/option-result";
 import type { DbusCall } from "@domicile-desktop/sdk/system";
 import { expect, test } from "bun:test";
 
-import { MobileData, mobileDataOf, modemDeviceOf, type NmBus, setMobileData } from "./data";
+import { MobileData, mobileDataOf, modemDeviceOf, type NmBus, DataOutcome, dataOutcomeOf, setMobileData } from "./data";
 import { type Modem, ModemState } from "./mm";
 
 const modem = (state: ModemState): Modem => ({
@@ -26,6 +26,20 @@ test("mobile data follows the modem's state", () => {
   expect(mobileDataOf(modem(ModemState.Connecting))).toBe(MobileData.Connecting);
   expect(mobileDataOf(modem(ModemState.Connected))).toBe(MobileData.On);
   expect(mobileDataOf(modem(ModemState.Disconnecting))).toBe(MobileData.Disconnecting);
+});
+
+test("a modem that was connecting and is off again was refused", () => {
+  expect(dataOutcomeOf(MobileData.Connecting, MobileData.Off)).toBe(DataOutcome.Refused);
+  expect(dataOutcomeOf(MobileData.Connecting, MobileData.On)).toBe(DataOutcome.Made);
+  expect(dataOutcomeOf(undefined, MobileData.On)).toBe(DataOutcome.Made);
+});
+
+test("turning it off, a lost network and a change of the signal are neither", () => {
+  expect(dataOutcomeOf(MobileData.Off, MobileData.Connecting)).toBeUndefined();
+  expect(dataOutcomeOf(MobileData.Disconnecting, MobileData.Off)).toBeUndefined();
+  expect(dataOutcomeOf(MobileData.On, MobileData.Off)).toBeUndefined();
+  expect(dataOutcomeOf(MobileData.On, MobileData.On)).toBeUndefined();
+  expect(dataOutcomeOf(MobileData.Connecting, MobileData.Unavailable)).toBeUndefined();
 });
 
 test("the modem device is the first of NetworkManager's modem type", () => {

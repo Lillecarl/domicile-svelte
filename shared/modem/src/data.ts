@@ -42,6 +42,24 @@ export const mobileDataOf = (modem: Modem | undefined): MobileData => {
   }
 };
 
+/** How a connection that began came out: made, or given up. */
+export enum DataOutcome {
+  Made = "made",
+  Refused = "refused",
+}
+
+/**
+ * What the change from `before` to `now` says of the connection. NetworkManager
+ * answers {@link setMobileData} as it begins, so a network that refuses shows
+ * only here, as a modem that was connecting and is off again.
+ */
+export const dataOutcomeOf = (before: MobileData | undefined, now: MobileData): DataOutcome | undefined => {
+  if (now === MobileData.On && before !== MobileData.On) {
+    return DataOutcome.Made;
+  }
+  return before === MobileData.Connecting && now === MobileData.Off ? DataOutcome.Refused : undefined;
+};
+
 /** The first device of NetworkManager's modem type, among `devices` as path and type. */
 export const modemDeviceOf = (devices: readonly (readonly [string, unknown])[]): string | undefined =>
   devices.find(([, type]) => type === MODEM_DEVICE)?.[0];

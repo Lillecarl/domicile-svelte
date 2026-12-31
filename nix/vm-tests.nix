@@ -107,9 +107,13 @@ rec {
       script = ../tests/vm/nfc.py;
       after = [ "lock" ];
     };
+    phases.data = {
+      script = ../tests/vm/data.py;
+      after = [ "wifi" ];
+    };
     phases.recording = {
       script = ../tests/vm/recording.py;
-      after = [ "wifi" ];
+      after = [ "data" ];
     };
     nodes.phone = {
       imports = [

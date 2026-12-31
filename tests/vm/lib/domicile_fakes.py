@@ -54,6 +54,19 @@ class CallState(IntEnum):
     OVER = 7
 
 
+class ModemState(IntEnum):
+    """ModemManager's MMModemState."""
+
+    LOCKED = 2
+    DISABLED = 3
+    ENABLING = 5
+    SEARCHING = 7
+    REGISTERED = 8
+    DISCONNECTING = 9
+    CONNECTING = 10
+    CONNECTED = 11
+
+
 @dataclass(frozen=True, slots=True)
 class Modem:
     """The network that the phone's modem is on, and everybody on it."""
@@ -99,6 +112,29 @@ class Modem:
             return f"the calls are {await self.calls()}"
 
         await self.vm.until(f"{call} {state.name}", there, 20, 0.2, evidence)
+
+    async def carries_data(self, on: bool) -> None:
+        """Whether the network lets the phone connect; the refusal comes only after it began."""
+        await self._ask("CarriesData", "b", str(on).lower())
+
+    async def network(self, state: ModemState, signal: int = 70) -> None:
+        """The modem finds or loses the network, by itself."""
+        await self._ask("Network", "iu", state, signal)
+
+    async def until_state(self, state: ModemState) -> None:
+        """The phone, or the network, brought the modem there."""
+
+        async def now() -> ModemState:
+            (number,) = await self._ask("State")
+            return ModemState(number)
+
+        async def there() -> bool | None:
+            return await now() is state or None
+
+        async def evidence() -> str:
+            return f"the modem is {(await now()).name}"
+
+        await self.vm.until(f"the modem {state.name}", there, 20, 0.2, evidence)
 
     async def texts(self, number: str, text: str) -> None:
         """A text from *number* comes in."""
@@ -285,6 +321,10 @@ class Air:
 
     async def vanishes(self, name: str) -> None:
         await self._ask("Vanishes", "s", name)
+
+    async def subscribed(self, name: str) -> None:
+        """The phone has a profile of this *name* for mobile data; none, for an empty one."""
+        await self._ask("Subscribed", "s", name)
 
     async def joined(self) -> str:
         """The network that the phone is on; empty for none."""

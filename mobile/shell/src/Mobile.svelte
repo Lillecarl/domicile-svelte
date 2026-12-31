@@ -10,6 +10,8 @@
     MobileData,
     mobileDataOf,
     type ModemSnapshot,
+    DataOutcome,
+    dataOutcomeOf,
     setMobileData,
     watchModem,
   } from "@domicile-svelte/modem";
@@ -19,7 +21,28 @@
   import { cellIcon } from "./status";
 
   const domicile = useDomicile();
-  const reading = listen<Result<ModemSnapshot, SystemError>>((on) => watchModem(domicile.dbus, on));
+  let refused = $state<string>();
+  let before: MobileData | undefined;
+  const follow = (snapshot: Result<ModemSnapshot, SystemError>) =>
+    snapshot.match({
+      Ok: ({ modem }) => {
+        const now = mobileDataOf(modem);
+        const outcome = dataOutcomeOf(before, now);
+        before = now;
+        if (outcome === DataOutcome.Made) {
+          refused = undefined;
+        } else if (outcome === DataOutcome.Refused) {
+          refused = "The network ended the connection as it began";
+        }
+      },
+      Err: () => undefined,
+    });
+  const reading = listen<Result<ModemSnapshot, SystemError>>((on) =>
+    watchModem(domicile.dbus, (snapshot) => {
+      follow(snapshot);
+      on(snapshot);
+    }),
+  );
   const modem = $derived(reading.current?.match({ Ok: ({ modem }) => modem, Err: () => undefined }));
   const registered = $derived(modem !== undefined && isRegistered(modem));
   const data = $derived(mobileDataOf(modem));
@@ -28,7 +51,6 @@
 
   let open = $state(false);
   let item = $state<HTMLElement>();
-  let refused = $state<string>();
   const shut = () => {
     open = false;
   };

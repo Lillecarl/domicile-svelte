@@ -1,7 +1,8 @@
 """ModemManager with one modem on a network, as a python-dbusmock template: it rings, takes calls and carries texts.
 
 What the network does is on the mock's own interface: ``Rings``, ``Picks``,
-``Ends``, ``Texts`` and ``Set``. ``Sent`` says which texts the phone sent.
+``Ends``, ``Texts``, ``Network``, ``CarriesData`` and ``AsksPin``. ``Sent`` says
+which texts the phone sent.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import dbus
 import dbus.service
 from dbusmock import MOCK_IFACE, mockobject
 from dbusmock.templates import modemmanager as upstream
+from gi.repository import GLib
 
 BUS_NAME = upstream.BUS_NAME
 MAIN_OBJ = upstream.MAIN_OBJ
@@ -26,10 +28,15 @@ MODEM_IFACE = upstream.MODEM_IFACE
 GPP_IFACE = upstream.MODEM_3GPP_IFACE
 VOICE_IFACE = upstream.MODEM_VOICE_IFACE
 MESSAGING_IFACE = "org.freedesktop.ModemManager1.Modem.Messaging"
+SIMPLE_IFACE = "org.freedesktop.ModemManager1.Modem.Simple"
 CALL_IFACE = "org.freedesktop.ModemManager1.Call"
 SMS_IFACE = "org.freedesktop.ModemManager1.Sms"
 
-REGISTERED = 8
+# MMModemState, and the MMModemStateChangeReason of one that a client asked for.
+REGISTERED, DISCONNECTING, CONNECTING, CONNECTED = 8, 9, 10, 11
+UNKNOWN_REASON, USER_REQUESTED = 0, 1
+# How long the network takes over a data connection, in milliseconds.
+CONNECTS = 400
 # MMCallState, MMCallStateReason and MMCallDirection.
 NEW, DIALING, RINGING_OUT, RINGING_IN, ACTIVE, TERMINATED = 0, 1, 2, 3, 4, 7
 STARTED, INCOMING_NEW, ACCEPTED, OVER, REFUSED = 1, 2, 3, 4, 5
@@ -39,6 +46,7 @@ UNSENT, RECEIVED, SENT = 0, 3, 5
 DELIVER, SUBMIT = 1, 2
 
 sent: list[tuple[str, str]] = []
+carries_data = True
 count = 0
 
 
@@ -178,6 +186,46 @@ def _delete_sms(modem, path):
     modem.EmitSignal(MESSAGING_IFACE, "Deleted", "o", [path])
 
 
+def _modem_state(state, reason=USER_REQUESTED):
+    modem = _modem()
+    old = modem.props[MODEM_IFACE]["State"]
+    if old == state:
+        return
+    modem.UpdateProperties(MODEM_IFACE, {"State": dbus.Int32(state)})
+    modem.EmitSignal(
+        MODEM_IFACE,
+        "StateChanged",
+        "iiu",
+        [dbus.Int32(old), dbus.Int32(state), dbus.UInt32(reason)],
+    )
+
+
+def _later(from_state, to_state):
+    """The network's answer, unless the modem went elsewhere meanwhile."""
+
+    def settle():
+        if _modem().props[MODEM_IFACE]["State"] == from_state:
+            _modem_state(to_state())
+        return GLib.SOURCE_REMOVE
+
+    GLib.timeout_add(CONNECTS, settle)
+
+
+def _connect(modem, _properties):
+    """Answers before the network does, unlike ModemManager: a client learns the end from the state."""
+    if modem.props[MODEM_IFACE]["State"] != REGISTERED:
+        raise _wrong_state("possible: the modem is not registered, or is connected")
+    _modem_state(CONNECTING)
+    _later(CONNECTING, lambda: CONNECTED if carries_data else REGISTERED)
+    return dbus.ObjectPath(f"{MAIN_OBJ}/Bearer/0")
+
+
+def _disconnect(modem, _bearer):
+    if modem.props[MODEM_IFACE]["State"] in (CONNECTING, CONNECTED):
+        _modem_state(DISCONNECTING)
+        _later(DISCONNECTING, lambda: REGISTERED)
+
+
 def _set_modes(modem, modes):
     modem.UpdateProperties(MODEM_IFACE, {"CurrentModes": modes})
 
@@ -200,6 +248,10 @@ def load(mock, parameters):
         MODEM_IFACE, "OwnNumbers", dbus.Array(["+46700000000"], signature="s")
     )
     modem.AddMethods(MODEM_IFACE, [("SetCurrentModes", "(uu)", "", _set_modes)])
+    modem.AddMethods(
+        SIMPLE_IFACE,
+        [("Connect", "a{sv}", "o", _connect), ("Disconnect", "o", "", _disconnect)],
+    )
     modem.AddMethods(
         VOICE_IFACE,
         [
@@ -275,13 +327,24 @@ def Sent(_self):
     return dbus.Array(sent, signature="(ss)")
 
 
+@dbus.service.method(MOCK_IFACE, in_signature="", out_signature="i")
+def State(_self):
+    """The modem's MMModemState."""
+    return _modem().props[MODEM_IFACE]["State"]
+
+
 @dbus.service.method(MOCK_IFACE, in_signature="iu", out_signature="")
 def Network(_self, state, signal):
     """The modem's MMModemState, and its signal in percent."""
     _modem().UpdateProperties(
         MODEM_IFACE,
-        {
-            "State": dbus.Int32(state),
-            "SignalQuality": dbus.Struct((dbus.UInt32(signal), dbus.Boolean(True))),
-        },
+        {"SignalQuality": dbus.Struct((dbus.UInt32(signal), dbus.Boolean(True)))},
     )
+    _modem_state(state, UNKNOWN_REASON)
+
+
+@dbus.service.method(MOCK_IFACE, in_signature="b", out_signature="")
+def CarriesData(_self, carries):
+    """Whether the network lets the phone connect; a refusal comes after it began."""
+    global carries_data
+    carries_data = bool(carries)
