@@ -160,6 +160,10 @@ rec {
       script = ../tests/vm/nfc.py;
       after = [ "lock_notices" ];
     };
+    phases.passport = {
+      script = ../tests/vm/passport.py;
+      after = [ "nfc" ];
+    };
     phases.data = {
       script = ../tests/vm/data.py;
       after = [ "wifi" ];

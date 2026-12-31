@@ -350,6 +350,75 @@ class Reader:
 
 
 @dataclass(frozen=True, slots=True)
+class Documents:
+    """The passport or ID card at the phone's back, as plugd reads it."""
+
+    vm: Machine
+
+    async def _ask(self, method: str, signature: str = "", *args: object) -> Any:
+        return await ask(
+            self.vm,
+            "dev.lillecarl.plugd.Emrtd",
+            "/dev/lillecarl/plugd/emrtd",
+            method,
+            signature,
+            *args,
+        )
+
+    async def hold(
+        self,
+        *,
+        can: str,
+        mrz: tuple[str, str, str],
+        name: tuple[str, str],
+        face: bytes = b"",
+        genuine: bool = True,
+    ) -> None:
+        """A document that *can* opens, or *mrz*: its number, and the dates of birth and expiry as YYYY-MM-DD.
+
+        *name* is the surname and the given names, *face* a JPEG. A document
+        that is not *genuine* is a copy of one that is.
+        """
+        number, birth, expiry = mrz
+        surname, given = name
+        chip = {
+            "can": can,
+            "mrz": [number, *(day[2:].replace("-", "") for day in (birth, expiry))],
+            "holder": {
+                "document_type": "P",
+                "issuer": "UTO",
+                "document_number": number,
+                "surname": surname,
+                "given_names": given,
+                "nationality": "UTO",
+                "birth": birth,
+                "sex": "F",
+                "expiry": expiry,
+                **({"face": face.hex()} if face else {}),
+            },
+            "result": "valid" if genuine else "invalid",
+            "checks": [
+                ["signature", "pass", ""],
+                ["chip", "pass" if genuine else "fail", ""],
+            ],
+        }
+        await self._ask("Holds", "s", json.dumps(chip))
+
+    async def take(self) -> None:
+        """The document away."""
+        await self._ask("Takes")
+
+    async def until_wanted(self) -> None:
+        """Until a read waits for a document."""
+
+        async def waits() -> bool | None:
+            (waiting,) = await self._ask("Waits")
+            return bool(waiting) or None
+
+        await self.vm.until("a read waits for a document", waits, 10, 0.2)
+
+
+@dataclass(frozen=True, slots=True)
 class Air:
     """The Wi-Fi networks around the phone, as NetworkManager tells them."""
 

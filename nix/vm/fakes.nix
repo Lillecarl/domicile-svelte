@@ -16,6 +16,7 @@ let
   ]);
   fakes = {
     bluez = "org.bluez";
+    emrtd = "dev.lillecarl.plugd.Emrtd";
     imsd = "net.catcrafts.IMS1";
     modem = "org.freedesktop.ModemManager1";
     network = "org.freedesktop.NetworkManager";
