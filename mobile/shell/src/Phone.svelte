@@ -1331,11 +1331,12 @@
     }
   };
   const IMS_REGISTERED = "phone.imsRegistered";
+  const moment = (): Reach.Moment => ({ time: Date.now(), tick: performance.now() });
   let reach = $state.raw(Reach.readReach(localStorage.getItem(IMS_REGISTERED)));
-  const setReach = (change: (reach: Reach.Reach, at: number) => Reach.Reach) => {
+  const setReach = (change: (reach: Reach.Reach, at: Reach.Moment) => Reach.Reach) => {
     // Untracked: a watch tells its last value within the effect that starts it.
     const before = untrack(() => reach);
-    const next = change(before, Date.now());
+    const next = change(before, moment());
     if (next.registeredAt !== undefined && next.registeredAt !== before.registeredAt) {
       localStorage.setItem(IMS_REGISTERED, String(next.registeredAt));
     }
@@ -1617,7 +1618,10 @@
   });
 
   const clock = minutes();
-  const unreachable = $derived(Reach.unreachable(reach, clock.current.getTime()));
+  const unreachable = $derived.by(() => {
+    void clock.current;
+    return Reach.unreachable(reach, moment());
+  });
   const reachNotice = notice(domicile.dbus);
   let reachTold = false;
   $effect(() => {
@@ -1723,7 +1727,7 @@
             app: Reach.UNREACHABLE.app,
             title: Reach.UNREACHABLE.summary,
             text: Reach.UNREACHABLE.body,
-            time: reach.downSince,
+            time: reach.downSince.time,
             count: 1,
           },
         ]
