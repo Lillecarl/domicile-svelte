@@ -56,7 +56,6 @@
     keepDataSettings,
     readChoices,
     type SimChange,
-    watchModem,
   } from "@domicile-svelte/modem";
   import {
     forget,
@@ -196,6 +195,7 @@
   import { inCall, newRing, newTexts, ringingIn, senderOf, shownOverLock, textKey } from "./incoming";
   import LockCall from "./LockCall.svelte";
   import * as L from "./layers";
+  import { provideModemWatch } from "./modem-watch";
   import { onceDrawn } from "./once-drawn";
   import * as P from "./power";
   import { idleStages, type StageSeconds } from "./idle-stages.svelte";
@@ -1146,16 +1146,11 @@
   const callSound = callAudio(domicile, soundServer(domicile), localStorage, () => calls);
   const ended = callLog(domicile, localStorage, () => layout.listing().some(({ title }) => title === "Phone"));
   const answerOverLock = (call: Call) =>
-    void accept(domicile.dbus, call, modem?.path).then((done) =>
-      done.match({ Ok: () => undefined, Err: failed("[phone] answer") }),
+    void accept(domicile.dbus, call).then((done) => done.match({ Ok: () => undefined, Err: failed("[phone] answer") }));
+  const resumeOverLock = () =>
+    void holdAndAccept(domicile.dbus).then((done) =>
+      done.match({ Ok: () => undefined, Err: failed("[phone] resume") }),
     );
-  const resumeOverLock = () => {
-    if (modem !== undefined) {
-      void holdAndAccept(domicile.dbus, modem.path).then((done) =>
-        done.match({ Ok: () => undefined, Err: failed("[phone] resume") }),
-      );
-    }
-  };
   const endOverLock = (call: Call) => {
     ended.hungUp(call);
     void hangup(domicile.dbus, call).then((done) =>
@@ -1254,8 +1249,9 @@
       portals.again();
     }
   };
+  const modemWatch = provideModemWatch(domicile);
   $effect(() =>
-    watchModem(domicile.dbus, (read) =>
+    modemWatch((read) =>
       read.match({
         Ok: ({ modem: now, texts }) => {
           modem = now;

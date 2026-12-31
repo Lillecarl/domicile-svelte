@@ -32,6 +32,8 @@ export { KEYBOARD_GROUP, keepFieldsAboveKeyboard } from "./above-keyboard";
 export { watch } from "./watch.svelte";
 export { fromListening, listen, type Watch } from "./listen.svelte";
 export { acrossLocks } from "./across-locks";
+export { sharedWatch } from "./shared-watch";
+export { whileUnlocked } from "./while-unlocked";
 export { holdAwake } from "./hold";
 export { type Retainable, retainable, useRetained } from "./retained.svelte";
 export { minutes, now, ticking } from "./now.svelte";

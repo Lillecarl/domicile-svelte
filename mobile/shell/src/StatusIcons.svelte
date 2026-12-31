@@ -8,10 +8,11 @@
   import type { SystemError } from "@domicile-desktop/sdk/system";
   import { type Bluetooth, watchBluetooth } from "@domicile-desktop/system-bluetooth/bluetooth";
   import { LinkKind, type Network, watchNetwork } from "@domicile-desktop/system-network/network";
-  import { accessOf, isRegistered, type ModemSnapshot, watchModem } from "@domicile-svelte/modem";
+  import { accessOf, isRegistered } from "@domicile-svelte/modem";
   import { acrossLocks, listen, useDomicile } from "@domicile-svelte/svelte";
   import { mdBluetooth, mdBluetoothConnect } from "@domicile-svelte/theme/glyphs";
 
+  import { useModemWatch } from "./modem-watch";
   import { cellIcon, wifiIcon } from "./status";
 
   const domicile = useDomicile();
@@ -19,7 +20,7 @@
     acrossLocks(domicile.session, (on) => watchNetwork(domicile, on)),
   );
   const bluetooth = listen<Result<Bluetooth, SystemError>>((on) => watchBluetooth(domicile, on));
-  const modem = listen<Result<ModemSnapshot, SystemError>>((on) => watchModem(domicile.dbus, on));
+  const modem = listen(useModemWatch());
 
   const link = $derived(network.current?.match({ Ok: (read) => read.link, Err: () => undefined }));
   const wifi = $derived(link?.kind === LinkKind.Wifi ? wifiIcon(link.strength) : undefined);

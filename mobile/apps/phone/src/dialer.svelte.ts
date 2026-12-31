@@ -238,7 +238,7 @@ export class Dialer {
   }
 
   async answer(call: Call): Promise<void> {
-    (await accept(this.#desktop.bus, call, this.modem?.path)).match({
+    (await accept(this.#desktop.bus, call)).match({
       Ok: () => undefined,
       Err: (error) => (this.problem = `The call was not answered: ${error.message}`),
     });
@@ -246,10 +246,7 @@ export class Dialer {
 
   /** Holds the call that is on and takes the held one, or just takes it off hold. */
   async swap(): Promise<void> {
-    if (this.modem === undefined) {
-      return;
-    }
-    (await holdAndAccept(this.#desktop.bus, this.modem.path)).match({
+    (await holdAndAccept(this.#desktop.bus)).match({
       Ok: () => undefined,
       Err: (error) => (this.problem = `The call stays on hold: ${error.message}`),
     });

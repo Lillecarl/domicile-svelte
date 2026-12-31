@@ -18,10 +18,11 @@
     SimStep,
     simStepOf,
     simTriesOf,
-    watchModem,
   } from "@domicile-svelte/modem";
-  import { acrossLocks, listen, useDomicile } from "@domicile-svelte/svelte";
+  import { listen, useDomicile } from "@domicile-svelte/svelte";
   import Modal from "@domicile-svelte/theme/modal";
+
+  import { useModemWatch } from "./modem-watch";
 
   const { ontap }: { /** Each key pressed, such as for a vibration. */ ontap?: () => void } = $props();
 
@@ -42,25 +43,24 @@
   /** What the SIM waited for at the last report; undefined while the modem told nothing. */
   let was: SimCode | "open" | undefined;
 
-  const reading = listen<Result<ModemSnapshot, SystemError>>(
-    acrossLocks(domicile.session, (on) =>
-      watchModem(domicile.dbus, (snapshot) => {
-        const state = snapshot.match({
-          Ok: ({ modem }) => modem?.simAsk?.code ?? (modem?.simLock === undefined ? undefined : "open"),
-          Err: () => was,
-        });
-        // Only as it turns: an open SIM is reported at each change of the signal,
-        // also while its PIN is typed. Asks by itself at the next lock, such as
-        // after another SIM went in.
-        if (state !== was) {
-          was = state;
-          later = false;
-          wanted = undefined;
-          clear();
-        }
-        on(snapshot);
-      }),
-    ),
+  const modemWatch = useModemWatch();
+  const reading = listen<Result<ModemSnapshot, SystemError>>((on) =>
+    modemWatch((snapshot) => {
+      const state = snapshot.match({
+        Ok: ({ modem }) => modem?.simAsk?.code ?? (modem?.simLock === undefined ? undefined : "open"),
+        Err: () => was,
+      });
+      // Only as it turns: an open SIM is reported at each change of the signal,
+      // also while its PIN is typed. Asks by itself at the next lock, such as
+      // after another SIM went in.
+      if (state !== was) {
+        was = state;
+        later = false;
+        wanted = undefined;
+        clear();
+      }
+      on(snapshot);
+    }),
   );
   const ask = $derived(
     reading.current?.match({

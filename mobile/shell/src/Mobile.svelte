@@ -13,11 +13,11 @@
     DataOutcome,
     dataOutcomeOf,
     setMobileData,
-    watchModem,
   } from "@domicile-svelte/modem";
   import { listen, useDomicile } from "@domicile-svelte/svelte";
   import Switch from "@domicile-svelte/theme/switch";
 
+  import { useModemWatch } from "./modem-watch";
   import { cellIcon } from "./status";
 
   const {
@@ -47,8 +47,9 @@
       },
       Err: () => undefined,
     });
+  const modemWatch = useModemWatch();
   const reading = listen<Result<ModemSnapshot, SystemError>>((on) =>
-    watchModem(domicile.dbus, (snapshot) => {
+    modemWatch((snapshot) => {
       follow(snapshot);
       on(snapshot);
     }),
