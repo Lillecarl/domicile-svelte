@@ -50,3 +50,9 @@ async def test(vms: Machines) -> None:
     await phone.auto_rotate(True)
     await phone.turn("normal")
     await vm.screen.screenshot("upright")
+
+    # Lillecarl/domicile#101: a frame of the old shape, refused, ended the GPU process 15 s after
+    # the turn. The desk comes back by itself, so only its log tells.
+    await vm.fail(
+        "journalctl --boot --identifier=domicile-engine --grep 'Crashing GPU process'"
+    )
