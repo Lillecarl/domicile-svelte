@@ -117,6 +117,25 @@ class Modem:
         """Whether the network lets the phone connect; the refusal comes only after it began."""
         await self._ask("CarriesData", "b", str(on).lower())
 
+    async def roams(self, abroad: bool) -> None:
+        """The modem is in another operator's network, or in its own again."""
+        await self._ask("Roams", "b", str(abroad).lower())
+
+    async def until_asked(self, apn: str, roaming: bool) -> None:
+        """The last data connection was asked for with this access point, and might roam or not."""
+
+        async def now() -> tuple[str, bool]:
+            name, may = await self._ask("Asked")
+            return str(name), bool(may)
+
+        async def there() -> bool | None:
+            return await now() == (apn, roaming) or None
+
+        async def evidence() -> str:
+            return f"it was asked for with {await now()}"
+
+        await self.vm.until(f"data over {apn!r} {roaming=}", there, 20, 0.2, evidence)
+
     async def asks_pin(self, pin: str, puk: str) -> None:
         """The SIM is locked, as when the phone starts; the *puk* opens it after three wrong ones."""
         await self._ask("AsksPin", "ss", pin, puk)
@@ -334,6 +353,26 @@ class Air:
     async def subscribed(self, name: str) -> None:
         """The phone has a profile of this *name* for mobile data; none, for an empty one."""
         await self._ask("Subscribed", "s", name)
+
+    async def declared(self) -> None:
+        """The system writes its profile for mobile data again, as at each boot of NixOS."""
+        await self._ask("Declared")
+
+    async def until_subscription(self, apn: str, roaming: bool) -> None:
+        """The profile for mobile data has these values, and every section that it had."""
+        wanted = (apn, roaming, ["connection", "gsm", "ipv4"])
+
+        async def now() -> tuple[str, bool, list[str]]:
+            name, may, sections = await self._ask("Subscription")
+            return str(name), bool(may), sections
+
+        async def there() -> bool | None:
+            return await now() == wanted or None
+
+        async def evidence() -> str:
+            return f"the profile has {await now()}"
+
+        await self.vm.until(f"the profile with {wanted}", there, 20, 0.2, evidence)
 
     async def joined(self) -> str:
         """The network that the phone is on; empty for none."""

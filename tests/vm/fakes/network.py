@@ -4,7 +4,9 @@ It finds networks, joins them and keeps profiles, and connects the modem that
 ``modem.py`` has.
 
 What is in the air is on the mock's own interface: ``Appears`` and
-``Vanishes``; ``Subscribed`` gives or takes the profile for mobile data. No packet moves: the guest's own network stays.
+``Vanishes``; ``Subscribed`` gives or takes the profile for mobile data, and
+``Declared`` writes it again as a boot of NixOS does. No packet moves: the
+guest's own network stays.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ MODEM_DEVICE = f"{MAIN_OBJ}/Devices/2"
 SETTINGS = f"{MAIN_OBJ}/Settings"
 SETTINGS_IFACE = f"{BUS_NAME}.Settings"
 PROFILE_IFACE = f"{BUS_NAME}.Settings.Connection"
+MODEM_PROFILE = f"{SETTINGS}/modem"
 IP4 = f"{MAIN_OBJ}/IP4Config/1"
 IP4_IFACE = f"{BUS_NAME}.IP4Config"
 
@@ -51,8 +54,10 @@ passwords: dict[str, str] = {}
 """The networks in the air by name, with the password of each; empty for an open one."""
 profiles: dict[str, dbus.Dictionary] = {}
 connectivity = FULL
-subscription = "Mobile"
-"""The profile for mobile data; empty for none."""
+subscription: dbus.Dictionary | None = None
+"""The profile for mobile data."""
+waiting: list[str] = []
+"""The modem's connection that begins once the one before it is down."""
 pending: list[str] = []
 """The modem's connection while it is on its way up."""
 count = 0
@@ -198,7 +203,8 @@ def _ask_modem(method, signature, *arguments):
 
 
 def _connect_modem():
-    if not subscription:
+    """One that is up goes down first, as for ``nmcli connection up`` of the profile in use."""
+    if subscription is None:
         raise dbus.exceptions.DBusException(
             "The device 'wwan0' has no connections available for activation.",
             name=f"{MAIN_IFACE}.UnknownConnection",
@@ -208,19 +214,37 @@ def _connect_modem():
         active,
         ACTIVE_IFACE,
         {
-            "Id": dbus.String(subscription),
+            "Id": subscription["connection"]["id"],
             "Type": dbus.String("gsm"),
             "SpecificObject": dbus.ObjectPath(NONE),
-            "Connection": dbus.ObjectPath(f"{SETTINGS}/modem"),
+            "Connection": dbus.ObjectPath(MODEM_PROFILE),
             "Devices": _paths([MODEM_DEVICE]),
             "State": dbus.UInt32(1),
         },
         [],
     )
-    _state(PREPARE, of=MODEM_DEVICE)
-    _ask_modem("Connect", "a{sv}", dbus.Dictionary({}, signature="sv"))
-    pending.append(active)
+    while waiting:
+        _object(MAIN_OBJ).RemoveObject(waiting.pop())
+    if pending or _active(MODEM_DEVICE) != NONE:
+        while pending:
+            _object(MAIN_OBJ).RemoveObject(pending.pop())
+        _modem_link(NONE, DISCONNECTED)
+        waiting.append(active)
+        _ask_modem("Disconnect", "o", dbus.ObjectPath(NONE))
+    else:
+        _begin(active)
     return dbus.ObjectPath(active)
+
+
+def _begin(active):
+    """What ``create_gsm_connect_properties`` in NetworkManager gives the modem."""
+    gsm = subscription["gsm"]
+    asked = {"apn": dbus.String(gsm.get("apn", ""))}
+    if gsm.get("home-only", False):
+        asked["allow-roaming"] = dbus.Boolean(False)
+    pending.append(active)
+    _state(PREPARE, of=MODEM_DEVICE)
+    _ask_modem("Connect", "a{sv}", dbus.Dictionary(asked, signature="sv"))
 
 
 def _fail_modem():
@@ -241,7 +265,9 @@ def _disconnect_modem(device):
 
 def _follow_modem(old, new, _reason):
     """What the modem did, as ``modem_state_cb`` in NetworkManager takes it."""
-    if new == MODEM_CONNECTED and pending:
+    if new == MODEM_REGISTERED and waiting:
+        _begin(waiting.pop())
+    elif new == MODEM_CONNECTED and pending:
         _modem_link(pending.pop(), ACTIVATED)
     elif new < MODEM_CONNECTING <= old and (pending or _active(MODEM_DEVICE) != NONE):
         _fail_modem()
@@ -378,6 +404,55 @@ def _delete_profile(profile):
     _refresh()
 
 
+def _update_subscription(profile, settings, _flags, _arguments):
+    """Whole, as the caller has it: what it leaves out is gone."""
+    global subscription
+    subscription = _sections(settings)
+    profile.EmitSignal(PROFILE_IFACE, "Updated", "", [])
+    return dbus.Dictionary({}, signature="sv")
+
+
+def _subscribe(name):
+    """The profile that the system declares, with nothing changed in it."""
+    global subscription
+    subscription = _sections(
+        {
+            "connection": {
+                "id": name,
+                "type": "gsm",
+                "uuid": "fake-modem",
+                "timestamp": dbus.UInt64(1),
+            },
+            "gsm": {"apn": "own.example", "auto-config": False},
+            "ipv4": {"method": "auto", "addresses": dbus.Array([], signature="au")},
+        }
+    )
+    if MODEM_PROFILE in mockobject.objects:
+        _object(MODEM_PROFILE).EmitSignal(PROFILE_IFACE, "Updated", "", [])
+        return
+    _object(MAIN_OBJ).AddObject(
+        MODEM_PROFILE,
+        PROFILE_IFACE,
+        {"Unsaved": dbus.Boolean(False)},
+        [
+            ("GetSettings", "", "a{sa{sv}}", lambda _profile: subscription),
+            ("Update2", "a{sa{sv}}ua{sv}", "a{sv}", _update_subscription),
+        ],
+    )
+    _object(SETTINGS).EmitSignal(
+        SETTINGS_IFACE, "NewConnection", "o", [dbus.ObjectPath(MODEM_PROFILE)]
+    )
+
+
+def _unsubscribe():
+    global subscription
+    subscription = None
+    _object(MAIN_OBJ).RemoveObject(MODEM_PROFILE)
+    _object(SETTINGS).EmitSignal(
+        SETTINGS_IFACE, "ConnectionRemoved", "o", [dbus.ObjectPath(MODEM_PROFILE)]
+    )
+
+
 def _add_and_activate(_manager, settings, _device, point):
     profile = _add_profile(settings, point)
     return (profile, _join(profile))
@@ -398,6 +473,8 @@ def _follow_radio(manager):
 
 
 def load(mock, _parameters):
+    # dbusmock lists the main object only once its template is loaded.
+    mockobject.objects[MAIN_OBJ] = mock
     mock.AddProperties(
         MAIN_IFACE,
         {
@@ -463,8 +540,18 @@ def load(mock, _parameters):
         SETTINGS,
         SETTINGS_IFACE,
         {},
-        [("ListConnections", "", "ao", lambda _settings: _paths(profiles))],
+        [
+            (
+                "ListConnections",
+                "",
+                "ao",
+                lambda _settings: _paths(
+                    [*profiles, *([] if subscription is None else [MODEM_PROFILE])]
+                ),
+            )
+        ],
     )
+    _subscribe("Mobile")
     mock.AddObject(
         IP4,
         IP4_IFACE,
@@ -535,8 +622,27 @@ def Vanishes(self, name):
 @dbus.service.method(MOCK_IFACE, in_signature="s", out_signature="")
 def Subscribed(_self, name):
     """The profile for mobile data has this name; none, for an empty one."""
-    global subscription
-    subscription = str(name)
+    if name:
+        _subscribe(str(name))
+    else:
+        _unsubscribe()
+
+
+@dbus.service.method(MOCK_IFACE, in_signature="", out_signature="")
+def Declared(_self):
+    """The system writes its profile for mobile data again, over what changed in it."""
+    _subscribe("Mobile")
+
+
+@dbus.service.method(MOCK_IFACE, in_signature="", out_signature="sbas")
+def Subscription(_self):
+    """The access point of the profile for mobile data, whether it may roam, and its sections."""
+    gsm = subscription["gsm"]
+    return (
+        gsm.get("apn", ""),
+        not gsm.get("home-only", False),
+        dbus.Array(sorted(subscription), signature="s"),
+    )
 
 
 @dbus.service.method(MOCK_IFACE, in_signature="", out_signature="s")

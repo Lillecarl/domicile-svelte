@@ -43,6 +43,8 @@ export interface ServiceWatch<V> {
   readonly dbus: Pick<Dbus, "match">;
   /** The well-known name whose every signal can change the value. */
   readonly sender: string;
+  /** Only this interface's signals, for a service whose others are many. */
+  readonly interface?: string;
   /**
    * More signals that can change the value, each listened to apart. A
    * refusal of one goes to no `onRefused`: the value can still be read, and
@@ -76,6 +78,7 @@ export const RETRY_MS = 3000;
 export const watchService = <V>({
   dbus,
   sender,
+  interface: only,
   also = [],
   bus = Bus.System,
   read,
@@ -136,7 +139,7 @@ export const watchService = <V>({
       }
     }
   };
-  void keepListening({ sender }, onRefused);
+  void keepListening(only === undefined ? { sender } : { sender, interface: only }, onRefused);
   for (const match of also) {
     void keepListening(match);
   }

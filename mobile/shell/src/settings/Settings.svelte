@@ -110,7 +110,11 @@
     entry.set?.(value);
     close();
   };
+  const refused = $derived(opened?.control.kind === "text" ? opened.control.refused?.(draft.trim()) : undefined);
   const save = (entry: Entry) => {
+    if (refused !== undefined) {
+      return;
+    }
     entry.set?.(
       entry.control.kind === "lines"
         ? draft
@@ -210,6 +214,7 @@
           bind:value={draft}
           onkeydown={(event) => event.key === "Enter" && save(entry)}
         />
+        {#if refused !== undefined}<p class="refused" role="alert">{refused}</p>{/if}
       {/if}
       <div class="actions">
         {#if entry.overridden?.() && entry.reset !== undefined}
@@ -225,7 +230,7 @@
         {/if}
         <span class="gap"></span>
         <button type="button" onclick={close}>Cancel</button>
-        <button class="primary" type="button" onclick={() => save(entry)}>Save</button>
+        <button class="primary" type="button" disabled={refused !== undefined} onclick={() => save(entry)}>Save</button>
       </div>
     {/if}
   </div>
@@ -413,6 +418,16 @@
     background: var(--ui-global-light-background);
     color: inherit;
     font: inherit;
+  }
+
+  .refused {
+    margin: 8px 20px 0;
+    font-size: var(--ui-text-small);
+    color: var(--ui-status-warning);
+  }
+
+  .actions button:disabled {
+    opacity: 0.4;
   }
 
   .actions .primary {

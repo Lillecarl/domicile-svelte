@@ -20,7 +20,15 @@
 
   import { cellIcon } from "./status";
 
-  const { onsim }: { /** Ask for the SIM's code. */ onsim: () => void } = $props();
+  const {
+    onsim,
+    roams,
+  }: {
+    /** Ask for the SIM's code. */
+    onsim: () => void;
+    /** Whether mobile data may go on in another operator's network. */
+    roams: boolean;
+  } = $props();
 
   const domicile = useDomicile();
   let refused = $state<string>();
@@ -50,6 +58,8 @@
   const locked = $derived(modem?.simAsk !== undefined);
   const data = $derived(mobileDataOf(modem));
   const lit = $derived(data === MobileData.On || data === MobileData.Connecting);
+  // ModemManager refuses such a connection before it begins, so its state never tells.
+  const barred = $derived(data === MobileData.Off && modem?.roaming === true && !roams);
   const busy = $derived(data === MobileData.Connecting || data === MobileData.Disconnecting);
 
   let open = $state(false);
@@ -98,7 +108,13 @@
           <h2>Mobile network</h2>
         </header>
         <div class="row">
-          <span>{registered ? modem.operator || "Registered" : locked ? "The SIM is locked" : "No service"}</span>
+          <span>
+            {registered
+              ? `${modem.operator || "Registered"}${modem.roaming ? ", roaming" : ""}`
+              : locked
+                ? "The SIM is locked"
+                : "No service"}
+          </span>
           {#if locked}
             <button
               type="button"
@@ -116,11 +132,11 @@
         <div class="row">
           <span>Mobile data</span>
           <span class="actions">
-            <span class="dim">{DATA[data]}</span>
+            <span class="dim">{barred ? "Off while roaming" : DATA[data]}</span>
             <Switch
               label="Mobile data"
               checked={lit}
-              disabled={busy || data === MobileData.Unavailable}
+              disabled={busy || barred || data === MobileData.Unavailable}
               onchange={() => void toggle()}
             />
           </span>

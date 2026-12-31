@@ -26,7 +26,12 @@ export type Control =
       readonly unit?: string;
     }
   | SliderControl
-  | { readonly kind: "text"; readonly placeholder?: string }
+  /** With `refused`, what it says of the text shows under it, and the text is not saved. */
+  | {
+      readonly kind: "text";
+      readonly placeholder?: string;
+      readonly refused?: (text: string) => string | undefined;
+    }
   /** A file's path, chosen in the shell's file chooser among the files `filter` takes. */
   | { readonly kind: "file"; readonly filter: FileChooserFilter }
   /** One entry a line, such as globs or permission lines. */

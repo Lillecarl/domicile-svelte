@@ -11,6 +11,7 @@ export * from "./memory-files";
 export * from "./mm";
 export * from "./modes";
 export * from "./numbers";
+export * from "./profile";
 export * from "./segments";
 export * from "./sim";
 export * from "./store";

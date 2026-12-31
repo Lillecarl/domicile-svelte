@@ -45,6 +45,9 @@ KEYS: Final = {"\n": "Return", " ": "space"}
 """The keyboard's names for characters that are not their own."""
 
 
+MOBILE_NETWORK: Final = "Mobile network Roaming, 2G to 5G, the SIM's PIN"
+"""The page of :meth:`Phone.open_settings` for the modem."""
+
 PAD: Final = {
     "1": (0, 0), "2": (1, 0), "3": (2, 0),
     "4": (0, 1), "5": (1, 1), "6": (2, 1),

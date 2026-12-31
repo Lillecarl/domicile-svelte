@@ -119,6 +119,8 @@ export type Modem = {
   signal: number;
   /** The network's name, empty while it has none. */
   operator: string;
+  /** Whether that is another operator's network than the SIM's. */
+  roaming: boolean;
   /** MMModemAccessTechnology flags of the current link; 0 while unknown. */
   access: number;
   ownNumbers: readonly string[];
@@ -135,6 +137,9 @@ export type Modem = {
   /** Its SIM's PIN, on or off; undefined while the SIM waits for a code, or the modem does not tell. */
   simLock: SimLock | undefined;
 };
+
+/** MMModem3gppRegistrationState's Roaming, RoamingSmsOnly and RoamingCsfbNotPreferred. */
+const ROAMING: ReadonlySet<number> = new Set([5, 7, 10]);
 
 /** The first modem among `objects`, as the phone has one. */
 export const modemOf = (objects: Objects): Modem | undefined => {
@@ -154,6 +159,7 @@ export const modemOf = (objects: Objects): Modem | undefined => {
     state: number(valueOf(modem, "State"), ModemState.Unknown),
     signal: Array.isArray(quality) ? number(quality[0]) : 0,
     operator: text(valueOf(ifaces[MODEM_3GPP], "OperatorName")),
+    roaming: ROAMING.has(number(valueOf(ifaces[MODEM_3GPP], "RegistrationState"))),
     access: number(valueOf(modem, "AccessTechnologies")),
     ownNumbers: Array.isArray(ownNumbers) ? ownNumbers.filter((each) => typeof each === "string") : [],
     messaging: ifaces[MESSAGING] !== undefined,

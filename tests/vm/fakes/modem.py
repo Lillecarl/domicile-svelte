@@ -1,8 +1,9 @@
 """ModemManager with one modem on a network, as a python-dbusmock template: it rings, takes calls and carries texts.
 
 What the network does is on the mock's own interface: ``Rings``, ``Picks``,
-``Ends``, ``Texts``, ``Network``, ``CarriesData`` and ``AsksPin``. ``Sent`` says
-which texts the phone sent, and ``SimPin`` what the SIM's PIN is.
+``Ends``, ``Texts``, ``Network``, ``Roams``, ``CarriesData`` and ``AsksPin``.
+``Sent`` says which texts the phone sent, ``SimPin`` what the SIM's PIN is, and
+``Asked`` what the last data connection was asked for with.
 """
 
 from __future__ import annotations
@@ -39,6 +40,8 @@ UNKNOWN_REASON, USER_REQUESTED = 0, 1
 # MMModemLock, which are also the keys of the tries that are left.
 NO_LOCK, SIM_PIN, SIM_PUK = 1, 2, 4
 PIN_TRIES, PUK_TRIES = 3, 10
+# MMModem3gppRegistrationState.
+HOME, ROAMING = 1, 5
 # MM_MODEM_3GPP_FACILITY_SIM, in EnabledFacilityLocks.
 PIN_ON = 1
 # How long the network takes over a data connection, in milliseconds.
@@ -53,6 +56,7 @@ DELIVER, SUBMIT = 1, 2
 
 sent: list[tuple[str, str]] = []
 carries_data = True
+asked: dict[str, object] = {}
 codes = {SIM_PIN: "", SIM_PUK: ""}
 tries = {SIM_PIN: PIN_TRIES, SIM_PUK: PUK_TRIES}
 messaging: dict[str, object] = {}
@@ -335,10 +339,24 @@ def _send_puk(_sim, puk, pin):
     _unlocked()
 
 
-def _connect(modem, _properties):
+def _barred():
+    """Whether the bearer must not be up here, as ``modem_3gpp_registration_state_changed`` in ModemManager has it."""
+    return _modem().props[GPP_IFACE]["RegistrationState"] == ROAMING and not asked.get(
+        "allow-roaming", True
+    )
+
+
+def _connect(modem, properties):
     """Answers before the network does, unlike ModemManager: a client learns the end from the state."""
     if modem.props[MODEM_IFACE]["State"] != REGISTERED:
         raise _wrong_state("possible: the modem is not registered, or is connected")
+    asked.clear()
+    asked.update(properties)
+    if _barred():
+        raise dbus.exceptions.DBusException(
+            "Not allowed to connect bearer in 3GPP network: 'Registered in roaming network, and roaming not allowed'",
+            name="org.freedesktop.ModemManager1.Error.Core.Unauthorized",
+        )
     _modem_state(CONNECTING)
     _later(CONNECTING, lambda: CONNECTED if carries_data else REGISTERED)
     return dbus.ObjectPath(f"{MAIN_OBJ}/Bearer/0")
@@ -382,6 +400,7 @@ def load(mock, parameters):
         ],
     )
     modem.AddProperty(GPP_IFACE, "EnabledFacilityLocks", dbus.UInt32(0))
+    modem.props[GPP_IFACE]["RegistrationState"] = dbus.UInt32(HOME)
     _lock_is(NO_LOCK)
     modem.AddMethods(
         SIMPLE_IFACE,
@@ -496,6 +515,22 @@ def SimPin(_self):
     """Whether the SIM asks for its PIN at the next start, and that PIN."""
     locks = _modem().props[GPP_IFACE]["EnabledFacilityLocks"]
     return bool(locks & PIN_ON), codes[SIM_PIN]
+
+
+@dbus.service.method(MOCK_IFACE, in_signature="b", out_signature="")
+def Roams(_self, abroad):
+    """The modem registers with another operator, or with its own again."""
+    _modem().UpdateProperties(
+        GPP_IFACE, {"RegistrationState": dbus.UInt32(ROAMING if abroad else HOME)}
+    )
+    if _barred() and _modem().props[MODEM_IFACE]["State"] in (CONNECTING, CONNECTED):
+        _modem_state(REGISTERED, UNKNOWN_REASON)
+
+
+@dbus.service.method(MOCK_IFACE, in_signature="", out_signature="sb")
+def Asked(_self):
+    """The access point of the last data connection that was asked for, and whether it might roam."""
+    return asked.get("apn", ""), asked.get("allow-roaming", True)
 
 
 @dbus.service.method(MOCK_IFACE, in_signature="b", out_signature="")

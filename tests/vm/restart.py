@@ -1,10 +1,14 @@
-"""The open pages come back after the desk restarts, as after a crash."""
+"""The open pages come back after the desk restarts, as after a crash.
+
+So does roaming that was turned off, though a boot wrote its profile again.
+"""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from domicile_phone import Phone
+from domicile_fakes import Air
+from domicile_phone import MOBILE_NETWORK, Phone
 
 if TYPE_CHECKING:
     from vivarium_runner import Machines
@@ -16,7 +20,11 @@ CARDS = "document.querySelectorAll('.recents .card').length"
 
 async def test(vms: Machines) -> None:
     vm = vms.phone
-    phone = Phone(vm)
+    phone, air = Phone(vm), Air(vm)
+    await phone.close_all()
+    await phone.open_settings(MOBILE_NETWORK)
+    await phone.press("Data roaming", role="switch")
+    await air.until_subscription("own.example", roaming=False)
     await phone.close_all()
 
     async def saved(url: str) -> None:
@@ -37,8 +45,12 @@ async def test(vms: Machines) -> None:
     await phone.desk.run("open", SECOND)
     await saved(SECOND)
 
-    await vm.units.restart("greetd.service", wait=60)
+    await vm.units.stop("greetd.service", wait=60)
+    await air.declared()
+    await air.until_subscription("own.example", roaming=True)
+    await vm.units.start("greetd.service", wait=60)
     await phone.desk.ready()
+    await air.until_subscription("own.example", roaming=False)
 
     async def in_front() -> bool | None:
         rows = await phone.desk.windows()

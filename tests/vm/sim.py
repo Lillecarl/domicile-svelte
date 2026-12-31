@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from domicile_fakes import Modem, ModemState
-from domicile_phone import Phone
+from domicile_phone import MOBILE_NETWORK, Phone
 
 if TYPE_CHECKING:
     from vivarium_runner import Machines
@@ -69,7 +69,7 @@ async def test(vms: Machines) -> None:
     await modem.until_state(ModemState.REGISTERED)
     await phone.shows("The SIM is blocked", shown=False)
 
-    await phone.open_settings("Mobile network 2G to 5G, the SIM's PIN")
+    await phone.open_settings(MOBILE_NETWORK)
     await phone.press("Change SIM PIN Takes the PIN in use, then a new one")
     await types(WRONG)
     await types(PIN)

@@ -21,6 +21,10 @@ import {
   MODE_NAMES,
   type Modes,
   preferredChoices,
+  apnRefused,
+  type DataSettings,
+  type DataValues,
+  differs,
   SimChange,
   type SimLock,
   switchable,
@@ -67,6 +71,12 @@ export type SettingsContext = {
   readonly radio: { readonly modes: Modes; readonly supported: readonly Modes[] } | undefined;
   /** Lets the modem use `modes`: it registers again, so data and calls drop for a few seconds. */
   readonly setRadio: (modes: Modes) => void;
+  /** Mobile data's profile and what was chosen for it; undefined until they are read. */
+  readonly data: DataSettings | undefined;
+  /** Sets one of the profile's values, now and after each start. */
+  readonly chooseData: <Key extends keyof DataValues>(key: Key, value: DataValues[Key]) => void;
+  /** Gives the profile its own value back. */
+  readonly handBackData: (key: keyof DataValues) => void;
   /** The SIM's PIN; undefined without an open SIM. */
   readonly simLock: SimLock | undefined;
   /** Asks for the PIN, then makes `change`. */
@@ -120,7 +130,7 @@ export const PAGES: readonly Page[] = [
     about: "Key combinations and what they do",
   },
   { id: "home", title: "Home screen", parent: ROOT, icon: mdHomeOutline, about: "Hand, hidden apps, search" },
-  { id: "mobile", title: "Mobile network", parent: ROOT, icon: mdAntenna, about: "2G to 5G, the SIM's PIN" },
+  { id: "mobile", title: "Mobile network", parent: ROOT, icon: mdAntenna, about: "Roaming, 2G to 5G, the SIM's PIN" },
   { id: "screenTime", title: "Screen time", parent: ROOT, icon: mdChartBar, about: "Time in each app, per day" },
   {
     id: "privacy",
@@ -731,6 +741,39 @@ const radio = (context: SettingsContext): Entry[] => {
   return [preferred, ...switches];
 };
 
+const data = ({ data: now, chooseData, handBackData }: SettingsContext): Entry[] => {
+  if (now?.profile === undefined) return [];
+  const { profile, choices, refused } = now;
+  const of = (key: keyof DataValues) => ({
+    key: `data.${key}`,
+    page: "mobile",
+    section: "Mobile data",
+    overridden: () => differs(choices[profile.uuid]?.[key]),
+    reset: () => handBackData(key),
+    ...(refused === undefined ? {} : { note: `NetworkManager refused it: ${refused.message}` }),
+  });
+  return [
+    {
+      ...of("roaming"),
+      title: "Data roaming",
+      about: "Use mobile data in other operators' networks, which can cost more",
+      words: "abroad travel foreign",
+      control: { kind: "toggle" },
+      value: () => profile.values.roaming,
+      set: (on) => chooseData("roaming", on === true),
+    },
+    {
+      ...of("apn"),
+      title: "Access point name (APN)",
+      about: "Empty for the one that is known for the SIM. Data reconnects.",
+      words: "internet operator carrier",
+      control: { kind: "text", placeholder: "Automatic", refused: apnRefused },
+      value: () => profile.values.apn,
+      set: (apn) => chooseData("apn", String(apn).trim()),
+    },
+  ];
+};
+
 const sim = ({ simLock, changeSim }: SettingsContext): Entry[] => {
   if (simLock === undefined) return [];
   const at = { page: "mobile", section: "SIM card", words: "sim pin code lock security" };
@@ -757,6 +800,7 @@ const sim = ({ simLock, changeSim }: SettingsContext): Entry[] => {
 
 const ownEntries = (context: SettingsContext): Entry[] => [
   ...vibration(context),
+  ...data(context),
   ...radio(context),
   ...sim(context),
   {

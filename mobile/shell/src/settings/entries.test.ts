@@ -41,6 +41,9 @@ const context = (extra: Partial<SettingsContext> = {}) => {
     },
     radio: undefined,
     setRadio: () => undefined,
+    data: undefined,
+    chooseData: () => undefined,
+    handBackData: () => undefined,
     simLock: undefined,
     changeSim: () => undefined,
     fonts: undefined,
@@ -192,6 +195,37 @@ describe("phoneSettings", () => {
     expect(preferred?.value()).toBe(String(G5));
     preferred?.set?.(String(G4));
     expect(set).toEqual([{ allowed: G4 | G5, preferred: G4 }]);
+  });
+
+  test("roaming and the access point show with a profile, and Reset hands its own back", () => {
+    const asked: unknown[] = [];
+    const entriesOf = (data: SettingsContext["data"]) =>
+      phoneSettings(
+        context({
+          data,
+          chooseData: (key, value) => asked.push([key, value]),
+          handBackData: (key) => asked.push(key),
+        }).context,
+      ).entries.filter(({ key }) => key.startsWith("data."));
+    const profile = { path: "/s/1", uuid: "u", settings: {}, values: { roaming: false, apn: "" }, used: 0 };
+
+    expect(entriesOf(undefined)).toEqual([]);
+    expect(entriesOf({ profile: undefined, choices: {}, refused: undefined })).toEqual([]);
+    const choices = { u: { roaming: { set: false, own: true } } };
+    const [roaming, apn] = entriesOf({ profile, choices, refused: undefined });
+    expect([roaming?.value(), roaming?.overridden?.(), roaming?.note]).toEqual([false, true, undefined]);
+    expect([apn?.value(), apn?.overridden?.()]).toEqual(["", false]);
+    roaming?.set?.(true);
+    roaming?.reset?.();
+    apn?.set?.(" other.example ");
+    expect(asked).toEqual([["roaming", true], "roaming", ["apn", "other.example"]]);
+    if (apn?.control.kind === "text") {
+      expect(apn.control.refused?.("other example")).toBeDefined();
+      expect(apn.control.refused?.("other.example")).toBeUndefined();
+    }
+
+    const refused = { kind: 0, message: "Not authorized" };
+    expect(entriesOf({ profile, choices, refused })[0]?.note).toContain("Not authorized");
   });
 
   test("the SIM's PIN turns on and off, and changes only while it is on", () => {

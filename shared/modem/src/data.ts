@@ -3,7 +3,8 @@
  * switch, through NetworkManager. The switch disconnects NetworkManager's
  * modem device rather than turning WWAN off: WWAN off disables the modem,
  * and texts and calls with it. NetworkManager's network-control action is
- * allowed for the active session, so neither call needs a polkit agent.
+ * allowed for the active session, so neither call needs a polkit agent; a
+ * change of a profile (profile.ts) needs the `networkmanager` group.
  */
 import { Err, Ok, type Result } from "@cprussin/option-result";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
@@ -11,9 +12,9 @@ import { Bus, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/sy
 
 import { type Modem, ModemState, valueOf } from "./mm";
 
-const NM = "org.freedesktop.NetworkManager";
-const NM_ROOT = "/org/freedesktop/NetworkManager";
-const DEVICE = `${NM}.Device`;
+export const NM = "org.freedesktop.NetworkManager";
+export const NM_ROOT = "/org/freedesktop/NetworkManager";
+export const DEVICE = `${NM}.Device`;
 /** NM_DEVICE_TYPE_MODEM. */
 const MODEM_DEVICE = 8;
 
@@ -69,15 +70,23 @@ export type NmBus = Pick<Dbus, "call">;
 
 const failed = (message: string): SystemError => ({ kind: SystemErrorKind.Other, message });
 
-const nm = (bus: NmBus, path: string, iface: string, member: string, signature = "", body: readonly unknown[] = []) =>
-  bus.call({ bus: Bus.System, destination: NM, path, interface: iface, member, signature, body });
+/** Calls `member` of NetworkManager. */
+export const nm = (
+  bus: NmBus,
+  path: string,
+  iface: string,
+  member: string,
+  signature = "",
+  body: readonly unknown[] = [],
+) => bus.call({ bus: Bus.System, destination: NM, path, interface: iface, member, signature, body });
 
 const typeOf = async (bus: NmBus, path: string) =>
   (await nm(bus, path, "org.freedesktop.DBus.Properties", "Get", "ss", [DEVICE, "DeviceType"])).map(
     ({ body }) => [path, valueOf({ type: body[0] }, "type")] as const,
   );
 
-const modemDevice = async (bus: NmBus): Promise<Result<string, SystemError>> =>
+/** NetworkManager's device for the modem. */
+export const modemDevice = async (bus: NmBus): Promise<Result<string, SystemError>> =>
   (await nm(bus, NM_ROOT, NM, "GetDevices")).match({
     Err: async (error) => Err(error),
     Ok: async ({ body }) => {

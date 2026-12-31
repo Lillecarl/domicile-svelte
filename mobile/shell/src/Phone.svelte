@@ -49,6 +49,11 @@
     setModes,
     type Sms,
     watchCalls,
+    type DataKeeper,
+    type DataSettings,
+    type DataValues,
+    keepDataSettings,
+    readChoices,
     type SimChange,
     watchModem,
   } from "@domicile-svelte/modem";
@@ -767,6 +772,31 @@
       }
     });
   });
+  // Roaming and the access point, kept past a boot that writes the profile again.
+  const DATA_CHOICES = "phone.data";
+  let dataSettings = $state.raw<DataSettings>();
+  let dataKeeper: DataKeeper | undefined;
+  $effect(() => {
+    // A locked desk refuses NetworkManager: started again as it unlocks.
+    if (locked.current !== false) {
+      return;
+    }
+    const keeper = keepDataSettings(
+      domicile.dbus,
+      {
+        read: () => readChoices(localStorage.getItem(DATA_CHOICES)),
+        write: (choices) => localStorage.setItem(DATA_CHOICES, JSON.stringify(choices)),
+      },
+      (now) => {
+        dataSettings = now;
+      },
+    );
+    dataKeeper = keeper;
+    return () => {
+      keeper.stop();
+      dataKeeper = undefined;
+    };
+  });
   const settingsContext = {
     get values() {
       return optionValues;
@@ -813,6 +843,11 @@
         );
       }
     },
+    get data() {
+      return dataSettings;
+    },
+    chooseData: <Key extends keyof DataValues>(key: Key, value: DataValues[Key]) => dataKeeper?.choose(key, value),
+    handBackData: (key: keyof DataValues) => dataKeeper?.handBack(key),
     get simLock() {
       return modem?.simLock;
     },
@@ -1838,7 +1873,10 @@
   {#if power.covered !== undefined && power.slept}<div class="ear"></div>{/if}
 {/snippet}
 {#snippet networkTile()}<Network />{/snippet}
-{#snippet mobileTile()}<Mobile onsim={() => simPin?.show()} />{/snippet}
+{#snippet mobileTile()}<Mobile
+    onsim={() => simPin?.show()}
+    roams={dataSettings?.profile?.values.roaming ?? true}
+  />{/snippet}
 {#snippet bluetoothTile()}<Bluetooth />{/snippet}
 {#snippet soundTile()}<Volume />{/snippet}
 {#snippet mixerPanel()}<MixerPanel />{/snippet}
