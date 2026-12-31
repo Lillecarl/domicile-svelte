@@ -1428,7 +1428,7 @@
     { key: "mobile", caption: "Mobile", body: mobileTile },
     { key: "bluetooth", caption: "Bluetooth", body: bluetoothTile },
     { key: "sound", caption: "Sound", wide: true, body: soundTile },
-    { key: "torch", caption: "Torch", body: torchTile },
+    ...(torch.present ? [{ key: "torch", caption: "Torch", body: torchTile }] : []),
     { key: "do-not-disturb", caption: "Do not disturb", body: doNotDisturbTile },
     ...(rotation.present ? [{ key: "auto-rotate", caption: "Auto-rotate", body: autoRotateTile }] : []),
     { key: "stay-awake", caption: "Stay awake", body: stayAwakeTile },
