@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import json
 import math
+import statistics
 import struct
 import subprocess
 import sys
 
 RATE = 48_000
+PIECE = RATE // 10
+"""Samples measured at once: whole turns of every tone that is a multiple of 10 Hz."""
 
 
 def play(node: str, hertz: int) -> None:
@@ -38,6 +41,17 @@ def loudness(samples: tuple[int, ...], hertz: int) -> float:
     return 2 * math.hypot(real, imaginary) / len(samples) / 32_768
 
 
+def level(samples: tuple[int, ...], hertz: int) -> float:
+    """The middle one of the pieces' loudness.
+
+    Not all samples at once: a busy host drops some, the tone goes on out of
+    step, and the parts before and after cancel each other.
+    """
+    starts = range(0, len(samples) - PIECE + 1, PIECE)
+    pieces = [loudness(samples[at : at + PIECE], hertz) for at in starts]
+    return statistics.median(pieces) if pieces else 0.0
+
+
 def heard(file: str, tones: list[int]) -> dict[int, float] | None:
     words = ["ffprobe", "-v", "error", "-select_streams", "a"]
     words += ["-show_entries", "stream=index", "-of", "csv=p=0", file]
@@ -47,7 +61,7 @@ def heard(file: str, tones: list[int]) -> dict[int, float] | None:
     words += ["-ar", str(RATE), "-f", "s16le", "-"]
     raw = subprocess.run(words, check=True, capture_output=True).stdout
     samples = struct.unpack(f"<{len(raw) // 2}h", raw)
-    return {hertz: round(loudness(samples, hertz), 4) for hertz in tones}
+    return {hertz: round(level(samples, hertz), 4) for hertz in tones}
 
 
 if sys.argv[1] == "play":
