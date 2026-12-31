@@ -11,6 +11,7 @@
       "svelte": "./src/CaptivePortal.svelte",
       "default": "./src/CaptivePortal.svelte"
     },
+    "./portal": "./src/portal.ts",
     "./wireguard": "./src/wireguard.ts"
   },
   "scripts": {

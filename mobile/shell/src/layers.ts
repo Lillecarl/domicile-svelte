@@ -1,5 +1,5 @@
 // What the phone shows over its apps: home, Recents, the keypad, the
-// extensions, and the two sheets a finger pulls.
+// extensions, a network's sign-in page, and the two sheets a finger pulls.
 
 import { FLING_SPEED } from "./pull";
 
@@ -31,10 +31,10 @@ export type Base = "app" | "home";
 
 /**
  * What covers the base, one at a time: the running apps as cards, the
- * browser extensions that Home held opens, or the T9 keypad, which only
- * home shows.
+ * browser extensions that Home held opens, the sign-in page of a captive
+ * portal, or the T9 keypad, which only home shows.
  */
-export type Over = "none" | "recents" | "extensions" | "t9";
+export type Over = "none" | "recents" | "extensions" | "sign-in" | "t9";
 
 export type Layers = {
   base: Base;
@@ -74,6 +74,7 @@ export const viewOf = (layers: Layers) => ({
   recents: layers.over === "recents",
   t9: layers.over === "t9",
   extensions: layers.over === "extensions",
+  signIn: layers.over === "sign-in",
 });
 
 /** Who has the phone's keys: the shell while anything of its own shows over the apps, else the app. */
@@ -194,6 +195,12 @@ export const extensionsShown = (layers: Layers): Layers =>
 
 export const extensionsShut = (layers: Layers): Layers => changed(layers, { over: without(layers, "extensions") });
 
+/** The network's sign-in page, from its notification. */
+export const signInShown = (layers: Layers): Layers =>
+  acted(layers, { shade: pulled(layers.shade, 0), drawer: pulled(layers.drawer, 0), over: "sign-in" });
+
+export const signInShut = (layers: Layers): Layers => changed(layers, { over: without(layers, "sign-in") });
+
 export const appShown = (layers: Layers): Layers => acted(layers, { over: "none", base: "app" });
 
 /** Every window closed from Recents. */
@@ -220,7 +227,7 @@ export const locked = (layers: Layers): Layers =>
   changed(layers, { shade: settled(layers.shade), drawer: settled(layers.drawer), over: "none", keys: false });
 
 /** What Back closed, which the caller finishes on the desktop. */
-export type Backed = "shade" | "drawer" | "recents" | "t9" | "extensions" | "keyboard" | "app" | "nothing";
+export type Backed = "shade" | "drawer" | "recents" | "t9" | "extensions" | "sign-in" | "keyboard" | "app" | "nothing";
 
 /** Back closes what is over the app first, as Android's does. */
 export const backed = (layers: Layers, keyboardShown: boolean): [Backed, Layers] => {
@@ -234,6 +241,7 @@ export const backed = (layers: Layers, keyboardShown: boolean): [Backed, Layers]
     case "recents":
     case "t9":
     case "extensions":
+    case "sign-in":
       return [layers.over, changed(layers, { over: "none" })];
     case "none":
       return keyboardShown

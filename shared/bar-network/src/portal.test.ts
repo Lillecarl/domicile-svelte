@@ -12,9 +12,10 @@ const offline = Ok<Network, SystemError>({ connectivity: Connectivity.None, link
 const unanswered = Err<Option<string>, SystemError>({ kind: 0, message: "no answer" } as never);
 
 /** A desk whose checks answer from `answers`, in order, and whose waits run when told. */
-const desk = (answers: Result<Option<string>, SystemError>[]) => {
+const desk = (answers: Result<Option<string>, SystemError>[], recheck?: () => number) => {
   let on: ((network: Result<Network, SystemError>) => void) | undefined;
   const shown: (string | undefined)[] = [];
+  const networks: (string | undefined)[] = [];
   const waits: number[] = [];
   let pending: (() => void) | undefined;
   let checks = 0;
@@ -27,7 +28,11 @@ const desk = (answers: Result<Option<string>, SystemError>[]) => {
       checks += 1;
       return Promise.resolve(answers.shift() ?? Ok(None()));
     },
-    show: (url) => shown.push(url),
+    show: (url, network) => {
+      shown.push(url);
+      networks.push(network);
+    },
+    ...(recheck === undefined ? {} : { recheck }),
     report: () => undefined,
     wait: (ms, then) => {
       waits.push(ms);
@@ -39,6 +44,7 @@ const desk = (answers: Result<Option<string>, SystemError>[]) => {
   return {
     watched,
     shown,
+    networks,
     waits,
     checks: () => checks,
     join: async (network: Result<Network, SystemError>) => {
@@ -64,6 +70,28 @@ describe("followPortals", () => {
     await it.tick();
     expect(it.shown).toEqual(["http://portal/login", undefined]);
     expect(it.waits).toEqual([3000, 3000]);
+  });
+
+  test("names the network whose page it shows", async () => {
+    const it = desk([Ok(Some("http://portal/login"))]);
+    await it.join(wifi("Cafe"));
+    expect(it.networks).toEqual(["Cafe"]);
+  });
+
+  test("waits as long as it is told between checks, and checks now when asked", async () => {
+    let ms = 60_000;
+    const portal = Ok<Option<string>, SystemError>(Some("http://portal/login"));
+    const it = desk([portal, portal, Ok(None())], () => ms);
+    await it.join(wifi("Cafe"));
+    ms = 3000;
+    it.watched.again();
+    await it.join(wifi("Cafe"));
+    expect(it.checks()).toBe(2);
+    expect(it.waits).toEqual([60_000, 3000]);
+    await it.tick();
+    expect(it.shown).toEqual(["http://portal/login", undefined]);
+    it.watched.again();
+    expect(it.checks()).toBe(3);
   });
 
   test("checks a network once, not again for a change of signal", async () => {

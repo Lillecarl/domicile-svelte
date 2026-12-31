@@ -3,11 +3,12 @@
   import type { Gesture, GestureEdge } from "@domicile-desktop/sdk/desktop/gestures";
   import { DEFAULT_NOTIFICATION_ACTION, type Notification } from "@domicile-desktop/sdk/notification";
   import { readOptions, type ThemeOverrides } from "@domicile-desktop/sdk/options";
-  import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
+  import type { SystemError } from "@domicile-desktop/sdk/system";
   import Battery from "@domicile-svelte/plugd-power";
   import LockBattery from "@domicile-svelte/plugd-power/lock";
   import { plugEvent, type PowerDetails, shipMode, watchPlugd } from "@domicile-svelte/plugd-power/plugd";
   import Network from "@domicile-svelte/bar-network";
+  import { followPortals } from "@domicile-svelte/bar-network/portal";
   import Bluetooth from "@domicile-svelte/bar-bluetooth";
   import Idle from "@domicile-svelte/bar-idle";
   import { readPause, writePause } from "@domicile-svelte/bar-notifications/pause";
@@ -167,8 +168,12 @@
   import Brightness from "./Brightness.svelte";
   import DisplaySize from "./DisplaySize.svelte";
   import { commandsOf } from "./commands";
+  import { checkPortal } from "@domicile-desktop/system-network/portal";
+  import { watchNetwork } from "@domicile-desktop/system-network/network";
   import ExtensionsSheet from "./ExtensionsSheet.svelte";
   import { EXPLODE, EXPLODE_FRAMES, EXPLODE_MS, explode } from "./explode";
+  import { notice, notify } from "./notify";
+  import SignIn from "./SignIn.svelte";
   import { inCall, newRing, newTexts, ringingIn, senderOf, textKey } from "./incoming";
   import LockCall from "./LockCall.svelte";
   import * as L from "./layers";
@@ -616,6 +621,7 @@
     recents: showingRecents,
     t9: showingT9,
     extensions: showingExtensions,
+    signIn: showingSignIn,
   } = $derived(L.viewOf(layers));
   const { shade, drawer: drawerSheet, keys: typingKeys } = $derived(layers);
   // A still of each window, for its Recents card: the layout keeps the last
@@ -1078,6 +1084,32 @@
       apps.runAt("domicile-phone.desktop", "");
     }
   };
+  // A network that asks for a sign-in: a notification says so, and a press on
+  // it opens the page, which goes away once the internet answers.
+  let portal = $state.raw<{ url: string; network: string }>();
+  const portalNotice = notice(domicile.dbus);
+  const portals = followPortals({
+    watch: acrossLocks(domicile.session, (on) => watchNetwork(domicile, on)),
+    check: () => checkPortal(domicile),
+    show: (url, network = "the network") => {
+      portal = url === undefined ? undefined : { url, network };
+      if (portal === undefined) {
+        portalNotice.close();
+        layers = L.signInShut(layers);
+      } else {
+        portalNotice.post({
+          app: "Network",
+          icon: "network-wireless",
+          summary: `Sign in to ${network}`,
+          body: "It has no internet before that.",
+        });
+      }
+    },
+    // A sign-in that nobody does costs a check a minute, not one every 3 s.
+    recheck: () => (showingSignIn ? 3000 : 60_000),
+    report: (error) => console.warn("[phone] no answer checking for a captive portal:", error.message),
+  });
+  $effect(() => () => portals.stop());
   let modem = $state.raw<Modem>();
   // A text that comes in is a notification from Messages; a press on it
   // opens the conversation. The texts there at start are not new.
@@ -1088,23 +1120,15 @@
       failed("[phone] could not load contacts")(error);
       return [];
     });
-    const sent = await domicile.dbus.call({
-      bus: Bus.Session,
-      destination: "org.freedesktop.Notifications",
-      path: "/org/freedesktop/Notifications",
-      interface: "org.freedesktop.Notifications",
-      member: "Notify",
-      signature: "susssasa{sv}i",
-      body: ["Messages", 0, "sm.puri.Chatty", senderOf(text.number, known), text.text, ["default", "Open"], {}, -1],
+    const id = await notify(domicile.dbus, {
+      app: "Messages",
+      icon: "sm.puri.Chatty",
+      summary: senderOf(text.number, known),
+      body: text.text,
     });
-    sent.match({
-      Ok: ({ body: [id] }) => {
-        if (typeof id === "number") {
-          textedBy.set(id, text.number);
-        }
-      },
-      Err: failed("[phone] text notification"),
-    });
+    if (id !== undefined) {
+      textedBy.set(id, text.number);
+    }
     void triggerFeedback(domicile.dbus, "org.domicile.Phone", "message-new-instant", -1);
   };
   // A cable in or out vibrates (croshome#54), at feedbackd's profile and strength.
@@ -1122,6 +1146,9 @@
     const number = textedBy.get(notification.id);
     if (number !== undefined) {
       textNumber(number);
+    } else if (portalNotice.is(notification.id)) {
+      layers = L.signInShown(layers);
+      portals.again();
     }
   };
   $effect(() =>
@@ -1666,6 +1693,18 @@
       bottom={NAV_HEIGHT}
       onclose={() => {
         layers = L.extensionsShut(layers);
+      }}
+    />
+  {/if}
+
+  {#if showingSignIn && portal !== undefined}
+    <SignIn
+      url={portal.url}
+      network={portal.network}
+      top={statusHeight}
+      bottom={NAV_HEIGHT + keyboardHeight}
+      onclose={() => {
+        layers = L.signInShut(layers);
       }}
     />
   {/if}

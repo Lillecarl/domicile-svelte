@@ -18,15 +18,19 @@ export type FollowOptions = {
   watch: (on: (network: Result<Network, SystemError>) => void) => () => void;
   /** Where to sign in, or `None` for a network with no portal. */
   check: () => Promise<Result<Option<string>, SystemError>>;
-  /** Called with the sign-in page to show, or `undefined` to hide it. */
-  show: (url: string | undefined) => void;
+  /** Called with the sign-in page to show and the network it is for, or `undefined` to hide it. */
+  show: (url: string | undefined, network?: string) => void;
   /** Hears a check that got no answer. */
   report: (error: SystemError) => void;
+  /** How long to wait before the next check while the sign-in page shows; 3 s unless given. */
+  recheck?: () => number;
   /** Calls `then` after `ms`; returns what cancels it. */
   wait?: (ms: number, then: () => void) => () => void;
 };
 
 export type PortalWatch = {
+  /** Check now instead of at the end of the wait, as `recheck` may have a shorter one from here on. */
+  again: () => void;
   /** The user closed the sign-in page: stop checking until the next network. */
   dismiss: () => void;
   stop: () => void;
@@ -39,9 +43,18 @@ export type PortalWatch = {
  * desk leaves. A check that gets no answer repeats too, each wait twice the
  * last, up to a minute.
  */
-export const followPortals = ({ watch, check, show, report, wait = after }: FollowOptions): PortalWatch => {
+export const followPortals = ({
+  watch,
+  check,
+  show,
+  report,
+  recheck = () => RECHECK_MS,
+  wait = after,
+}: FollowOptions): PortalWatch => {
+  // Set only between two checks.
   let cancel: (() => void) | undefined;
   let name: string | undefined;
+  let label: string | undefined;
   // Counts networks joined, so a check for one left behind is ignored.
   let round = 0;
   let shown = false;
@@ -59,6 +72,13 @@ export const followPortals = ({ watch, check, show, report, wait = after }: Foll
     }
   };
 
+  const later = (ms: number, asked: number, unanswered: number) => {
+    cancel = wait(ms, () => {
+      cancel = undefined;
+      run(asked, unanswered);
+    });
+  };
+
   const run = (asked: number, unanswered: number) => {
     check()
       .then((checked) => {
@@ -68,7 +88,7 @@ export const followPortals = ({ watch, check, show, report, wait = after }: Foll
         checked.match({
           Err: (error) => {
             report(error);
-            cancel = wait(Math.min(RECHECK_MS * 2 ** unanswered, MOST_PATIENCE_MS), () => run(asked, unanswered + 1));
+            later(Math.min(RECHECK_MS * 2 ** unanswered, MOST_PATIENCE_MS), asked, unanswered + 1);
           },
           Ok: (portal) =>
             portal.match({
@@ -76,9 +96,9 @@ export const followPortals = ({ watch, check, show, report, wait = after }: Foll
               Some: (url) => {
                 if (!shown) {
                   shown = true;
-                  show(url);
+                  show(url, label);
                 }
-                cancel = wait(RECHECK_MS, () => run(asked, 0));
+                later(recheck(), asked, 0);
               },
             }),
         });
@@ -94,6 +114,7 @@ export const followPortals = ({ watch, check, show, report, wait = after }: Foll
         const now = nameOf(link);
         if (now !== name) {
           name = now;
+          label = labelOf(link);
           forget();
           hide();
           if (now !== undefined) {
@@ -105,6 +126,12 @@ export const followPortals = ({ watch, check, show, report, wait = after }: Foll
   );
 
   return {
+    again: () => {
+      if (cancel !== undefined) {
+        forget();
+        run(round, 0);
+      }
+    },
     dismiss: () => {
       forget();
       shown = false;
@@ -114,6 +141,19 @@ export const followPortals = ({ watch, check, show, report, wait = after }: Foll
       unwatch();
     },
   };
+};
+
+/** What a person calls the network `link` is on. */
+const labelOf = (link: Link): string | undefined => {
+  switch (link.kind) {
+    case LinkKind.None:
+      return undefined;
+    case LinkKind.Wifi:
+      return link.ssid;
+    case LinkKind.Wired:
+    case LinkKind.Other:
+      return link.name;
+  }
 };
 
 /** Which network `link` is, or `undefined` for none. */

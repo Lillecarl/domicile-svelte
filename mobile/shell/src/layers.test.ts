@@ -77,7 +77,15 @@ describe("launches", () => {
 
   test("anything the user does ends the wait", () => {
     const start = L.ran(layers());
-    for (const step of [L.homed, L.recentsToggled, L.keypadShown, L.drawerShown, L.appShown, L.extensionsShown]) {
+    for (const step of [
+      L.homed,
+      L.recentsToggled,
+      L.keypadShown,
+      L.drawerShown,
+      L.appShown,
+      L.extensionsShown,
+      L.signInShown,
+    ]) {
       const after = step(start);
       expect(L.waitedOut(after, start.launch)).toBe(after);
     }
@@ -189,6 +197,8 @@ describe("soundness", () => {
     L.recentsToggled,
     L.extensionsShown,
     L.extensionsShut,
+    L.signInShown,
+    L.signInShut,
     L.appShown,
     L.allClosed,
     L.rang,
