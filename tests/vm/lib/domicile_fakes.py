@@ -127,11 +127,17 @@ class Ims:
         )
 
     async def runs(self, on: bool = True) -> None:
-        """imsd starts, or stops. The guest has none until then."""
+        """imsd starts and the network takes it, or it stops. The guest has none until then."""
         if on:
             await self.vm.units.start("fake-imsd", wait=60)
+            await self.vm.wait_until_succeeds("busctl status net.catcrafts.IMS1", 20)
+            await self.registers(True)
         else:
             await self.vm.units.stop("fake-imsd", wait=60)
+
+    async def registers(self, on: bool) -> None:
+        """The network takes the phone for calls over IMS, or drops it."""
+        await self._ask("Registers", "b", on)
 
     async def rings(self, number: str) -> str:
         """*number* calls. The call that it is, for the methods below."""
@@ -150,6 +156,18 @@ class Ims:
         """Each call that imsd has: the number and imsd's word for the state."""
         (rows,) = await self._ask("Calls")
         return {call: (number, state) for call, number, state in rows}
+
+    async def until(self, call: str, state: str | None) -> None:
+        """The phone brought *call* there; None once it is over, as imsd then forgets it."""
+
+        async def there() -> bool | None:
+            held = (await self.calls()).get(call)
+            return (None if held is None else held[1]) == state or None
+
+        async def evidence() -> str:
+            return f"the calls are {await self.calls()}"
+
+        await self.vm.until(f"{call} {state}", there, 20, 0.2, evidence)
 
 
 @dataclass(frozen=True, slots=True)

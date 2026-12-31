@@ -67,6 +67,10 @@ rec {
       script = ../tests/vm/lock.py;
       after = [ "requests" ];
     };
+    phases.ims = {
+      script = ../tests/vm/ims.py;
+      after = [ "presses" ];
+    };
     phases.presses = {
       script = ../tests/vm/presses.py;
       after = [ "recording" ];

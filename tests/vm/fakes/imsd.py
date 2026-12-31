@@ -2,7 +2,7 @@
 
 The interface is that of imsd 1.2.7 on a Fairphone 4, seen with ``busctl``.
 The network and whoever is at the other end are on the mock's own interface:
-``Rings``, ``Picks`` and ``Ends``.
+``Registers``, ``Rings``, ``Picks`` and ``Ends``.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ SYSTEM_BUS = True
 
 calls: dict[str, dict[str, object]] = {}
 count = 0
+registered = False
 
 
 def _tell(signal, signature, *arguments):
@@ -91,6 +92,15 @@ def load(mock, _parameters):
                 lambda _imsd, uni: _state(uni, "terminated", "local-hangup"),
             ),
             ("SendDtmf", "ss", "", ""),
+            # The real one also tells the phone's own numbers.
+            (
+                "GetStatus",
+                "",
+                "a{sv}",
+                lambda _imsd: dbus.Dictionary(
+                    {"registered": dbus.Boolean(registered)}, signature="sv"
+                ),
+            ),
             (
                 "GetCalls",
                 "",
@@ -103,10 +113,18 @@ def load(mock, _parameters):
     )
 
 
+@dbus.service.method(MOCK_IFACE, in_signature="b", out_signature="")
+def Registers(_self, on):
+    """The network takes the phone for calls over IMS, or drops it."""
+    global registered
+    registered = bool(on)
+    _tell("RegistrationChanged", "b", registered)
+
+
 @dbus.service.method(MOCK_IFACE, in_signature="s", out_signature="s")
 def Rings(_self, number):
     """*number* calls. The call's name."""
-    # The reason is a guess: no incoming call was captured yet.
+    # The fields are from imsd's main.cpp: no incoming call was captured yet.
     return _add(number, "incoming", "incoming", "incoming")
 
 
