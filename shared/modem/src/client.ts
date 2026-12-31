@@ -27,11 +27,13 @@ import {
   propertiesOf,
   ROOT,
   SERVICE,
+  SIM,
   SMS,
   type Sms,
   smsOf,
   VOICE,
 } from "./mm";
+import type { SimAnswer } from "./sim";
 
 /** Calls to read again without a signal: imsd's, for it says nothing as it dies. */
 const needsWatching = (calls: readonly Call[]): boolean =>
@@ -57,7 +59,7 @@ export type ModemSnapshot = {
 const failed = (message: string): SystemError => ({ kind: SystemErrorKind.Other, message });
 
 const call = (
-  bus: ModemBus,
+  bus: Pick<ModemBus, "call">,
   path: string,
   iface: string,
   member: string,
@@ -331,6 +333,18 @@ export const sendTones = async (bus: ModemBus, { path, line }: CallRef, tones: s
  */
 export const setModes = async (bus: ModemBus, modem: string, { allowed, preferred }: Modes): Done =>
   done(await call(bus, modem, MODEM, "SetCurrentModes", "(uu)", [[allowed, preferred]]));
+
+/**
+ * Give the SIM at `sim` its PIN, or its PUK with the PIN to set. A wrong one
+ * costs a try. The modem starts again after the right one, and finds its
+ * network some seconds later.
+ */
+export const unlockSim = async (bus: Pick<ModemBus, "call">, sim: string, { puk, pin }: SimAnswer): Done =>
+  done(
+    puk === undefined
+      ? await call(bus, sim, SIM, "SendPin", "s", [pin])
+      : await call(bus, sim, SIM, "SendPuk", "ss", [puk, pin]),
+  );
 
 /** Forget a finished call: the call log keeps it. imsd forgets its own calls as they end. */
 export const deleteCall = async (bus: ModemBus, modem: string, { path, line }: CallRef): Done =>

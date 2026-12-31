@@ -111,9 +111,13 @@ rec {
       script = ../tests/vm/data.py;
       after = [ "wifi" ];
     };
+    phases.sim = {
+      script = ../tests/vm/sim.py;
+      after = [ "data" ];
+    };
     phases.recording = {
       script = ../tests/vm/recording.py;
-      after = [ "data" ];
+      after = [ "sim" ];
     };
     nodes.phone = {
       imports = [

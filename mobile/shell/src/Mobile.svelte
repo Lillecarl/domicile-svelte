@@ -20,6 +20,8 @@
 
   import { cellIcon } from "./status";
 
+  const { onsim }: { /** Ask for the SIM's code. */ onsim: () => void } = $props();
+
   const domicile = useDomicile();
   let refused = $state<string>();
   let before: MobileData | undefined;
@@ -45,6 +47,7 @@
   );
   const modem = $derived(reading.current?.match({ Ok: ({ modem }) => modem, Err: () => undefined }));
   const registered = $derived(modem !== undefined && isRegistered(modem));
+  const locked = $derived(modem?.simAsk !== undefined);
   const data = $derived(mobileDataOf(modem));
   const lit = $derived(data === MobileData.On || data === MobileData.Connecting);
   const busy = $derived(data === MobileData.Connecting || data === MobileData.Disconnecting);
@@ -95,7 +98,19 @@
           <h2>Mobile network</h2>
         </header>
         <div class="row">
-          <span>{registered ? modem.operator || "Registered" : "No service"}</span>
+          <span>{registered ? modem.operator || "Registered" : locked ? "The SIM is locked" : "No service"}</span>
+          {#if locked}
+            <button
+              type="button"
+              class="action"
+              onclick={() => {
+                shut();
+                onsim();
+              }}
+            >
+              Unlock SIM
+            </button>
+          {/if}
           {#if registered}<span class="dim">{modem.signal}% signal</span>{/if}
         </div>
         <div class="row">
@@ -125,7 +140,7 @@
     display: inline-flex;
   }
 
-  button {
+  .mobile button {
     width: 44px;
     height: 44px;
     border: none;
@@ -135,7 +150,17 @@
     font-size: var(--ui-icon);
   }
 
-  .lit {
+  .action {
+    min-height: var(--ui-target);
+    padding: 0 16px;
+    border: none;
+    border-radius: 22px;
+    background: var(--ui-global-light-background);
+    color: inherit;
+    font: inherit;
+  }
+
+  .mobile .lit {
     background: var(--ui-accent-normal);
     color: var(--ui-accent-on);
   }

@@ -182,6 +182,7 @@
   import { EXPLODE, EXPLODE_FRAMES, EXPLODE_MS, explode } from "./explode";
   import { notice, notify } from "./notify";
   import SignIn from "./SignIn.svelte";
+  import SimPin from "./SimPin.svelte";
   import { callLog } from "./call-log.svelte";
   import { inCall, newRing, newTexts, ringingIn, senderOf, shownOverLock, textKey } from "./incoming";
   import LockCall from "./LockCall.svelte";
@@ -572,6 +573,7 @@
     power = P.pressed(power, performance.now());
   };
   let powerSheet = $state(false);
+  let simPin = $state<SimPin>();
   // A long press on a dark screen only lights it, as a press does.
   const longPowerKey = () => {
     if (locked.current !== true && P.lit(power, performance.now())) {
@@ -1771,6 +1773,7 @@
     {/snippet}
   </Shade>
   <PowerSheet bind:open={powerSheet} onchosen={closeShade} />
+  <SimPin bind:this={simPin} ontap={() => tapFeedback(domicile.dbus, "org.domicile.Lock")} />
 
   <div class="volume-keys" style:--volume-level-bottom="{NAV_HEIGHT + keyboardHeight + 16}px">
     <Volume bare call={calling} bind:this={volumeKeys} />
@@ -1830,7 +1833,7 @@
   {#if power.covered !== undefined && power.slept}<div class="ear"></div>{/if}
 {/snippet}
 {#snippet networkTile()}<Network />{/snippet}
-{#snippet mobileTile()}<Mobile />{/snippet}
+{#snippet mobileTile()}<Mobile onsim={() => simPin?.show()} />{/snippet}
 {#snippet bluetoothTile()}<Bluetooth />{/snippet}
 {#snippet soundTile()}<Volume />{/snippet}
 {#snippet mixerPanel()}<MixerPanel />{/snippet}

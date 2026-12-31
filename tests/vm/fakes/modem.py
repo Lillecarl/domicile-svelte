@@ -33,8 +33,12 @@ CALL_IFACE = "org.freedesktop.ModemManager1.Call"
 SMS_IFACE = "org.freedesktop.ModemManager1.Sms"
 
 # MMModemState, and the MMModemStateChangeReason of one that a client asked for.
+LOCKED, DISABLED, ENABLING = 2, 3, 5
 REGISTERED, DISCONNECTING, CONNECTING, CONNECTED = 8, 9, 10, 11
 UNKNOWN_REASON, USER_REQUESTED = 0, 1
+# MMModemLock, which are also the keys of the tries that are left.
+NO_LOCK, SIM_PIN, SIM_PUK = 1, 2, 4
+PIN_TRIES, PUK_TRIES = 3, 10
 # How long the network takes over a data connection, in milliseconds.
 CONNECTS = 400
 # MMCallState, MMCallStateReason and MMCallDirection.
@@ -47,6 +51,10 @@ DELIVER, SUBMIT = 1, 2
 
 sent: list[tuple[str, str]] = []
 carries_data = True
+codes = {SIM_PIN: "", SIM_PUK: ""}
+tries = {SIM_PIN: PIN_TRIES, SIM_PUK: PUK_TRIES}
+messaging: dict[str, object] = {}
+"""The texts' interface, which a modem with a locked SIM does not have."""
 count = 0
 
 
@@ -211,6 +219,90 @@ def _later(from_state, to_state):
     GLib.timeout_add(CONNECTS, settle)
 
 
+def _lock_is(lock):
+    _modem().UpdateProperties(
+        MODEM_IFACE,
+        {
+            "UnlockRequired": dbus.UInt32(lock),
+            "UnlockRetries": dbus.Dictionary(
+                {dbus.UInt32(each): dbus.UInt32(left) for each, left in tries.items()},
+                signature="uu",
+            ),
+        },
+    )
+
+
+def _sim_error(name, text):
+    return dbus.exceptions.DBusException(
+        f"Couldn't verify PIN: {text}",
+        name=f"org.freedesktop.ModemManager1.Error.MobileEquipment.{name}",
+    )
+
+
+def _tell_messaging(on):
+    manager = mockobject.objects[MAIN_OBJ]
+    if on:
+        manager.EmitSignal(
+            upstream.OBJECT_MANAGER_IFACE,
+            "InterfacesAdded",
+            "oa{sa{sv}}",
+            [dbus.ObjectPath(MODEM), {MESSAGING_IFACE: messaging}],
+        )
+    else:
+        manager.EmitSignal(
+            upstream.OBJECT_MANAGER_IFACE,
+            "InterfacesRemoved",
+            "oas",
+            [dbus.ObjectPath(MODEM), [MESSAGING_IFACE]],
+        )
+
+
+def _unlocked():
+    """The modem starts again. Its State says Locked until then, as ``set_lock_status`` in ModemManager has it."""
+    tries[SIM_PIN] = PIN_TRIES
+    _lock_is(NO_LOCK)
+
+    def started():
+        _modem().props[MESSAGING_IFACE] = messaging
+        _tell_messaging(True)
+        _modem_state(DISABLED, UNKNOWN_REASON)
+        # NetworkManager turns it on.
+        _modem_state(ENABLING)
+        _later(ENABLING, lambda: REGISTERED)
+        return GLib.SOURCE_REMOVE
+
+    GLib.timeout_add(CONNECTS, started)
+
+
+def _try_code(lock, code):
+    """One try on the SIM. The last wrong PIN makes it ask for the PUK."""
+    if _modem().props[MODEM_IFACE]["UnlockRequired"] != lock:
+        raise dbus.exceptions.DBusException(
+            "Cannot send PIN: device is not SIM-PIN locked",
+            name="org.freedesktop.ModemManager1.Error.Core.WrongState",
+        )
+    if code == codes[lock]:
+        return
+    tries[lock] -= 1
+    if lock == SIM_PIN and tries[lock] == 0:
+        _lock_is(SIM_PUK)
+        raise _sim_error("SimPuk", "blocked")
+    _lock_is(lock)
+    raise _sim_error("IncorrectPassword", "incorrect")
+
+
+def _send_pin(_sim, pin):
+    _try_code(SIM_PIN, pin)
+    _unlocked()
+
+
+def _send_puk(_sim, puk, pin):
+    _try_code(SIM_PUK, puk)
+    codes[SIM_PIN] = str(pin)
+    tries[SIM_PUK] = PUK_TRIES
+    _unlocked()
+
+
 def _connect(modem, _properties):
     """Answers before the network does, unlike ModemManager: a client learns the end from the state."""
     if modem.props[MODEM_IFACE]["State"] != REGISTERED:
@@ -248,6 +340,10 @@ def load(mock, parameters):
         MODEM_IFACE, "OwnNumbers", dbus.Array(["+46700000000"], signature="s")
     )
     modem.AddMethods(MODEM_IFACE, [("SetCurrentModes", "(uu)", "", _set_modes)])
+    mockobject.objects[modem.props[MODEM_IFACE]["Sim"]].AddMethods(
+        upstream.SIM_IFACE,
+        [("SendPin", "s", "", _send_pin), ("SendPuk", "ss", "", _send_puk)],
+    )
     modem.AddMethods(
         SIMPLE_IFACE,
         [("Connect", "a{sv}", "o", _connect), ("Disconnect", "o", "", _disconnect)],
@@ -341,6 +437,18 @@ def Network(_self, state, signal):
         {"SignalQuality": dbus.Struct((dbus.UInt32(signal), dbus.Boolean(True)))},
     )
     _modem_state(state, UNKNOWN_REASON)
+
+
+@dbus.service.method(MOCK_IFACE, in_signature="ss", out_signature="")
+def AsksPin(_self, pin, puk):
+    """The phone starts with a SIM that asks for this PIN, and this PUK after three wrong ones."""
+    global messaging
+    codes.update({SIM_PIN: str(pin), SIM_PUK: str(puk)})
+    tries.update({SIM_PIN: PIN_TRIES, SIM_PUK: PUK_TRIES})
+    messaging = _modem().props.pop(MESSAGING_IFACE)
+    _tell_messaging(False)
+    _lock_is(SIM_PIN)
+    _modem_state(LOCKED, UNKNOWN_REASON)
 
 
 @dbus.service.method(MOCK_IFACE, in_signature="b", out_signature="")

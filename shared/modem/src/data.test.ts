@@ -17,6 +17,7 @@ const modem = (state: ModemState): Modem => ({
   emergencyOnly: false,
   modes: undefined,
   supportedModes: [],
+  simAsk: undefined,
 });
 
 test("mobile data follows the modem's state", () => {

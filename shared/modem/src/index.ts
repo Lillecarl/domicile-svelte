@@ -12,4 +12,5 @@ export * from "./mm";
 export * from "./modes";
 export * from "./numbers";
 export * from "./segments";
+export * from "./sim";
 export * from "./store";

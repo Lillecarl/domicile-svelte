@@ -4,6 +4,7 @@
  */
 
 import { type Modes, modesOf, supportedModesOf } from "./modes";
+import { type SimAsk, simAskOf } from "./sim";
 
 export const SERVICE = "org.freedesktop.ModemManager1";
 export const ROOT = "/org/freedesktop/ModemManager1";
@@ -13,6 +14,7 @@ export const MESSAGING = `${SERVICE}.Modem.Messaging`;
 export const VOICE = `${SERVICE}.Modem.Voice`;
 export const SMS = `${SERVICE}.Sms`;
 export const CALL = `${SERVICE}.Call`;
+export const SIM = `${SERVICE}.Sim`;
 
 /** MMModemState. */
 export enum ModemState {
@@ -128,6 +130,8 @@ export type Modem = {
   modes: Modes | undefined;
   /** Every mix of modes it can be set to. */
   supportedModes: readonly Modes[];
+  /** The code its SIM waits for; it carries only emergency calls until then. */
+  simAsk: SimAsk | undefined;
 };
 
 /** The first modem among `objects`, as the phone has one. */
@@ -154,6 +158,7 @@ export const modemOf = (objects: Objects): Modem | undefined => {
     emergencyOnly: valueOf(ifaces[VOICE], "EmergencyOnly") === true,
     modes: modesOf(valueOf(modem, "CurrentModes")),
     supportedModes: supportedModesOf(valueOf(modem, "SupportedModes")),
+    simAsk: simAskOf(valueOf(modem, "UnlockRequired"), valueOf(modem, "UnlockRetries"), valueOf(modem, "Sim")),
   };
 };
 

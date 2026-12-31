@@ -117,6 +117,10 @@ class Modem:
         """Whether the network lets the phone connect; the refusal comes only after it began."""
         await self._ask("CarriesData", "b", str(on).lower())
 
+    async def asks_pin(self, pin: str, puk: str) -> None:
+        """The SIM is locked, as when the phone starts; the *puk* opens it after three wrong ones."""
+        await self._ask("AsksPin", "ss", pin, puk)
+
     async def network(self, state: ModemState, signal: int = 70) -> None:
         """The modem finds or loses the network, by itself."""
         await self._ask("Network", "iu", state, signal)
