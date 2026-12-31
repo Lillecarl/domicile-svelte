@@ -10,7 +10,7 @@ import {
   SmsState,
 } from "@domicile-svelte/modem";
 
-import { inCall, newRing, newTexts, ringingIn, senderOf, shownOverLock } from "./incoming";
+import { inCall, newRing, newTexts, ringingIn, senderOf, shownOverLock, textKey } from "./incoming";
 
 const call = (path: string, state: CallState): Call => ({
   path,
@@ -61,11 +61,21 @@ describe("incoming texts", () => {
   test("a received text not seen before is new", () => {
     const texts = [
       sms("/a", SmsState.Received),
-      sms("/b", SmsState.Received),
+      { ...sms("/b", SmsState.Received), text: "yo" },
       sms("/c", SmsState.Receiving),
       sms("/d", SmsState.Sent, SmsPduType.Submit),
     ];
-    expect(newTexts(new Set(["/a"]), texts).map(({ path }) => path)).toEqual(["/b"]);
+    expect(newTexts(new Set(texts.slice(0, 1).map(textKey)), texts).map(({ path }) => path)).toEqual(["/b"]);
+  });
+
+  test("ModemManager started again: a new text on an old path is new, an old one on a new path is not", () => {
+    const old = { ...sms("/SMS/0", SmsState.Received), text: "old" };
+    const seen = new Set([textKey(old)]);
+    const after = [
+      { ...old, path: "/SMS/1" },
+      { ...sms("/SMS/0", SmsState.Received), text: "new" },
+    ];
+    expect(newTexts(seen, after).map(({ text }) => text)).toEqual(["new"]);
   });
 
   test("the sender is the contact's name, else the number", () => {

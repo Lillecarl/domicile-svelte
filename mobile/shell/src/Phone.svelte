@@ -169,7 +169,7 @@
   import { commandsOf } from "./commands";
   import ExtensionsSheet from "./ExtensionsSheet.svelte";
   import { EXPLODE, EXPLODE_FRAMES, EXPLODE_MS, explode } from "./explode";
-  import { inCall, newRing, newTexts, ringingIn, senderOf } from "./incoming";
+  import { inCall, newRing, newTexts, ringingIn, senderOf, textKey } from "./incoming";
   import LockCall from "./LockCall.svelte";
   import * as L from "./layers";
   import * as P from "./power";
@@ -1130,10 +1130,10 @@
         Ok: ({ modem: now, texts }) => {
           modem = now;
           if (textsSeen === undefined) {
-            textsSeen = new Set(texts.map(({ path }) => path));
+            textsSeen = new Set(texts.map(textKey));
           } else {
             for (const text of newTexts(textsSeen, texts)) {
-              textsSeen.add(text.path);
+              textsSeen.add(textKey(text));
               void notifyText(text);
             }
           }

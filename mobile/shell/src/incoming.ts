@@ -1,8 +1,15 @@
 import { type Call, CallState, type Contact, isReceived, numberKey, type Sms } from "@domicile-svelte/modem";
 
-/** Texts come in whole that `seen` has not had yet. */
+/**
+ * What tells a text from another. Not its ModemManager path: the numbers in
+ * those start again when ModemManager does, so a new text can have an old
+ * one's path, and an old text a new path.
+ */
+export const textKey = ({ number, timestamp, text }: Sms): string => JSON.stringify([number, timestamp, text]);
+
+/** Texts come in whole whose {@link textKey} `seen` has not had yet. */
 export const newTexts = (seen: ReadonlySet<string>, texts: readonly Sms[]): Sms[] =>
-  texts.filter((text) => isReceived(text) && !seen.has(text.path));
+  texts.filter((text) => isReceived(text) && !seen.has(textKey(text)));
 
 /** A sender's name from the contacts, or the number as it came. */
 export const senderOf = (number: string, contacts: readonly Contact[]): string =>
