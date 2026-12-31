@@ -242,3 +242,13 @@ export const callOf = (path: string, properties: Properties): Call => ({
 
 /** A call that is not over. */
 export const isLive = (call: Call): boolean => call.state !== CallState.Terminated && call.state !== CallState.Unknown;
+
+/** Whether `call` waits for this phone to answer: it rings in, or comes behind one that is on. */
+export const comesIn = ({ state, direction }: Pick<Call, "state" | "direction">): boolean =>
+  state === CallState.RingingIn || (state === CallState.Waiting && direction !== CallDirection.Outgoing);
+
+/** The call to show: one that comes in first, then the one that is on, then one on hold. */
+export const foremost = (calls: readonly Call[]): Call | undefined => {
+  const live = calls.filter(isLive);
+  return live.find(comesIn) ?? live.find(({ state }) => state !== CallState.Held) ?? live[0];
+};

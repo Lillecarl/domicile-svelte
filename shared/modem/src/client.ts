@@ -313,8 +313,24 @@ const dialModem = async (bus: ModemBus, modem: string, number: string): Promise<
 /** Which call: what each action needs of a {@link Call}. */
 export type CallRef = Pick<Call, "path" | "line">;
 
-export const accept = async (bus: ModemBus, { path, line }: CallRef): Done =>
-  done(line === CallLine.Ims ? await ims(bus, "Accept", "s", [path]) : await call(bus, path, CALL, "Accept"));
+/**
+ * Holds the call that is on, and takes the one that waits, or else the held
+ * one: the answer to a second call, and the way back to the first.
+ */
+export const holdAndAccept = async (bus: ModemBus, modem: string): Done =>
+  done(await call(bus, modem, VOICE, "HoldAndAccept"));
+
+/** Answers a call. ModemManager's own Accept refuses one that waits behind another at `modem`. */
+export const accept = async (
+  bus: ModemBus,
+  { path, line, state }: CallRef & Partial<Pick<Call, "state">>,
+  modem?: string,
+): Done =>
+  line === CallLine.Ims
+    ? done(await ims(bus, "Accept", "s", [path]))
+    : state === CallState.Waiting && modem !== undefined
+      ? holdAndAccept(bus, modem)
+      : done(await call(bus, path, CALL, "Accept"));
 
 export const hangup = async (bus: ModemBus, { path, line }: CallRef): Done =>
   done(line === CallLine.Ims ? await ims(bus, "HangUp", "s", [path]) : await call(bus, path, CALL, "Hangup"));

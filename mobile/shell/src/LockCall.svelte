@@ -5,7 +5,7 @@
   The keys never take the focus from the passphrase field.
 -->
 <script lang="ts">
-  import { type Call, CallState, type Contact } from "@domicile-svelte/modem";
+  import { type Call, CallState, comesIn, type Contact } from "@domicile-svelte/modem";
 
   import { senderOf, shownOverLock } from "./incoming";
 
@@ -18,6 +18,7 @@
     onanswer,
     onend,
     onspeaker,
+    onresume,
   }: {
     calls: readonly Call[];
     /** Names for the numbers, as read before the lock. */
@@ -31,17 +32,20 @@
     /** Whether the microphone is muted: a locked desk refuses to open it. */
     muted: boolean;
     onspeaker: () => void;
+    /** Takes a call off hold. */
+    onresume: () => void;
   } = $props();
 
   const id = $props.id();
   const shown = $derived(shownOverLock(calls));
-  const ringing = $derived(shown?.state === CallState.RingingIn);
+  const ringing = $derived(shown !== undefined && comesIn(shown));
+  const held = $derived(shown?.state === CallState.Held);
   const keepFocus = (event: PointerEvent) => event.preventDefault();
 </script>
 
 {#if shown !== undefined}
   <section class="call" data-solid aria-labelledby="{id}-who" aria-live="assertive">
-    <p class="what">{ringing ? "Incoming call" : "On a call"}</p>
+    <p class="what">{ringing ? "Incoming call" : held ? "On hold" : "On a call"}</p>
     <p class="who" id="{id}-who">{senderOf(shown.number, contacts)}</p>
     {#if muted && !ringing}<p class="what">Muted. Unlock to unmute</p>{/if}
     {#if !answerLocked}
@@ -60,16 +64,22 @@
             Hang up
           </button>
           <!-- Where Answer was: a second touch there must not end the call. -->
-          <button
-            class={["speaker", { on: speaker }]}
-            type="button"
-            tabindex="-1"
-            aria-pressed={speaker}
-            onpointerdown={keepFocus}
-            onclick={onspeaker}
-          >
-            Speaker
-          </button>
+          {#if held}
+            <button class="answer" type="button" tabindex="-1" onpointerdown={keepFocus} onclick={onresume}>
+              Resume
+            </button>
+          {:else}
+            <button
+              class={["speaker", { on: speaker }]}
+              type="button"
+              tabindex="-1"
+              aria-pressed={speaker}
+              onpointerdown={keepFocus}
+              onclick={onspeaker}
+            >
+              Speaker
+            </button>
+          {/if}
         {/if}
       </div>
     {/if}

@@ -19,6 +19,7 @@ const call = (dbus: Caller, member: string, signature: string, body: unknown[]) 
  * Runs feedbackd's `event` for `app`: its theme and profile decide whether
  * the phone vibrates or sounds, so "quiet" or "silent" turns it off.
  * `timeout` -1 is the event's own length; 0 repeats it until `endFeedback`.
+ * `profile` holds this one event to less than feedbackd's own.
  * Answers the event's id, or undefined when feedbackd refused or is absent.
  */
 export const triggerFeedback = async (
@@ -26,10 +27,12 @@ export const triggerFeedback = async (
   app: string,
   event: string,
   timeout: number,
+  profile?: FeedbackProfile,
 ): Promise<number | undefined> => {
+  const hints = profile === undefined ? {} : { profile: { signature: "s", value: profile } };
   const fail = failed("[feedback]", event);
   try {
-    const started = await call(dbus, "TriggerFeedback", "ssa{sv}i", [app, event, {}, timeout]);
+    const started = await call(dbus, "TriggerFeedback", "ssa{sv}i", [app, event, hints, timeout]);
     return started.match({
       Ok: ({ body: [id] }) => (typeof id === "number" ? id : undefined),
       Err: fail,

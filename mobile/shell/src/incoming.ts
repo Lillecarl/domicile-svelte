@@ -1,4 +1,13 @@
-import { type Call, CallState, type Contact, isReceived, numberKey, type Sms } from "@domicile-svelte/modem";
+import {
+  type Call,
+  CallState,
+  comesIn,
+  type Contact,
+  foremost,
+  isReceived,
+  numberKey,
+  type Sms,
+} from "@domicile-svelte/modem";
 
 /**
  * What tells a text from another. Not its ModemManager path: the numbers in
@@ -15,9 +24,9 @@ export const newTexts = (seen: ReadonlySet<string>, texts: readonly Sms[]): Sms[
 export const senderOf = (number: string, contacts: readonly Contact[]): string =>
   contacts.find(({ numbers }) => numbers.some((each) => numberKey(each) === numberKey(number)))?.name ?? number;
 
-/** The calls ringing in now, by ModemManager path. */
+/** The calls that wait for an answer now, by ModemManager path: ringing in, or behind a call that is on. */
 export const ringingIn = (calls: readonly Call[]): Set<string> =>
-  new Set(calls.filter(({ state }) => state === CallState.RingingIn).map(({ path }) => path));
+  new Set(calls.filter(comesIn).map(({ path }) => path));
 
 /** Whether a call is dialing, answered or held: the volume keys change its level. */
 export const inCall = (calls: readonly Call[]): boolean =>
@@ -29,6 +38,6 @@ export const inCall = (calls: readonly Call[]): boolean =>
 export const newRing = (before: ReadonlySet<string>, now: ReadonlySet<string>): boolean =>
   [...now].some((path) => !before.has(path));
 
-/** The call a lock screen shows: one ringing in first, else one in progress. */
+/** The call a lock screen shows: one that comes in first, else one in progress. */
 export const shownOverLock = (calls: readonly Call[]): Call | undefined =>
-  calls.find(({ state }) => state === CallState.RingingIn) ?? calls.find((each) => inCall([each]));
+  foremost(calls.filter((each) => comesIn(each) || inCall([each])));

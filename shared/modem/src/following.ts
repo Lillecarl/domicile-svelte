@@ -4,7 +4,7 @@
  * that end with no Phone window, as on a locked phone, which starts no app.
  */
 import { type CallRecord, recordOf } from "./logs";
-import { type Call, CallState, isLive } from "./mm";
+import { type Call, CallState, comesIn, isLive } from "./mm";
 
 export type Followed = {
   readonly startedAt: Date;
@@ -57,10 +57,10 @@ export const follow = (
   return { following: still, ended };
 };
 
-/** `following` where this phone hangs up on `call`: one that still rings is declined. */
+/** `following` where this phone hangs up on `call`: one not answered yet is declined. */
 export const hungUp = (following: Following, call: Call): Following => {
   const followed = following.get(callKey(call));
-  return followed === undefined || call.state !== CallState.RingingIn
+  return followed === undefined || !comesIn(call)
     ? following
     : new Map([...following, [callKey(call), { ...followed, declined: true }]]);
 };

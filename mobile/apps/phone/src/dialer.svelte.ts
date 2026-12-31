@@ -12,10 +12,10 @@ import {
   appendCalls,
   type Call,
   callKey,
+  comesIn,
   CallLine,
   type CallRecord,
   type CallSound,
-  CallState,
   type CallSwitches,
   type Contact,
   contactFor,
@@ -23,8 +23,10 @@ import {
   type Ended,
   follow,
   type Following,
+  foremost,
   forgetEnded,
   hangup,
+  holdAndAccept,
   hungUp,
   isLive,
   type LineSnapshot,
@@ -77,10 +79,10 @@ export class Dialer {
   /** When the shown call went active, for its clock. */
   answeredAt = $state<Date>();
 
-  /** The call to show: the live one, a ringing one first; else one that just ended. */
-  readonly current = $derived(
-    this.calls.find((call) => call.state === CallState.RingingIn) ?? this.calls.find(isLive) ?? this.ended?.call,
-  );
+  /** The call to show: the live one, one that comes in first; else one that just ended. */
+  readonly current = $derived(foremost(this.calls) ?? this.ended?.call);
+  /** The live call behind the one that shows: on while that one comes in, on hold after. */
+  readonly other = $derived(this.calls.find((call) => isLive(call) && !comesIn(call) && call !== this.current));
   /** The sound server's state, once it has said it. */
   #sound = $state.raw<Audio>();
   /** callaudiod's switches, while the modem has a call. */
@@ -171,7 +173,7 @@ export class Dialer {
     this.calls = [...calls];
     const { following, ended } = follow(this.#following, calls, new Date());
     this.#following = following;
-    const shown = this.calls.find(isLive);
+    const shown = foremost(this.calls);
     this.answeredAt = shown === undefined ? undefined : following.get(callKey(shown))?.answeredAt;
     this.#watchModemSwitches(needsAudio(calls, CallLine.Modem));
     ended.forEach((each) => this.#show(each));
@@ -236,9 +238,20 @@ export class Dialer {
   }
 
   async answer(call: Call): Promise<void> {
-    (await accept(this.#desktop.bus, call)).match({
+    (await accept(this.#desktop.bus, call, this.modem?.path)).match({
       Ok: () => undefined,
       Err: (error) => (this.problem = `The call was not answered: ${error.message}`),
+    });
+  }
+
+  /** Holds the call that is on and takes the held one, or just takes it off hold. */
+  async swap(): Promise<void> {
+    if (this.modem === undefined) {
+      return;
+    }
+    (await holdAndAccept(this.#desktop.bus, this.modem.path)).match({
+      Ok: () => undefined,
+      Err: (error) => (this.problem = `The call stays on hold: ${error.message}`),
     });
   }
 

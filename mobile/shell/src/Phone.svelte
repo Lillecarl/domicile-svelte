@@ -39,6 +39,7 @@
   import { Lock } from "@domicile-svelte/lock";
   import {
     accept,
+    holdAndAccept,
     type Call,
     type Contact,
     dialable,
@@ -1145,7 +1146,16 @@
   const callSound = callAudio(domicile, soundServer(domicile), localStorage, () => calls);
   const ended = callLog(domicile, localStorage, () => layout.listing().some(({ title }) => title === "Phone"));
   const answerOverLock = (call: Call) =>
-    void accept(domicile.dbus, call).then((done) => done.match({ Ok: () => undefined, Err: failed("[phone] answer") }));
+    void accept(domicile.dbus, call, modem?.path).then((done) =>
+      done.match({ Ok: () => undefined, Err: failed("[phone] answer") }),
+    );
+  const resumeOverLock = () => {
+    if (modem !== undefined) {
+      void holdAndAccept(domicile.dbus, modem.path).then((done) =>
+        done.match({ Ok: () => undefined, Err: failed("[phone] resume") }),
+      );
+    }
+  };
   const endOverLock = (call: Call) => {
     ended.hungUp(call);
     void hangup(domicile.dbus, call).then((done) =>
@@ -1278,10 +1288,13 @@
             layers = L.rang(layers);
             layout.refocus();
             showPhone();
-            ringer = R.rang(ringer);
-          } else if (rung.size === 0) {
-            ringer = R.hushed(ringer);
+            if (calling) {
+              // Beside the call that is on: one buzz, and no ringtone at the ear.
+              void triggerFeedback(domicile.dbus, "org.domicile.Phone", "phone-incoming-call", -1, "quiet");
+            }
           }
+          // One that waited rings once the other call is over.
+          ringer = rung.size > 0 && !calling ? R.rang(ringer) : R.hushed(ringer);
           ringing = rung;
         },
         Err: () => undefined,
@@ -1850,6 +1863,7 @@
       onanswer={answerOverLock}
       onend={endOverLock}
       onspeaker={callSound.toggleSpeaker}
+      onresume={resumeOverLock}
     />
     <!-- At the bottom, out of the column: what plays must not move the PIN pad under the thumb. -->
     {#if shownOverLock(calls) === undefined}<div class="lock-media"><LockMedia /></div>{/if}

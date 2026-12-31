@@ -27,6 +27,7 @@
     CallOutcome,
     CallState,
     CallStateReason,
+    comesIn,
     dialable,
     duration,
     isRegistered,
@@ -179,9 +180,19 @@
         <h1>{name ?? call.number}</h1>
         {#if name !== undefined}<span class="sub">{call.number}</span>{/if}
         <span class="status">{status}</span>
+        {#if dialer.other !== undefined}
+          {const other = $derived(dialer.other)}
+          {const held = $derived(other.state === CallState.Held)}
+          <span class="other">
+            {nameOrNumber(other.number)} · {held ? "On hold" : "On a call"}
+            {#if held && call.state === CallState.Active}
+              <button class="text" onclick={() => void dialer.swap()}>Swap</button>
+            {/if}
+          </span>
+        {/if}
       </div>
 
-      {#if call.state === CallState.RingingIn}
+      {#if comesIn(call)}
         <div class="answer-row">
           <button class="round red" aria-label="Decline" onclick={() => void dialer.hangup(call)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={HANGUP} /></svg>
@@ -221,6 +232,11 @@
         <div class="answer-row">
           {#if tones}
             <button class="text" onclick={() => (tonesFor = undefined)}>Hide keypad</button>
+          {/if}
+          {#if call.state === CallState.Held}
+            <button class="round green" aria-label="Resume" onclick={() => void dialer.swap()}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={PHONE} /></svg>
+            </button>
           {/if}
           <button class="round red" aria-label="Hang up" onclick={() => void dialer.hangup(call)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={HANGUP} /></svg>
@@ -658,5 +674,17 @@
   }
   .text {
     color: var(--muted);
+  }
+  .other {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    color: var(--muted);
+  }
+  .other .text {
+    min-height: 48px;
+    padding: 0 16px;
+    color: var(--accent);
   }
 </style>

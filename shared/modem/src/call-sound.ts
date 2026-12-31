@@ -13,16 +13,16 @@ import type { SoundServer } from "@domicile-desktop/system-audio/sound-server";
 
 import { type CallSwitches, enableSpeaker, muteMic, SWITCHES_OFF } from "./audio";
 import { callRoute } from "./call-route";
-import { type Call, CallLine, CallState, isLive } from "./mm";
+import { type Call, CallLine, comesIn, isLive } from "./mm";
 
 export type CallSound = Pick<SoundServer, "watch" | "setProfile" | "setMuted">;
 
 /** The sound server's state, and callaudiod's switches; undefined until each is known. */
 export type CallAudio = { sound: Audio | undefined; modem: CallSwitches | undefined };
 
-/** Whether a call on `line` needs call audio: any live one, but one still ringing in. */
+/** Whether a call on `line` needs call audio: any live one, but one not answered yet. */
 export const needsAudio = (calls: readonly Call[], line: CallLine): boolean =>
-  calls.some((call) => call.line === line && isLive(call) && call.state !== CallState.RingingIn);
+  calls.some((call) => call.line === line && isLive(call) && !comesIn(call));
 
 export const microphoneOf = (audio: Audio | undefined): AudioDevice | undefined =>
   audio?.inputs.find((input) => input.default && !input.monitor);

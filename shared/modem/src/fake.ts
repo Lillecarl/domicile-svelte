@@ -64,6 +64,7 @@ const READOUTS: ReadonlySet<string> = new Set([
   "HangUp",
   "GetCalls",
   "SelectMode",
+  "HoldAndAccept",
   "EnableSpeaker",
 ]);
 
@@ -122,11 +123,12 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
     return path;
   }
 
-  /** `number` calls this phone. */
+  /** `number` calls this phone. Behind a call that is on, it waits. */
   ring(number: string): string {
     const path = `${ROOT}/Call/${this.#next++}`;
+    const on = [...this.#calls.values()].some(({ state }) => state === CallState.Active || state === CallState.Held);
     this.#calls.set(path, {
-      state: CallState.RingingIn,
+      state: on ? CallState.Waiting : CallState.RingingIn,
       reason: CallStateReason.IncomingNew,
       direction: CallDirection.Incoming,
       number,
@@ -364,7 +366,18 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
         after(this.#step * 3, () => this.#set(path, CallState.Active, CallStateReason.Accepted));
         return [];
       }
+      case `${VOICE}.HoldAndAccept`: {
+        const inState = (state: CallState) => [...this.#calls].find(([, voice]) => voice.state === state)?.[0];
+        const next = inState(CallState.Waiting) ?? inState(CallState.Held);
+        const on = inState(CallState.Active);
+        if (on !== undefined) this.#set(on, CallState.Held, CallStateReason.Unknown);
+        if (next !== undefined) this.#set(next, CallState.Active, CallStateReason.Accepted);
+        return [];
+      }
       case `${CALL}.Accept`:
+        if (this.#calls.get(path)?.state !== CallState.RingingIn) {
+          return new Error("org.freedesktop.ModemManager1.Error.Core.Failed: This call was not ringing, cannot accept");
+        }
         this.#set(path, CallState.Active, CallStateReason.Accepted);
         return [];
       case `${CALL}.Hangup`:

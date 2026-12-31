@@ -36,6 +36,13 @@ describe("incoming calls", () => {
     expect(ringingIn([call("/a", CallState.RingingIn), call("/b", CallState.Active)])).toEqual(new Set(["/a"]));
   });
 
+  test("one that waits behind a call counts too, and one of ours that waits does not", () => {
+    const waiting = call("/b", CallState.Waiting);
+    expect(ringingIn([call("/a", CallState.Active), waiting])).toEqual(new Set(["/b"]));
+    expect(ringingIn([{ ...waiting, direction: CallDirection.Outgoing }])).toEqual(new Set());
+    expect(inCall([waiting])).toBe(false);
+  });
+
   test("a call is on once dialed or answered, not while it rings in", () => {
     expect(inCall([call("/a", CallState.RingingIn)])).toBe(false);
     expect(inCall([call("/a", CallState.Active)])).toBe(true);
@@ -56,6 +63,10 @@ describe("incoming calls", () => {
     expect(shownOverLock([active, call("/c", CallState.Terminated)])).toBe(active);
     expect(shownOverLock([call("/c", CallState.Terminated)])).toBeUndefined();
     expect(shownOverLock([])).toBeUndefined();
+    const held = call("/d", CallState.Held);
+    expect(shownOverLock([held, active])).toBe(active);
+    expect(shownOverLock([held, call("/e", CallState.Waiting), active])?.path).toBe("/e");
+    expect(shownOverLock([held])).toBe(held);
   });
 });
 

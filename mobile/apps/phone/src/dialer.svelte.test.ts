@@ -99,6 +99,35 @@ test("a call that ends on the locked phone is the shell's to log, and shows once
   stop();
 });
 
+test("a second call is answered beside the first, which waits on hold and comes back", async () => {
+  const fake = new FakeModem({ step: 1 });
+  const dialer = new Dialer({ bus: fake, files: memoryFiles(), sound: new FakeSound() });
+  const stop = dialer.start();
+  await wait(10);
+  const shown = () => [dialer.current?.path, dialer.current?.state, dialer.other?.path, dialer.other?.state];
+  const first = fake.ring("+46700000001");
+  await wait(20);
+  await dialer.answer(dialer.current!);
+  await wait(20);
+  const second = fake.ring("+46700000002");
+  await wait(20);
+  expect(shown()).toEqual([second, CallState.Waiting, first, CallState.Active]);
+  await dialer.answer(dialer.current!);
+  await wait(20);
+  expect(shown()).toEqual([second, CallState.Active, first, CallState.Held]);
+  await dialer.swap();
+  await wait(20);
+  expect(shown()).toEqual([first, CallState.Active, second, CallState.Held]);
+  await dialer.hangup(dialer.current!);
+  await wait(20);
+  expect(shown()).toEqual([second, CallState.Held, undefined, undefined]);
+  await dialer.swap();
+  await wait(20);
+  expect(shown()).toEqual([second, CallState.Active, undefined, undefined]);
+  expect(dialer.problem).toBeUndefined();
+  stop();
+});
+
 test("in an imsd call Speaker and Mute switch the card, and show what another switched", async () => {
   const fake = new FakeModem({ step: 5, ims: true });
   const sound = new FakeSound();
