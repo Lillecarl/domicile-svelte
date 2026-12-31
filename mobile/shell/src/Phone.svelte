@@ -18,6 +18,7 @@
     headHidden,
     heardHeads,
     initialHeads,
+    keyOf,
     unread as unreadOf,
     upOf,
   } from "@domicile-svelte/bar-notifications/toasting";
@@ -44,8 +45,11 @@
     type Contact,
     dialable,
     hangup,
+    hearTexts,
+    isReceived,
     loadContacts,
     type Modem,
+    readText,
     type Modes,
     setModes,
     type Sms,
@@ -194,6 +198,17 @@
   import { callLog } from "./call-log.svelte";
   import { inCall, newRing, newTexts, ringingIn, senderOf, shownOverLock, textKey } from "./incoming";
   import LockCall from "./LockCall.svelte";
+  import LockNotices from "./LockNotices.svelte";
+  import {
+    appModes,
+    type Arrived,
+    lockCards,
+    modeOf,
+    readNotifiers,
+    showsTitle,
+    withNotifiers,
+    withText,
+  } from "./lock-notices";
   import * as L from "./layers";
   import { provideModemWatch } from "./modem-watch";
   import { onceDrawn } from "./once-drawn";
@@ -808,6 +823,9 @@
       dataKeeper = undefined;
     };
   });
+  // Kept here, as an app that sent one last week is still one to choose for.
+  const NOTIFIERS = "phone.notifiers";
+  let notifiers = $state.raw<readonly string[]>(readNotifiers(localStorage.getItem(NOTIFIERS)));
   const settingsContext = {
     get values() {
       return optionValues;
@@ -877,6 +895,9 @@
     },
     get fonts() {
       return installedFonts;
+    },
+    get notifiers() {
+      return notifiers;
     },
     get learned() {
       return learnedSummaries;
@@ -1227,8 +1248,62 @@
     if (id !== undefined) {
       textedBy.set(id, text.number);
     }
-    void triggerFeedback(domicile.dbus, "org.domicile.Phone", "message-new-instant", -1);
+    if (!buzzed.delete(text.path)) void buzzText();
   };
+  const buzzText = () => triggerFeedback(domicile.dbus, "org.domicile.Phone", "message-new-instant", -1);
+  // The texts that buzzed as they came, on the locked phone.
+  const buzzed = new Set<string>();
+  // A text that comes in while locked: the desk refuses a notification then,
+  // so the lock screen shows this list until the unlock posts them. Reading
+  // one takes a rule of the machine's owner; without it only the app shows.
+  let lockedTexts = $state.raw<readonly Arrived[]>([]);
+  const heardText = async (path: string) => {
+    if (domicile.session.locked !== true) return;
+    if (!lockedTexts.some(({ key }) => key === path)) {
+      lockedTexts = withText(lockedTexts, { key: path, app: "Messages", time: Date.now() });
+      void buzzText().then((id) => {
+        if (id !== undefined) buzzed.add(path);
+      });
+    }
+    if (!showsTitle(modeOf(lockChoice, "Messages"))) return;
+    const read = (await readText(domicile.dbus, path)).match({
+      Ok: (text) => (isReceived(text) ? text : undefined),
+      Err: () => undefined,
+    });
+    if (read !== undefined && lockedTexts.some(({ key }) => key === path)) {
+      lockedTexts = withText(lockedTexts, {
+        key: path,
+        app: "Messages",
+        title: senderOf(read.number, contacts),
+        text: read.text,
+        time: Date.now(),
+      });
+    }
+  };
+  $effect(() => hearTexts(domicile.dbus, (path) => void heardText(path).catch(failed("[phone] a text while locked"))));
+  const lockChoice = $derived({
+    mode: optionValues.lockNotifications,
+    apps: appModes(optionValues.lockNotificationApps),
+  });
+  // What came once the screen was dark counts too: nobody saw it.
+  let darkSince: number | undefined;
+  $effect(() => {
+    darkSince = power.slept ? Date.now() : undefined;
+  });
+  let lockedSince = $state<number>();
+  $effect(() => {
+    const changed = () => {
+      if (domicile.session.locked === true) {
+        lockedSince ??= darkSince ?? Date.now();
+      } else {
+        lockedSince = undefined;
+        lockedTexts = [];
+      }
+    };
+    untrack(changed);
+    return domicile.session.on("lockchange", changed);
+  });
+  const listedIcon = (app: string) => apps.listed.find(({ name }) => name === app)?.icon;
   // A cable in or out vibrates (croshome#54), at feedbackd's profile and strength.
   let plugRead: PowerDetails | undefined;
   $effect(() =>
@@ -1588,6 +1663,35 @@
       report,
     );
   });
+  $effect(() => {
+    const names = (listed.current ?? []).map(({ appName }) => appName);
+    untrack(() => {
+      const known = withNotifiers(notifiers, names);
+      if (known !== notifiers) {
+        notifiers = known;
+        localStorage.setItem(NOTIFIERS, JSON.stringify(known));
+      }
+    });
+  });
+  const lockNews = $derived(
+    lockedSince === undefined
+      ? []
+      : lockCards(
+          [
+            ...lockedTexts,
+            ...(heads.before ?? []).map((each): Arrived => ({
+              key: keyOf(each),
+              app: each.appName,
+              title: each.summary,
+              text: each.body,
+              time: each.time,
+              secret: heads.fromPrivate.has(each.id),
+            })),
+          ],
+          lockedSince,
+          lockChoice,
+        ),
+  );
   const TOASTS = 3;
   const toasting = $derived(upOf(heads, TOASTS));
   const pressedToast = (notification: Notification, action: string) => {
@@ -1848,7 +1952,16 @@
     <div class="dim"></div>
   {/if}
 
-  <Lock {pinPad} {pinLength} ontap={() => tapFeedback(domicile.dbus, "org.domicile.Lock")}>
+  {#snippet lockNotices()}
+    <!-- Gone while the screen is dark, so a text that was opened is shut on the next wake. -->
+    {#if !power.slept}<LockNotices cards={lockNews} iconOf={listedIcon} />{/if}
+  {/snippet}
+  <Lock
+    {pinPad}
+    {pinLength}
+    ontap={() => tapFeedback(domicile.dbus, "org.domicile.Lock")}
+    news={lockNews.length > 0 ? lockNotices : undefined}
+  >
     <LockBattery />
     <LockCall
       {calls}

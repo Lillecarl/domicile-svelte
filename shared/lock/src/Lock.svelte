@@ -19,6 +19,7 @@
     pinPad = false,
     pinLength = 0,
     ontap,
+    news,
     children,
   }: {
     /**
@@ -34,6 +35,8 @@
     pinLength?: number;
     /** Each PIN pad key pressed, such as for a vibration. */
     ontap?: () => void;
+    /** Drawn above the field under a small clock, in the big one's place and up from it: the field stays where it is. */
+    news?: Snippet;
     /** Drawn under the field while locked, such as the battery; it must not take the keyboard. Mark what others must keep off with `data-solid`. */
     children?: Snippet;
   } = $props();
@@ -141,7 +144,15 @@
       <div class="picture" style:background-image={`url("${background}")`}></div>
     {/if}
     {#if locked.current === true}
-      <ClockFace small={background !== undefined} />
+      <div class="head">
+        <div class={["face", { covered: news !== undefined }]}><ClockFace small={background !== undefined} /></div>
+        {#if news !== undefined}
+          <div class="news">
+            <ClockFace small />
+            <div class="list">{@render news()}</div>
+          </div>
+        {/if}
+      </div>
       <form onsubmit={submit} data-solid>
         <SecretField
           bind:field={input}
@@ -204,6 +215,48 @@
       grid-row: 1 / -1;
       align-self: center;
       gap: 8px;
+    }
+  }
+
+  .head {
+    position: relative;
+    /* In the column, and in the grid of a phone on its side. */
+    align-self: stretch;
+    justify-self: stretch;
+  }
+
+  .face,
+  .news {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .covered {
+    visibility: hidden;
+  }
+
+  /* Up to the status bar: the field and the pad under it are centred, so the
+     clock ends about 125px above the middle. */
+  .news {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 12px;
+    gap: 4px;
+    max-height: calc(50vh - 170px);
+  }
+
+  .list {
+    align-self: stretch;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  @media (orientation: landscape) and (max-height: 500px) {
+    .beside .news {
+      max-height: calc(50vh + 20px);
     }
   }
 

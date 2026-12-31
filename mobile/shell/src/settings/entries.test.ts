@@ -48,6 +48,7 @@ const context = (extra: Partial<SettingsContext> = {}) => {
     changeSim: () => undefined,
     fonts: undefined,
     apps: [],
+    notifiers: [],
     learned: [],
     forgetLearned: () => undefined,
     forgetAllLearned: () => undefined,
@@ -62,7 +63,10 @@ describe("phoneSettings", () => {
     c.set("feedbackTheme", "/themes/default.json");
     const { pages, entries } = phoneSettings(c);
     // Token overrides are set in the config file only, as Domicile's own Settings shows them.
-    for (const key of Object.keys(options).filter((each) => options[each as keyof typeof options].kind !== "theme")) {
+    // Each app has a row for what lockNotificationApps says of it.
+    const elsewhere = (key: string) =>
+      options[key as keyof typeof options].kind === "theme" || key === "lockNotificationApps";
+    for (const key of Object.keys(options).filter((each) => !elsewhere(each))) {
       const entry = entries.find((each) => each.key === key);
       expect(entry).toBeDefined();
       expect(pages.some((page) => page.id === entry?.page)).toBe(true);
@@ -71,6 +75,18 @@ describe("phoneSettings", () => {
     for (const page of new Set(entries.map((entry) => entry.page))) {
       expect(page === "root" || links.has(page)).toBe(true);
     }
+  });
+
+  test("an app that notified has its own lock screen setting, and hands it back", () => {
+    const { context: c, overrides } = context({ notifiers: ["Mail"] });
+    c.set("lockNotificationApps", ["none Bank"]);
+    const own = (app: string) => phoneSettings(c).entries.find((entry) => entry.key === `lockNotifications:${app}`);
+    expect(own("Bank")?.value()).toBe("none");
+    expect(own("Mail")?.value()).toBe("");
+    own("Mail")?.set?.("title");
+    expect(overrides()["lockNotificationApps"]).toEqual(["none Bank", "title Mail"]);
+    own("Mail")?.set?.("");
+    expect(overrides()["lockNotificationApps"]).toEqual(["none Bank"]);
   });
 
   test("hides Developer options until they are shown", () => {

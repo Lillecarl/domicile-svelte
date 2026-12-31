@@ -39,6 +39,7 @@ import type { About } from "../about";
 import { LARGEST, SMALLEST, STEP } from "../display-size";
 import { fontChoices, type InstalledFonts } from "../fonts";
 import { decimalBytes } from "../hardware";
+import { appModes, LOCK_MODES, type LockMode, withAppMode } from "../lock-notices";
 import { options } from "../options";
 import { type Combo, COMBO_ACTIONS, type ComboAction, opensApp } from "../side-keys";
 import { type GrantableApp, grantPages } from "./grants";
@@ -88,6 +89,8 @@ export type SettingsContext = {
   readonly fonts: InstalledFonts | undefined;
   /** The listed apps, by desktop file ID and name, which a key combination can open and permissions are granted to. */
   readonly apps: readonly GrantableApp[];
+  /** The names apps sent notifications under. */
+  readonly notifiers: readonly string[];
   /** The words the keyboard learned, most used first. */
   readonly learned: readonly LearnedWordSummary[];
   /** Forgets a learned word in every language, and the pairs it is in. */
@@ -103,6 +106,8 @@ export type LearnedWordSummary = {
   readonly languages: readonly string[];
 };
 
+const LOCK_NOTIFICATIONS = "lockNotifications";
+
 export const PAGES: readonly Page[] = [
   { id: ROOT, title: "Settings" },
   { id: "display", title: "Display", parent: ROOT, icon: mdMonitor, about: "Size, colours, font, wallpaper" },
@@ -113,7 +118,13 @@ export const PAGES: readonly Page[] = [
     title: "Lock screen",
     parent: ROOT,
     icon: mdLockOutline,
-    about: "Lock delay, PIN pad, calls while locked",
+    about: "Lock delay, PIN pad, calls and notifications while locked",
+  },
+  {
+    id: LOCK_NOTIFICATIONS,
+    title: "Notifications while locked",
+    parent: "lock",
+    about: "How much shows on the lock screen, and per app",
   },
   {
     id: "keyboard",
@@ -213,6 +224,20 @@ type Meta = {
   /** Whether the entry shows; always when absent. */
   readonly shown?: (values: SettingsContext["values"]) => boolean;
 };
+
+const LOCK_MODE_NAMES: Readonly<Record<LockMode, string>> = {
+  none: "Nothing",
+  app: "App",
+  title: "App and title",
+  text: "App, title, and text on a tap",
+};
+
+const LOCK_MODE_CHOICES: readonly Choice[] = [
+  { value: "none", label: LOCK_MODE_NAMES.none, about: "The lock screen says nothing of it" },
+  { value: "app", label: LOCK_MODE_NAMES.app, about: "Which app, and how many" },
+  { value: "title", label: LOCK_MODE_NAMES.title, about: "Often who wrote, or the subject" },
+  { value: "text", label: LOCK_MODE_NAMES.text, about: "Whoever holds the phone can read it" },
+];
 
 /** A slider for one kind's vibration, shown once a feedbackd theme is named for it to scale. */
 const kindStrength = (title: string, words: string): Meta => ({
@@ -381,6 +406,19 @@ const META: Record<Key, Meta> = {
     title: "Answer calls while locked",
     about: "Answer, decline and hang up without unlocking",
     words: "phone call",
+  },
+  lockNotifications: {
+    page: LOCK_NOTIFICATIONS,
+    title: "Show",
+    about: "Of a notification that comes while the phone is locked",
+    words: "lock screen privacy preview content hide sensitive",
+    control: { kind: "choice", choices: LOCK_MODE_CHOICES },
+  },
+  lockNotificationApps: {
+    page: LOCK_NOTIFICATIONS,
+    title: "Apps with their own setting",
+    about: "A line each: none, app, title or text, then the app's name",
+    shown: () => false,
   },
   keyboardLanguage: {
     page: "keyboard",
@@ -894,6 +932,35 @@ const LEARNED_SHOWN = 300;
  * The learned words page under Keyboard, its link in Learning, and a way to
  * forget them all; nothing while the keyboard learns nothing.
  */
+const AS_THE_REST = "";
+
+/** How much each app that sent a notification shows on the lock screen, where it differs from the rest. */
+const lockNotificationEntries = (context: SettingsContext): Entry[] => {
+  const { lockNotifications, lockNotificationApps: lines } = context.values;
+  const modes = appModes(lines);
+  const rest: Choice = { value: AS_THE_REST, label: `As the rest: ${LOCK_MODE_NAMES[lockNotifications]}` };
+  return [...new Set([...modes.keys(), ...context.notifiers])]
+    .toSorted((a, b) => a.localeCompare(b))
+    .map((app): Entry => ({
+      key: `lockNotifications:${app}`,
+      page: LOCK_NOTIFICATIONS,
+      section: "Apps",
+      title: app,
+      words: "lock screen notification privacy",
+      control: { kind: "choice", choices: [rest, ...LOCK_MODE_CHOICES] },
+      value: () => modes.get(app) ?? AS_THE_REST,
+      set: (value) =>
+        context.set(
+          "lockNotificationApps",
+          withAppMode(
+            lines,
+            app,
+            LOCK_MODES.find((mode) => mode === value),
+          ),
+        ),
+    }));
+};
+
 const learnedPage = (context: SettingsContext): { pages: Page[]; entries: Entry[] } => {
   if (!context.values.learnWords) return { pages: [], entries: [] };
   const { learned } = context;
@@ -996,6 +1063,7 @@ export const phoneSettings = (context: SettingsContext): { pages: readonly Page[
     ...(Object.keys(META) as Key[])
       .filter((key) => META[key].shown?.(context.values) ?? true)
       .map((key) => optionEntry(context, key)),
+    ...lockNotificationEntries(context),
     // After the options, so the keyboard page's Learning section follows Suggestions.
     ...learned.entries,
   ].filter((entry) => context.developer || entry.page !== "developer");

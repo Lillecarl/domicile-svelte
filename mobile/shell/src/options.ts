@@ -8,6 +8,7 @@ import { PHONE_FAMILY } from "@domicile-svelte/theme/css";
 import { DEFAULT_SCHEME } from "@domicile-svelte/theme/schemes";
 import { DEFAULT_SEARCH } from "@domicile-svelte/browser/address";
 
+import { LOCK_MODES } from "./lock-notices";
 import { COMBO_ACTIONS, opensApp } from "./side-keys";
 
 const DOES = `${COMBO_ACTIONS.join(", ")}, or ${opensApp("<desktop file ID>")} to open an app`;
@@ -176,6 +177,15 @@ export const options = defineOptions({
   answerLocked: option.toggle(
     "Whether a call is answered, declined and hung up on the lock screen; off, the lock screen shows who calls and the phone must be unlocked first",
     true,
+  ),
+  lockNotifications: option.choice(
+    "How much the lock screen shows of a notification that comes while locked: none of it, its app, its app and title, or those with its text on a tap, which whoever holds the phone can do",
+    LOCK_MODES,
+    "app",
+  ),
+  lockNotificationApps: option.list(
+    "Apps that lockNotifications does not hold for, a line each: none, app, title or text, then the name the app sends its notifications under, such as `title Messages`",
+    [],
   ),
   pinLength: option.number("Unlock as soon as the PIN is this long; 0 waits for the unlock key", 0, {
     min: 0,

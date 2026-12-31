@@ -7,8 +7,8 @@
  */
 import { Err, Ok, type Result } from "@cprussin/option-result";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
-import { Bus, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
-import { failed as logFailure, watchService } from "@domicile-svelte/svelte";
+import { Bus, ListenedKind, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
+import { failed as logFailure, fromListening, watchService } from "@domicile-svelte/svelte";
 
 import { IMS, IMS_PATH, IMS_SERVICE, imsCallsOf, imsRegisteredOf, isEmergency } from "./ims";
 import type { Modes } from "./modes";
@@ -129,6 +129,33 @@ const each = async <T extends NonNullable<unknown>>(
       return Ok(read.flatMap((one) => one.match({ Ok: (value) => [value], Err: () => [] })));
     },
   });
+
+/**
+ * Calls `onText` with the path of each text as the network brings it, and
+ * again as it changes: a long one comes in parts. A locked desk hears these
+ * signals too, and they say nothing of the text.
+ */
+export const hearTexts = (bus: ModemBus, onText: (path: string) => void): (() => void) => {
+  const came = new Set<string>();
+  return fromListening(
+    () => bus.match({ bus: Bus.System, sender: SERVICE }),
+    "texts",
+  )((heard) => {
+    if (heard.kind !== ListenedKind.Heard) return;
+    const { path, interface: iface, member, body } = heard.item;
+    const [text, received] = body;
+    if (iface === MESSAGING && member === "Added" && received === true && typeof text === "string") {
+      came.add(text);
+      onText(text);
+    } else if (member === "PropertiesChanged" && came.has(path)) {
+      onText(path);
+    }
+  });
+};
+
+/** The text at `path`; an `Err` where a locked desk may not read it. */
+export const readText = async (bus: ModemBus, path: string): Promise<Result<Sms, SystemError>> =>
+  (await properties(bus, path, SMS)).map((read) => smsOf(path, read));
 
 /** ModemManager's modem now; undefined while there is none. */
 const readModemOnly = async (bus: ModemBus): Promise<Result<{ modem: Modem | undefined }, SystemError>> =>

@@ -14,10 +14,12 @@ import {
   deleteCall,
   dial,
   hangup,
+  hearTexts,
   lineFor,
   type ModemBus,
   readCalls,
   readModem,
+  readText,
   sendText,
   setModes,
   watchCalls,
@@ -274,6 +276,26 @@ test("a locked desk reads the calls, not the texts, and answers a call", async (
   expect(calls.map(({ path, state }) => [path, state])).toEqual([[ringing, CallState.RingingIn]]);
   expect((await accept(locked, { path: ringing, line: CallLine.Modem })).isOk()).toBe(true);
   expect((await readCalls(locked)).unwrapOr([])[0]?.state).toBe(CallState.Active);
+});
+
+test("a locked desk hears that a text came, and may not read it", async () => {
+  const fake = new FakeModem({ step: 1 });
+  const locked = lockedDesk(fake);
+  const heard: string[] = [];
+  const stop = hearTexts(locked, (path) => heard.push(path));
+  await sleep(5);
+  const path = fake.receive("+46701234567", "hello");
+  fake.ring("+46701234567");
+  await sleep(5);
+  stop();
+  fake.receive("+46701234567", "after the stop");
+  await sleep(5);
+  expect(heard).toEqual([path]);
+  expect((await readText(locked, path)).isErr()).toBe(true);
+  expect((await readText(fake, path)).map(({ number, text }) => [number, text]).unwrapOr([])).toEqual([
+    "+46701234567",
+    "hello",
+  ]);
 });
 
 test("the calls watch sees a call ring in while the desk is locked", async () => {
