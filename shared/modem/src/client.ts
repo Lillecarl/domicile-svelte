@@ -7,8 +7,9 @@
  */
 import { Err, Ok, type Result } from "@cprussin/option-result";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
-import { Bus, ListenedKind, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
+import { Bus, type DbusSignal, ListenedKind, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
 import { failed as logFailure, fromListening, watchService } from "@domicile-svelte/svelte";
+import { on } from "svelte/events";
 
 import { IMS, IMS_PATH, IMS_SERVICE, imsCallsOf, imsRegisteredOf, isEmergency } from "./ims";
 import type { Modes } from "./modes";
@@ -18,7 +19,6 @@ import {
   CallLine,
   CallState,
   callOf,
-  isLive,
   MESSAGING,
   MODEM,
   type Modem,
@@ -35,15 +35,29 @@ import {
 } from "./mm";
 import { type SimAnswer, type SimAsk, SimChange, SimCode } from "./sim";
 
-/** Calls to read again without a signal: imsd's, for it says nothing as it dies. */
-const needsWatching = (calls: readonly Call[]): boolean =>
-  calls.some((call) => call.line === CallLine.Ims && isLive(call));
-
 /** The bus calls the client makes: the desktop's `dbus`, or a FakeModem. */
 export type ModemBus = Pick<Dbus, "call" | "match">;
 
 /** How long a refused watch or read waits before it asks again. */
 const RETRY_MS = 3000;
+/**
+ * How long an app's page waits for the unlock, which nothing tells it, before
+ * it asks again. Each question of a locked desk wakes polkit. The page asks
+ * at once when it is shown or gets the keys.
+ */
+const LOCKED_RETRY_MS = 30_000;
+const shown = (nudge: () => void): (() => void) => {
+  if (typeof window === "undefined") return () => undefined;
+  const stops = [
+    on(window, "focus", nudge),
+    on(document, "visibilitychange", () => {
+      if (document.visibilityState === "visible") nudge();
+    }),
+  ];
+  return () => {
+    for (const stop of stops) stop();
+  };
+};
 
 /** What ModemManager holds now. */
 export type ModemSnapshot = {
@@ -80,6 +94,24 @@ const NAMES = {
   interface: "org.freedesktop.DBus",
   member: "NameOwnerChanged",
 } as const;
+
+/**
+ * Whether `signal` can change the calls. ModemManager tells of the signal's
+ * strength every two seconds, and imsd leaves the bus as it dies and says
+ * nothing else of that.
+ */
+const tellsOfCalls = ({ interface: iface, member, body: [subject] }: DbusSignal): boolean => {
+  switch (member) {
+    case "PropertiesChanged":
+      return subject === CALL || subject === VOICE;
+    case NAMES.member:
+      return iface !== NAMES.interface || subject === IMS_SERVICE;
+    default:
+      return true;
+  }
+};
+/** Whether `signal` can change what the modem, its texts and its calls are. */
+const tellsOfModem = (signal: DbusSignal): boolean => signal.member !== NAMES.member || tellsOfCalls(signal);
 
 /** A refusal that says there are no imsd calls to show: no imsd here, or a locked desk that may not ask it. */
 const expectedRefusal = (error: SystemError): boolean =>
@@ -241,6 +273,9 @@ export const readCalls = async (bus: ModemBus): Promise<Result<Call[], SystemErr
     Ok: async ({ modem }) => await callsOf(bus, modem),
   });
 
+const isRefusedByLock = (read: Result<NonNullable<unknown>, SystemError>): boolean =>
+  read.match({ Ok: () => false, Err: ({ kind }) => kind === SystemErrorKind.Locked });
+
 /**
  * Calls `onModem` with what ModemManager holds now and after each change it
  * signals, and returns a function that stops. An `Err` is a D-Bus failure,
@@ -254,13 +289,15 @@ export const watchModem = (
   watchService({
     dbus: bus,
     sender: SERVICE,
-    also: [IMS_SIGNALS],
+    also: [IMS_SIGNALS, NAMES],
     read: () => readModem(bus),
     onValue: onModem,
     onRefused: (error) => onModem(Err(error)),
-    // A read refused now, as while the desk is locked, is read again:
-    // nothing may signal for a long while after.
-    again: (snapshot) => snapshot.match({ Err: () => true, Ok: ({ calls }) => needsWatching(calls) }),
+    // Locked, it reads nothing whatever is told.
+    relevant: (signal, last) => tellsOfModem(signal) && !(last !== undefined && isRefusedByLock(last)),
+    nudged: shown,
+    // A read refused now is read again: nothing may signal for a long while after.
+    again: (snapshot) => (isRefusedByLock(snapshot) ? Math.max(retryMs, LOCKED_RETRY_MS) : snapshot.isErr()),
     tag: "modem",
     retryMs,
   });
@@ -274,11 +311,12 @@ export const watchCalls = (
   watchService({
     dbus: bus,
     sender: SERVICE,
-    also: [IMS_SIGNALS],
+    also: [IMS_SIGNALS, NAMES],
     read: () => readCalls(bus),
     onValue: onCalls,
     onRefused: (error) => onCalls(Err(error)),
-    again: (calls) => calls.match({ Err: () => true, Ok: needsWatching }),
+    relevant: tellsOfCalls,
+    again: (calls) => calls.isErr(),
     tag: "calls",
     retryMs,
   });
@@ -299,6 +337,9 @@ export const readLine = async (bus: ModemBus): Promise<Result<LineSnapshot, Syst
     },
   });
 
+const isLockedLine = (line: Result<LineSnapshot, SystemError>): boolean =>
+  line.match({ Ok: ({ ims: known }) => known === undefined, Err: ({ kind }) => kind === SystemErrorKind.Locked });
+
 /** As {@link watchModem}, for the Phone app: it goes on while the desk is locked, and reads again after. */
 export const watchLine = (
   bus: ModemBus,
@@ -308,13 +349,14 @@ export const watchLine = (
   watchService({
     dbus: bus,
     sender: SERVICE,
-    also: [IMS_SIGNALS],
+    also: [IMS_SIGNALS, NAMES],
     read: () => readLine(bus),
     onValue: onLine,
     onRefused: (error) => onLine(Err(error)),
-    // Nothing signals the unlock to an app's page.
-    again: (line) =>
-      line.match({ Err: () => true, Ok: ({ calls, ims: known }) => known === undefined || needsWatching(calls) }),
+    relevant: (signal, last) =>
+      last !== undefined && isLockedLine(last) ? tellsOfCalls(signal) : tellsOfModem(signal),
+    nudged: shown,
+    again: (line) => (isLockedLine(line) ? Math.max(retryMs, LOCKED_RETRY_MS) : line.isErr()),
     tag: "line",
     retryMs,
   });

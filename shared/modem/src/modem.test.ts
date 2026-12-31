@@ -25,6 +25,7 @@ import {
   sendText,
   setModes,
   watchCalls,
+  watchLine,
   watchModem,
 } from "./client";
 import { contactFor, parseVcards } from "./contacts";
@@ -490,35 +491,60 @@ test("an imsd that does not answer hides none of ModemManager's calls", async ()
   expect((await readCalls(bus)).unwrapOr([]).map(({ path }) => path)).toEqual([ringing]);
 });
 
-test("a call whose imsd dies ends, though nothing says so", async () => {
+test("a call whose imsd dies ends, and nothing is asked in between", async () => {
   const fake = new FakeModem({ step: 1, ims: true });
   fake.ringOverIms("+46701740605");
-  let dead = false;
-  let reads = 0;
-  const bus: ModemBus = {
-    call: async (request) => {
-      if (request.destination !== IMS_SERVICE) {
-        return fake.call(request);
-      }
-      reads += 1;
-      return dead
-        ? Err({ kind: SystemErrorKind.Dbus, message: "org.freedesktop.DBus.Error.ServiceUnknown: gone" })
-        : fake.call(request);
-    },
-    match: fake.match.bind(fake),
-  };
   let calls: readonly Call[] = [];
-  const stop = watchCalls(bus, (read) => (calls = read.unwrapOr([])), 5);
+  const stop = watchCalls(fake, (read) => (calls = read.unwrapOr([])), 5);
   await sleep(20);
   expect(calls).toHaveLength(1);
-  dead = true;
+  const before = fake.log.length;
   await sleep(20);
-  expect(calls).toEqual([]);
-  // Only while there is such a call.
-  const before = reads;
+  expect(fake.log).toHaveLength(before);
+  fake.imsdDies();
   await sleep(20);
   stop();
-  expect(reads).toBe(before);
+  expect(calls).toEqual([]);
+});
+
+test("the signal's strength is news to the modem's watch alone", async () => {
+  const fake = new FakeModem({ step: 1 });
+  let modems = 0;
+  let calls = 0;
+  const stops = [watchModem(fake, () => (modems += 1), 5), watchCalls(fake, () => (calls += 1), 5)];
+  await sleep(20);
+  const before = { modems, calls };
+  fake.signalChanges();
+  await sleep(20);
+  for (const stop of stops) stop();
+  expect(modems).toBeGreaterThan(before.modems);
+  expect(calls).toBe(before.calls);
+});
+
+test("the pages of Phone and Messages ask a locked desk nothing while they wait for the unlock", async () => {
+  const fake = new FakeModem({ step: 1, ims: true });
+  fake.locked = true;
+  let asked = 0;
+  const bus: ModemBus = {
+    call: async (request) => ((asked += 1), await fake.call(request)),
+    match: fake.match.bind(fake),
+  };
+  const lines: (boolean | undefined)[] = [];
+  const stops = [
+    watchModem(bus, () => undefined, 5),
+    watchLine(bus, (line) => lines.push(line.match({ Ok: ({ ims }) => ims, Err: () => undefined })), 5),
+  ];
+  await sleep(20);
+  const before = asked;
+  fake.signalChanges();
+  await sleep(30);
+  expect(asked).toBe(before);
+  // A call is news to Phone on a locked desk too.
+  fake.ringOverIms("+46701740605");
+  await sleep(20);
+  for (const stop of stops) stop();
+  expect(asked).toBeGreaterThan(before);
+  expect(new Set(lines)).toEqual(new Set([undefined]));
 });
 
 test("a locked desk sees an IMS call ring in and answers it; without the lane it still reads the modem's", async () => {

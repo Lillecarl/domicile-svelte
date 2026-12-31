@@ -1,5 +1,5 @@
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
-import { Bus, type DbusMatch, ListenedKind, type SystemError } from "@domicile-desktop/sdk/system";
+import { Bus, type DbusMatch, type DbusSignal, ListenedKind, type SystemError } from "@domicile-desktop/sdk/system";
 
 import { Timers } from "./timers";
 import { failed } from "./failure";
@@ -37,7 +37,7 @@ export const rerun = (run: () => Promise<void>, failed: (error: unknown) => void
 };
 
 /** Signals of one more service that can change a watched value. */
-export type AlsoWatched = Readonly<Pick<DbusMatch, "path" | "interface">> & { readonly sender: string };
+export type AlsoWatched = Readonly<Pick<DbusMatch, "path" | "interface" | "member">> & { readonly sender: string };
 
 export interface ServiceWatch<V> {
   readonly dbus: Pick<Dbus, "match">;
@@ -52,6 +52,13 @@ export interface ServiceWatch<V> {
    */
   readonly also?: readonly AlsoWatched[];
   readonly bus?: Bus;
+  /** Whether `signal` can change the value, which was `last`. Without it every signal can. */
+  readonly relevant?: (signal: DbusSignal, last: V | undefined) => boolean;
+  /**
+   * Calls back when the value may have changed with no signal, as when the
+   * page is shown again. It is read only where `again` waits to.
+   */
+  readonly nudged?: (nudge: () => void) => () => void;
   /** Reads the whole value. Signals come in bursts; reads never overlap. */
   readonly read: () => Promise<V>;
   readonly onValue: (value: V) => void;
@@ -59,9 +66,10 @@ export interface ServiceWatch<V> {
   readonly onRefused?: (error: SystemError) => void;
   /**
    * Whether to read again in `retryMs` with no signal: after a failed read, or
-   * while the value can change with nothing to say so.
+   * while the value can change with nothing to say so. A number is how many
+   * ms to wait in place of `retryMs`.
    */
-  readonly again?: (value: V) => boolean;
+  readonly again?: (value: V) => boolean | number;
   /** Owner tag for logs. */
   readonly tag: string;
   readonly retryMs?: number;
@@ -81,6 +89,8 @@ export const watchService = <V>({
   interface: only,
   also = [],
   bus = Bus.System,
+  relevant,
+  nudged,
   read,
   onValue,
   onRefused,
@@ -92,6 +102,7 @@ export const watchService = <V>({
   const stops = new Set<() => void>();
   const timers = new Timers();
   const retry = timers.slot();
+  let last: V | undefined;
   const report = failed(`[${tag}]`);
   const reread: () => void = rerun(async () => {
     if (stopped) {
@@ -101,9 +112,11 @@ export const watchService = <V>({
     if (stopped) {
       return;
     }
+    last = value;
     onValue(value);
-    if (again?.(value) === true && !retry.pending) {
-      retry.start(retryMs, reread);
+    const wait = again?.(value) ?? false;
+    if (wait !== false && !retry.pending) {
+      retry.start(wait === true ? retryMs : wait, reread);
     }
   }, report);
   const listen = async (match: AlsoWatched, refused: ((error: SystemError) => void) | undefined): Promise<void> => {
@@ -123,7 +136,11 @@ export const watchService = <V>({
         const reader = listening.items.getReader();
         reread();
         for (let next = await reader.read(); !next.done && !stopped; next = await reader.read()) {
-          if (next.value.kind === ListenedKind.Missed || next.value.kind === ListenedKind.Heard) {
+          const { value: heard } = next;
+          if (
+            heard.kind === ListenedKind.Missed ||
+            (heard.kind === ListenedKind.Heard && (relevant === undefined || relevant(heard.item, last)))
+          ) {
             reread();
           }
         }
@@ -143,8 +160,12 @@ export const watchService = <V>({
   for (const match of also) {
     void keepListening(match);
   }
+  const stopNudges = nudged?.(() => {
+    if (last !== undefined && (again?.(last) ?? false) !== false) reread();
+  });
   return () => {
     stopped = true;
+    stopNudges?.();
     timers.end();
     for (const stop of stops) {
       stop();

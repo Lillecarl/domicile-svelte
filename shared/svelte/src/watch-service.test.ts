@@ -77,3 +77,42 @@ test("a watch whose stream ends listens again", async () => {
   expect(matches).toBeGreaterThan(1);
   expect(seen.length).toBeGreaterThan(0);
 });
+
+test("a nudge reads again only what waits to, and a signal that says nothing of the value does not", async () => {
+  let tell: (member: string) => void = () => undefined;
+  const items = new ReadableStream({
+    start: (controller) => {
+      tell = (member) => controller.enqueue({ kind: ListenedKind.Heard, item: { member } });
+    },
+  });
+  let nudge: () => void = () => undefined;
+  let nudging = true;
+  let locked = true;
+  const seen: boolean[] = [];
+  const stop = watchService({
+    dbus: { match: async () => Ok({ stop: () => undefined, items }) } as never,
+    sender: "org.example",
+    relevant: ({ member }) => member === "Changed",
+    nudged: (again) => ((nudge = again), () => (nudging = false)),
+    read: async () => locked,
+    onValue: (value) => seen.push(value),
+    again: (value) => (value ? 60_000 : false),
+    tag: "test",
+    retryMs: 1,
+  });
+  await settle();
+  tell("Strength");
+  await settle();
+  expect(seen).toEqual([true]);
+  tell("Changed");
+  await settle();
+  expect(seen).toEqual([true, true]);
+  locked = false;
+  nudge();
+  await settle();
+  nudge();
+  await settle();
+  expect(seen).toEqual([true, true, false]);
+  stop();
+  expect(nudging).toBe(false);
+});

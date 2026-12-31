@@ -90,7 +90,7 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
   #texts = new Map<string, Text>();
   #calls = new Map<string, Voice>();
   #imsCalls = new Map<string, ImsVoice>();
-  readonly #ims: boolean;
+  #ims: boolean;
   readonly #imsSwitches: ImsSwitches;
   #next = 0;
   #modes: Modes = { allowed: G3 | G4 | G5, preferred: G5 };
@@ -147,6 +147,19 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
     });
     this.#signal(MODEM_PATH, VOICE, "CallAdded", "o", [path]);
     return path;
+  }
+
+  /** imsd dies with its calls: the bus tells that its name is free, and nothing tells of the calls. */
+  imsdDies(): void {
+    this.#ims = false;
+    this.#imsCalls.clear();
+    this.#signal("/org/freedesktop/DBus", "org.freedesktop.DBus", "NameOwnerChanged", "sss", [IMS_SERVICE, ":1.9", ""]);
+  }
+
+  /** The signal's strength changes, as it does every two seconds on a phone. */
+  signalChanges(): void {
+    const changed = { SignalQuality: v("(ub)", [71, true]) };
+    this.#signal(MODEM_PATH, "org.freedesktop.DBus.Properties", "PropertiesChanged", "sa{sv}as", [MODEM, changed, []]);
   }
 
   /** The far end hangs up `path`. */
