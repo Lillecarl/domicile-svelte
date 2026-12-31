@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { type Call, CallState, comesIn, type Contact } from "@domicile-svelte/modem";
-  import { mdMicrophoneOff } from "@domicile-svelte/theme/glyphs";
+  import { mdMicrophoneOff, mdStop } from "@domicile-svelte/theme/glyphs";
 
   import { senderOf, shownOverLock } from "./incoming";
 
@@ -20,6 +20,7 @@
     onend,
     onspeaker,
     onmute,
+    onstoprecording,
     onresume,
   }: {
     calls: readonly Call[];
@@ -35,6 +36,8 @@
     muted: boolean;
     onspeaker: () => void;
     onmute: (call: Call, muted: boolean) => void;
+    /** Ends the recording. One is started on the open phone only. */
+    onstoprecording: (call: Call) => void;
     /** Takes a call off hold. */
     onresume: () => void;
   } = $props();
@@ -64,6 +67,18 @@
       <p class="what">Unlock to {ringing ? "answer" : "hang up"}</p>
     {:else}
       <div class="keys">
+        {#if shown.recording === true}
+          <button
+            class="round stop"
+            type="button"
+            tabindex="-1"
+            aria-label="Stop recording"
+            onpointerdown={keepFocus}
+            onclick={() => onstoprecording(shown)}
+          >
+            {mdStop}
+          </button>
+        {/if}
         {#if ringing}
           <button class="end" type="button" tabindex="-1" onpointerdown={keepFocus} onclick={() => onend(shown)}>
             Decline
@@ -94,7 +109,7 @@
             {#if shown.muted !== undefined}
               <!-- Clear of where Answer was: a second touch there must not mute. -->
               <button
-                class={["speaker", "mute", { on: shown.muted }]}
+                class={["speaker", "round", "mute", { on: shown.muted }]}
                 type="button"
                 tabindex="-1"
                 aria-label="Mute"
@@ -185,12 +200,21 @@
     color: var(--ui-global-normal-background);
   }
 
-  .mute {
+  .round {
     position: absolute;
-    inset-inline-end: 16px;
     min-width: 48px;
     padding: 0;
     font-size: var(--ui-icon);
+  }
+
+  .mute {
+    inset-inline-end: 16px;
+  }
+
+  .stop {
+    inset-inline-start: 16px;
+    background: var(--ui-global-normal-background);
+    color: var(--ui-status-error);
   }
 
   .end {

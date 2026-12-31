@@ -53,6 +53,7 @@
     type Modem,
     muteImsCall,
     readText,
+    recordImsCall,
     type Modes,
     setModes,
     type Sms,
@@ -1181,6 +1182,10 @@
     void muteImsCall(domicile.dbus, call, muted).then((done) =>
       done.match({ Ok: () => undefined, Err: failed("[phone] mute") }),
     );
+  const stopRecordingOverLock = (call: Call) =>
+    void recordImsCall(domicile.dbus, call, false).then((done) =>
+      done.match({ Ok: () => undefined, Err: failed("[phone] stop recording") }),
+    );
   const endOverLock = (call: Call) => {
     ended.hungUp(call);
     void hangup(domicile.dbus, call).then((done) =>
@@ -2044,6 +2049,7 @@
       onend={endOverLock}
       onspeaker={callSound.toggleSpeaker}
       onmute={muteOverLock}
+      onstoprecording={stopRecordingOverLock}
       onresume={resumeOverLock}
     />
     <!-- At the bottom, out of the column: what plays must not move the PIN pad under the thumb. -->
