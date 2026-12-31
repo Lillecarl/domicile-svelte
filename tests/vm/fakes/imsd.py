@@ -1,0 +1,131 @@
+"""imsd, which runs a phone's calls over IMS, as a python-dbusmock template: its calls, their states and signals.
+
+The interface is that of imsd 1.2.7 on a Fairphone 4, seen with ``busctl``.
+The network and whoever is at the other end are on the mock's own interface:
+``Rings``, ``Picks`` and ``Ends``.
+"""
+
+from __future__ import annotations
+
+import time
+
+import dbus
+import dbus.service
+from dbusmock import MOCK_IFACE, mockobject
+
+BUS_NAME = "net.catcrafts.IMS1"
+MAIN_OBJ = "/net/catcrafts/IMS1"
+MAIN_IFACE = BUS_NAME
+SYSTEM_BUS = True
+
+calls: dict[str, dict[str, object]] = {}
+count = 0
+
+
+def _tell(signal, signature, *arguments):
+    mockobject.objects[MAIN_OBJ].EmitSignal(
+        MAIN_IFACE, signal, signature, list(arguments)
+    )
+
+
+def _wire(call):
+    return dbus.Dictionary(call, signature="sv")
+
+
+def _add(number, state, reason, direction):
+    global count
+    count += 1
+    uni = f"ims-call-{count}"
+    calls[uni] = {
+        "uni": dbus.String(uni),
+        "number": dbus.String(number),
+        "state": dbus.String(state),
+        "reason": dbus.String(reason),
+        "startedAt": dbus.Int64(int(time.time())),
+        "answeredAt": dbus.Int64(0),
+        "direction": dbus.String(direction),
+    }
+    _tell("CallAdded", "sa{sv}", uni, _wire(calls[uni]))
+    return uni
+
+
+def _held(uni):
+    if uni not in calls:
+        raise dbus.exceptions.DBusException(
+            f"no call {uni!r}", name=f"{BUS_NAME}.Error.NoSuchCall"
+        )
+    return calls[uni]
+
+
+def _state(uni, state, reason):
+    call = _held(uni)
+    call["state"], call["reason"] = dbus.String(state), dbus.String(reason)
+    if state == "active":
+        call["answeredAt"] = dbus.Int64(int(time.time()))
+    _tell("CallStateChanged", "sss", uni, state, reason)
+    if state == "terminated":
+        del calls[uni]
+        _tell("CallDeleted", "s", uni)
+
+
+def load(mock, _parameters):
+    mock.AddMethods(
+        MAIN_IFACE,
+        [
+            (
+                "Dial",
+                "s",
+                "s",
+                lambda _imsd, number: _add(number, "dialing", "outgoing", "outgoing"),
+            ),
+            (
+                "Accept",
+                "s",
+                "",
+                lambda _imsd, uni: _state(uni, "active", "accepted"),
+            ),
+            (
+                "HangUp",
+                "s",
+                "",
+                lambda _imsd, uni: _state(uni, "terminated", "local-hangup"),
+            ),
+            ("SendDtmf", "ss", "", ""),
+            (
+                "GetCalls",
+                "",
+                "aa{sv}",
+                lambda _imsd: dbus.Array(
+                    [_wire(call) for call in calls.values()], signature="a{sv}"
+                ),
+            ),
+        ],
+    )
+
+
+@dbus.service.method(MOCK_IFACE, in_signature="s", out_signature="s")
+def Rings(_self, number):
+    """*number* calls. The call's name."""
+    # The reason is a guess: no incoming call was captured yet.
+    return _add(number, "incoming", "incoming", "incoming")
+
+
+@dbus.service.method(MOCK_IFACE, in_signature="s", out_signature="")
+def Picks(_self, uni):
+    """Whom the phone calls answers."""
+    _state(uni, "active", "accepted")
+
+
+@dbus.service.method(MOCK_IFACE, in_signature="s", out_signature="")
+def Ends(_self, uni):
+    """The other end ends the call, or gives up before an answer."""
+    _state(uni, "terminated", "remote-hangup")
+
+
+@dbus.service.method(MOCK_IFACE, in_signature="", out_signature="a(sss)")
+def Calls(_self):
+    """Each call's name, number and state."""
+    return dbus.Array(
+        [(uni, call["number"], call["state"]) for uni, call in calls.items()],
+        signature="(sss)",
+    )

@@ -15,6 +15,7 @@ let
     ps.pygobject3
   ]);
   fakes = {
+    imsd = "net.catcrafts.IMS1";
     modem = "org.freedesktop.ModemManager1";
     network = "org.freedesktop.NetworkManager";
     nfc = "dev.lillecarl.plugd.Nfc";
@@ -61,7 +62,8 @@ in
         lib.nameValuePair "fake-${template}" (
           service template name
           // {
-            wantedBy = [ "multi-user.target" ];
+            # Not every phone has imsd: `domicile_fakes.Ims` starts it.
+            wantedBy = lib.optional (template != "imsd") "multi-user.target";
             # The desk finds them there when it starts, as on the phone.
             before = [ "greetd.service" ];
           }

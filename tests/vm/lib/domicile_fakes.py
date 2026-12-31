@@ -111,6 +111,48 @@ class Modem:
 
 
 @dataclass(frozen=True, slots=True)
+class Ims:
+    """The network of a phone whose calls run over IMS, through imsd. A call is its name, such as ``ims-call-2``."""
+
+    vm: Machine
+
+    async def _ask(self, method: str, signature: str = "", *args: object) -> Any:
+        return await ask(
+            self.vm,
+            "net.catcrafts.IMS1",
+            "/net/catcrafts/IMS1",
+            method,
+            signature,
+            *args,
+        )
+
+    async def runs(self, on: bool = True) -> None:
+        """imsd starts, or stops. The guest has none until then."""
+        if on:
+            await self.vm.units.start("fake-imsd", wait=60)
+        else:
+            await self.vm.units.stop("fake-imsd", wait=60)
+
+    async def rings(self, number: str) -> str:
+        """*number* calls. The call that it is, for the methods below."""
+        (call,) = await self._ask("Rings", "s", number)
+        return str(call)
+
+    async def picks_up(self, call: str) -> None:
+        """Whom the phone calls answers."""
+        await self._ask("Picks", "s", call)
+
+    async def hangs_up(self, call: str) -> None:
+        """The other end ends the call, or gives up before an answer."""
+        await self._ask("Ends", "s", call)
+
+    async def calls(self) -> dict[str, tuple[str, str]]:
+        """Each call that imsd has: the number and imsd's word for the state."""
+        (rows,) = await self._ask("Calls")
+        return {call: (number, state) for call, number, state in rows}
+
+
+@dataclass(frozen=True, slots=True)
 class Power:
     """The phone's battery and charger, as plugd tells them."""
 

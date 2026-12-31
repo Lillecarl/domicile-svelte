@@ -265,11 +265,7 @@ def Calls(_self):
 @dbus.service.method(MOCK_IFACE, in_signature="ss", out_signature="o")
 def Texts(_self, number, text):
     """A text from *number* comes in."""
-    now = (
-        datetime.datetime.now(datetime.UTC)
-        .astimezone()
-        .isoformat(timespec="seconds")
-    )
+    now = datetime.datetime.now(datetime.UTC).astimezone().isoformat(timespec="seconds")
     return dbus.ObjectPath(_sms(number, text, RECEIVED, DELIVER, now))
 
 
