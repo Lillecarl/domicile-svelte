@@ -26,9 +26,11 @@ export const atEar = (
 ): void => {
   const near = acrossLocks(domicile.session, watchNear(domicile.dbus));
   let covered = $state(false);
+  // One value: `loud` reads the sound, which is new at each change of a volume or a stream.
+  const measuring = $derived(calling() && !loud());
 
   $effect(() => {
-    if (!calling() || loud()) {
+    if (!measuring) {
       return;
     }
     const stop = near((is) => (covered = is));

@@ -87,6 +87,35 @@ test("on the loudspeaker the phone is not at an ear", async () => {
   stop();
 });
 
+test("news of the sound that changes no speaker leaves the sensor claimed", async () => {
+  const bus = new SensorBus();
+  const heard: boolean[] = [];
+  let sound = $state.raw({ speaker: false });
+  const domicile = { dbus: bus.dbus, session: { locked: false, on: () => () => undefined } } as never;
+  const stop = $effect.root(() =>
+    atEar(
+      domicile,
+      () => true,
+      () => sound.speaker,
+      (near) => heard.push(near),
+    ),
+  );
+  flushSync();
+  await settle();
+  bus.hold(true);
+  await settle();
+  flushSync();
+  const calls = bus.calls.length;
+
+  sound = { speaker: false };
+  flushSync();
+  await settle();
+  flushSync();
+  expect(bus.calls).toHaveLength(calls);
+  expect(heard).toEqual([false, true]);
+  stop();
+});
+
 test("the end of a call is told with the state as it is then", async () => {
   // The caller folds what it hears into its own state, as the shell does into its power.
   const bus = new SensorBus();
