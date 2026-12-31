@@ -51,10 +51,16 @@ rec {
       script = ../tests/vm/rotation.py;
       after = [ "phone" ];
     };
+    phases.calls = {
+      script = ../tests/vm/calls.py;
+      after = [ "rotation" ];
+    };
     nodes.phone = {
       imports = [
         desk
         ./vm/apps.nix
+        ./vm/fakes.nix
+        (import ./vm/mobile-apps.nix { inherit mobile; })
       ];
       # The PIN.
       users.users.alice.password = "1350";
@@ -67,6 +73,7 @@ rec {
       };
       vivarium.sensors.accelerometer = true;
       testDesk = {
+        fakes = true;
         shell = "${mobile}/mobile/shell/dist/shell.js";
         scale = 2.5;
         settings.shell_options = {
