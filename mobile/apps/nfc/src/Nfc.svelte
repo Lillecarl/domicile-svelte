@@ -73,6 +73,8 @@
   };
 </script>
 
+<svelte:head><title>NFC</title></svelte:head>
+
 <Root touch />
 {#if identity.step === Step.Framing}
   <Viewfinder
