@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import math
-import statistics
 import struct
 import subprocess
 import sys
@@ -17,6 +16,7 @@ import sys
 RATE = 48_000
 PIECE = RATE // 10
 """Samples measured at once: whole turns of every tone that is a multiple of 10 Hz."""
+SECOND = RATE // PIECE
 
 
 def play(node: str, hertz: int) -> None:
@@ -42,14 +42,17 @@ def loudness(samples: tuple[int, ...], hertz: int) -> float:
 
 
 def level(samples: tuple[int, ...], hertz: int) -> float:
-    """The middle one of the pieces' loudness.
+    """What a second of the pieces reach, the loudest ones.
 
     Not all samples at once: a busy host drops some, the tone goes on out of
-    step, and the parts before and after cancel each other.
+    step, and the parts before and after cancel each other. Not the middle
+    piece: on a busy host PipeWire's test source, the microphone, can run
+    out of buffers and stay silent for the rest of the recording.
     """
     starts = range(0, len(samples) - PIECE + 1, PIECE)
     pieces = [loudness(samples[at : at + PIECE], hertz) for at in starts]
-    return statistics.median(pieces) if pieces else 0.0
+    loudest = sorted(pieces, reverse=True)[:SECOND]
+    return loudest[-1] if len(loudest) == SECOND else 0.0
 
 
 def heard(file: str, tones: list[int]) -> dict[int, float] | None:
