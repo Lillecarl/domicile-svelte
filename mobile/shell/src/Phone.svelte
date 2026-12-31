@@ -133,6 +133,7 @@
     mdRecordRec,
     mdScreenRotation,
     mdScreenRotationLock,
+    mdMagnifyPlusOutline,
   } from "@domicile-svelte/theme/glyphs";
   import { on } from "svelte/events";
 
@@ -456,8 +457,15 @@
   const savePreferences = preferencesSaver(
     stateWriter(domicile.files, domicile.session, PREFERENCES_FILE, failed("[preferences]")),
   );
+  // Zoom mode: whether a pinch magnifies the shell and its apps. A reloaded shell keeps it.
+  const ZOOM = "phone.zoom";
+  let zoom = $state(localStorage.getItem(ZOOM) === "on");
+  const toggleZoom = () => {
+    zoom = !zoom;
+    localStorage.setItem(ZOOM, zoom ? "on" : "off");
+  };
   $effect(() => {
-    const preferences = { hand };
+    const preferences = { hand, zoom };
     applyPreferences(document.documentElement, preferences);
     savePreferences(given !== undefined, preferences);
   });
@@ -1494,6 +1502,7 @@
     ...(torch.present ? [{ key: "torch", caption: "Torch", body: torchTile }] : []),
     { key: "do-not-disturb", caption: "Do not disturb", body: doNotDisturbTile },
     ...(rotation.present ? [{ key: "auto-rotate", caption: "Auto-rotate", body: autoRotateTile }] : []),
+    { key: "zoom", caption: "Zoom mode", body: zoomTile },
     { key: "stay-awake", caption: "Stay awake", body: stayAwakeTile },
     { key: "record", caption: "Record", body: recordTile },
     { key: "battery", caption: "Battery", wide: true, body: batteryTile },
@@ -1839,6 +1848,12 @@
     label="Rotate the screen with the phone"
     icon={rotation.on ? mdScreenRotation : mdScreenRotationLock}
     ontoggle={rotation.toggle}
+  />{/snippet}
+{#snippet zoomTile()}<QuickToggle
+    on={zoom}
+    label="Zoom apps with two fingers"
+    icon={mdMagnifyPlusOutline}
+    ontoggle={toggleZoom}
   />{/snippet}
 {#snippet stayAwakeTile()}<Idle />{/snippet}
 {#snippet recordTile()}<QuickToggle

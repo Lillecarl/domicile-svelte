@@ -75,14 +75,16 @@ everything the lock refuses.
 - File: `~/.local/state/domicile-svelte/preferences.json`, the relative path
   `.local/state/domicile-svelte/preferences.json` (paths resolve from home).
   Shell and apps share the name from one module.
-  `{"version": 1, "hand": "right" | "left"}`: the values in force, meaning
-  the config overlaid with the Settings overrides.
+  `{"version": 1, "hand": "right" | "left", "zoom": true | false}`: the values
+  in force, meaning the config overlaid with the Settings overrides. `zoom` is
+  the Zoom mode toggle in the shade (#143).
 - Owner: the phone shell. It is the only writer, through `stateWriter`. It
   writes first after the first config values arrive, so open apps do not see
   the default and then the real value. After that it writes on each change.
   Apps never write the file.
 - Apps: each app's `main` calls `followPreferences(domicile.files)`. It returns
-  `stop`. It sets `data-hand` on `document.documentElement` and nothing else.
+  `stop`. It sets `data-hand` on `document.documentElement`, and its
+  `touch-action` for the zoom (`shared/svelte/src/pinch-zoom.ts`).
 - The shell sets `data-hand` on its document root, in place of `.phone`.
   `Home.svelte:166` and `Shade.svelte:548` change from
   `.phone[data-hand="left"]` to `:root[data-hand="left"]`. One selector then

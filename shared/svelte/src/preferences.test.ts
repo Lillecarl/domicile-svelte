@@ -87,16 +87,18 @@ const start = () => {
   return { ...fake, ...shown, applied, failures, stop };
 };
 
-const left = preferencesText({ hand: "left" });
+const left = preferencesText({ hand: "left", zoom: false });
 
 test("a value missing, of the wrong type or unparsable is the default", () => {
-  expect(preferencesOf(left)).toEqual({ hand: "left" });
-  expect(preferencesOf('{"version": 1, "hand": "right"}')).toEqual({ hand: "right" });
-  expect(preferencesOf('{"version": 2, "hand": "left", "later": true}')).toEqual({ hand: "left" });
-  expect(preferencesOf('{"hand": 1}')).toEqual({ hand: "right" });
-  expect(preferencesOf("{}")).toEqual({ hand: "right" });
-  expect(preferencesOf("null")).toEqual({ hand: "right" });
-  expect(preferencesOf('{"hand": "le')).toEqual({ hand: "right" });
+  expect(preferencesOf(left)).toEqual({ hand: "left", zoom: false });
+  expect(preferencesOf('{"version": 1, "hand": "right"}')).toEqual({ hand: "right", zoom: false });
+  expect(preferencesOf('{"version": 2, "hand": "left", "later": true}')).toEqual({ hand: "left", zoom: false });
+  expect(preferencesOf('{"hand": 1}')).toEqual({ hand: "right", zoom: false });
+  expect(preferencesOf("{}")).toEqual({ hand: "right", zoom: false });
+  expect(preferencesOf(preferencesText({ hand: "right", zoom: true }))).toEqual({ hand: "right", zoom: true });
+  expect(preferencesOf('{"zoom": "true"}')).toEqual({ hand: "right", zoom: false });
+  expect(preferencesOf("null")).toEqual({ hand: "right", zoom: false });
+  expect(preferencesOf('{"hand": "le')).toEqual({ hand: "right", zoom: false });
 });
 
 test("the watch answers before the first read", async () => {
@@ -111,7 +113,7 @@ test("the watch answers before the first read", async () => {
   ]);
   run.reads[0]?.resolve(Ok(left));
   await settle();
-  expect(run.applied).toEqual([{ hand: "left" }]);
+  expect(run.applied).toEqual([{ hand: "left", zoom: false }]);
 });
 
 test("a change to the file reads again; one to another file does not; Missed does", async () => {
@@ -133,7 +135,10 @@ test("a change to the file reads again; one to another file does not; Missed doe
   watched.missed();
   await settle();
   expect(run.reads).toHaveLength(3);
-  expect(run.applied).toEqual([{ hand: "right" }, { hand: "left" }]);
+  expect(run.applied).toEqual([
+    { hand: "right", zoom: false },
+    { hand: "left", zoom: false },
+  ]);
 });
 
 test("a failed read keeps the values, and the next change reads them", async () => {
@@ -149,7 +154,7 @@ test("a failed read keeps the values, and the next change reads them", async () 
   await settle();
   run.reads[1]?.resolve(Ok(left));
   await settle();
-  expect(run.applied).toEqual([{ hand: "left" }]);
+  expect(run.applied).toEqual([{ hand: "left", zoom: false }]);
 });
 
 test("changes during a read make one more read, and the last text wins", async () => {
@@ -167,7 +172,7 @@ test("changes during a read make one more read, and the last text wins", async (
   run.reads[1]?.resolve(Ok(left));
   await settle();
   expect(run.reads).toHaveLength(2);
-  expect(run.applied.at(-1)).toEqual({ hand: "left" });
+  expect(run.applied.at(-1)).toEqual({ hand: "left", zoom: false });
 });
 
 test("a refused watch still reads, and showing the page watches again", async () => {
@@ -249,11 +254,14 @@ test("showing the page while the first watch starts waits for it before reading"
 test("the shell saves only once it has its options, and again on each change", () => {
   const saved: string[] = [];
   const save = preferencesSaver((text) => saved.push(text));
-  save(false, { hand: "right" });
+  save(false, { hand: "right", zoom: false });
   expect(saved).toEqual([]);
-  save(true, { hand: "left" });
-  save(true, { hand: "right" });
-  expect(saved.map(preferencesOf)).toEqual([{ hand: "left" }, { hand: "right" }]);
+  save(true, { hand: "left", zoom: false });
+  save(true, { hand: "right", zoom: false });
+  expect(saved.map(preferencesOf)).toEqual([
+    { hand: "left", zoom: false },
+    { hand: "right", zoom: false },
+  ]);
 });
 
 test("each kind of failure is logged once, whatever the error is", () => {

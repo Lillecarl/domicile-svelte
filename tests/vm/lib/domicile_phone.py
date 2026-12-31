@@ -227,8 +227,15 @@ class Phone:
 
     async def auto_rotate(self, on: bool) -> None:
         """The shade's toggle, pressed if it is not so already."""
+        await self._set_toggle("Rotate the screen with the phone", on)
+
+    async def zoom_mode(self, on: bool) -> None:
+        """The shade's toggle, pressed if it is not so already: whether a pinch magnifies the shell and its apps."""
+        await self._set_toggle("Zoom apps with two fingers", on)
+
+    async def _set_toggle(self, toggle: str, on: bool) -> None:
         await self.open_shade()
-        toggle, wanted = "Rotate the screen with the phone", str(on).lower()
+        wanted = str(on).lower()
         await self.desk.wait("button", toggle)
         pressed = f"document.querySelector('[aria-label=\"{toggle}\"]').ariaPressed"
         if await self.desk.js(pressed) != wanted:
@@ -237,7 +244,7 @@ class Phone:
             async def set_so() -> bool | None:
                 return await self.desk.js(pressed) == wanted or None
 
-            await self.vm.until(f"automatic rotation {on=}", set_so, 20)
+            await self.vm.until(f"{toggle!r} {on=}", set_so, 20)
         await self.close_shade()
 
     async def lock(self) -> None:

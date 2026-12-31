@@ -7,6 +7,7 @@ import type { Files } from "@domicile-desktop/sdk/desktop/files";
 import { ListenedKind, type Watch } from "@domicile-desktop/sdk/system";
 
 import { describe } from "./failure";
+import { allowPinchZoom } from "./pinch-zoom";
 import { rerun } from "./watch-service";
 
 /** The shells' state files' directory, relative to home, as `files` resolves it. */
@@ -16,8 +17,12 @@ export const PREFERENCES_FILE = "preferences.json";
 const PATH = `${STATE_DIRECTORY}/${PREFERENCES_FILE}`;
 
 export type Hand = "right" | "left";
-export type Preferences = { hand: Hand };
-export const DEFAULT_PREFERENCES: Preferences = { hand: "right" };
+export type Preferences = {
+  hand: Hand;
+  /** Whether a pinch magnifies the shell and its apps. A web page always decides for itself. */
+  zoom: boolean;
+};
+export const DEFAULT_PREFERENCES: Preferences = { hand: "right", zoom: false };
 
 /** The preferences in `text`: a value missing, of the wrong type or unparsable is the default. */
 export const preferencesOf = (text: string): Preferences => {
@@ -27,16 +32,17 @@ export const preferencesOf = (text: string): Preferences => {
   } catch {
     return DEFAULT_PREFERENCES;
   }
-  const hand = typeof parsed === "object" && parsed !== null && "hand" in parsed ? parsed.hand : undefined;
-  return { hand: hand === "left" ? "left" : "right" };
+  const given: { hand?: unknown; zoom?: unknown } = typeof parsed === "object" && parsed !== null ? parsed : {};
+  return { hand: given.hand === "left" ? "left" : "right", zoom: given.zoom === true };
 };
 
 /** The file's text for `preferences`. */
 export const preferencesText = (preferences: Preferences): string => JSON.stringify({ version: 1, ...preferences });
 
-/** Sets each preference on the document root, where the theme's shared CSS selects it. */
+/** Sets each preference on the document root: the theme's shared CSS selects the hand, and the zoom is a rule of its own. */
 export const applyPreferences = (root: HTMLElement, preferences: Preferences): void => {
   root.dataset.hand = preferences.hand;
+  allowPinchZoom(root, preferences.zoom);
 };
 
 /**
