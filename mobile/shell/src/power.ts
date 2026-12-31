@@ -91,8 +91,17 @@ const darkened = (power: Power, now: number): Power =>
 
 export const pressed = (power: Power, now: number): Power => (lit(power, now) ? darkened(power, now) : woken(power));
 
-/** The shell's idle stage turns the screen off, as the key would; a dark screen stays as it is. */
-export const idled = (power: Power, now: number): Power => (lit(power, now) ? darkened(power, now) : power);
+/**
+ * The shell's idle stage turns the screen off, as the key would; a dark
+ * screen stays as it is. In a call no lock delay starts: a touch shows the
+ * call again, to hang up, with no PIN before it.
+ */
+export const idled = (power: Power, now: number, inCall = false): Power =>
+  !lit(power, now) ? power : inCall ? slept(power) : darkened(power, now);
+
+/** The last call ended: an unlocked screen that went dark in it starts its lock delay. */
+export const callEnded = (power: Power, now: number): Power =>
+  power.slept && power.report?.locked === false ? { ...power, darkSince: power.darkSince ?? now } : power;
 
 /**
  * A page that starts with the displays asleep and the session open: a shell

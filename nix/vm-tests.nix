@@ -63,9 +63,13 @@ rec {
       script = ../tests/vm/requests.py;
       after = [ "calls" ];
     };
+    phases.call_screen = {
+      script = ../tests/vm/call_screen.py;
+      after = [ "requests" ];
+    };
     phases.lock = {
       script = ../tests/vm/lock.py;
-      after = [ "requests" ];
+      after = [ "call_screen" ];
     };
     phases.ims = {
       script = ../tests/vm/ims.py;

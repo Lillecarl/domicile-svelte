@@ -108,6 +108,18 @@ describe("power", () => {
     expect(P.idled(dark, 20_000)).toBe(dark);
   });
 
+  test("in a call the idle stage starts no lock delay; the call's end does", () => {
+    const dark = P.idled(lit(), 10_000, true);
+    expect(dark).toMatchObject({ slept: true, darkSince: undefined, owed: ["sleep"] });
+    expect(P.callEnded(dark, 60_000)).toMatchObject({ slept: true, darkSince: 60_000 });
+  });
+
+  test("a call that ends locks no lit screen, and moves no lock delay that runs", () => {
+    expect(P.callEnded(lit(), 60_000)).toEqual(lit());
+    const byKey = P.pressed(lit(), 10_000);
+    expect(P.callEnded(byKey, 60_000).darkSince).toBe(10_000);
+  });
+
   test("on the lock screen the key and the idle stage darken without a lock delay", () => {
     const lockScreen = P.reported(P.initialPower, { locked: true, idle: false }, 0);
     expect(P.idled(lockScreen, 10_000)).toMatchObject({ slept: true, darkSince: undefined, owed: ["sleep"] });

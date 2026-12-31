@@ -548,7 +548,7 @@
     () => locked.current === true,
     () => rings,
     () => {
-      power = P.idled(power, performance.now());
+      power = P.idled(power, performance.now(), calling);
     },
   );
   const powerKey = () => {
@@ -1194,6 +1194,9 @@
       read.match({
         Ok: (now) => {
           calls = now;
+          if (calling && !inCall(now)) {
+            power = P.callEnded(power, performance.now());
+          }
           calling = inCall(now);
           const rung = ringingIn(now);
           if (newRing(ringing, rung)) {
