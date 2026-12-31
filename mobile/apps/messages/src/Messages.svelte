@@ -1,7 +1,7 @@
 <!-- Messages: the conversations, one conversation's texts, and a new text.
      Back, the on-screen button or the phone's, goes up one view. -->
 <script lang="ts">
-  import { isRegistered, MessageState, numberKey, segments, when } from "@domicile-svelte/modem";
+  import { isRegistered, MessageState, numberKey, segments, talkingQuery, when } from "@domicile-svelte/modem";
   import { every, failed, followRequests, typeNow, useTimers } from "@domicile-svelte/svelte";
   import { followPageTheme } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
@@ -61,6 +61,13 @@
       stopPops();
       stopRequests();
     };
+  });
+
+  // The address of each view's entry says whose conversation it is, for the
+  // shell. After the effect above, which reads a request from the address first.
+  $effect(() => {
+    const query = view.kind === "thread" ? talkingQuery(view.number) : "";
+    history.replaceState(history.state, "", `${location.pathname}${query}`);
   });
 
   $effect(() => inbox.start());

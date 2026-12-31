@@ -53,6 +53,7 @@
     loadContacts,
     type Modem,
     muteImsCall,
+    numberKey,
     readText,
     recordImsCall,
     type Modes,
@@ -65,6 +66,7 @@
     keepDataSettings,
     readChoices,
     type SimChange,
+    talkingTo,
   } from "@domicile-svelte/modem";
   import {
     forget,
@@ -1250,11 +1252,31 @@
   // opens the conversation. The texts there at start are not new.
   let textsSeen: Set<string> | undefined;
   const textedBy = new Map<number, string>();
+  // The conversation on the screen, by numberKey: its texts need no notification.
+  const reading = $derived.by(() => {
+    if (showingHome || showingRecents || shade.pull > 0 || layers.drawer.pull > 0 || power.slept) return undefined;
+    const shown = layout.shownWindow();
+    const page = openWindows().find(({ key, app }) => key === shown && app === "domicile-messages");
+    const number = page?.url === undefined ? undefined : talkingTo(page.url);
+    return number === undefined ? undefined : numberKey(number);
+  });
+  const dismissRead = (key: string) => {
+    const read = [...textedBy].filter(([, number]) => numberKey(number) === key).map(([id]) => id);
+    if (read.length > 0) {
+      domicile.notifications.dismiss(read);
+      for (const id of read) textedBy.delete(id);
+    }
+  };
+  $effect(() => {
+    if (reading !== undefined) dismissRead(reading);
+  });
   const notifyText = async (text: Sms) => {
     const known = await loadContacts(domicile.files).catch((error: unknown) => {
       failed("[phone] could not load contacts")(error);
       return [];
     });
+    if (!buzzed.delete(text.path)) void buzzText();
+    if (reading === numberKey(text.number)) return;
     const id = await notify(domicile.dbus, {
       app: "Messages",
       icon: "sm.puri.Chatty",
@@ -1263,8 +1285,9 @@
     });
     if (id !== undefined) {
       textedBy.set(id, text.number);
+      // Its conversation opened while the notification was on its way.
+      if (reading === numberKey(text.number)) dismissRead(reading);
     }
-    if (!buzzed.delete(text.path)) void buzzText();
   };
   const buzzText = () => triggerFeedback(domicile.dbus, "org.domicile.Phone", "message-new-instant", -1);
   // The texts that buzzed as they came, on the locked phone.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 
 from domicile_fakes import Modem
@@ -12,6 +13,8 @@ if TYPE_CHECKING:
 
 FRIEND, OTHER = "+46701234567", "+46707654321"
 KEYS = {"1": "1", "2": "2 ABC", "3": "3 DEF"}
+POPPED = "[...document.querySelectorAll('.toasts button')].some((each) => each.innerText.includes(%s))"
+LISTED = "parseInt(document.querySelector('.unread[aria-label$=notifications]')?.getAttribute('aria-label') ?? '0')"
 DRAFT = "document.querySelector('textarea').value"
 
 
@@ -23,6 +26,19 @@ async def test(vms: Machines) -> None:
     async def one_window(title: str) -> None:
         titles = [row["title"] for row in await phone.desk.windows()]
         assert titles.count(title) == 1, titles
+
+    async def listed() -> int:
+        """How many notifications the status bar counts."""
+        return int(await phone.desk.js(LISTED))
+
+    async def no_popup(text: str) -> None:
+        async def popped() -> bool | None:
+            return await phone.desk.js(POPPED % json.dumps(text)) or None
+
+        await vm.never(f"a popup for {text!r}, which the screen shows", popped, 3)
+        assert await listed() == before, "a notification for a text on the screen"
+
+    before = await listed()
 
     # Opened by its notification, with a reply half written.
     await modem.texts(FRIEND, "are you there")
@@ -37,7 +53,10 @@ async def test(vms: Machines) -> None:
         if away:
             await phone.home()
         await modem.texts(OTHER, text)
-        await phone.press_popup(text)
+        if away:
+            await phone.press_popup(text)
+        else:
+            await no_popup(text)
         again = await phone.opened("Messages")
         assert again.window == messages.window, "a second Messages"
         await messages.shows(text)

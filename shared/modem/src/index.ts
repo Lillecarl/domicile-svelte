@@ -18,3 +18,4 @@ export * from "./profile";
 export * from "./segments";
 export * from "./sim";
 export * from "./store";
+export * from "./talking";
