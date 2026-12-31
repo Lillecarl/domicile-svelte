@@ -127,7 +127,13 @@
   import { untrack } from "svelte";
   import { picture, Portals } from "@domicile-svelte/portals";
   import { devicePixelRatio } from "svelte/reactivity/window";
-  import { mdBell, mdKeyboard, mdScreenRotation, mdScreenRotationLock } from "@domicile-svelte/theme/glyphs";
+  import {
+    mdBell,
+    mdKeyboard,
+    mdRecordRec,
+    mdScreenRotation,
+    mdScreenRotationLock,
+  } from "@domicile-svelte/theme/glyphs";
   import { on } from "svelte/events";
 
   import Drawer from "./Drawer.svelte";
@@ -1459,6 +1465,7 @@
     { key: "do-not-disturb", caption: "Do not disturb", body: doNotDisturbTile },
     ...(rotation.present ? [{ key: "auto-rotate", caption: "Auto-rotate", body: autoRotateTile }] : []),
     { key: "stay-awake", caption: "Stay awake", body: stayAwakeTile },
+    { key: "record", caption: "Record", body: recordTile },
     { key: "battery", caption: "Battery", wide: true, body: batteryTile },
     { key: "power-bank", caption: "USB-C power", body: powerBankTile },
     { key: "touchpad", caption: "Touchpad", body: touchpadModesTile },
@@ -1797,6 +1804,15 @@
     ontoggle={rotation.toggle}
   />{/snippet}
 {#snippet stayAwakeTile()}<Idle />{/snippet}
+{#snippet recordTile()}<QuickToggle
+    on={recordingsOf(capturing.current ?? []).length > 0}
+    label="Record the screen"
+    icon={mdRecordRec}
+    ontoggle={() => {
+      closeShade();
+      COMBO_RUNS.record();
+    }}
+  />{/snippet}
 {#snippet batteryTile()}<Battery />{/snippet}
 {#snippet powerBankTile()}<PowerBank />{/snippet}
 {#snippet touchpadModesTile()}<TouchpadTile
