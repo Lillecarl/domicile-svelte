@@ -42,6 +42,8 @@ rec {
   phone = vivarium.lib.mkTest {
     name = "domicile-svelte-phone";
     inherit pythonPath;
+    # To look at pictures of the screen.
+    python.packages = [ pkgs.python3Packages.pillow ];
     phases.phone = {
       script = ../tests/vm/phone.py;
       after = [ "boot" ];
@@ -110,9 +112,13 @@ rec {
       script = ../tests/vm/bluetooth.py;
       after = [ "nfc" ];
     };
+    phases.dark = {
+      script = ../tests/vm/dark.py;
+      after = [ "lock" ];
+    };
     phases.nfc = {
       script = ../tests/vm/nfc.py;
-      after = [ "lock" ];
+      after = [ "dark" ];
     };
     phases.data = {
       script = ../tests/vm/data.py;
@@ -135,6 +141,8 @@ rec {
         ./vm/call-card.nix
         (import ./vm/mobile-apps.nix { inherit mobile; })
       ];
+      # As on the phone: the shell acts on the power key.
+      services.logind.settings.Login.HandlePowerKey = "ignore";
       # The PIN.
       users.users.alice.password = "1350";
       # The Fairphone 4's panel, at the scale its desk runs at.
