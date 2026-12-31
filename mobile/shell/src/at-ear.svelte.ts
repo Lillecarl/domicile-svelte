@@ -4,6 +4,7 @@
 import type { Domicile } from "@domicile-desktop/sdk/shell";
 import { watchSpeaker } from "@domicile-svelte/modem";
 import { acrossLocks, type Watch } from "@domicile-svelte/svelte";
+import { untrack } from "svelte";
 
 import { type SensorBus, watchClaimed } from "./sensor-proxy";
 
@@ -29,6 +30,7 @@ export const atEar = (
   const near = acrossLocks(domicile.session, watchNear(domicile.dbus));
   const speaker = acrossLocks(domicile.session, watchSpeaker(domicile.dbus));
   let loud = $state(false);
+  let covered = $state(false);
 
   $effect(() => {
     if (!calling()) {
@@ -44,10 +46,16 @@ export const atEar = (
     if (!calling() || loud) {
       return;
     }
-    const stop = near(onnear);
+    const stop = near((is) => (covered = is));
     return () => {
       stop();
-      onnear(false);
+      covered = false;
     };
+  });
+  // Not told from the teardown above: Svelte gives a teardown the state from before
+  // the change that caused it, and `onnear` would write that back over the change.
+  $effect(() => {
+    const is = covered;
+    untrack(() => onnear(is));
   });
 };

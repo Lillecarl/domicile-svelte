@@ -83,3 +83,30 @@ test("on the loudspeaker the phone is not at an ear", async () => {
   expect(heard.at(-1)).toBe(true);
   stop();
 });
+
+test("the end of a call is told with the state as it is then", async () => {
+  // The caller folds what it hears into its own state, as the shell does into its power.
+  const bus = new SensorBus();
+  let calling = $state(true);
+  let power = $state.raw({ near: false, lockDue: false });
+  const domicile = { dbus: bus.dbus, session: { locked: false, on: () => () => undefined } } as never;
+  const stop = $effect.root(() =>
+    atEar(
+      domicile,
+      () => calling,
+      (near) => {
+        power = { ...power, near };
+      },
+    ),
+  );
+  flushSync();
+  await settle();
+  flushSync();
+
+  power = { ...power, lockDue: true };
+  calling = false;
+  flushSync();
+  await settle();
+  expect(power).toEqual({ near: false, lockDue: true });
+  stop();
+});
