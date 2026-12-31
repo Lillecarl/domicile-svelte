@@ -97,6 +97,10 @@ rec {
     };
     phases.wifi = {
       script = ../tests/vm/wifi.py;
+      after = [ "bluetooth" ];
+    };
+    phases.bluetooth = {
+      script = ../tests/vm/bluetooth.py;
       after = [ "nfc" ];
     };
     phases.nfc = {

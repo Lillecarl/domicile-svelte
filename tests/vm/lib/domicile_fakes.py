@@ -306,6 +306,56 @@ class Air:
         await self.vm.until(f"the phone on {name!r}", there, 20, 0.2, evidence)
 
 
+@dataclass(frozen=True, slots=True)
+class BluetoothState:
+    """A device as BlueZ knows it."""
+
+    name: str
+    paired: bool
+    connected: bool
+    trusted: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Bluetooth:
+    """The Bluetooth devices around the phone, as BlueZ tells them. A device is its address."""
+
+    vm: Machine
+
+    async def _ask(self, method: str, signature: str = "", *args: object) -> Any:
+        return await ask(self.vm, "org.bluez", "/", method, signature, *args)
+
+    async def appears(
+        self, address: str, name: str, battery: int = 80, code: bool = False
+    ) -> None:
+        """A device near the phone, waiting to pair. One with a *code* to type, as a keyboard, needs an agent."""
+        await self._ask("Appears", "ssbu", address, name, str(code).lower(), battery)
+
+    async def vanishes(self, address: str) -> None:
+        """Turned off, or carried away."""
+        await self._ask("Vanishes", "s", address)
+
+    async def known(self) -> dict[str, BluetoothState]:
+        """The devices BlueZ has, by address."""
+        (rows,) = await self._ask("Devices")
+        return {address: BluetoothState(*row) for address, *row in rows}
+
+    async def until(self, address: str, paired: bool, connected: bool) -> None:
+        """The phone brought the device there. One that it forgot is neither."""
+
+        async def there() -> bool | None:
+            held = (await self.known()).get(address)
+            now = (False, False) if held is None else (held.paired, held.connected)
+            return now == (paired, connected) or None
+
+        async def evidence() -> str:
+            return f"BlueZ has {await self.known()}"
+
+        await self.vm.until(
+            f"{address} {paired=} {connected=}", there, 20, 0.2, evidence
+        )
+
+
 MUSIC: Final = 1000
 """The tone that ``nix/vm/sound.nix`` plays on the speaker, in hertz."""
 VOICE: Final = 440

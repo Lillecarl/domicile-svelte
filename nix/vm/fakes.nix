@@ -15,6 +15,7 @@ let
     ps.pygobject3
   ]);
   fakes = {
+    bluez = "org.bluez";
     imsd = "net.catcrafts.IMS1";
     modem = "org.freedesktop.ModemManager1";
     network = "org.freedesktop.NetworkManager";
