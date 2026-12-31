@@ -97,7 +97,8 @@ in
       settings.default_session = {
         user = "alice";
         # Nobody sits at this desk to answer the dialog an agent opens.
-        command = "${domicileExe} --agents-full-control ${cfg.shell} --config /etc/domicile/vm.json";
+        # In the journal, which a run keeps: greetd's own terminal keeps nothing of a crash.
+        command = "${lib.getExe' pkgs.systemd "systemd-cat"} --identifier=desk ${domicileExe} --agents-full-control ${cfg.shell} --config /etc/domicile/vm.json";
       };
     };
     fonts.enableDefaultPackages = true;
