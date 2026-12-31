@@ -66,23 +66,28 @@ export const conversations = (log: readonly Message[]): Conversation[] => {
     .sort((a, b) => byTime(b.messages.at(-1) ?? { at: "" }, a.messages.at(-1) ?? { at: "" }));
 };
 
-/** The id a received text gets: the same text from the modem twice is one message. */
-export const receivedId = (sms: Sms): string => `in:${sms.timestamp}:${numberKey(sms.number)}:${sms.text.length}`;
+/**
+ * The id a received text gets: the same text from the modem twice is one
+ * message. The whole text is in it: a text the log takes for a known one is
+ * deleted from the modem, and two can come from one number in one second.
+ */
+const receivedId = (at: string, number: string, text: string): string =>
+  `in:${isoTime(at)}:${numberKey(number)}:${text}`;
 
 /** `log` with the texts that came in added once each, unread. */
 export const withReceived = (log: readonly Message[], received: readonly Sms[], now: Date): Message[] => {
-  const known = new Set(log.map(({ id }) => id));
-  const added = received
-    .filter((sms) => !known.has(receivedId(sms)))
-    .map((sms) => ({
-      id: receivedId(sms),
-      number: sms.number,
-      text: sms.text,
-      at: sms.timestamp === "" ? now.toISOString() : isoTime(sms.timestamp),
-      state: MessageState.Received,
-      read: false,
-    }));
-  return added.length === 0 ? [...log] : [...log, ...added];
+  // By content too: a log can hold ids of another form.
+  const known = new Set(log.flatMap(({ id, at, number, text }) => [id, receivedId(at, number, text)]));
+  const added: Message[] = [];
+  for (const { timestamp, number, text } of received) {
+    const id = receivedId(timestamp, number, text);
+    if (!known.has(id)) {
+      known.add(id);
+      const at = timestamp === "" ? now.toISOString() : isoTime(timestamp);
+      added.push({ id, number, text, at, state: MessageState.Received, read: false });
+    }
+  }
+  return [...log, ...added];
 };
 
 /** `log` with message `id` changed by `change`. */

@@ -108,6 +108,21 @@ test("vCards give names and numbers, folded lines and groups too", () => {
   expect(contactFor(contacts, "+46709999999")).toBeUndefined();
 });
 
+test("two texts of one length from one number in one second are two", () => {
+  const sms = {
+    path: "/sms/1",
+    state: SmsState.Received,
+    pduType: SmsPduType.Deliver,
+    number: "+46701234567",
+    text: "lunch today",
+    timestamp: "2026-12-08T11:00:00+01",
+  };
+  const now = new Date("2026-12-08T12:00:00Z");
+  const log = withReceived(withReceived([], [sms], now), [{ ...sms, path: "/sms/2", text: "or tomorrow" }], now);
+  expect(log.map(({ text }) => text)).toEqual(["lunch today", "or tomorrow"]);
+  expect(new Set(log.map(({ id }) => id)).size).toBe(2);
+});
+
 test("texts that came in join the log once, and group by number", () => {
   const now = new Date("2026-12-08T12:00:00Z");
   const sms = {
@@ -128,6 +143,10 @@ test("texts that came in join the log once, and group by number", () => {
   };
   const once = withReceived([sent], [sms], now);
   expect(withReceived(once, [sms], now)).toEqual(once);
+  expect(withReceived([], [sms, sms], now)).toHaveLength(1);
+  // Of an entry whose id has another form, as a kept log can hold.
+  const kept = withReceived([], [sms], now).map((each) => ({ ...each, id: "in:other" }));
+  expect(withReceived(kept, [sms], now)).toEqual(kept);
   const [conversation, ...rest] = conversations(once);
   expect(rest).toEqual([]);
   expect(conversation?.messages.map(({ text }) => text)).toEqual(["hi", "yo"]);
