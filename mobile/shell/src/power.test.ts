@@ -114,6 +114,45 @@ describe("power", () => {
     expect(P.callEnded(dark, 60_000)).toMatchObject({ slept: true, darkSince: 60_000 });
   });
 
+  describe("at an ear in a call", () => {
+    const atEar = () => P.neared(lit(), true, 10_000);
+
+    test("the screen goes off with no lock delay, and comes back away from it", () => {
+      expect(atEar()).toMatchObject({ slept: true, darkSince: undefined, owed: ["sleep"] });
+      const away = P.neared(atEar(), false, 20_000);
+      expect(away).toMatchObject({ slept: false, covered: undefined, owed: ["sleep", "wake"] });
+      expect(P.neared(away, false, 21_000)).toBe(away);
+    });
+
+    test("a cheek that touches it lights nothing", () => {
+      const touched = P.relit(atEar());
+      expect(touched).toMatchObject({ slept: true, owed: ["sleep", "sleep"] });
+      expect(P.lit(touched, 20_000)).toBe(false);
+    });
+
+    test("a second call that rings in lights nothing", () => {
+      const covered = atEar();
+      expect(P.woken(covered)).toBe(covered);
+    });
+
+    test("the power key lights it, and the ear that stays does nothing more", () => {
+      const byKey = P.pressed(atEar(), 20_000);
+      expect(byKey).toMatchObject({ slept: false, covered: undefined, owed: ["sleep", "wake"] });
+    });
+
+    test("a screen that was dark before stays dark after, and its lock delay runs", () => {
+      const dark = P.pressed(lit(), 10_000);
+      const away = P.neared(P.neared(dark, true, 11_000), false, 12_000);
+      expect(away).toMatchObject({ slept: true, darkSince: 10_000, owed: ["sleep"] });
+    });
+
+    test("the call's end leaves the phone lit and unlocked, in either order", () => {
+      const ended = P.neared(P.callEnded(atEar(), 20_000), false, 20_000);
+      expect(ended).toMatchObject({ slept: false, darkSince: undefined });
+      expect(P.callEnded(P.neared(atEar(), false, 20_000), 20_000).darkSince).toBeUndefined();
+    });
+  });
+
   test("a call that ends locks no lit screen, and moves no lock delay that runs", () => {
     expect(P.callEnded(lit(), 60_000)).toEqual(lit());
     const byKey = P.pressed(lit(), 10_000);

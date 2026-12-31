@@ -25,6 +25,12 @@ export type Power = {
   idleEnded: number;
   /** When the unlocked screen went dark, by the key or idle blanking; undefined while lit or locked. */
   darkSince: number | undefined;
+  /**
+   * Something is before the screen in a call, an ear most often: whether the
+   * screen was lit when it came, to light again when it leaves. Undefined
+   * while nothing is.
+   */
+  covered: { readonly lit: boolean } | undefined;
   /** The last report, to tell a change from a repeat. */
   report: Report | undefined;
   owed: readonly Owed[];
@@ -36,6 +42,7 @@ export const initialPower: Power = {
   slept: false,
   idleEnded: -Infinity,
   darkSince: undefined,
+  covered: undefined,
   report: undefined,
   owed: [],
 };
@@ -61,14 +68,35 @@ export const reported = (power: Power, report: Report, now: number): Power => {
   return idleEnded && !lit.slept ? { ...lit, darkSince: undefined } : lit;
 };
 
-export const woken = (power: Power): Power => owe({ ...power, slept: false, darkSince: undefined }, "wake");
+const lightened = (power: Power): Power =>
+  owe({ ...power, slept: false, darkSince: undefined, covered: undefined }, "wake");
+
+/** Lights the screen, as for a call that rings in; not at an ear, where nobody looks. */
+export const woken = (power: Power): Power => (power.covered === undefined ? lightened(power) : power);
 
 /**
  * The desktop lit the screen on input the shell did not act on: a touch, or
  * the key the compositor took to wake the displays, which never reaches the
- * page. It is no longer the shell's sleep, and no lock waits.
+ * page. It is no longer the shell's sleep, and no lock waits. An ear's touch
+ * lights nothing: the screen goes off again.
  */
-export const relit = (power: Power): Power => (power.slept ? { ...power, slept: false, darkSince: undefined } : power);
+export const relit = (power: Power): Power =>
+  !power.slept ? power : power.covered !== undefined ? slept(power) : { ...power, slept: false, darkSince: undefined };
+
+/**
+ * Something came before the screen in a call, or left it. The screen goes off
+ * and starts no lock delay, and is afterwards as it was before.
+ */
+export const neared = (power: Power, near: boolean, now: number): Power => {
+  if (near === (power.covered !== undefined)) {
+    return power;
+  }
+  if (near) {
+    const covered = { ...power, covered: { lit: lit(power, now) } };
+    return covered.covered.lit ? slept(covered) : covered;
+  }
+  return power.covered?.lit === true ? lightened(power) : { ...power, covered: undefined };
+};
 
 /** When the session locks, `delayMs` after the screen went dark; undefined when nothing waits. */
 export const lockAt = (power: Power, delayMs: number): number | undefined =>
@@ -89,7 +117,9 @@ export const inUse = (power: Power): boolean =>
 const darkened = (power: Power, now: number): Power =>
   power.report?.locked === false ? { ...slept(power), darkSince: power.darkSince ?? now } : slept(power);
 
-export const pressed = (power: Power, now: number): Power => (lit(power, now) ? darkened(power, now) : woken(power));
+/** The power key. At an ear it lights the screen too, until the next time something comes near: a dirty sensor locks nobody out. */
+export const pressed = (power: Power, now: number): Power =>
+  lit(power, now) ? darkened(power, now) : lightened(power);
 
 /**
  * The shell's idle stage turns the screen off, as the key would; a dark

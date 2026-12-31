@@ -187,6 +187,7 @@
   import * as P from "./power";
   import { idleStages, type StageSeconds } from "./idle-stages.svelte";
   import * as R from "./ringer";
+  import { atEar } from "./at-ear.svelte";
   import { autoRotate } from "./auto-rotate.svelte";
   import { notchSide } from "./rotation";
   import { credited, kept, readScreenTime, type ScreenTime } from "./screen-time";
@@ -537,6 +538,13 @@
     )((asleep) => {
       power = asleep ? P.adopted(power, performance.now()) : P.relit(power);
     }),
+  );
+  atEar(
+    domicile,
+    () => calling,
+    (near) => {
+      power = P.neared(power, near, performance.now());
+    },
   );
   /** The calls ringing in now, by path. */
   let ringing = $state.raw<ReadonlySet<string>>(new Set());
@@ -1768,7 +1776,10 @@
     <LockCall {calls} {contacts} {answerLocked} onanswer={answerOverLock} onend={endOverLock} />
     <!-- At the bottom, out of the column: what plays must not move the PIN pad under the thumb. -->
     {#if shownOverLock(calls) === undefined}<div class="lock-media"><LockMedia /></div>{/if}
+    <!-- Here too: the lock takes the touches of all that is outside it. -->
+    {@render ear()}
   </Lock>
+  {@render ear()}
 
   <!-- The on-screen keyboard is drawn over everything: no window, popup,
        suggestion list, shade, dialog or toast may cover the keys being typed
@@ -1800,6 +1811,10 @@
   {/if}
 </div>
 
+{#snippet ear()}
+  <!-- Domicile presses nothing on a dark screen, but a touch lights it until the shell turns it off again: black, and nothing to press, meanwhile. -->
+  {#if power.covered !== undefined && power.slept}<div class="ear"></div>{/if}
+{/snippet}
 {#snippet networkTile()}<Network />{/snippet}
 {#snippet mobileTile()}<Mobile />{/snippet}
 {#snippet bluetoothTile()}<Bluetooth />{/snippet}
@@ -1854,6 +1869,13 @@
     .dim {
       opacity: 0;
     }
+  }
+
+  .ear {
+    position: fixed;
+    inset: 0;
+    z-index: var(--layer-ear);
+    background: black;
   }
 
   .lock-media {

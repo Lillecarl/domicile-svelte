@@ -91,6 +91,7 @@
     --layer-dim: 900; /* the phone's idle dim, over the desk, under the lock */
     --layer-lock: 1000; /* the lock screen and blanked monitors */
     --layer-input: 100000; /* the phone's keyboard, over the lock */
+    --layer-ear: 150000; /* the phone's black cover at an ear, over everything a cheek could press */
     --layer-touches: 200000; /* the phone's touch markers, over everything */
 
     font-family: var(--ui-font);

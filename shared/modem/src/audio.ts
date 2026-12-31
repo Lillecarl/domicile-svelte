@@ -5,7 +5,9 @@
  */
 import type { Result } from "@cprussin/option-result";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
+import { watchProperties } from "@domicile-desktop/sdk/desktop/dbus-properties";
 import { Bus, type SystemError } from "@domicile-desktop/sdk/system";
+import { fromListening, type Watch } from "@domicile-svelte/svelte";
 
 const SERVICE = "org.mobian_project.CallAudio";
 const PATH = "/org/mobian_project/CallAudio";
@@ -15,6 +17,9 @@ export enum AudioMode {
   Default = 0,
   Call = 1,
 }
+
+/** callaudiod's CallAudioSpeakerState for a call on the loudspeaker; 0 is off, and 255 not known. */
+const SPEAKER_ON = 1;
 
 type Done = Promise<Result<"done", SystemError>>;
 
@@ -33,4 +38,12 @@ const call = async (dbus: Pick<Dbus, "call">, member: string, signature: string,
 
 export const selectMode = (dbus: Pick<Dbus, "call">, mode: AudioMode): Done => call(dbus, "SelectMode", "u", mode);
 export const enableSpeaker = (dbus: Pick<Dbus, "call">, on: boolean): Done => call(dbus, "EnableSpeaker", "b", on);
+/** Whether calls are on the loudspeaker. */
+export const watchSpeaker =
+  (dbus: Pick<Dbus, "call" | "match">): Watch<boolean> =>
+  (onValue) =>
+    fromListening(
+      () => watchProperties(dbus, { bus: Bus.Session, destination: SERVICE, path: PATH, interface: SERVICE }),
+      "the call's loudspeaker",
+    )((properties) => onValue(properties["SpeakerState"]?.value === SPEAKER_ON));
 export const muteMic = (dbus: Pick<Dbus, "call">, mute: boolean): Done => call(dbus, "MuteMic", "b", mute);
