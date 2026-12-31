@@ -180,7 +180,7 @@
   import { EXPLODE, EXPLODE_FRAMES, EXPLODE_MS, explode } from "./explode";
   import { notice, notify } from "./notify";
   import SignIn from "./SignIn.svelte";
-  import { inCall, newRing, newTexts, ringingIn, senderOf, textKey } from "./incoming";
+  import { inCall, newRing, newTexts, ringingIn, senderOf, shownOverLock, textKey } from "./incoming";
   import LockCall from "./LockCall.svelte";
   import * as L from "./layers";
   import * as P from "./power";
@@ -1750,7 +1750,7 @@
     <LockBattery />
     <LockCall {calls} {contacts} {answerLocked} onanswer={answerOverLock} onend={endOverLock} />
     <!-- At the bottom, out of the column: what plays must not move the PIN pad under the thumb. -->
-    <div class="lock-media"><LockMedia /></div>
+    {#if shownOverLock(calls) === undefined}<div class="lock-media"><LockMedia /></div>{/if}
   </Lock>
 
   <!-- The on-screen keyboard is drawn over everything: no window, popup,

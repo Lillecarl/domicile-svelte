@@ -12,8 +12,8 @@ if TYPE_CHECKING:
 
 FRIEND = "+46701234567"
 
-ANSWER = (0.65, 0.175)
-HANG_UP = (0.5, 0.175)
+ANSWER = (0.65, 0.932)
+HANG_UP = (0.5, 0.932)
 """On the locked phone's call card, in parts of the screen: OCR does not read dark text on a bright button."""
 
 

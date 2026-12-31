@@ -65,7 +65,8 @@
 <style>
   .call {
     position: absolute;
-    top: 56px;
+    /* Under the PIN pad, by the thumb: the clock stays free. */
+    bottom: 24px;
     left: 16px;
     right: 16px;
     display: flex;
@@ -76,6 +77,13 @@
     border-radius: 16px;
     background: var(--ui-global-light-background);
     color: var(--ui-global-normal-foreground);
+  }
+
+  /* On its side the pad has the right half. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .call {
+      right: calc(50% + 16px);
+    }
   }
 
   p {
