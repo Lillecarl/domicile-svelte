@@ -69,6 +69,10 @@ rec {
     };
     phases.lock = {
       script = ../tests/vm/lock.py;
+      after = [ "ear" ];
+    };
+    phases.ear = {
+      script = ../tests/vm/ear.py;
       after = [ "call_screen" ];
     };
     phases.ims = {
@@ -108,7 +112,10 @@ rec {
         ppi = 410;
         touch = true;
       };
-      vivarium.sensors.accelerometer = true;
+      vivarium.sensors = {
+        accelerometer = true;
+        proximity = true;
+      };
       testDesk = {
         fakes = true;
         shell = "${mobile}/mobile/shell/dist/shell.js";
