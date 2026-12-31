@@ -70,3 +70,7 @@ async def test(vms: Machines) -> None:
 
     await vm.until("both pages in Recents", both, 20, evidence=cards)
     await phone.close_all()
+    await phone.open_settings(MOBILE_NETWORK)
+    await phone.press("Reset Data roaming")
+    await air.until_subscription("own.example", roaming=True)
+    await phone.close_all()

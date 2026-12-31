@@ -107,4 +107,11 @@ async def test(vms: Machines) -> None:
     await modem.until_asked("own.example", roaming=True)
     await modem.until_state(ModemState.CONNECTED)
     await phone.shows("own.examples", shown=False)
+
+    # Off, as it was before.
+    await phone.open_shade()
+    await phone.press("Mobile network")
+    await phone.press("Mobile data", role="switch")
+    await modem.until_state(ModemState.REGISTERED)
+    await phone.close_shade()
     await phone.close_all()
