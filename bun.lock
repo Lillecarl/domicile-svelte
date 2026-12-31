@@ -103,6 +103,7 @@
     "mobile/apps/phone": {
       "name": "@domicile-svelte/phone",
       "dependencies": {
+        "@domicile-desktop/system-audio": "^1.1.2",
         "@domicile-svelte/modem": "workspace:*",
         "@domicile-svelte/screen-keyboard": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",

@@ -4,12 +4,13 @@ import { accept, appendCalls, CallLine, CallOutcome, CallState, FakeModem, memor
 import { expect, test } from "bun:test";
 
 import { Dialer } from "./dialer.svelte";
+import { EARPIECE_PROFILE, FakeSound, SPEAKER_PROFILE } from "./fake-sound";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 test("a call over imsd is logged though imsd forgets it as it ends, and leaves callaudiod alone", async () => {
   const fake = new FakeModem({ step: 5, ims: true });
-  const dialer = new Dialer({ bus: fake, files: memoryFiles() });
+  const dialer = new Dialer({ bus: fake, files: memoryFiles(), sound: new FakeSound() });
   const stop = dialer.start();
   await wait(10);
   expect(dialer.ims).toBe(true);
@@ -29,7 +30,7 @@ test("a call over imsd is logged though imsd forgets it as it ends, and leaves c
 
 test("an emergency number goes to ModemManager though imsd is registered", async () => {
   const fake = new FakeModem({ step: 5, ims: true });
-  const dialer = new Dialer({ bus: fake, files: memoryFiles() });
+  const dialer = new Dialer({ bus: fake, files: memoryFiles(), sound: new FakeSound() });
   const stop = dialer.start();
   await wait(10);
   await dialer.dial("112");
@@ -49,7 +50,7 @@ const lockable = () => {
     createDir: async (path: string) => (fake.locked ? refused : files.createDir(path)),
     write: async (path: string, data: string) => (fake.locked ? refused : files.write(path, data)),
   };
-  return { fake, files, desktop: { bus: fake, files: guarded as never } };
+  return { fake, files, desktop: { bus: fake, files: guarded as never, sound: new FakeSound() } };
 };
 
 test("a call that ends on the locked phone is the shell's to log, and shows once it did", async () => {
@@ -105,4 +106,45 @@ test("a call answered on the locked phone gets the sound card's call mode at the
   await wait(20);
   expect(fake.log.filter(({ member }) => member === "SelectMode").map(({ body }) => body)).toEqual([[1]]);
   stop();
+});
+
+test("an imsd call plays on the earpiece, Speaker and Mute move the card, and the end puts both back", async () => {
+  const fake = new FakeModem({ step: 5, ims: true });
+  const sound = new FakeSound();
+  const dialer = new Dialer({ bus: fake, files: memoryFiles(), sound });
+  const stop = dialer.start();
+  await wait(10);
+  await dialer.dial("90510");
+  await wait(30);
+  expect(sound.card.profile).toBe(EARPIECE_PROFILE);
+  await dialer.toggleSpeaker();
+  expect([sound.card.profile, dialer.speaker]).toEqual([SPEAKER_PROFILE, true]);
+  await dialer.toggleSpeaker();
+  expect([sound.card.profile, dialer.speaker]).toEqual([EARPIECE_PROFILE, false]);
+  await dialer.toggleMute();
+  expect([sound.muted, dialer.muted]).toEqual([true, true]);
+  await dialer.hangup(dialer.current!);
+  await wait(20);
+  stop();
+  expect([sound.card.profile, sound.muted, dialer.speaker, dialer.muted]).toEqual([
+    SPEAKER_PROFILE,
+    false,
+    false,
+    false,
+  ]);
+  expect(dialer.problem).toBeUndefined();
+});
+
+test("a call on the modem leaves the card's profile to callaudiod", async () => {
+  const fake = new FakeModem({ step: 5 });
+  const sound = new FakeSound();
+  const dialer = new Dialer({ bus: fake, files: memoryFiles(), sound });
+  const stop = dialer.start();
+  await wait(10);
+  await dialer.dial("90510");
+  await wait(30);
+  await dialer.toggleSpeaker();
+  stop();
+  expect(sound.card.profile).toBe(SPEAKER_PROFILE);
+  expect(fake.log.some(({ member }) => member === "EnableSpeaker")).toBe(true);
 });

@@ -1,10 +1,11 @@
 /**
  * The app's state: the modem and its calls, the call log and the contacts.
  * Each call is followed from when it shows until it ends, then logged and
- * dropped from ModemManager. Call audio follows the calls the modem carries;
- * imsd plays and records its calls through PipeWire itself.
+ * dropped from ModemManager. Call audio follows the calls: callaudiod moves
+ * the card for the modem's, and the card's profile moves for imsd's, which
+ * imsd plays and records through PipeWire itself.
  */
-import type { Result } from "@cprussin/option-result";
+import { Err, type Result } from "@cprussin/option-result";
 import type { Files } from "@domicile-desktop/sdk/desktop/files";
 import { tapFeedback } from "@domicile-svelte/screen-keyboard/feedback";
 import {
@@ -40,18 +41,34 @@ import {
   watchLine,
 } from "@domicile-svelte/modem";
 import { type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
+import type { Asked } from "@domicile-desktop/system-audio/asked";
+import type { Audio, AudioDevice } from "@domicile-desktop/system-audio/audio";
+import { AudioError, AudioErrorKind } from "@domicile-desktop/system-audio/audio-error";
+import type { SoundServer } from "@domicile-desktop/system-audio/sound-server";
 import { InOrder, Timers, failed } from "@domicile-svelte/svelte";
+
+import { type CallRoute, callRoute } from "./call-route";
+
+export type CallSound = Pick<SoundServer, "watch" | "setProfile" | "setMuted">;
 
 export type DialerDesktop = {
   bus: ModemBus;
   files: LogFiles & Pick<Files, "readDir" | "watch">;
+  sound: CallSound;
 };
+
+const audioProblem = (error: AudioError) =>
+  error.kind === AudioErrorKind.Refused ? error.message : `${AudioErrorKind[error.kind]}`;
+
+const microphoneOf = (audio: Audio | undefined): AudioDevice | undefined =>
+  audio?.inputs.find((input) => input.default && !input.monitor);
 
 /** How long a call that ended stays on screen, in ms. */
 const ENDED_SHOWN = 2000;
 
-/** Calls that need the sound card in call mode: the modem's, but one still ringing in. */
-const needsAudio = (call: Call) => call.line === CallLine.Modem && isLive(call) && call.state !== CallState.RingingIn;
+/** Calls on `line` that need call audio: all live ones, but one still ringing in. */
+const needsAudio = (line: CallLine) => (call: Call) =>
+  call.line === line && isLive(call) && call.state !== CallState.RingingIn;
 
 export class Dialer {
   modem = $state<Modem>();
@@ -87,7 +104,13 @@ export class Dialer {
   #unlogged: readonly CallRecord[] = [];
   #following: Following = new Map();
   readonly #snapshots = new InOrder();
-  #audio = false;
+  /** Whether callaudiod holds the card in call mode. */
+  #modemAudio = false;
+  /** Whether an imsd call holds the card, and the profiles it moves between. */
+  #imsAudio = false;
+  #imsRoute: CallRoute | undefined;
+  /** The sound server's state, once it has said it. */
+  #sound: Audio | undefined;
   // The page makes one Dialer and keeps it until it closes, so its timers never end before it.
   readonly #timers = new Timers();
 
@@ -140,9 +163,14 @@ export class Dialer {
         },
       }),
     );
+    const stopSound = this.#desktop.sound.watch((audio) => {
+      this.#sound = audio;
+      this.#snapshots.run(() => this.#route()).catch(failed("[call] sound"));
+    });
     return () => {
       stopLog();
       stopLine();
+      stopSound();
     };
   }
 
@@ -181,20 +209,71 @@ export class Dialer {
     });
   }
 
-  /** Put the sound card in call mode while a call needs it, and back after. */
+  /** Route the sound card for the calls that need it, and back after. */
   async #route(): Promise<void> {
-    const wanted = this.calls.some(needsAudio);
-    if (wanted === this.#audio) {
-      return;
-    }
-    this.#audio = wanted;
-    const dbus = this.#desktop.bus;
-    const selected = await selectMode(dbus, wanted ? AudioMode.Call : AudioMode.Default);
-    selected.match({ Ok: () => undefined, Err: (error) => (this.problem = `Call audio: ${error.message}`) });
-    if (!wanted) {
+    await this.#routeModem();
+    await this.#routeIms();
+    if (!this.#modemAudio && !this.#imsAudio) {
       this.speaker = false;
       this.muted = false;
     }
+  }
+
+  async #routeModem(): Promise<void> {
+    const wanted = this.calls.some(needsAudio(CallLine.Modem));
+    if (wanted === this.#modemAudio) {
+      return;
+    }
+    this.#modemAudio = wanted;
+    const selected = await selectMode(this.#desktop.bus, wanted ? AudioMode.Call : AudioMode.Default);
+    selected.match({ Ok: () => undefined, Err: (error) => (this.problem = `Call audio: ${error.message}`) });
+  }
+
+  /** An imsd call plays on the earpiece, and the card goes back to its profile after. */
+  async #routeIms(): Promise<void> {
+    const wanted = this.calls.some(needsAudio(CallLine.Ims));
+    // Before the sound server's first state there is no card to read; its watch routes again.
+    if (wanted === this.#imsAudio || this.#sound === undefined) {
+      return;
+    }
+    this.#imsAudio = wanted;
+    if (wanted) {
+      this.#imsRoute = callRoute(this.#sound);
+      if (this.#imsRoute !== undefined) {
+        this.#settle(await this.#useProfile((route) => route.earpiece), "Call audio");
+      }
+      return;
+    }
+    // Unmuted first: WirePlumber keeps a source's mute by name, so a mute the switch skips outlives the call.
+    if (this.muted) {
+      this.#settle(await this.#muteMicrophone(false), "Microphone");
+    }
+    const route = this.#imsRoute;
+    this.#imsRoute = undefined;
+    if (route !== undefined) {
+      this.#settle(await this.#desktop.sound.setProfile(route.card, route.before), "Call audio");
+    }
+  }
+
+  #useProfile(pick: (route: CallRoute) => string): Promise<Result<Asked, AudioError>> {
+    const route = this.#imsRoute;
+    return route === undefined
+      ? Promise.resolve(Err(AudioError.Refused("this phone has no earpiece to switch from")))
+      : this.#desktop.sound.setProfile(route.card, pick(route));
+  }
+
+  #muteMicrophone(mute: boolean): Promise<Result<Asked, AudioError>> {
+    const microphone = microphoneOf(this.#sound);
+    return microphone === undefined
+      ? Promise.resolve(Err(AudioError.Refused("there is no microphone")))
+      : this.#desktop.sound.setMuted(microphone.id, mute);
+  }
+
+  #settle(result: Result<Asked, AudioError>, what: string, then?: () => void): void {
+    result.match({
+      Ok: () => then?.(),
+      Err: (error) => void (this.problem = `${what}: ${audioProblem(error)}`),
+    });
   }
 
   async #save(): Promise<void> {
@@ -246,6 +325,11 @@ export class Dialer {
 
   async toggleSpeaker(): Promise<void> {
     const on = !this.speaker;
+    if (this.current?.line === CallLine.Ims) {
+      const picked = await this.#useProfile((route) => (on ? route.speaker : route.earpiece));
+      this.#settle(picked, "Speaker", () => (this.speaker = on));
+      return;
+    }
     (await enableSpeaker(this.#desktop.bus, on)).match({
       Ok: () => void (this.speaker = on),
       Err: (error) => void (this.problem = `Speaker: ${error.message}`),
@@ -254,6 +338,10 @@ export class Dialer {
 
   async toggleMute(): Promise<void> {
     const mute = !this.muted;
+    if (this.current?.line === CallLine.Ims) {
+      this.#settle(await this.#muteMicrophone(mute), "Microphone", () => (this.muted = mute));
+      return;
+    }
     (await muteMic(this.#desktop.bus, mute)).match({
       Ok: () => void (this.muted = mute),
       Err: (error) => void (this.problem = `Microphone: ${error.message}`),
