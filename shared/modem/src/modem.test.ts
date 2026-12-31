@@ -10,8 +10,10 @@ import { expect, test } from "bun:test";
 
 import {
   accept,
+  deleteCall,
   dial,
   hangup,
+  lineFor,
   type ModemBus,
   readCalls,
   readModem,
@@ -23,7 +25,8 @@ import {
 import { contactFor, parseVcards } from "./contacts";
 import { G3, G4, G5 } from "./modes";
 import { FakeModem } from "./fake";
-import { accessOf, CALL, ROOT, VOICE } from "./mm";
+import { IMS, IMS_PATH, IMS_SERVICE, imsCallsOf, imsRegisteredOf } from "./ims";
+import { accessOf, CALL, CallLine, ROOT, VOICE } from "./mm";
 import {
   CallOutcome,
   conversations,
@@ -143,6 +146,7 @@ test("calls are logged by how they ended", () => {
   const ended = new Date("2026-12-08T12:01:10Z");
   const incoming = {
     path: "/c/1",
+    line: CallLine.Modem,
     state: CallState.Terminated,
     reason: CallStateReason.Terminated,
     direction: CallDirection.Incoming,
@@ -164,20 +168,21 @@ test("calls are logged by how they ended", () => {
 test("the client reads the modem, sends a text and forgets it", async () => {
   const fake = new FakeModem({ step: 1 });
   fake.receive("+46701234567", "hello");
-  const read = (await readModem(fake)).unwrapOr({ modem: undefined, texts: [], calls: [] });
+  const read = (await readModem(fake)).unwrapOr({ modem: undefined, texts: [], calls: [], ims: false });
   expect(read.modem?.state).toBe(ModemState.Registered);
   expect(read.texts.map(({ text }) => text)).toEqual(["hello"]);
 
   const modem = read.modem?.path ?? "";
   expect((await sendText(fake, modem, "+46700000000", "test")).isOk()).toBe(true);
-  const after = (await readModem(fake)).unwrapOr({ modem: undefined, texts: [], calls: [] });
+  const after = (await readModem(fake)).unwrapOr({ modem: undefined, texts: [], calls: [], ims: false });
   expect(after.texts.map(({ text }) => text)).toEqual(["hello"]);
   expect(fake.log.map(({ member }) => member)).toContain("Send");
 });
 
 test("the client reads the modes and sets those the modem supports", async () => {
   const fake = new FakeModem({ step: 1 });
-  const read = async () => (await readModem(fake)).unwrapOr({ modem: undefined, texts: [], calls: [] }).modem;
+  const read = async () =>
+    (await readModem(fake)).unwrapOr({ modem: undefined, texts: [], calls: [], ims: false }).modem;
   const modem = await read();
   expect(modem?.modes).toEqual({ allowed: G3 | G4 | G5, preferred: G5 });
   expect(modem?.supportedModes).toContainEqual({ allowed: G4 | G5, preferred: G4 });
@@ -192,7 +197,7 @@ test("with no network a text fails and no call starts", async () => {
   const modem = "/org/freedesktop/ModemManager1/Modem/0";
   expect((await sendText(fake, modem, "+46700000000", "test")).isErr()).toBe(true);
   expect((await dial(fake, modem, "+46700000000")).isErr()).toBe(true);
-  const after = (await readModem(fake)).unwrapOr({ modem: undefined, texts: [], calls: [] });
+  const after = (await readModem(fake)).unwrapOr({ modem: undefined, texts: [], calls: [], ims: false });
   expect(after.texts).toEqual([]);
   expect(after.calls).toEqual([]);
 });
@@ -213,7 +218,7 @@ test("a dialled call rings, goes active and hangs up, and the watch sees each", 
   );
   const path = (await dial(fake, "/org/freedesktop/ModemManager1/Modem/0", "+46700000000")).unwrapOr("");
   await new Promise((resolve) => setTimeout(resolve, 40));
-  await hangup(fake, path);
+  await hangup(fake, { path, line: CallLine.Modem });
   await new Promise((resolve) => setTimeout(resolve, 10));
   stop();
   expect(seen).toEqual([CallState.Dialing, CallState.RingingOut, CallState.Active, CallState.Terminated]);
@@ -266,7 +271,7 @@ test("a locked desk reads the calls, not the texts, and answers a call", async (
   expect((await readModem(locked)).isErr()).toBe(true);
   const calls = (await readCalls(locked)).unwrapOr([]);
   expect(calls.map(({ path, state }) => [path, state])).toEqual([[ringing, CallState.RingingIn]]);
-  expect((await accept(locked, ringing)).isOk()).toBe(true);
+  expect((await accept(locked, { path: ringing, line: CallLine.Modem })).isOk()).toBe(true);
   expect((await readCalls(locked)).unwrapOr([])[0]?.state).toBe(CallState.Active);
 });
 
@@ -280,6 +285,149 @@ test("the calls watch sees a call ring in while the desk is locked", async () =>
   stop();
   expect(seen[0]).toEqual([]);
   expect(seen.at(-1)).toEqual([CallState.RingingIn]);
+});
+
+/** `fake` as a locked desk with domicile's lock-imsd lane: GetCalls, Accept and HangUp of imsd too. */
+const lockedImsDesk = (fake: FakeModem): ModemBus => {
+  const modem = lockedDesk(fake);
+  return {
+    call: async (request) =>
+      request.destination === IMS_SERVICE && ["GetCalls", "Accept", "HangUp"].includes(request.member)
+        ? fake.call(request)
+        : modem.call(request),
+    match: fake.match.bind(fake),
+  };
+};
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test("imsd's calls read as calls on the IMS line, numbered as ModemManager numbers states", () => {
+  const v = (value: string) => ({ signature: "s", value });
+  const body = [
+    [
+      {
+        uni: v("ims-call-1"),
+        number: v("90510"),
+        state: v("alerting"),
+        reason: v("outgoing"),
+        direction: v("outgoing"),
+      },
+      {
+        uni: v("ims-call-2"),
+        number: v("+46701740605"),
+        state: v("incoming"),
+        reason: v("incoming"),
+        direction: v("incoming"),
+      },
+      { number: v("no name") },
+    ],
+  ];
+  expect(imsCallsOf(body)).toEqual([
+    {
+      path: "ims-call-1",
+      line: CallLine.Ims,
+      state: CallState.RingingOut,
+      reason: CallStateReason.OutgoingStarted,
+      direction: CallDirection.Outgoing,
+      number: "90510",
+    },
+    {
+      path: "ims-call-2",
+      line: CallLine.Ims,
+      state: CallState.RingingIn,
+      reason: CallStateReason.IncomingNew,
+      direction: CallDirection.Incoming,
+      number: "+46701740605",
+    },
+  ]);
+  expect(imsRegisteredOf([{ registered: { signature: "b", value: true } }])).toBe(true);
+  expect(imsRegisteredOf([{}])).toBe(false);
+});
+
+test("calls go over imsd while it is registered, emergency calls never", () => {
+  expect(lineFor("90510", true)).toBe(CallLine.Ims);
+  expect(lineFor("90510", false)).toBe(CallLine.Modem);
+  expect(lineFor("112", true)).toBe(CallLine.Modem);
+  expect(lineFor(" 9 1 1", true)).toBe(CallLine.Modem);
+});
+
+test("with no imsd the modem reads as before, its calls and no IMS", async () => {
+  const fake = new FakeModem({ step: 1 });
+  const ringing = fake.ring("+46701740605");
+  const read = (await readModem(fake)).unwrapOr({ modem: undefined, texts: [], calls: [], ims: true });
+  expect(read.ims).toBe(false);
+  expect(read.calls.map(({ path, line }) => [path, line])).toEqual([[ringing, CallLine.Modem]]);
+});
+
+test("a call over imsd rings, goes active and hangs up; the watch hears imsd by its lock match", async () => {
+  const fake = new FakeModem({ step: 5, ims: true });
+  const matches: unknown[] = [];
+  const bus: ModemBus = {
+    call: fake.call.bind(fake),
+    match: async (match) => {
+      matches.push(match);
+      return fake.match();
+    },
+  };
+  const seen: CallState[] = [];
+  let registered = false;
+  const stop = watchModem(bus, (snapshot) =>
+    snapshot.match({
+      Ok: ({ calls, ims }) => {
+        registered = ims;
+        const state = calls[0]?.state;
+        if (state !== undefined && seen.at(-1) !== state) {
+          seen.push(state);
+        }
+      },
+      Err: () => undefined,
+    }),
+  );
+  await wait(5);
+  expect(registered).toBe(true);
+  const uni = (await dial(bus, "/org/freedesktop/ModemManager1/Modem/0", "90510", CallLine.Ims)).unwrapOr("");
+  expect(uni).toStartWith("ims-call-");
+  await wait(40);
+  expect((await hangup(bus, { path: uni, line: CallLine.Ims })).isOk()).toBe(true);
+  await wait(10);
+  stop();
+  expect(seen).toEqual([CallState.Dialing, CallState.RingingOut, CallState.Active]);
+  expect((await readCalls(bus)).unwrapOr([{} as never])).toEqual([]);
+  expect(matches).toContainEqual(expect.objectContaining({ sender: IMS_SERVICE, path: IMS_PATH, interface: IMS }));
+  expect(matches).not.toContainEqual(expect.objectContaining({ sender: IMS_SERVICE, member: expect.anything() }));
+  // imsd forgets its own calls; nothing goes to ModemManager for one.
+  expect(
+    (await deleteCall(bus, "/org/freedesktop/ModemManager1/Modem/0", { path: uni, line: CallLine.Ims })).isOk(),
+  ).toBe(true);
+  expect(fake.log.some(({ member }) => member === "DeleteCall")).toBe(false);
+});
+
+test("an imsd that does not answer hides none of ModemManager's calls", async () => {
+  const fake = new FakeModem({ step: 1, ims: true });
+  fake.ringOverIms("+46701740605");
+  const ringing = fake.ring("+46701740606");
+  const bus: ModemBus = {
+    call: async (request) =>
+      request.destination === IMS_SERVICE
+        ? Err({ kind: SystemErrorKind.Dbus, message: "org.freedesktop.DBus.Error.NoReply: no answer" })
+        : fake.call(request),
+    match: fake.match.bind(fake),
+  };
+  expect((await readCalls(bus)).unwrapOr([]).map(({ path }) => path)).toEqual([ringing]);
+});
+
+test("a locked desk sees an IMS call ring in and answers it; without the lane it still reads the modem's", async () => {
+  const fake = new FakeModem({ step: 1, ims: true });
+  const uni = fake.ringOverIms("+46701740605");
+  const ringing = fake.ring("+46701740606");
+  const lanes = (await readCalls(lockedImsDesk(fake))).unwrapOr([]);
+  expect(lanes.map(({ path, line, state }) => [path, line, state])).toEqual([
+    [ringing, CallLine.Modem, CallState.RingingIn],
+    [uni, CallLine.Ims, CallState.RingingIn],
+  ]);
+  expect((await accept(lockedImsDesk(fake), { path: uni, line: CallLine.Ims })).isOk()).toBe(true);
+  const noLane = (await readCalls(lockedDesk(fake))).unwrapOr([]);
+  expect(noLane.map(({ path }) => path)).toEqual([ringing]);
 });
 
 test("ModemManager's hour-only zone reads as a time", () => {

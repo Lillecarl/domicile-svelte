@@ -21,8 +21,8 @@
     contacts: readonly Contact[];
     /** Whether the call is answered and ended here; off, only after unlocking. */
     answerLocked: boolean;
-    onanswer: (path: string) => void;
-    onend: (path: string) => void;
+    onanswer: (call: Call) => void;
+    onend: (call: Call) => void;
   } = $props();
 
   const id = $props.id();
@@ -40,20 +40,14 @@
     {:else}
       <div class="keys">
         {#if ringing}
-          <button class="end" type="button" tabindex="-1" onpointerdown={keepFocus} onclick={() => onend(shown.path)}>
+          <button class="end" type="button" tabindex="-1" onpointerdown={keepFocus} onclick={() => onend(shown)}>
             Decline
           </button>
-          <button
-            class="answer"
-            type="button"
-            tabindex="-1"
-            onpointerdown={keepFocus}
-            onclick={() => onanswer(shown.path)}
-          >
+          <button class="answer" type="button" tabindex="-1" onpointerdown={keepFocus} onclick={() => onanswer(shown)}>
             Answer
           </button>
         {:else}
-          <button class="end" type="button" tabindex="-1" onpointerdown={keepFocus} onclick={() => onend(shown.path)}>
+          <button class="end" type="button" tabindex="-1" onpointerdown={keepFocus} onclick={() => onend(shown)}>
             Hang up
           </button>
         {/if}

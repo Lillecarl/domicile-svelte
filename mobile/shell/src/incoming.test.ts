@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   type Call,
   CallDirection,
+  CallLine,
   CallState,
   CallStateReason,
   type Sms,
@@ -14,6 +15,7 @@ import { inCall, newRing, newTexts, ringingIn, senderOf, shownOverLock, textKey 
 
 const call = (path: string, state: CallState): Call => ({
   path,
+  line: CallLine.Modem,
   state,
   reason: CallStateReason.Unknown,
   direction: CallDirection.Incoming,

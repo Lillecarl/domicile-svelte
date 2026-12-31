@@ -1059,10 +1059,10 @@
   // texts, which a locked desk does not read.
   let calling = $state(false);
   let calls = $state.raw<readonly Call[]>([]);
-  const answerOverLock = (path: string) =>
-    void accept(domicile.dbus, path).then((done) => done.match({ Ok: () => undefined, Err: failed("[phone] answer") }));
-  const endOverLock = (path: string) =>
-    void hangup(domicile.dbus, path).then((done) =>
+  const answerOverLock = (call: Call) =>
+    void accept(domicile.dbus, call).then((done) => done.match({ Ok: () => undefined, Err: failed("[phone] answer") }));
+  const endOverLock = (call: Call) =>
+    void hangup(domicile.dbus, call).then((done) =>
       done.match({ Ok: () => undefined, Err: failed("[phone] hang up") }),
     );
   let ringer = $state.raw(R.initialRinger);

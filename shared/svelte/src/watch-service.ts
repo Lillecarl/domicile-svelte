@@ -1,5 +1,5 @@
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
-import { Bus, ListenedKind, type SystemError } from "@domicile-desktop/sdk/system";
+import { Bus, type DbusMatch, ListenedKind, type SystemError } from "@domicile-desktop/sdk/system";
 
 import { Timers } from "./timers";
 import { failed as logFailure } from "./failure";
@@ -36,10 +36,19 @@ export const rerun = (run: () => Promise<void>, failed: (error: unknown) => void
   };
 };
 
+/** Signals of one more service that can change a watched value. */
+export type AlsoWatched = Readonly<Pick<DbusMatch, "path" | "interface">> & { readonly sender: string };
+
 export interface ServiceWatch<V> {
   readonly dbus: Pick<Dbus, "match">;
   /** The well-known name whose every signal can change the value. */
   readonly sender: string;
+  /**
+   * More signals that can change the value, each listened to apart. A
+   * refusal of one goes to no `onRefused`: the value can still be read, and
+   * the match is asked again in `retryMs`.
+   */
+  readonly also?: readonly AlsoWatched[];
   readonly bus?: Bus;
   /** Reads the whole value. Signals come in bursts; reads never overlap. */
   readonly read: () => Promise<V>;
@@ -64,6 +73,7 @@ export const RETRY_MS = 3000;
 export const watchService = <V>({
   dbus,
   sender,
+  also = [],
   bus = Bus.System,
   read,
   onValue,
@@ -73,7 +83,7 @@ export const watchService = <V>({
   retryMs = RETRY_MS,
 }: ServiceWatch<V>): (() => void) => {
   let stopped = false;
-  let stopMatch = () => undefined as void;
+  const stops = new Set<() => void>();
   const timers = new Timers();
   const retry = timers.slot();
   // `failed` here is the option, not failure.ts's.
@@ -91,16 +101,16 @@ export const watchService = <V>({
       retry.start(retryMs, reread);
     }
   }, report);
-  const listen = async (): Promise<void> => {
-    const matched = await dbus.match({ bus, sender });
+  const listen = async (match: AlsoWatched, refused: ((error: SystemError) => void) | undefined): Promise<void> => {
+    const matched = await dbus.match({ bus, ...match });
     await matched.match({
       Err: async (error) => {
         if (!stopped) {
-          onRefused?.(error);
+          refused?.(error);
         }
       },
       Ok: async (listening) => {
-        stopMatch = listening.stop;
+        stops.add(listening.stop);
         if (stopped) {
           listening.stop();
           return;
@@ -112,20 +122,27 @@ export const watchService = <V>({
             reread();
           }
         }
+        stops.delete(listening.stop);
       },
     });
   };
-  void (async () => {
+  const keepListening = async (match: AlsoWatched, refused?: (error: SystemError) => void) => {
     while (!stopped) {
-      await listen().catch(report);
+      await listen(match, refused).catch(report);
       if (!stopped) {
         await timers.sleep(retryMs);
       }
     }
-  })();
+  };
+  void keepListening({ sender }, onRefused);
+  for (const match of also) {
+    void keepListening(match);
+  }
   return () => {
     stopped = true;
     timers.end();
-    stopMatch();
+    for (const stop of stops) {
+      stop();
+    }
   };
 };

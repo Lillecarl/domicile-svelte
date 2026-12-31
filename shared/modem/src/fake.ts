@@ -1,7 +1,8 @@
 /**
- * A ModemManager and a callaudiod in memory, behind the same D-Bus calls: for
- * tests, and for trying the apps without a SIM or a network. Nothing here
- * reaches a modem. Its `log` holds every call it was asked.
+ * A ModemManager, a callaudiod and, if asked, an imsd in memory, behind the
+ * same D-Bus calls: for tests, and for trying the apps without a SIM or a
+ * network. Nothing here reaches a modem. Its `log` holds every call it was
+ * asked.
  */
 import { Err, Ok, type Result } from "@cprussin/option-result";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
@@ -16,6 +17,7 @@ import {
 } from "@domicile-desktop/sdk/system";
 import { after } from "@domicile-svelte/svelte";
 
+import { IMS, IMS_PATH, IMS_SERVICE } from "./ims";
 import {
   CALL,
   CallDirection,
@@ -46,6 +48,8 @@ const SUPPORTED: readonly Modes[] = MIXES.flatMap((allowed) =>
 
 type Text = { state: SmsState; pduType: SmsPduType; number: string; text: string; timestamp: string };
 type Voice = { state: CallState; reason: CallStateReason; direction: CallDirection; number: string };
+/** An imsd call: its state and reason as imsd's strings. */
+type ImsVoice = { state: string; reason: string; direction: "incoming" | "outgoing"; number: string };
 
 const v = (signature: string, value: unknown) => ({ signature, value });
 
@@ -53,6 +57,8 @@ export type FakeOptions = {
   /** How long a step of a call takes, such as dialling to ringing, in ms. */
   step?: number;
   registered?: boolean;
+  /** Whether an imsd runs too, registered while the modem is. */
+  ims?: boolean;
 };
 
 export class FakeModem implements Pick<Dbus, "call" | "match"> {
@@ -60,14 +66,26 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
   registered: boolean;
   #texts = new Map<string, Text>();
   #calls = new Map<string, Voice>();
+  #imsCalls = new Map<string, ImsVoice>();
+  readonly #ims: boolean;
   #next = 0;
   #modes: Modes = { allowed: G3 | G4 | G5, preferred: G5 };
   #step: number;
   #listeners = new Set<ReadableStreamDefaultController<Listened<DbusSignal>>>();
 
-  constructor({ step = 1500, registered = true }: FakeOptions = {}) {
+  constructor({ step = 1500, registered = true, ims = false }: FakeOptions = {}) {
     this.#step = step;
     this.registered = registered;
+    this.#ims = ims;
+  }
+
+  /** `number` calls this phone over IMS. */
+  ringOverIms(number: string): string {
+    const uni = `ims-call-${this.#next++}`;
+    const voice: ImsVoice = { state: "incoming", reason: "incoming", direction: "incoming", number };
+    this.#imsCalls.set(uni, voice);
+    this.#signal(IMS_PATH, IMS, "CallAdded", "sa{sv}", [uni, this.#imsCall(uni, voice)]);
+    return uni;
   }
 
   /** A text from `number` comes in. */
@@ -153,9 +171,71 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
     this.#signal(path, CALL, "StateChanged", "iiu", [old, state, reason]);
   }
 
+  #imsCall(uni: string, { state, reason, direction, number }: ImsVoice) {
+    return {
+      uni: v("s", uni),
+      number: v("s", number),
+      state: v("s", state),
+      reason: v("s", reason),
+      direction: v("s", direction),
+    };
+  }
+
+  /** As imsd does, a call that ends is deleted at once. */
+  #setIms(uni: string, state: string, reason: string): void {
+    const voice = this.#imsCalls.get(uni);
+    if (voice === undefined) {
+      return;
+    }
+    voice.state = state;
+    voice.reason = reason;
+    this.#signal(IMS_PATH, IMS, "CallStateChanged", "sss", [uni, state, reason]);
+    if (state === "terminated") {
+      this.#imsCalls.delete(uni);
+      this.#signal(IMS_PATH, IMS, "CallDeleted", "s", [uni]);
+    }
+  }
+
+  #answerIms(member: string, [first, second]: readonly unknown[]): unknown[] | Error {
+    const uni = String(first);
+    switch (member) {
+      case "GetStatus":
+        return [{ registered: v("b", this.registered) }];
+      case "GetCalls":
+        return [[...this.#imsCalls].map(([each, voice]) => this.#imsCall(each, voice))];
+      case "Dial": {
+        if (!this.registered) {
+          return new Error("net.catcrafts.IMS1.Error.Failed: not registered");
+        }
+        const created = `ims-call-${this.#next++}`;
+        const voice: ImsVoice = { state: "dialing", reason: "outgoing", direction: "outgoing", number: uni };
+        this.#imsCalls.set(created, voice);
+        this.#signal(IMS_PATH, IMS, "CallAdded", "sa{sv}", [created, this.#imsCall(created, voice)]);
+        after(this.#step, () => this.#setIms(created, "alerting", "outgoing"));
+        after(this.#step * 3, () => this.#setIms(created, "active", "accepted"));
+        return [created];
+      }
+      case "Accept":
+        this.#setIms(uni, "active", "accepted");
+        return [];
+      case "HangUp":
+        this.#setIms(uni, "terminated", "local-hangup");
+        return [];
+      case "SendDtmf":
+        return typeof second === "string" ? [] : new Error("org.freedesktop.DBus.Error.InvalidArgs");
+      default:
+        return new Error(`org.freedesktop.DBus.Error.UnknownMethod: ${IMS}.${member}`);
+    }
+  }
+
   #answer({ destination, path, interface: iface, member, body = [] }: DbusCall): unknown[] | Error {
     if (destination === "org.mobian_project.CallAudio") {
       return [true];
+    }
+    if (destination === IMS_SERVICE && this.#ims) {
+      return path === IMS_PATH && iface === IMS
+        ? this.#answerIms(member, body)
+        : new Error(`org.freedesktop.DBus.Error.UnknownObject: ${path}`);
     }
     if (destination !== SERVICE) {
       return new Error(`org.freedesktop.DBus.Error.ServiceUnknown: ${destination}`);

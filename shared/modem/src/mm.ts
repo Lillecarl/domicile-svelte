@@ -198,8 +198,18 @@ export const smsOf = (path: string, properties: Properties): Sms => ({
 export const isReceived = (sms: Sms): boolean =>
   sms.state === SmsState.Received && (sms.pduType === SmsPduType.Deliver || sms.pduType === SmsPduType.Unknown);
 
+/** Who carries a call, and so takes what is asked of it. */
+export enum CallLine {
+  /** ModemManager, and the modem's own IMS client or circuit-switched calls. */
+  Modem = "modem",
+  /** imsd, VoLTE over IMS in userspace (ims.ts). */
+  Ims = "ims",
+}
+
 export type Call = {
+  /** ModemManager's object path, or imsd's call name; unique only with `line`. */
   path: string;
+  line: CallLine;
   state: CallState;
   reason: CallStateReason;
   direction: CallDirection;
@@ -208,6 +218,7 @@ export type Call = {
 
 export const callOf = (path: string, properties: Properties): Call => ({
   path,
+  line: CallLine.Modem,
   state: number(valueOf(properties, "State")),
   reason: number(valueOf(properties, "StateReason")),
   direction: number(valueOf(properties, "Direction")),

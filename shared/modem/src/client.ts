@@ -8,12 +8,14 @@
 import { Err, Ok, type Result } from "@cprussin/option-result";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import { Bus, type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
-import { watchService } from "@domicile-svelte/svelte";
+import { failed as logFailure, watchService } from "@domicile-svelte/svelte";
 
+import { IMS, IMS_PATH, IMS_SERVICE, imsCallsOf, imsRegisteredOf, isEmergency } from "./ims";
 import type { Modes } from "./modes";
 import {
   CALL,
   type Call,
+  CallLine,
   callOf,
   MESSAGING,
   MODEM,
@@ -40,7 +42,10 @@ export type ModemSnapshot = {
   /** Undefined while there is no modem, such as while ModemManager starts. */
   modem: Modem | undefined;
   texts: readonly Sms[];
+  /** ModemManager's calls, then imsd's. */
   calls: readonly Call[];
+  /** Whether imsd is registered with the network's IMS, so calls go through it. */
+  ims: boolean;
 };
 
 const failed = (message: string): SystemError => ({ kind: SystemErrorKind.Other, message });
@@ -53,6 +58,36 @@ const call = (
   signature = "",
   body: readonly unknown[] = [],
 ) => bus.call({ bus: Bus.System, destination: SERVICE, path, interface: iface, member, signature, body });
+
+const ims = (bus: ModemBus, member: string, signature = "", body: readonly unknown[] = []) =>
+  bus.call({ bus: Bus.System, destination: IMS_SERVICE, path: IMS_PATH, interface: IMS, member, signature, body });
+
+/** imsd's signals, matched as a locked desk allows: by sender, path and interface. */
+const IMS_SIGNALS = { sender: IMS_SERVICE, path: IMS_PATH, interface: IMS } as const;
+
+/** A refusal that says there are no imsd calls to show: no imsd here, or a locked desk that may not ask it. */
+const expectedRefusal = (error: SystemError): boolean =>
+  error.kind === SystemErrorKind.Locked ||
+  (error.kind === SystemErrorKind.Dbus &&
+    (error.message.startsWith("org.freedesktop.DBus.Error.ServiceUnknown") ||
+      error.message.startsWith("org.freedesktop.DBus.Error.NameHasNoOwner")));
+
+const reportIms = logFailure("[calls] imsd");
+
+/** imsd's calls; none when it does not answer, so ModemManager's calls still show. */
+const readImsCalls = async (bus: ModemBus): Promise<Call[]> =>
+  (await ims(bus, "GetCalls")).match({
+    Ok: ({ body }) => imsCallsOf(body),
+    Err: (error) => {
+      if (!expectedRefusal(error)) {
+        reportIms(error);
+      }
+      return [];
+    },
+  });
+
+const readImsRegistered = async (bus: ModemBus): Promise<boolean> =>
+  (await ims(bus, "GetStatus")).match({ Ok: ({ body }) => imsRegisteredOf(body), Err: () => false });
 
 const paths = (body: readonly unknown[]): string[] => {
   const [list] = body;
@@ -91,33 +126,39 @@ const readModemOnly = async (bus: ModemBus): Promise<Result<{ modem: Modem | und
       : Ok({ modem: modemOf(objects) });
   });
 
-const callsOf = async (bus: ModemBus, modem: Modem): Promise<Result<Call[], SystemError>> =>
-  modem.voice ? await each(bus, await call(bus, modem.path, VOICE, "ListCalls"), CALL, callOf) : Ok([]);
+const modemCallsOf = async (bus: ModemBus, modem: Modem | undefined): Promise<Result<Call[], SystemError>> =>
+  modem?.voice === true ? await each(bus, await call(bus, modem.path, VOICE, "ListCalls"), CALL, callOf) : Ok([]);
+
+const callsOf = async (bus: ModemBus, modem: Modem | undefined): Promise<Result<Call[], SystemError>> => {
+  const [fromModem, fromIms] = await Promise.all([modemCallsOf(bus, modem), readImsCalls(bus)]);
+  return fromModem.map((m) => [...m, ...fromIms]);
+};
 
 /** ModemManager's modem, texts and calls now. */
 export const readModem = async (bus: ModemBus): Promise<Result<ModemSnapshot, SystemError>> =>
   (await readModemOnly(bus)).match({
     Err: async (error) => Err(error),
     Ok: async ({ modem }) => {
-      if (modem === undefined) {
-        return Ok({ modem, texts: [], calls: [] });
-      }
-      const texts = modem.messaging
-        ? await each(bus, await call(bus, modem.path, MESSAGING, "List"), SMS, smsOf)
-        : Ok<Sms[], SystemError>([]);
-      const calls = await callsOf(bus, modem);
-      return texts.andThen((t) => calls.map((c): ModemSnapshot => ({ modem, texts: t, calls: c })));
+      const [texts, calls, registered] = await Promise.all([
+        modem?.messaging === true
+          ? each(bus, await call(bus, modem.path, MESSAGING, "List"), SMS, smsOf)
+          : Ok<Sms[], SystemError>([]),
+        callsOf(bus, modem),
+        readImsRegistered(bus),
+      ]);
+      return texts.andThen((t) => calls.map((c): ModemSnapshot => ({ modem, texts: t, calls: c, ims: registered })));
     },
   });
 
 /**
- * ModemManager's calls now, and nothing of its texts: what a locked desk
- * still reads (domicile's lock screen readouts), so a call shows over the lock.
+ * ModemManager's and imsd's calls now, and nothing of the texts: what a
+ * locked desk still reads (domicile's lock screen readouts), so a call shows
+ * over the lock.
  */
 export const readCalls = async (bus: ModemBus): Promise<Result<Call[], SystemError>> =>
   (await readModemOnly(bus)).match({
     Err: async (error) => Err(error),
-    Ok: async ({ modem }) => (modem === undefined ? Ok([]) : await callsOf(bus, modem)),
+    Ok: async ({ modem }) => await callsOf(bus, modem),
   });
 
 /**
@@ -133,6 +174,7 @@ export const watchModem = (
   watchService({
     dbus: bus,
     sender: SERVICE,
+    also: [IMS_SIGNALS],
     read: () => readModem(bus),
     onValue: onModem,
     onRefused: (error) => onModem(Err(error)),
@@ -152,6 +194,7 @@ export const watchCalls = (
   watchService({
     dbus: bus,
     sender: SERVICE,
+    also: [IMS_SIGNALS],
     read: () => readCalls(bus),
     onValue: onCalls,
     onRefused: (error) => onCalls(Err(error)),
@@ -186,8 +229,24 @@ export const sendText = async (bus: ModemBus, modem: string, number: string, tex
 export const deleteText = async (bus: ModemBus, modem: string, path: string): Done =>
   done(await call(bus, modem, MESSAGING, "Delete", "o", [path]));
 
-/** Call `number`, answering the call's path once it dials. */
-export const dial = async (bus: ModemBus, modem: string, number: string): Promise<Result<string, SystemError>> =>
+/** Who carries a call to `number`: imsd while it is registered, else ModemManager. */
+export const lineFor = (number: string, imsRegistered: boolean): CallLine =>
+  imsRegistered && !isEmergency(number) ? CallLine.Ims : CallLine.Modem;
+
+/** Call `number` on `line`, answering the call's path once it dials. */
+export const dial = async (
+  bus: ModemBus,
+  modem: string,
+  number: string,
+  line = CallLine.Modem,
+): Promise<Result<string, SystemError>> =>
+  line === CallLine.Ims
+    ? (await ims(bus, "Dial", "s", [number])).andThen(({ body: [uni] }) =>
+        typeof uni === "string" ? Ok(uni) : Err(failed("imsd answered Dial with no call")),
+      )
+    : await dialModem(bus, modem, number);
+
+const dialModem = async (bus: ModemBus, modem: string, number: string): Promise<Result<string, SystemError>> =>
   (await call(bus, modem, VOICE, "CreateCall", "a{sv}", [{ number: string(number) }])).match({
     Err: async (error) => Err(error),
     Ok: async ({ body: [path] }) => {
@@ -196,19 +255,28 @@ export const dial = async (bus: ModemBus, modem: string, number: string): Promis
       }
       const started = await call(bus, path, CALL, "Start");
       if (started.isErr()) {
-        await deleteCall(bus, modem, path);
+        await deleteCall(bus, modem, { path, line: CallLine.Modem });
       }
       return started.map(() => path);
     },
   });
 
-export const accept = async (bus: ModemBus, path: string): Done => done(await call(bus, path, CALL, "Accept"));
+/** Which call: what each action needs of a {@link Call}. */
+export type CallRef = Pick<Call, "path" | "line">;
 
-export const hangup = async (bus: ModemBus, path: string): Done => done(await call(bus, path, CALL, "Hangup"));
+export const accept = async (bus: ModemBus, { path, line }: CallRef): Done =>
+  done(line === CallLine.Ims ? await ims(bus, "Accept", "s", [path]) : await call(bus, path, CALL, "Accept"));
+
+export const hangup = async (bus: ModemBus, { path, line }: CallRef): Done =>
+  done(line === CallLine.Ims ? await ims(bus, "HangUp", "s", [path]) : await call(bus, path, CALL, "Hangup"));
 
 /** Send keypad tones, such as for a voice menu. */
-export const sendTones = async (bus: ModemBus, path: string, tones: string): Done =>
-  done(await call(bus, path, CALL, "SendDtmf", "s", [tones]));
+export const sendTones = async (bus: ModemBus, { path, line }: CallRef, tones: string): Done =>
+  done(
+    line === CallLine.Ims
+      ? await ims(bus, "SendDtmf", "ss", [path, tones])
+      : await call(bus, path, CALL, "SendDtmf", "s", [tones]),
+  );
 
 /**
  * Let the modem use `modes`, a mix from its SupportedModes. The modem
@@ -217,6 +285,6 @@ export const sendTones = async (bus: ModemBus, path: string, tones: string): Don
 export const setModes = async (bus: ModemBus, modem: string, { allowed, preferred }: Modes): Done =>
   done(await call(bus, modem, MODEM, "SetCurrentModes", "(uu)", [[allowed, preferred]]));
 
-/** Forget a finished call: the call log keeps it. */
-export const deleteCall = async (bus: ModemBus, modem: string, path: string): Done =>
-  done(await call(bus, modem, VOICE, "DeleteCall", "o", [path]));
+/** Forget a finished call: the call log keeps it. imsd forgets its own calls as they end. */
+export const deleteCall = async (bus: ModemBus, modem: string, { path, line }: CallRef): Done =>
+  line === CallLine.Ims ? Ok("done") : done(await call(bus, modem, VOICE, "DeleteCall", "o", [path]));

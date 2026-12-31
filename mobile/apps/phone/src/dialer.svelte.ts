@@ -1,7 +1,8 @@
 /**
  * The app's state: the modem and its calls, the call log and the contacts.
  * Each call is followed from when it shows until it ends, then logged and
- * dropped from ModemManager. Call audio follows the calls.
+ * dropped from ModemManager. Call audio follows the calls the modem carries;
+ * imsd plays and records its calls through PipeWire itself.
  */
 import type { Files } from "@domicile-desktop/sdk/desktop/files";
 import { tapFeedback } from "@domicile-svelte/screen-keyboard/feedback";
@@ -9,6 +10,7 @@ import {
   accept,
   AudioMode,
   type Call,
+  CallLine,
   type CallRecord,
   CallState,
   type Contact,
@@ -18,6 +20,7 @@ import {
   enableSpeaker,
   hangup,
   isLive,
+  lineFor,
   loadCalls,
   loadContacts,
   type LogFiles,
@@ -38,18 +41,23 @@ export type DialerDesktop = {
   files: LogFiles & Pick<Files, "readDir">;
 };
 
-type Followed = { startedAt: Date; answeredAt: Date | undefined; declined: boolean };
+/** `last` as last seen: imsd forgets a call as it ends, before a read sees it terminated. */
+type Followed = { startedAt: Date; answeredAt: Date | undefined; declined: boolean; last: Call };
 
 /** How long a call that ended stays on screen, in ms. */
 const ENDED_SHOWN = 2000;
 
-/** Calls that need the sound card in call mode: everything but one still ringing in. */
-const needsAudio = (call: Call) => isLive(call) && call.state !== CallState.RingingIn;
+/** Calls that need the sound card in call mode: the modem's, but one still ringing in. */
+const needsAudio = (call: Call) => call.line === CallLine.Modem && isLive(call) && call.state !== CallState.RingingIn;
+
+const key = ({ line, path }: Call) => `${line}:${path}`;
 
 export class Dialer {
   modem = $state<Modem>();
   /** Whether ModemManager has answered once: until then there is no telling. */
   heard = $state(false);
+  /** Whether imsd is registered, so calls go over it. */
+  ims = $state(false);
   problem = $state<string>();
 
   dismissProblem(): void {
@@ -129,39 +137,38 @@ export class Dialer {
     );
   }
 
-  async #take({ modem, calls }: ModemSnapshot): Promise<void> {
+  async #take({ modem, calls, ims }: ModemSnapshot): Promise<void> {
     this.modem = modem;
+    this.ims = ims;
     this.calls = [...calls];
     const now = new Date();
     // A call that ended before the app saw it, such as one left from an
     // earlier run, is not followed: there is nothing true to log of it.
-    for (const call of calls.filter((each) => isLive(each) || this.#followed.has(each.path))) {
-      const followed = this.#followed.get(call.path) ?? { startedAt: now, answeredAt: undefined, declined: false };
+    for (const call of calls.filter((each) => isLive(each) || this.#followed.has(key(each)))) {
+      const followed = this.#followed.get(key(call)) ?? {
+        startedAt: now,
+        answeredAt: undefined,
+        declined: false,
+        last: call,
+      };
+      followed.last = call;
       if (call.state === CallState.Active && followed.answeredAt === undefined) {
         followed.answeredAt = now;
       }
-      this.#followed.set(call.path, followed);
+      this.#followed.set(key(call), followed);
     }
     const shown = this.calls.find(isLive);
-    this.answeredAt = shown === undefined ? undefined : this.#followed.get(shown.path)?.answeredAt;
+    this.answeredAt = shown === undefined ? undefined : this.#followed.get(key(shown))?.answeredAt;
     await this.#route();
     // A call that ended, or that went away before it was seen to end.
-    const gone = [...this.#followed.keys()].filter((path) => !calls.some((call) => call.path === path && isLive(call)));
-    for (const path of gone) {
-      await this.#finish(
-        calls.find((call) => call.path === path),
-        path,
-        now,
-      );
+    const live = new Set(calls.filter(isLive).map(key));
+    for (const [each, followed] of [...this.#followed].filter(([each]) => !live.has(each))) {
+      this.#followed.delete(each);
+      await this.#finish(calls.find((call) => key(call) === each) ?? followed.last, followed, now);
     }
   }
 
-  async #finish(call: Call | undefined, path: string, now: Date): Promise<void> {
-    const followed = this.#followed.get(path);
-    this.#followed.delete(path);
-    if (call === undefined || followed === undefined) {
-      return;
-    }
+  async #finish(call: Call, followed: Followed, now: Date): Promise<void> {
     const record = recordOf(call, followed.startedAt, followed.answeredAt, now, followed.declined);
     this.ended = { call, record };
     this.#timers.after(ENDED_SHOWN, () => {
@@ -174,7 +181,7 @@ export class Dialer {
       await this.#save();
     }
     if (this.modem !== undefined) {
-      await deleteCall(this.#desktop.bus, this.modem.path, path);
+      await deleteCall(this.#desktop.bus, this.modem.path, call);
     }
   }
 
@@ -221,32 +228,32 @@ export class Dialer {
       this.problem = "There is no modem.";
       return;
     }
-    (await dial(this.#desktop.bus, this.modem.path, number)).match({
+    (await dial(this.#desktop.bus, this.modem.path, number, lineFor(number, this.ims))).match({
       Ok: () => (this.problem = undefined),
       Err: (error) => (this.problem = `The call did not start: ${error.message}`),
     });
   }
 
   async answer(call: Call): Promise<void> {
-    (await accept(this.#desktop.bus, call.path)).match({
+    (await accept(this.#desktop.bus, call)).match({
       Ok: () => undefined,
       Err: (error) => (this.problem = `The call was not answered: ${error.message}`),
     });
   }
 
   async hangup(call: Call): Promise<void> {
-    const followed = this.#followed.get(call.path);
+    const followed = this.#followed.get(key(call));
     if (followed !== undefined && call.state === CallState.RingingIn) {
       followed.declined = true;
     }
-    (await hangup(this.#desktop.bus, call.path)).match({
+    (await hangup(this.#desktop.bus, call)).match({
       Ok: () => undefined,
       Err: (error) => (this.problem = `The call did not hang up: ${error.message}`),
     });
   }
 
   async tone(call: Call, digit: string): Promise<void> {
-    await sendTones(this.#desktop.bus, call.path, digit);
+    await sendTones(this.#desktop.bus, call, digit);
   }
 
   async toggleSpeaker(): Promise<void> {
