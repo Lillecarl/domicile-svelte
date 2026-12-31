@@ -47,7 +47,7 @@ PIN_ON = 1
 # How long the network takes over a data connection, in milliseconds.
 CONNECTS = 400
 # MMCallState, MMCallStateReason and MMCallDirection.
-NEW, DIALING, RINGING_OUT, RINGING_IN, ACTIVE, TERMINATED = 0, 1, 2, 3, 4, 7
+NEW, DIALING, RINGING_OUT, RINGING_IN, ACTIVE, HELD, WAITING, TERMINATED = range(8)
 STARTED, INCOMING_NEW, ACCEPTED, OVER, REFUSED = 1, 2, 3, 4, 5
 INCOMING, OUTGOING = 1, 2
 # MMSmsState and MMSmsPduType.
@@ -140,10 +140,32 @@ def _accept(call):
     _state(call, ACTIVE, ACCEPTED)
 
 
+def _in_state(state):
+    calls = [mockobject.objects[path] for path in _paths("Call")]
+    return [call for call in calls if call.props[CALL_IFACE]["State"] == state]
+
+
+def _over(call):
+    """A call that waited rings once no other is on, as the network has it."""
+    _state(call, TERMINATED, OVER)
+    if not _in_state(ACTIVE) and not _in_state(HELD):
+        for waiting in _in_state(WAITING):
+            _state(waiting, RINGING_IN, INCOMING_NEW)
+
+
 def _hangup(call):
     if call.props[CALL_IFACE]["State"] == TERMINATED:
         raise _wrong_state("going on")
-    _state(call, TERMINATED, OVER)
+    _over(call)
+
+
+def _hold_and_accept(_modem_object):
+    """The waiting call, or else a held one, takes the place of the active one."""
+    next_one = (_in_state(WAITING) or _in_state(HELD))[:1]
+    for call in _in_state(ACTIVE):
+        _state(call, HELD, 0)
+    for call in next_one:
+        _state(call, ACTIVE, ACCEPTED)
 
 
 def _tones(call, _tones):
@@ -412,6 +434,7 @@ def load(mock, parameters):
             ("ListCalls", "", "ao", lambda _modem_object: _paths("Call")),
             ("CreateCall", "a{sv}", "o", _create_call),
             ("DeleteCall", "o", "", _delete_call),
+            ("HoldAndAccept", "", "", _hold_and_accept),
         ],
     )
     modem.AddProperties(
@@ -434,8 +457,9 @@ def load(mock, parameters):
 
 @dbus.service.method(MOCK_IFACE, in_signature="s", out_signature="o")
 def Rings(_self, number):
-    """*number* calls the phone."""
-    return dbus.ObjectPath(_call(number, RINGING_IN, INCOMING, INCOMING_NEW))
+    """*number* calls the phone. Behind a call that is on, it waits."""
+    state = WAITING if _in_state(ACTIVE) or _in_state(HELD) else RINGING_IN
+    return dbus.ObjectPath(_call(number, state, INCOMING, INCOMING_NEW))
 
 
 @dbus.service.method(MOCK_IFACE, in_signature="o", out_signature="")
@@ -450,7 +474,7 @@ def Picks(_self, path):
 @dbus.service.method(MOCK_IFACE, in_signature="o", out_signature="")
 def Ends(_self, path):
     """The other end hangs up, or stops waiting for an answer."""
-    _state(mockobject.objects[path], TERMINATED, OVER)
+    _over(mockobject.objects[path])
 
 
 @dbus.service.method(MOCK_IFACE, in_signature="", out_signature="a(osii)")

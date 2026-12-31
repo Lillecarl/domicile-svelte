@@ -55,6 +55,8 @@ class CallState(IntEnum):
     RINGING_OUT = 2
     RINGING_IN = 3
     ACTIVE = 4
+    HELD = 5
+    WAITING = 6
     OVER = 7
 
 

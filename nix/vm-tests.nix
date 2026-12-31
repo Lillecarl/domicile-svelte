@@ -96,9 +96,13 @@ rec {
       script = ../tests/vm/call_sound.py;
       after = [ "locked_ims" ];
     };
+    phases.second_call = {
+      script = ../tests/vm/second_call.py;
+      after = [ "call_sound" ];
+    };
     phases.restart = {
       script = ../tests/vm/restart.py;
-      after = [ "call_sound" ];
+      after = [ "second_call" ];
     };
     phases.presses = {
       script = ../tests/vm/presses.py;
