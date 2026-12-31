@@ -26,7 +26,7 @@ async def test(vms: Machines) -> None:
 
     # Opened by its notification, with a reply half written.
     await modem.texts(FRIEND, "are you there")
-    await phone.press(f"Messages · now {FRIEND} are you there")
+    await phone.press_popup("are you there")
     messages = await phone.opened("Messages")
     await messages.shows("are you there")
     await messages.tap("Text message")
@@ -37,7 +37,7 @@ async def test(vms: Machines) -> None:
         if away:
             await phone.home()
         await modem.texts(OTHER, text)
-        await phone.press(f"Messages · now {OTHER} {text}")
+        await phone.press_popup(text)
         again = await phone.opened("Messages")
         assert again.window == messages.window, "a second Messages"
         await messages.shows(text)

@@ -12,6 +12,7 @@ nothing fails there, with what the phone shows instead::
 
 from __future__ import annotations
 
+import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Final
@@ -64,7 +65,7 @@ FACE: Final = 60
 ANSWER = (0.65, 0.932)
 DECLINE = (0.35, 0.932)
 HANG_UP, SPEAKER = DECLINE, ANSWER
-MUTE = (0.87, 0.932)
+MUTE, STOP_RECORDING = (0.87, 0.932), (0.13, 0.932)
 """On the locked phone's call card, in parts of the screen: OCR does not read dark text on a bright button."""
 
 
@@ -109,6 +110,24 @@ def keys_of(picture: Image.Image) -> dict[str, tuple[float, float]] | None:
         for digit, (column, row) in PAD.items()
     }
 
+
+POPUP: Final = """
+(async (text) => {
+  let before = "";
+  for (let look = 0; look < 200; look++) {
+    const popup = [...document.querySelectorAll(".toasts button")].find((each) => each.innerText.includes(text));
+    const { x, y, width, height } = popup?.getBoundingClientRect() ?? {};
+    const now = JSON.stringify([x, y, width, height]);
+    if (popup !== undefined && now === before) {
+      return [(x + width / 2) * devicePixelRatio, (y + height / 2) * devicePixelRatio];
+    }
+    before = now;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return null;
+})(%s)
+"""
+"""Where the popup that has a text is, in the screen's pixels, once it stands still; null for none."""
 
 ABOVE_PAD: Final = (240, 280)
 """Pixels that the status bar takes at the top, and the passphrase field over the middle of the pad's first row."""
@@ -332,6 +351,16 @@ class Phone:
     async def press(self, name: str, role: str = "button") -> None:
         """A button, or another control, of the shell itself, as the phone shows it now."""
         await self._tap(role, name)
+
+    async def press_popup(self, text: str) -> None:
+        """A notification's popup, which goes away by itself after some seconds.
+
+        The page waits for it, not this program: on a busy host two looks at
+        the page, as :meth:`press` takes, last longer than the popup.
+        """
+        at = await self.desk.js(POPUP % json.dumps(text))
+        assert at is not None, f"no popup says {text!r}"
+        await self.vm.touch.tap(*at)
 
     async def shows(self, text: str, shown: bool = True, timeout: float = 20) -> None:
         """Until the shell's own page has *text* somewhere, or no longer with *shown* false."""

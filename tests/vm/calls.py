@@ -19,8 +19,7 @@ async def test(vms: Machines) -> None:
     await phone.close_all()
 
     await modem.texts(FRIEND, "are you there")
-    # Not found by OCR: a toast is gone before it has read the screen.
-    await phone.press(f"Messages · now {FRIEND} are you there")
+    await phone.press_popup("are you there")
     messages = await phone.opened("Messages")
     await messages.shows("are you there")
     await messages.tap("Text message")
