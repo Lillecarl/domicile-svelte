@@ -112,9 +112,13 @@ rec {
       script = ../tests/vm/second_call.py;
       after = [ "call_switches" ];
     };
+    phases.locked_delays = {
+      script = ../tests/vm/locked_delays.py;
+      after = [ "second_call" ];
+    };
     phases.restart = {
       script = ../tests/vm/restart.py;
-      after = [ "second_call" ];
+      after = [ "locked_delays" ];
     };
     phases.presses = {
       script = ../tests/vm/presses.py;
@@ -165,6 +169,16 @@ rec {
       services.logind.settings.Login.HandlePowerKey = "ignore";
       # The PIN.
       users.users.alice.password = "1350";
+      programs.domicile.lockRules = {
+        users = [ "alice" ];
+        phone = {
+          calls = true;
+          callAudio = true;
+          sensors = true;
+          feedbackApps = [ "org.domicile.Phone" ];
+        };
+        script = builtins.readFile ../mobile/shell/lock.rules;
+      };
       # The Fairphone 4's panel, at the scale its desk runs at.
       vivarium.display = {
         width = 1080;
