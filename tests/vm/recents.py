@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+import anyio
 from domicile_phone import Phone
 
 if TYPE_CHECKING:
@@ -11,6 +12,9 @@ if TYPE_CHECKING:
 
 APPS = ("Phone", "Clock", "Messages")
 """An app module, a native app, and a module that stays in front."""
+
+PAGES = tuple(f"http://127.0.0.1/{name}" for name in ("one", "two", "three"))
+"""The page of the fake way to the internet, at three addresses."""
 
 SHOWN = """({
   cards: [...document.querySelectorAll('.recents .card')].map((card) => card.getAttribute('aria-label')),
@@ -55,3 +59,22 @@ async def test(vms: Machines) -> None:
     offered = (await phone.desk.js(SHOWN))["offered"]
     assert offered[: len(APPS)] == list(reversed(APPS)), offered
     await phone.home()
+
+    # A page that the next one covers, not Home, leaves its picture as well.
+    for page in PAGES:
+        await phone.desk.run("open", page)
+
+        async def in_front(url: str = page) -> bool | None:
+            rows = await phone.desk.windows()
+            return any(r["focused"] and r["title"] in url for r in rows) or None
+
+        await vm.until(f"{page} in front", in_front, 20, 0.2)
+        await anyio.sleep(1)
+    await phone.recents()
+
+    async def pictured() -> bool | None:
+        shown = await phone.desk.js(SHOWN)
+        return len(shown["stills"]) == len(shown["cards"]) == len(PAGES) or None
+
+    await vm.until("a picture on each card", pictured, 10, evidence=evidence)
+    await phone.close_all()
