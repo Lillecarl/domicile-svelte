@@ -49,7 +49,11 @@ export const initialPower: Power = {
 
 const slept = (power: Power): Power => owe({ ...power, slept: true }, "sleep");
 
-/** Locking turns the screen off. The first report is the state at start, not a lock. */
+/**
+ * Locking turns a lit screen off. One that sleeps already is not told again:
+ * Domicile lets no touch light a screen in the second after it is told to
+ * sleep. The first report is the state at start, not a lock.
+ */
 export const reported = (power: Power, report: Report, now: number): Power => {
   const before = power.report;
   if (before?.locked === report.locked && before.idle === report.idle) {
@@ -60,7 +64,7 @@ export const reported = (power: Power, report: Report, now: number): Power => {
   const lit = idleEnded ? { ...heard, idleEnded: now } : heard;
   if (report.locked) {
     const unlit = { ...lit, darkSince: undefined };
-    return before?.locked === false ? slept(unlit) : unlit;
+    return before?.locked === false && !unlit.slept ? slept(unlit) : unlit;
   }
   if (report.idle && before?.idle !== true) {
     return { ...lit, darkSince: lit.darkSince ?? now };

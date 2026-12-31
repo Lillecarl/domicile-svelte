@@ -195,6 +195,7 @@
   import { inCall, newRing, newTexts, ringingIn, senderOf, shownOverLock, textKey } from "./incoming";
   import LockCall from "./LockCall.svelte";
   import * as L from "./layers";
+  import { onceDrawn } from "./once-drawn";
   import * as P from "./power";
   import { idleStages, type StageSeconds } from "./idle-stages.svelte";
   import * as R from "./ringer";
@@ -524,7 +525,13 @@
   });
   const OWED: Readonly<Record<P.Owed, () => void>> = {
     lock: () => domicile.session.lock(),
-    sleep: () => void logged("sleep", domicile.displays.sleep()),
+    // The screen lights up again with the last picture it drew, before the page
+    // can draw another: black by then, and not what an unlocked phone showed.
+    // A wake may come between.
+    sleep: () =>
+      onceDrawn(timers, () => {
+        if (power.slept) void logged("sleep", domicile.displays.sleep());
+      }),
     wake: () => void logged("wake", domicile.displays.wake()),
   };
   payOwed(
@@ -1847,9 +1854,9 @@
     <!-- At the bottom, out of the column: what plays must not move the PIN pad under the thumb. -->
     {#if shownOverLock(calls) === undefined}<div class="lock-media"><LockMedia /></div>{/if}
     <!-- Here too: the lock takes the touches of all that is outside it. -->
-    {@render ear()}
+    {@render dark()}
   </Lock>
-  {@render ear()}
+  {@render dark()}
 
   <!-- The on-screen keyboard is drawn over everything: no window, popup,
        suggestion list, shade, dialog or toast may cover the keys being typed
@@ -1881,9 +1888,10 @@
   {/if}
 </div>
 
-{#snippet ear()}
-  <!-- Domicile presses nothing on a dark screen, but a touch lights it until the shell turns it off again: black, and nothing to press, meanwhile. -->
-  {#if power.covered !== undefined && power.slept}<div class="ear"></div>{/if}
+{#snippet dark()}
+  <!-- The last picture of a screen that goes off is the first one of it lit again: black.
+       At an ear a touch lights it until the shell turns it off again: nothing to press, meanwhile. -->
+  {#if power.slept}<div class="dark"></div>{/if}
 {/snippet}
 {#snippet networkTile()}<Network />{/snippet}
 {#snippet mobileTile()}<Mobile
@@ -1950,10 +1958,10 @@
     }
   }
 
-  .ear {
+  .dark {
     position: fixed;
     inset: 0;
-    z-index: var(--layer-ear);
+    z-index: var(--layer-dark);
     background: black;
   }
 
