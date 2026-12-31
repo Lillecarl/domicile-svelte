@@ -115,6 +115,8 @@ export const watchPlayers = (
       {
         bus: Bus.Session,
         sender: "org.freedesktop.DBus",
+        // A locked desk refuses the match without it.
+        path: "/org/freedesktop/DBus",
         interface: "org.freedesktop.DBus",
         member: "NameOwnerChanged",
       },
