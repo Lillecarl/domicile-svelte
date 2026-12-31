@@ -395,10 +395,12 @@
   // What every window's tile shows of its place and state.
   const tileOf = (key: string) => {
     const box = placeOfKey(key);
+    const leaving = !isShowing(key) && presence.isStilling(key);
     return {
       box,
       floating: isFloatKey(key),
-      hidden: !isShowing(key),
+      hidden: !isShowing(key) && !leaving,
+      leaving,
       covering: key === covering,
       active: key === single.shown,
       translate: `${box.x}px ${box.y}px`,

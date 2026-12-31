@@ -15,6 +15,7 @@
     translate,
     still,
     hidden,
+    leaving = false,
     active,
     dragged = false,
     floating = false,
@@ -31,6 +32,8 @@
     /** The picture of it at its old size, while a resize settles. */
     still?: string | undefined;
     hidden: boolean;
+    /** Another window took its place, and its still is being taken: it draws under that one. */
+    leaving?: boolean;
     active: boolean;
     dragged?: boolean;
     floating?: boolean;
@@ -46,7 +49,7 @@
 </script>
 
 <div
-  class={["tile", { native, own, floating, hidden, covering, menu, active, dragged }]}
+  class={["tile", { native, own, floating, hidden, leaving, covering, menu, active, dragged }]}
   data-solid
   bind:this={element}
   style:translate
@@ -86,6 +89,11 @@
      background tab. */
   .hidden {
     display: none;
+  }
+
+  .leaving {
+    z-index: -1;
+    pointer-events: none;
   }
 
   .floating {

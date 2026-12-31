@@ -203,13 +203,21 @@ export class Presence {
     this.#letGo.add(key);
   }
 
+  /**
+   * Whether `key`'s page is in view, or left it and its still is being taken:
+   * a layout that hides what is not in view draws it until this ends.
+   */
+  isStilling(key: string): boolean {
+    return this.#shown.has(key) || this.#stilling.has(key);
+  }
+
   /** What becomes of `page`. */
   stateOf(page: Page): PresenceState {
     const host = this.#host;
     const key = host.keyOf(page);
     return presenceOf({
       captured: page.isCaptured,
-      stilling: this.#shown.has(key) || this.#stilling.has(key),
+      stilling: this.isStilling(key),
       covered: host.covered(),
       inView: this.#inView(key),
       overview: host.overview(),
