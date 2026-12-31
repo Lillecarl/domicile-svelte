@@ -55,6 +55,7 @@ A whole desk in a QEMU guest: greetd, Domicile, a touchscreen, native apps. `nix
 | verdict, sandboxed           | `pynix build --file . --attr vmTests.phone`                                |
 | pause at the first failure   | `vivarium run vmTests.phone --out DIR --break-on-failure --until-pause`    |
 | the desktop shell            | `pynix build --file . --attr vmTests.desktop`                              |
+| Domicile's polkit lock rules | `pynix build --file . --attr vmTests.lock-rules`                           |
 | the same on the host's GPU   | `vivarium run vmTests.phone-gpu --out DIR` (by hand; no sandbox has a GPU) |
 | a phone to work with         | `vivarium up vmTests.phone --name phone`                                   |
 | a phase edited while it runs | `vivarium ctl --out DIR inject tests/vm/phone.py --reload ./tests/vm/lib`  |

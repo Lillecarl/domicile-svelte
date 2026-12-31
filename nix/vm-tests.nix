@@ -208,4 +208,35 @@ rec {
       };
     };
   };
+
+  /**
+    Domicile's `programs.domicile.lockRules`: a polkit rule lets a locked
+    desk make a D-Bus call. On a page of its own, not one of the shells.
+  */
+  lock-rules = vivarium.lib.mkTest {
+    name = "domicile-svelte-lock-rules";
+    inherit pythonPath;
+    phases.lock_rules = {
+      script = ../tests/vm/lock_rules.py;
+      after = [ "boot" ];
+    };
+    phases.lock_without_rules = {
+      script = ../tests/vm/lock_without_rules.py;
+      after = [ "boot" ];
+    };
+    nodes.ruled = {
+      imports = [
+        desk
+        ./vm/light.nix
+      ];
+      programs.domicile.lockRules = {
+        users = [ "alice" ];
+        script = builtins.readFile ../tests/vm/lock-rules/light.rules;
+      };
+    };
+    nodes.unruled.imports = [
+      desk
+      ./vm/light.nix
+    ];
+  };
 }

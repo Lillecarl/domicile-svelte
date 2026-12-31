@@ -1,0 +1,18 @@
+polkit.addRule(function(action, subject) {
+  if (action.id != "org.domicile.lock.dbus-call" ||
+      action.lookup("bus") != "system" ||
+      action.lookup("destination") != "net.example.Light" ||
+      action.lookup("interface") != "net.example.Light1") {
+    return;
+  }
+  switch (action.lookup("member")) {
+    case "Throw": throw new Error("a broken rule");
+    case "Loop": while (true) {}
+    case "Set":
+      if (JSON.parse(action.lookup("body"))[0] !== true) return polkit.Result.NO;
+      // A fact Domicile knows nothing of, from the service itself.
+      var armed = polkit.spawn(["busctl", "--system", "--json=short", "call", "net.example.Light",
+        "/net/example/Light", "net.example.Light1", "Armed"]);
+      return JSON.parse(armed).data[0] ? polkit.Result.YES : polkit.Result.NO;
+  }
+});
