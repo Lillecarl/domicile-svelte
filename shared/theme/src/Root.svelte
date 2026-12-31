@@ -40,6 +40,12 @@
     --ui-row: 48px;
   }
 
+  /* A finger that rests on an icon drags its picture otherwise, and the
+     engine takes the press from the button. */
+  :global(:root[data-touch] :is(button, [role="button"]) img) {
+    -webkit-user-drag: none;
+  }
+
   /* A control drawn smaller than --ui-target keeps its look and takes a
      press over the whole target: the box grows around it, never shrinks. */
   :global(.hit) {

@@ -13,6 +13,15 @@ if TYPE_CHECKING:
 TOGGLES = ("Rotate the screen with the phone", "Do not disturb")
 """Two of the shade's, on or off at once."""
 
+DRAGGED = """
+window.dragged = 0;
+addEventListener("dragstart", () => window.dragged++, true);
+for (const image of document.querySelectorAll("button img")) {
+  image.style.setProperty("-webkit-user-drag", "element");
+}
+"""
+"""Lets a finger drag the icons, as it does an image in a page."""
+
 
 async def test(vms: Machines) -> None:
     vm = vms.phone
@@ -38,6 +47,11 @@ async def test(vms: Machines) -> None:
         await anyio.sleep(0.5)
         if await states() != wanted:
             raise AssertionError(f"{what}: pressed twice")
+
+    async def drawer() -> None:
+        await phone.home()
+        await phone.press("All apps")
+        await phone.desk.shows("the drawer open", lambda s: s["drawer"] == 1)
 
     await phone.open_shade()
     one, two = [(await phone.desk.wait("button", name)).at for name in TOGGLES]
@@ -65,3 +79,21 @@ async def test(vms: Machines) -> None:
         await hand.lift(left)
     await turned("two thumbs, the last one up first", [first, second])
     await phone.close_shade()
+
+    # An icon is an image, which a finger that rests on it could drag instead.
+    await phone.close_all()
+    await drawer()
+    history = await phone.desk.wait("button", "History", first=True)
+    await vm.touch.long_press(*history.at, seconds=0.8)
+    await phone.opened("History")
+    await phone.close_all()
+
+    # A drag that a finger starts once ended the whole desk, at the first or a later one.
+    await drawer()
+    history = await phone.desk.wait("button", "History", first=True)
+    await phone.desk.js(DRAGGED)
+    for count in range(1, 6):
+        await vm.touch.long_press(*history.at, seconds=0.8)
+        await anyio.sleep(0.2)
+        assert (dragged := await phone.desk.js("window.dragged")) == count, dragged
+    await phone.home()
