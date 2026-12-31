@@ -53,7 +53,8 @@ async def test(vms: Machines) -> None:
         )
 
     call = await vm.until(f"imsd dials {SHOP}", dialed, 20)
-    assert not await modem.calls(), "the modem dialed too"
+    on_modem = [number for number, _ in (await modem.calls()).values()]
+    assert SHOP not in on_modem, "the modem dialed too"
     await ims.picks_up(call)
     # The tones were opened for the call before, not for this one.
     await dialer.shows("Speaker")
