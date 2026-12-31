@@ -1,4 +1,5 @@
 import type { Domicile } from "@domicile-desktop/sdk/shell";
+import { type SystemError, SystemErrorKind } from "@domicile-desktop/sdk/system";
 import { readIconTheme } from "@domicile-desktop/sdk/icon-theme";
 import { appIcons, type IconLookup } from "@domicile-desktop/system-apps/app-icons";
 import { dataDirs } from "@domicile-desktop/system-apps/data-dirs";
@@ -66,6 +67,11 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
   let icons = $state<Record<string, string | null>>({});
   let asked = new Set<string>();
 
+  // Whether the lock refused the last read, as it does to a shell that starts
+  // on a locked desk: with no entries a call that rings in opens no Phone app.
+  let refused = false;
+  const isLocked = ({ kind }: SystemError) => kind === SystemErrorKind.Locked;
+
   const read = async () => {
     const [dirs, theme] = await Promise.all([dataDirs(domicile), readIconTheme(domicile)]);
     const themeName = theme.match({
@@ -87,6 +93,8 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
       dirs.andThenAsync((found) => installedApps(domicile, found)),
       domicile.apps.installed(),
     ]);
+    const fine = () => false;
+    refused = read.match({ Ok: fine, Err: isLocked }) || installed.match({ Ok: fine, Err: isLocked });
     read.match({
       Ok: (found) => {
         entries = found.sort((a, b) => a.name.localeCompare(b.name));
@@ -162,8 +170,15 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
     run: () => domicile.processes.launch(entry.command),
   });
 
+  const reload = rerun(read, failed("[launcher] apps:"));
+  $effect(() =>
+    domicile.session.on("lockchange", () => {
+      if (refused && domicile.session.locked === false) reload();
+    }),
+  );
+
   return {
-    reload: rerun(read, failed("[launcher] apps:")),
+    reload,
     icon,
     appIcon,
     runAt,

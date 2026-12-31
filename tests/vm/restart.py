@@ -1,13 +1,14 @@
 """The open pages come back after the desk restarts, as after a crash.
 
 So does roaming that was turned off, though a boot wrote its profile again.
+A shell that starts on the locked phone knows the apps once it is unlocked.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from domicile_fakes import Air
+from domicile_fakes import Air, Ims
 from domicile_phone import MOBILE_NETWORK, Phone
 
 if TYPE_CHECKING:
@@ -73,4 +74,21 @@ async def test(vms: Machines) -> None:
     await phone.open_settings(MOBILE_NETWORK)
     await phone.press("Reset Data roaming")
     await air.until_subscription("own.example", roaming=True)
+    await phone.close_all()
+
+    device = vm.controls.screen
+    if device is None or device.capture is not None:
+        # On the host's GPU nothing takes a picture of a locked desk.
+        return
+    shell = (await phone.desk.run("which-shell")).strip()
+    await phone.lock()
+    await phone.desk.run("load-shell", shell)
+    await phone.home()
+    ims = Ims(vm)
+    await ims.runs()
+    call = await ims.rings("+46701234567")
+    # Not through the drawer, which reads the apps anew.
+    await phone.opened("Phone")
+    await ims.hangs_up(call)
+    await ims.runs(False)
     await phone.close_all()
