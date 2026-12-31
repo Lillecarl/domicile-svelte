@@ -3,6 +3,9 @@
 The interface is that of imsd 1.2.7 on a Fairphone 4, seen with ``busctl``.
 The network and whoever is at the other end are on the mock's own interface:
 ``Registers``, ``Rings``, ``Picks`` and ``Ends``.
+
+``SetMuted`` and ``SetRecording`` are as agreed on for the next imsd. 1.2.7
+has neither, so its calls say nothing of them until ``Learns``.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ SYSTEM_BUS = True
 calls: dict[str, dict[str, object]] = {}
 count = 0
 registered = False
+switches = False
 
 
 def _tell(signal, signature, *arguments):
@@ -46,6 +50,8 @@ def _add(number, state, reason, direction):
         "answeredAt": dbus.Int64(0),
         "direction": dbus.String(direction),
     }
+    if switches:
+        calls[uni] |= {"muted": dbus.Boolean(False), "recording": dbus.Boolean(False)}
     _tell("CallAdded", "sa{sv}", uni, _wire(calls[uni]))
     return uni
 
@@ -67,6 +73,18 @@ def _state(uni, state, reason):
     if state == "terminated":
         del calls[uni]
         _tell("CallDeleted", "s", uni)
+
+
+def _switch(uni, name, on, signal):
+    call = _held(uni)
+    if name not in call:
+        raise dbus.exceptions.DBusException(
+            "imsd 1.2.7 has no such method",
+            name="org.freedesktop.DBus.Error.UnknownMethod",
+        )
+    if bool(call[name]) != bool(on):
+        call[name] = dbus.Boolean(on)
+        _tell(signal, "sb", uni, call[name])
 
 
 def load(mock, _parameters):
@@ -92,6 +110,20 @@ def load(mock, _parameters):
                 lambda _imsd, uni: _state(uni, "terminated", "local-hangup"),
             ),
             ("SendDtmf", "ss", "", ""),
+            (
+                "SetMuted",
+                "sb",
+                "",
+                lambda _imsd, uni, on: _switch(uni, "muted", on, "CallMutedChanged"),
+            ),
+            (
+                "SetRecording",
+                "sb",
+                "",
+                lambda _imsd, uni, on: _switch(
+                    uni, "recording", on, "CallRecordingChanged"
+                ),
+            ),
             # The real one also tells the phone's own numbers.
             (
                 "GetStatus",
@@ -121,6 +153,13 @@ def Registers(_self, on):
     _tell("RegistrationChanged", "b", registered)
 
 
+@dbus.service.method(MOCK_IFACE, in_signature="", out_signature="")
+def Learns(_self):
+    """From the next call on this imsd mutes and records."""
+    global switches
+    switches = True
+
+
 @dbus.service.method(MOCK_IFACE, in_signature="s", out_signature="s")
 def Rings(_self, number):
     """*number* calls. The call's name."""
@@ -138,6 +177,13 @@ def Picks(_self, uni):
 def Ends(_self, uni):
     """The other end ends the call, or gives up before an answer."""
     _state(uni, "terminated", "remote-hangup")
+
+
+@dbus.service.method(MOCK_IFACE, in_signature="s", out_signature="bb")
+def Switches(_self, uni):
+    """Whether a call is muted, and whether it is recorded."""
+    call = _held(uni)
+    return call["muted"], call["recording"]
 
 
 @dbus.service.method(MOCK_IFACE, in_signature="", out_signature="a(sss)")

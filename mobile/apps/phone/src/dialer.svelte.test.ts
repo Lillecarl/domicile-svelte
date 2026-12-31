@@ -154,6 +154,31 @@ test("in an imsd call Speaker and Mute switch the card, and show what another sw
   stop();
 });
 
+test("an imsd that can, mutes and records its own call, and the buttons show what it says", async () => {
+  const fake = new FakeModem({ step: 1, ims: true, imsSwitches: true });
+  const sound = new FakeSound();
+  const dialer = new Dialer({ bus: fake, files: memoryFiles(), sound });
+  const stop = dialer.start();
+  await wait(10);
+  await dialer.dial("90510");
+  await wait(20);
+  const shown = () => [dialer.muted, dialer.current?.recording];
+  expect(shown()).toEqual([false, false]);
+  await dialer.toggleMute();
+  await dialer.toggleRecording(dialer.current!);
+  await wait(10);
+  expect(shown()).toEqual([true, true]);
+  // The microphone itself stays open: another app may use it.
+  expect(sound.muted).toBe(false);
+  await dialer.toggleMute();
+  await dialer.toggleRecording(dialer.current!);
+  await wait(10);
+  expect(shown()).toEqual([false, false]);
+  await dialer.toggleRecording({ ...dialer.current!, path: "ims-call-gone" });
+  expect(dialer.problem).toStartWith("The recording did not start:");
+  stop();
+});
+
 test("in a call on the modem Speaker and Mute are callaudiod's", async () => {
   const fake = new FakeModem({ step: 5 });
   const sound = new FakeSound();

@@ -18,7 +18,7 @@ const vcard = (name: string, number: string) =>
   ["BEGIN:VCARD", "VERSION:3.0", `FN:${name}`, `TEL;TYPE=cell:${number}`, "END:VCARD", ""].join("\r\n");
 
 export const demo = () => {
-  const modem = new FakeModem();
+  const modem = new FakeModem({ ims: true, imsSwitches: true });
   const files = memoryFiles({
     [`${CONTACTS}/demo/ada.vcf`]: vcard("Ada Lovelace", ADA),
     [`${CONTACTS}/demo/bo.vcf`]: vcard("Bo Ek", BO),

@@ -51,6 +51,7 @@
     isRegistered,
     loadContacts,
     type Modem,
+    muteImsCall,
     readText,
     type Modes,
     setModes,
@@ -1176,6 +1177,10 @@
     void holdAndAccept(domicile.dbus).then((done) =>
       done.match({ Ok: () => undefined, Err: failed("[phone] resume") }),
     );
+  const muteOverLock = (call: Call, muted: boolean) =>
+    void muteImsCall(domicile.dbus, call, muted).then((done) =>
+      done.match({ Ok: () => undefined, Err: failed("[phone] mute") }),
+    );
   const endOverLock = (call: Call) => {
     ended.hungUp(call);
     void hangup(domicile.dbus, call).then((done) =>
@@ -1825,7 +1830,11 @@
         </span>
       {/each}
     </span>
-    <span class="side icons"><Microphone /><StatusIcons {unreachable} /><Battery warn /></span>
+    <span class="side icons">
+      <Microphone /><StatusIcons {unreachable} recording={calls.some((call) => call.recording === true)} /><Battery
+        warn
+      />
+    </span>
   </button>
 
   <div class="toasts" style:top="{statusHeight + 8}px">
@@ -2034,6 +2043,7 @@
       onanswer={answerOverLock}
       onend={endOverLock}
       onspeaker={callSound.toggleSpeaker}
+      onmute={muteOverLock}
       onresume={resumeOverLock}
     />
     <!-- At the bottom, out of the column: what plays must not move the PIN pad under the thumb. -->

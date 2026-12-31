@@ -1,11 +1,12 @@
 <!--
   A phone call on the lock screen: who calls, and with `answerLocked` the
-  keys to answer, decline or hang up. domicile's lock screen readouts let a
+  keys to answer, decline, mute or hang up. domicile's lock screen readouts let a
   locked desk read the calls and answer or end one, and nothing of the texts.
   The keys never take the focus from the passphrase field.
 -->
 <script lang="ts">
   import { type Call, CallState, comesIn, type Contact } from "@domicile-svelte/modem";
+  import { mdMicrophoneOff } from "@domicile-svelte/theme/glyphs";
 
   import { senderOf, shownOverLock } from "./incoming";
 
@@ -18,6 +19,7 @@
     onanswer,
     onend,
     onspeaker,
+    onmute,
     onresume,
   }: {
     calls: readonly Call[];
@@ -29,9 +31,10 @@
     onend: (call: Call) => void;
     /** Whether the call is on the loudspeaker. */
     speaker: boolean;
-    /** Whether the microphone is muted: a locked desk refuses to open it. */
+    /** Whether the call is muted. Only one with a mute of its own is opened here: a locked desk may not touch the microphone's. */
     muted: boolean;
     onspeaker: () => void;
+    onmute: (call: Call, muted: boolean) => void;
     /** Takes a call off hold. */
     onresume: () => void;
   } = $props();
@@ -40,14 +43,23 @@
   const shown = $derived(shownOverLock(calls));
   const ringing = $derived(shown !== undefined && comesIn(shown));
   const held = $derived(shown?.state === CallState.Held);
+  const status = $derived.by(() => {
+    if (ringing) return "Incoming call";
+    const state = held ? "On hold" : "On a call";
+    if (!muted) return state;
+    return `${state} · ${shown?.muted === undefined ? "Muted. Unlock to unmute" : "Muted"}`;
+  });
   const keepFocus = (event: PointerEvent) => event.preventDefault();
 </script>
 
 {#if shown !== undefined}
   <section class="call" data-solid aria-labelledby="{id}-who" aria-live="assertive">
-    <p class="what">{ringing ? "Incoming call" : held ? "On hold" : "On a call"}</p>
+    <!-- One line: a taller card covers the last row of the PIN pad. -->
+    <p class="what">
+      {status}
+      {#if shown.recording === true}· <span class="recording">Recording this call</span>{/if}
+    </p>
     <p class="who" id="{id}-who">{senderOf(shown.number, contacts)}</p>
-    {#if muted && !ringing}<p class="what">Muted. Unlock to unmute</p>{/if}
     {#if !answerLocked}
       <p class="what">Unlock to {ringing ? "answer" : "hang up"}</p>
     {:else}
@@ -79,6 +91,20 @@
             >
               Speaker
             </button>
+            {#if shown.muted !== undefined}
+              <!-- Clear of where Answer was: a second touch there must not mute. -->
+              <button
+                class={["speaker", "mute", { on: shown.muted }]}
+                type="button"
+                tabindex="-1"
+                aria-label="Mute"
+                aria-pressed={shown.muted}
+                onpointerdown={keepFocus}
+                onclick={() => onmute(shown, shown.muted !== true)}
+              >
+                {mdMicrophoneOff}
+              </button>
+            {/if}
           {/if}
         {/if}
       </div>
@@ -119,6 +145,11 @@
     font-size: var(--ui-text-small);
   }
 
+  .recording {
+    color: var(--ui-status-error);
+    font-weight: bold;
+  }
+
   .who {
     font-size: var(--ui-text-heading);
     overflow-wrap: anywhere;
@@ -152,6 +183,14 @@
   .speaker.on {
     background: var(--ui-global-normal-foreground);
     color: var(--ui-global-normal-background);
+  }
+
+  .mute {
+    position: absolute;
+    inset-inline-end: 16px;
+    min-width: 48px;
+    padding: 0;
+    font-size: var(--ui-icon);
   }
 
   .end {

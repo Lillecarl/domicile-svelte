@@ -10,7 +10,7 @@
   import { LinkKind, type Network, watchNetwork } from "@domicile-desktop/system-network/network";
   import { accessOf, isRegistered } from "@domicile-svelte/modem";
   import { acrossLocks, listen, useDomicile } from "@domicile-svelte/svelte";
-  import { mdBluetooth, mdBluetoothConnect, mdPhoneAlert } from "@domicile-svelte/theme/glyphs";
+  import { mdBluetooth, mdBluetoothConnect, mdPhoneAlert, mdRecordRec } from "@domicile-svelte/theme/glyphs";
 
   import { useModemWatch } from "./modem-watch";
   import { UNREACHABLE } from "./reach";
@@ -18,7 +18,10 @@
 
   const {
     unreachable,
+    recording,
   }: {
+    /** Whether a call is being written to a file. */
+    recording: boolean;
     /** Whether calls do not reach this phone, though it has a network. */
     unreachable: boolean;
   } = $props();
@@ -46,6 +49,7 @@
 
 {#if bt !== undefined}<span role="img" aria-label="Bluetooth on">{bt}</span>{/if}
 {#if wifi !== undefined}<span role="img" aria-label="Wi-Fi">{wifi}</span>{/if}
+{#if recording}<span class="recording" role="img" aria-label="Recording the call">{mdRecordRec}</span>{/if}
 {#if unreachable}<span role="img" aria-label={UNREACHABLE.summary}>{mdPhoneAlert}</span>{/if}
 {#if cell !== undefined}<span role="img" aria-label={access === "" ? "Cellular signal" : `Cellular signal, ${access}`}>
     {#if access !== ""}<small>{access}</small>{/if}{cell}
@@ -57,6 +61,10 @@
     align-items: center;
     font-size: var(--ui-text-small);
     line-height: 1;
+  }
+
+  .recording {
+    color: var(--ui-status-error);
   }
 
   small {

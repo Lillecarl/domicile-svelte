@@ -102,11 +102,15 @@ rec {
     };
     phases.call_sound = {
       script = ../tests/vm/call_sound.py;
-      after = [ "locked_ims" ];
+      after = [ "unreachable" ];
+    };
+    phases.call_switches = {
+      script = ../tests/vm/call_switches.py;
+      after = [ "call_sound" ];
     };
     phases.second_call = {
       script = ../tests/vm/second_call.py;
-      after = [ "call_sound" ];
+      after = [ "call_switches" ];
     };
     phases.restart = {
       script = ../tests/vm/restart.py;

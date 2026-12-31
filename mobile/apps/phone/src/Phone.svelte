@@ -8,6 +8,7 @@
     "M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18zM4.27 3 3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73z";
   const SPEAKER =
     "M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z";
+  const RECORD = "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z";
   const DIALPAD =
     "M12 19a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6 1a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm12-8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm-6 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0-6a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0-6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z";
   const CLOCK =
@@ -180,6 +181,7 @@
         <h1>{name ?? call.number}</h1>
         {#if name !== undefined}<span class="sub">{call.number}</span>{/if}
         <span class="status">{status}</span>
+        {#if call.recording === true}<span class="recording">Recording this call</span>{/if}
         {#if dialer.other !== undefined}
           {const other = $derived(dialer.other)}
           {const held = $derived(other.state === CallState.Held)}
@@ -227,6 +229,15 @@
             >
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={SPEAKER} /></svg>Speaker
             </button>
+            {#if call.recording !== undefined && call.state === CallState.Active}
+              <button
+                class={["control", { on: call.recording }]}
+                aria-pressed={call.recording}
+                onclick={() => void dialer.toggleRecording(call)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d={RECORD} /></svg>Record
+              </button>
+            {/if}
           </div>
         {/if}
         <div class="answer-row">
@@ -648,6 +659,10 @@
     font-size: var(--ui-text-title);
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+  }
+  .recording {
+    color: var(--ui-status-error);
+    font-weight: bold;
   }
   .controls {
     display: grid;

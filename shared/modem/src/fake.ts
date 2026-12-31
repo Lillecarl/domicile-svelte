@@ -52,7 +52,9 @@ const SUPPORTED: readonly Modes[] = MIXES.flatMap((allowed) =>
 type Text = { state: SmsState; pduType: SmsPduType; number: string; text: string; timestamp: string };
 type Voice = { state: CallState; reason: CallStateReason; direction: CallDirection; number: string };
 /** An imsd call: its state and reason as imsd's strings. */
-type ImsVoice = { state: string; reason: string; direction: "incoming" | "outgoing"; number: string };
+type ImsVoice = { state: string; reason: string; direction: "incoming" | "outgoing"; number: string } & ImsSwitches;
+/** What a call of an imsd that has them says of itself. */
+type ImsSwitches = { muted?: boolean; recording?: boolean };
 
 /** What a locked desk lets through of all that the fake answers. */
 const READOUTS: ReadonlySet<string> = new Set([
@@ -76,6 +78,8 @@ export type FakeOptions = {
   registered?: boolean;
   /** Whether an imsd runs too, registered while the modem is. */
   ims?: boolean;
+  /** Whether that imsd can mute and record a call. */
+  imsSwitches?: boolean;
 };
 
 export class FakeModem implements Pick<Dbus, "call" | "match"> {
@@ -87,6 +91,7 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
   #calls = new Map<string, Voice>();
   #imsCalls = new Map<string, ImsVoice>();
   readonly #ims: boolean;
+  readonly #imsSwitches: ImsSwitches;
   #next = 0;
   #modes: Modes = { allowed: G3 | G4 | G5, preferred: G5 };
   #step: number;
@@ -94,16 +99,23 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
   readonly callAudio = { AudioMode: 0, SpeakerState: 0, MicState: 1 };
   #listeners = new Map<ReadableStreamDefaultController<Listened<DbusSignal>>, Partial<DbusMatch>>();
 
-  constructor({ step = 1500, registered = true, ims = false }: FakeOptions = {}) {
+  constructor({ step = 1500, registered = true, ims = false, imsSwitches = false }: FakeOptions = {}) {
     this.#step = step;
     this.registered = registered;
     this.#ims = ims;
+    this.#imsSwitches = imsSwitches ? { muted: false, recording: false } : {};
   }
 
   /** `number` calls this phone over IMS. */
   ringOverIms(number: string): string {
     const uni = `ims-call-${this.#next++}`;
-    const voice: ImsVoice = { state: "incoming", reason: "incoming", direction: "incoming", number };
+    const voice: ImsVoice = {
+      state: "incoming",
+      reason: "incoming",
+      direction: "incoming",
+      number,
+      ...this.#imsSwitches,
+    };
     this.#imsCalls.set(uni, voice);
     this.#signal(IMS_PATH, IMS, "CallAdded", "sa{sv}", [uni, this.#imsCall(uni, voice)]);
     return uni;
@@ -202,13 +214,15 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
     this.#signal(path, CALL, "StateChanged", "iiu", [old, state, reason]);
   }
 
-  #imsCall(uni: string, { state, reason, direction, number }: ImsVoice) {
+  #imsCall(uni: string, { state, reason, direction, number, muted, recording }: ImsVoice) {
     return {
       uni: v("s", uni),
       number: v("s", number),
       state: v("s", state),
       reason: v("s", reason),
       direction: v("s", direction),
+      ...(muted !== undefined && { muted: v("b", muted) }),
+      ...(recording !== undefined && { recording: v("b", recording) }),
     };
   }
 
@@ -227,6 +241,18 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
     }
   }
 
+  #switchIms(uni: string, what: keyof ImsSwitches, on: boolean): unknown[] | Error {
+    const voice = this.#imsCalls.get(uni);
+    if (voice?.[what] === undefined) {
+      return new Error(`net.catcrafts.IMS1.Error.NoSuchCall: ${uni}`);
+    }
+    if (voice[what] !== on) {
+      voice[what] = on;
+      this.#signal(IMS_PATH, IMS, what === "muted" ? "CallMutedChanged" : "CallRecordingChanged", "sb", [uni, on]);
+    }
+    return [];
+  }
+
   #answerIms(member: string, [first, second]: readonly unknown[]): unknown[] | Error {
     const uni = String(first);
     switch (member) {
@@ -239,7 +265,13 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
           return new Error("net.catcrafts.IMS1.Error.Failed: not registered");
         }
         const created = `ims-call-${this.#next++}`;
-        const voice: ImsVoice = { state: "dialing", reason: "outgoing", direction: "outgoing", number: uni };
+        const voice: ImsVoice = {
+          state: "dialing",
+          reason: "outgoing",
+          direction: "outgoing",
+          number: uni,
+          ...this.#imsSwitches,
+        };
         this.#imsCalls.set(created, voice);
         this.#signal(IMS_PATH, IMS, "CallAdded", "sa{sv}", [created, this.#imsCall(created, voice)]);
         after(this.#step, () => this.#setIms(created, "alerting", "outgoing"));
@@ -252,6 +284,10 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
       case "HangUp":
         this.#setIms(uni, "terminated", "local-hangup");
         return [];
+      case "SetMuted":
+        return this.#switchIms(uni, "muted", second === true);
+      case "SetRecording":
+        return this.#switchIms(uni, "recording", second === true);
       case "SendDtmf":
         return typeof second === "string" ? [] : new Error("org.freedesktop.DBus.Error.InvalidArgs");
       default:

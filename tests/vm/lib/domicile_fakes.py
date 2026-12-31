@@ -209,6 +209,21 @@ class Ims:
         """The network takes the phone for calls over IMS, or drops it."""
         await self._ask("Registers", "b", on)
 
+    async def learns_switches(self) -> None:
+        """From the next call on imsd mutes and records it. imsd 1.2.7 can neither."""
+        await self._ask("Learns")
+
+    async def until_switched(self, call: str, *, muted: bool, recording: bool) -> None:
+        """imsd was told to mute and to record *call*, or not to."""
+
+        async def so() -> bool | None:
+            return await self._ask("Switches", "s", call) == [muted, recording] or None
+
+        async def evidence() -> str:
+            return f"muted, recording: {await self._ask('Switches', 's', call)}"
+
+        await self.vm.until(f"{call} {muted=} {recording=}", so, 20, 0.2, evidence)
+
     async def rings(self, number: str) -> str:
         """*number* calls. The call that it is, for the methods below."""
         (call,) = await self._ask("Rings", "s", number)

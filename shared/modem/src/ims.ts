@@ -32,6 +32,12 @@ const REASONS: Readonly<Record<string, CallStateReason>> = {
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
+/** `name` if the call has it: an older imsd does not, and offers no such switch. */
+const flag = <Name extends string>(properties: Properties, name: Name): { [name in Name]?: boolean } => {
+  const value = valueOf(properties, name);
+  return typeof value === "boolean" ? ({ [name]: value } as { [name in Name]: boolean }) : {};
+};
+
 const isRecord = (value: unknown): value is Properties =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -48,6 +54,8 @@ export const imsCallOf = (properties: Properties): Call | undefined => {
     reason: REASONS[text(valueOf(properties, "reason"))] ?? CallStateReason.Unknown,
     direction: text(valueOf(properties, "direction")) === "incoming" ? CallDirection.Incoming : CallDirection.Outgoing,
     number: text(valueOf(properties, "number")),
+    ...flag(properties, "muted"),
+    ...flag(properties, "recording"),
   };
 };
 

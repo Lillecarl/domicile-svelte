@@ -38,6 +38,7 @@ import {
   muteCall,
   needsAudio,
   putOnSpeaker,
+  recordImsCall,
   sendTones,
   SWITCHES_OFF,
   switchesOf,
@@ -90,7 +91,7 @@ export class Dialer {
   readonly #switches = $derived(
     this.current === undefined || this.current === this.ended?.call
       ? SWITCHES_OFF
-      : switchesOf(this.current.line, { sound: this.#sound, modem: this.#modemSwitches }),
+      : switchesOf(this.current, { sound: this.#sound, modem: this.#modemSwitches }),
   );
   readonly speaker = $derived(this.#switches.speaker);
   readonly muted = $derived(this.#switches.muted);
@@ -272,12 +273,21 @@ export class Dialer {
     await this.#switch("Microphone", muteCall, !this.muted);
   }
 
+  /** Starts or ends the recording of `call`. Its own `recording` tells that it runs. */
+  async toggleRecording(call: Call): Promise<void> {
+    (await recordImsCall(this.#desktop.bus, call, call.recording !== true)).match({
+      Ok: () => undefined,
+      Err: (error) =>
+        (this.problem = `The recording did not ${call.recording === true ? "stop" : "start"}: ${error.message}`),
+    });
+  }
+
   async #switch(what: string, put: typeof putOnSpeaker, on: boolean): Promise<void> {
-    const line = this.current?.line;
-    if (line === undefined) {
+    const call = this.current;
+    if (call === undefined) {
       return;
     }
-    (await put(this.#desktop, line, { sound: this.#sound, modem: this.#modemSwitches }, on)).match({
+    (await put(this.#desktop, call, { sound: this.#sound, modem: this.#modemSwitches }, on)).match({
       Ok: (switched) => {
         const { sound, modem } = switched({ sound: this.#sound, modem: this.#modemSwitches });
         this.#sound = sound;

@@ -47,8 +47,8 @@ export const callAudio = (
   let audio = $state.raw<Audio>();
   let modem = $state.raw<CallSwitches>();
   const turns = new InOrder();
-  const line = $derived(shownOverLock(calls())?.line);
-  const switches = $derived(line === undefined ? SWITCHES_OFF : switchesOf(line, { sound: audio, modem }));
+  const shown = $derived(shownOverLock(calls()));
+  const switches = $derived(shown === undefined ? SWITCHES_OFF : switchesOf(shown, { sound: audio, modem }));
 
   /** Asks for `step`: what went wrong, if anything. */
   const ask = async (step: Step): Promise<string | undefined> => {
@@ -138,8 +138,8 @@ export const callAudio = (
       return switches.muted;
     },
     toggleSpeaker: () => {
-      if (line !== undefined) {
-        void putOnSpeaker({ bus: domicile.dbus, sound }, line, { sound: audio, modem }, !switches.speaker).then(
+      if (shown !== undefined) {
+        void putOnSpeaker({ bus: domicile.dbus, sound }, shown, { sound: audio, modem }, !switches.speaker).then(
           (done) =>
             done.match({
               Ok: (switched) => ({ sound: audio, modem } = switched({ sound: audio, modem })),

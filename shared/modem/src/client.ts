@@ -404,6 +404,14 @@ export const accept = async (bus: ModemBus, { path, line, state }: CallRef & Par
 export const hangup = async (bus: ModemBus, { path, line }: CallRef): Done =>
   done(line === CallLine.Ims ? await ims(bus, "HangUp", "s", [path]) : await call(bus, path, CALL, "Hangup"));
 
+/** Has imsd send silence in place of the microphone in this call alone. The call says so once it does. */
+export const muteImsCall = async (bus: ModemBus, { path }: CallRef, muted: boolean): Done =>
+  done(await ims(bus, "SetMuted", "sb", [path, muted]));
+
+/** Has imsd write both sides of this call to a file, or end the file. The call says so once it does. */
+export const recordImsCall = async (bus: ModemBus, { path }: CallRef, on: boolean): Done =>
+  done(await ims(bus, "SetRecording", "sb", [path, on]));
+
 /** Send keypad tones, such as for a voice menu. */
 export const sendTones = async (bus: ModemBus, { path, line }: CallRef, tones: string): Done =>
   done(

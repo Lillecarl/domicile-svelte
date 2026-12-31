@@ -229,6 +229,10 @@ export type Call = {
   reason: CallStateReason;
   direction: CallDirection;
   number: string;
+  /** Whether imsd sends the far end silence; undefined where the line has no mute of its own. */
+  muted?: boolean;
+  /** Whether imsd writes the call to a file; undefined where the line can't. */
+  recording?: boolean;
 };
 
 export const callOf = (path: string, properties: Properties): Call => ({
