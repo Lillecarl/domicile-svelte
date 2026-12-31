@@ -14,6 +14,8 @@ OPEN = Path(sys.argv[1])
 PAGE = b"""<!doctype html>
 <meta name="viewport" content="width=device-width">
 <title>Train WiFi</title>
+<!-- Large and plain: the test's OCR misses a browser's own small grey button. -->
+<style>body, input, button { font: 24px sans-serif; background: white }</style>
 <h1>Welcome aboard</h1>
 <form method="post" action="/accept">
   <p><label>Seat number<br><input name="seat"></label></p>
