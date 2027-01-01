@@ -295,7 +295,7 @@
     }
   };
   const grants = useGrants();
-  const asking = new Asking({ hasKeyboard, regain, focus: () => focus() }, processes, grants.allows);
+  const asking = new Asking({ hasKeyboard, regain, focus: () => focus() }, processes, grants);
 
   const mountView = (frame: HTMLElement, id: string) => {
     // A window shows in one view at a time: create it here, once.

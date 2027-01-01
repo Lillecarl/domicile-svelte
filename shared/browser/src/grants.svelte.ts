@@ -67,9 +67,11 @@ export const forget = (grants: Grants, origin: string, permissions: readonly str
 export const grantLines = (grants: Grants): string[] =>
   [...grants].map(([origin, permissions]) => [origin, ...permissions].join(" "));
 
-/** What a shell allows its pages with no prompt. */
+/** What a shell allows its pages with no prompt, and what it calls the apps that ask. */
 export class PermissionGrants {
   lines = $state.raw<readonly string[]>([]);
+  /** The name of the installed app at an origin; none for a site. */
+  nameOf: (origin: string) => string | undefined = () => undefined;
   readonly #grants = $derived(parseGrants(this.lines));
 
   allows = (origin: string, permissions: readonly string[]): boolean => granted(this.#grants, origin, permissions);

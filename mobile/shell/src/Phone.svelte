@@ -745,6 +745,7 @@
   });
 
   const apps = installedSource(domicile);
+  grants.nameOf = apps.nameAt;
   // Domicile's own mark where the system installs it; else a theme's
   // generic browser, then Chromium's, as domicile's browser is Chromium.
   const browserIcon = () =>

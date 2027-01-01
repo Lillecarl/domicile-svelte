@@ -27,7 +27,7 @@ import {
 
 import { type Ask, dialogAsk } from "./ask";
 import { deviceAsk } from "./device";
-import { type Grants, granted, keepsAnswers, remember } from "./grants.svelte";
+import { type Grants, granted, keepsAnswers, PermissionGrants, remember } from "./grants.svelte";
 import { appIn, externalAppAsk } from "./external-app";
 import type { Request } from "./Permission.svelte";
 import { asksTo } from "./permissions";
@@ -57,19 +57,19 @@ export class Asking {
   picking = $state.raw<DomicilePickerEvent>();
   readonly #host: AskingHost;
   readonly #processes: Domicile["processes"];
-  readonly #allows: (origin: string, permissions: readonly string[]) => boolean;
+  readonly #grants: PermissionGrants;
   // What the user allowed pages the browser keeps no answer for, while the window lives.
   #allowed: Grants = new Map();
 
   constructor(
     host: AskingHost,
     processes: Domicile["processes"],
-    /** Permissions the shell grants an origin ahead, which it then allows with no prompt. */
-    allows: (origin: string, permissions: readonly string[]) => boolean = () => false,
+    /** What the shell grants an origin ahead, which it then allows with no prompt. */
+    grants: PermissionGrants = new PermissionGrants(),
   ) {
     this.#host = host;
     this.#processes = processes;
-    this.#allows = allows;
+    this.#grants = grants;
   }
 
   /** Asks `ask`, in the place of any other of its kind and page. */
@@ -201,7 +201,10 @@ export class Asking {
         return;
       }
       event.preventDefault();
-      if (this.#allows(event.origin, event.permissions) || granted(this.#allowed, event.origin, event.permissions)) {
+      if (
+        this.#grants.allows(event.origin, event.permissions) ||
+        granted(this.#allowed, event.origin, event.permissions)
+      ) {
         event.allow();
         return;
       }
@@ -211,7 +214,8 @@ export class Asking {
         this.#host.focus();
       };
       this.request = {
-        site: event.origin.replace(/^https:\/\//u, ""),
+        // An app's origin is a hash, which tells nobody who asks.
+        site: this.#grants.nameOf(event.origin) ?? event.origin.replace(/^https:\/\//u, ""),
         asks,
         allow: answering(() => {
           if (!keepsAnswers(event.origin)) {

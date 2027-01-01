@@ -32,6 +32,8 @@ export type InstalledSource = Source & {
   originOf: (id: string) => string | undefined;
   /** The app whose origin `url` is at, by its desktop file ID without `.desktop`; none for another page. */
   appAt: (url: string) => string | undefined;
+  /** That app's name. */
+  nameAt: (url: string) => string | undefined;
   /**
    * The icon of the app named `name`, for a window that names its app only
    * by title: an app module's window has no desktop file ID.
@@ -137,6 +139,10 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
   const originOf = (id: string) => origins.get(bareId(id));
   const appAt = (url: string) => appAtOrigin(origins, url);
   const entryOf = (id: string) => entries.find((entry) => entry.id === id || entry.id === `${id}.desktop`);
+  const nameAt = (url: string) => {
+    const id = appAt(url);
+    return id === undefined ? undefined : entryOf(id)?.name;
+  };
   const appIcon = (id: string) => icon(entryOf(id)?.icon);
   // Two apps may share a name, such as Waydroid's Messages beside the
   // phone's own: an app module's window prefers the entry that opens one.
@@ -185,6 +191,7 @@ export const installedSource = (domicile: Domicile): InstalledSource => {
     launch,
     originOf,
     appAt,
+    nameAt,
     iconNamed,
     get listed() {
       return listed;

@@ -69,6 +69,7 @@
     addressOf,
     Bookmarks,
     provideBookmarks,
+    provideGrants,
     providePageBar,
     provideSearch,
     stateWriter,
@@ -239,6 +240,7 @@
   );
 
   const apps = installedSource(domicile);
+  provideGrants().nameOf = apps.nameAt;
   const homeFiles = filesSource(domicile, apps, (path) => openOwnApp(layout, "files", path));
   const profiles = watch(domicile.browser, "profilesChange", () => domicile.browser.profiles);
   const browserOpener = {
