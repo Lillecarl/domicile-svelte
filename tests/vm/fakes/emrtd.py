@@ -1,11 +1,13 @@
 """plugd's eMRTD plugin, as a python-dbusmock template: an ID document whose chip a CAN or an MRZ opens.
 
 A test brings a document with ``Holds`` on the mock's own interface, and takes
-it away with ``Takes``. The answers and the errors are those of the plugin.
+it away with ``Takes``. It reads the photo that ``Photo`` gives, and ``Finds``
+says what is on it. The answers and the errors are those of the plugin.
 """
 
 from __future__ import annotations
 
+import base64
 import json
 
 import dbus
@@ -24,6 +26,8 @@ BYTES = ("face", "signature")
 
 document: dict | None = None
 waiting: list = []
+photo: tuple | None = None
+"""The one whose CAN is being looked for, and how to answer."""
 
 
 def _refused(name, message):
@@ -115,6 +119,33 @@ def ReadDocumentMrz(_self, candidates, answer, refuse):
         return _answer(chip, {"mrz": opened})
 
     _when_present(read, answer, refuse)
+
+
+@dbus.service.method(
+    MAIN_IFACE,
+    in_signature="ay",
+    out_signature="as",
+    async_callbacks=("answer", "_refuse"),
+    byte_arrays=True,
+)
+def FindCan(_self, image, answer, _refuse):
+    global photo
+    photo = (bytes(image), answer)
+
+
+@dbus.service.method(MOCK_IFACE, in_signature="", out_signature="s")
+def Photo(_self):
+    """The photo whose CAN is being looked for, in base64; empty for none."""
+    return base64.b64encode(photo[0]).decode() if photo else ""
+
+
+@dbus.service.method(MOCK_IFACE, in_signature="as", out_signature="")
+def Finds(_self, cans):
+    """What the photo shows that can be a CAN."""
+    global photo
+    _, answer = photo
+    photo = None
+    answer(cans)
 
 
 @dbus.service.method(MOCK_IFACE, in_signature="s", out_signature="")

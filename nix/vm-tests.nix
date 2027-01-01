@@ -33,6 +33,8 @@ let
   pythonPackages = [
     pkgs.python3Packages.pillow
     pkgs.python3Packages.pytesseract
+    # A QR code for the camera.
+    pkgs.python3Packages.segno
   ];
   # Not in the set below: its own `desktop` is the test.
   desktopShell = "${desktop}/desktop/shell/dist/shell.js";
@@ -176,6 +178,14 @@ rec {
       script = ../tests/vm/passport.py;
       after = [ "nfc" ];
     };
+    phases.card_photo = {
+      script = ../tests/vm/card_photo.py;
+      after = [ "passport" ];
+    };
+    phases.camera = {
+      script = ../tests/vm/camera.py;
+      after = [ "card_photo" ];
+    };
     phases.data = {
       script = ../tests/vm/data.py;
       after = [ "wifi" ];
@@ -194,6 +204,7 @@ rec {
         ./vm/apps.nix
         ./vm/fakes.nix
         ./vm/sound.nix
+        ./vm/camera.nix
         ./vm/call-card.nix
         (import ./vm/mobile-apps.nix { inherit mobile; })
       ];

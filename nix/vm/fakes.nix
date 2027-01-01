@@ -22,6 +22,7 @@ let
     network = "org.freedesktop.NetworkManager";
     nfc = "dev.lillecarl.plugd.Nfc";
     power = "dev.lillecarl.plugd.Power";
+    wireguard = "dev.lillecarl.plugd.Wireguard";
   };
   # On the session's bus, which asks for no policy.
   sessionFakes = {

@@ -10,6 +10,8 @@ The other end of the services that ``nix/vm/fakes.nix`` fakes in the guest::
 
 from __future__ import annotations
 
+import base64
+import io
 import json
 import shlex
 from dataclasses import dataclass
@@ -17,6 +19,7 @@ from enum import IntEnum
 from typing import TYPE_CHECKING, Any, Final
 
 if TYPE_CHECKING:
+    from PIL import Image
     from vivarium_runner import Machine
 
 MOCK: Final = "org.freedesktop.DBus.Mock"
@@ -416,6 +419,78 @@ class Documents:
             return bool(waiting) or None
 
         await self.vm.until("a read waits for a document", waits, 10, 0.2)
+
+    async def photo(self) -> bytes:
+        """The photo of a card, a JPEG, once the CAN on it is looked for. :meth:`finds` ends that."""
+
+        async def taken() -> str | None:
+            (photo,) = await self._ask("Photo")
+            return photo or None
+
+        found = await self.vm.until("a photo of the card", taken, 20, 0.2)
+        return base64.b64decode(found)
+
+    async def finds(self, *cans: str) -> None:
+        """What is read on that photo."""
+        await self._ask("Finds", "as", len(cans), *cans)
+
+
+@dataclass(frozen=True, slots=True)
+class Camera:
+    """What is before the phone's cameras, ``back`` and ``front``."""
+
+    vm: Machine
+
+    async def shows(self, picture: Image.Image, place: str = "back") -> None:
+        """A picture before one of them, from its next frame on. Its size is the first picture's, 1280 by 960."""
+        jpeg = io.BytesIO()
+        picture.save(jpeg, "JPEG", quality=95)
+        await self.vm.files.write_bytes(
+            f"/run/fake-camera/{place}.jpg", jpeg.getvalue()
+        )
+
+    async def running(self) -> set[str]:
+        """Which of them film."""
+        said = await self.vm.succeed(
+            "runuser -u alice -- env XDG_RUNTIME_DIR=/run/user/1000 pw-dump"
+        )
+        prefix = "fake-camera-"
+        return {
+            name.removeprefix(prefix)
+            for each in json.loads(said.stdout)
+            if (info := each.get("info")) and info.get("state") == "running"
+            if (name := str(info["props"].get("node.name"))).startswith(prefix)
+        }
+
+    async def until_running(self, *places: str) -> None:
+        """Until these film, and no other."""
+
+        async def so() -> bool | None:
+            return await self.running() == set(places) or None
+
+        async def evidence() -> str:
+            return f"{await self.running()} film"
+
+        await self.vm.until(f"{places} film", so, 20, 0.2, evidence)
+
+
+@dataclass(frozen=True, slots=True)
+class Tunnels:
+    """The WireGuard tunnels that plugd tells of."""
+
+    vm: Machine
+
+    async def config(self, name: str) -> str:
+        """What tunnel *name* was imported from; empty for no such tunnel."""
+        (config,) = await ask(
+            self.vm,
+            "dev.lillecarl.plugd.Wireguard",
+            "/dev/lillecarl/plugd/wireguard",
+            "Imported",
+            "s",
+            name,
+        )
+        return config
 
 
 @dataclass(frozen=True, slots=True)
