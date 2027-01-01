@@ -73,6 +73,25 @@ async def test(vms: Machines) -> None:
     text = await pc.until("Notes to get a line", typed, 20)
     assert text == "hi there\n", repr(text)
 
+    # The launcher's calculator copies its result for any app.
+    await pc.screen.send_key("meta_l-d")
+    await desk.wait("combobox", "Run an app, or open a file or an address")
+    await pc.screen.send_chars("6*7+4000")
+    await desk.wait("option", "= 4042 Copy the result")
+    await pc.screen.screenshot("calculator")
+    await pc.screen.send_key("ret")
+    await focused(desk, ["Notes"], "Notes")
+
+    async def pasted() -> bool | None:
+        await pc.screen.send_key("ctrl-shift-v")
+        await pc.screen.send_key("ret")
+        return "4042" in await pc.files.read_text(NOTES) or None
+
+    async def notes() -> str:
+        return repr(await pc.files.read_text(NOTES))
+
+    await pc.until("the result in Notes", pasted, 20, 1, notes)
+
     await launch(desk, "Clock")
     await focused(desk, ["Notes", "Clock"], "Clock")
     await push(desk, "button", "The column to the left")
