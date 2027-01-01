@@ -847,7 +847,7 @@ const cameraAccess = (context: SettingsContext): Entry[] =>
           key: "cameraAccess",
           page: "privacy",
           title: "Camera access",
-          about: "Off, no site and no app finds a camera",
+          about: "When off, no site and no app finds a camera",
           words: "portal permission video photo block deny",
           control: { kind: "toggle" },
           value: () => context.cameraAccess,
