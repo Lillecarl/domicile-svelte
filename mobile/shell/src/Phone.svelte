@@ -1816,16 +1816,21 @@
 <Root touch />
 
 <div class={["phone", notchAt && `notch-${notchAt}`]} style:--notch-inset="{notchInset}px" bind:this={screenBox}>
-  <!-- A press anywhere on it pulls the notification center down. -->
-  <button
+  <!-- A press anywhere on it pulls the notification center down: on the button that fills it, or on what is
+       drawn over that, whose presses come here too. -->
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the button inside does it for the keyboard and a screen reader) -->
+  <div
     class="status"
-    type="button"
-    aria-label={unread > 0 ? `Open the notification center, ${unread} unread` : "Open the notification center"}
     style:height="{statusHeight}px"
     style:padding-inline="{cornerInset}px"
     style:--notch-clear="{notchWidth / 2 + NOTCH_MARGIN}px"
     onclick={openShade}
   >
+    <button
+      class="opens"
+      type="button"
+      aria-label={unread > 0 ? `Open the notification center, ${unread} unread` : "Open the notification center"}
+    ></button>
     <span class="side">
       <span class="clock">
         {clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
@@ -1834,12 +1839,9 @@
            with Bluetooth, Wi-Fi and 5G. -->
       <Camera /><Microphone />
       {#each capturing.current ?? [] as session (session.id)}
-        <!-- Inside the status bar's button, so not a button itself; a tap stops the capture. -->
-        <!-- svelte-ignore a11y_click_events_have_key_events (nested in the status bar's button: a finger stops it, no keyboard can) -->
-        <span
+        <button
           class="capturing"
-          role="button"
-          tabindex="-1"
+          type="button"
           aria-label="Stop {captureName(session)}"
           onclick={(event) => {
             event.stopPropagation();
@@ -1847,14 +1849,14 @@
           }}
         >
           ■ Stop
-        </span>
+        </button>
       {/each}
       {#if unread > 0}<span class="unread" role="img" aria-label="{unread} notifications">{mdBell} {unread}</span>{/if}
     </span>
     <span class="side icons">
       <StatusIcons {unreachable} recording={calls.some((call) => call.recording === true)} /><Battery warn />
     </span>
-  </button>
+  </div>
 
   <div class="toasts" style:top="{statusHeight + 8}px">
     <Toasts
@@ -2224,11 +2226,16 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    border: none;
     background: var(--ui-global-dark-background);
     color: var(--ui-global-normal-foreground);
-    font: inherit;
     font-size: var(--ui-text-small);
+  }
+
+  .opens {
+    position: absolute;
+    inset: 0;
+    border: none;
+    background: none;
   }
 
   /* Each side stays clear of the camera notch at the top's centre: the
@@ -2240,14 +2247,17 @@
     display: inline-flex;
     align-items: center;
     padding: 0 12px;
+    border: none;
     border-radius: 10px;
     background: var(--ui-status-error);
     color: var(--ui-status-error-on);
+    font-family: inherit;
     font-size: var(--ui-text-small);
     font-weight: 600;
   }
 
   .side {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 8px;
