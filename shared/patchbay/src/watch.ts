@@ -5,20 +5,32 @@ import { Timers } from "@domicile-svelte/svelte";
 import { nothingPending, split } from "./batches";
 import { applied, type Graph, graphOf, type Objects } from "./graph";
 
-/** How long to wait before starting `pw-dump` again after it ends. */
+/** How long to wait before starting `pw-dump` again after it ends; twice as long each time it says nothing. */
 const RETRY_MS = 5000;
+const RETRY_AT_MOST_MS = 5 * 60_000;
 
 /** What the watch knows: the graph, or why it has none. */
 export type Seen = { graph: Graph } | { problem: string };
 
+/** What PipeWire has, or why that is not known. */
+export type SeenObjects = { objects: Objects } | { problem: string };
+
+/** {@link watchObjects}, as the graph they make. */
+export const watchGraph = (processes: Pick<Processes, "spawn">, report: (seen: Seen) => void): (() => void) =>
+  watchObjects(processes, (seen) => report("objects" in seen ? { graph: graphOf(seen.objects) } : seen));
+
 /**
- * Hold `pw-dump --monitor` open and report the graph after each batch of
- * changes. It speaks PipeWire's own protocol, so it sees what pulse does not:
- * MIDI, video and every port. Ended or failed, it starts again after 5 s.
+ * Hold `pw-dump --monitor` open and report PipeWire's objects after each
+ * batch of changes. It speaks PipeWire's own protocol, so it sees what pulse
+ * does not: MIDI, video and every port. Ended or failed, it starts again.
  * Returns the stop.
  */
-export const watchGraph = (processes: Pick<Processes, "spawn">, report: (seen: Seen) => void): (() => void) => {
+export const watchObjects = (
+  processes: Pick<Processes, "spawn">,
+  report: (seen: SeenObjects) => void,
+): (() => void) => {
   let stopped = false;
+  let wait = RETRY_MS;
   let child: Subprocess | undefined;
   const timers = new Timers();
 
@@ -26,7 +38,8 @@ export const watchGraph = (processes: Pick<Processes, "spawn">, report: (seen: S
     child = undefined;
     if (stopped) return;
     report({ problem });
-    timers.after(RETRY_MS, () => void start());
+    timers.after(wait, () => void start());
+    wait = Math.min(wait * 2, RETRY_AT_MOST_MS);
   };
 
   const start = async () => {
@@ -61,7 +74,8 @@ export const watchGraph = (processes: Pick<Processes, "spawn">, report: (seen: S
           // A batch that is not JSON changes nothing; the next one still counts.
         }
       }
-      if (!stopped) report({ graph: graphOf(objects) });
+      wait = RETRY_MS;
+      if (!stopped) report({ objects });
     }
     again("pw-dump ended; starting it again");
   };

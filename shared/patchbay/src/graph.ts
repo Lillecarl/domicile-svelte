@@ -81,12 +81,14 @@ export const applied = (objects: Objects, batch: unknown): Objects => {
   return next;
 };
 
-const text = (props: Record<string, unknown>, key: string): string | undefined => {
+/** A property that holds text, when it has any. */
+export const text = (props: Record<string, unknown>, key: string): string | undefined => {
   const value = props[key];
   return typeof value === "string" && value !== "" ? value : undefined;
 };
 
-const propsOf = (object: Reported): Record<string, unknown> => {
+/** What an object says of itself. */
+export const propsOf = (object: Reported): Record<string, unknown> => {
   const props = object.info?.props;
   return isRecord(props) ? props : {};
 };
