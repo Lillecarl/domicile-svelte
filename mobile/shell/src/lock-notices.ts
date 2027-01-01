@@ -65,6 +65,15 @@ export const modeOf = ({ mode, apps }: LockChoice, app: string): LockMode => app
 export const showsTitle = (mode: LockMode): boolean => mode === "title" || mode === "text";
 
 /**
+ * The `since` of {@link lockCards} for a phone that goes dark or locks with
+ * `listed` on it: later than the newest of them. Not `now`, which is late: the
+ * shell hears of the lock some 100 ms after it, and a notification from in
+ * between is older. `now` only before the list is known, as in a reloaded shell.
+ */
+export const unseenFrom = (listed: readonly Pick<Arrived, "time">[] | undefined, now: number): number =>
+  listed === undefined ? now : Math.max(0, ...listed.map(({ time }) => time)) + 1;
+
+/**
  * The cards for what arrived at `since` or later, newest first. An app that
  * shows its name alone has one card, however many came.
  */

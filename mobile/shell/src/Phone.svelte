@@ -214,6 +214,7 @@
     type Arrived,
     type LockCard,
     lockCards,
+    unseenFrom,
     modeOf,
     readNotifiers,
     showsTitle,
@@ -1343,13 +1344,13 @@
   // What came once the screen was dark counts too: nobody saw it.
   let darkSince: number | undefined;
   $effect(() => {
-    darkSince = power.slept ? Date.now() : undefined;
+    darkSince = power.slept ? unseenFrom(domicile.notifications.list, Date.now()) : undefined;
   });
   let lockedSince = $state<number>();
   $effect(() => {
     const changed = () => {
       if (domicile.session.locked === true) {
-        lockedSince ??= darkSince ?? Date.now();
+        lockedSince ??= darkSince ?? unseenFrom(domicile.notifications.list, Date.now());
       } else {
         lockedSince = undefined;
         lockedTexts = [];

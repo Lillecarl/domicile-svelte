@@ -6,6 +6,7 @@ import {
   lockCards,
   type LockMode,
   readNotifiers,
+  unseenFrom,
   withAppMode,
   withNotifiers,
   withText,
@@ -61,6 +62,24 @@ describe("lockCards", () => {
   test("what came before the lock stays out, and the newest is first", () => {
     const came = [mail("old", 9), mail("ann", 10), mail("bob", 20)];
     expect(lockCards(came, 10, choice("title")).map(({ key }) => key)).toEqual(["bob", "ann"]);
+  });
+});
+
+describe("unseenFrom", () => {
+  const since = unseenFrom([mail("old", 9), mail("seen", 12)], 500);
+  const keys = (...came: Arrived[]) => lockCards(came, since, choice("title")).map(({ key }) => key);
+
+  test("what was there at the lock stays out", () => {
+    expect(keys(mail("old", 9), mail("seen", 12))).toEqual([]);
+  });
+
+  test("one that came after the lock and before the shell heard of it is in", () => {
+    expect(keys(mail("seen", 12), mail("between", 499))).toEqual(["between"]);
+  });
+
+  test("with nothing there all that comes is in, and with no list yet nothing older than now", () => {
+    expect(unseenFrom([], 500)).toBe(1);
+    expect(unseenFrom(undefined, 500)).toBe(500);
   });
 });
 

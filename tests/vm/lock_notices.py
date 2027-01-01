@@ -6,6 +6,7 @@ import re
 import shlex
 from typing import TYPE_CHECKING
 
+import anyio
 from domicile_fakes import Modem
 from domicile_phone import Phone
 
@@ -128,8 +129,13 @@ async def test(vms: Machines) -> None:
     await shows("noon by the gate", hidden=("Lisbon",))
     await phone.home()
 
-    # What was seen is not there at the next lock.
-    await phone.lock()
+    # What was seen is not there at the next lock. What comes right after it is,
+    # though a shell that is busy as the phone locks hears of the lock late.
+    await phone.desk.js(
+        "void setTimeout(() => { const end = Date.now() + 2000; while (Date.now() < end); }, 300)"
+    )
+    await anyio.sleep(0.5)
+    await phone.desk.run("lock")
     await notify("Mail", "Later", "tomorrow")
     await phone.wake()
     await shows("Later", hidden=("Lunch", "Messages"))
