@@ -22,7 +22,7 @@ const fallback: Scheme =
  * chosen scheme brings its own.
  */
 export class DeskTheme {
-  /** The `theme` shell option. */
+  /** The `scheme` shell option. */
   configured = $state(DEFAULT_SCHEME);
   /** A scheme the shell chose over the config's, until it restarts. */
   chosen = $state<string>();

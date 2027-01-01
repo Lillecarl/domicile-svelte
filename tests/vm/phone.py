@@ -37,6 +37,14 @@ async def test(vms: Machines) -> None:
     await phone.open_shade()
     await phone.close_shade()
 
+    # What other apps read of the phone's look.
+    tokens = await phone.desk.tokens()
+    assert tokens["scheme"]["slug"] == "catppuccin-mocha", tokens
+    assert tokens["colors"]["ui-accent-normal"].startswith("#"), tokens
+    gnome = "org.gnome.desktop.interface"
+    mono = await phone.desk.setting(gnome, "monospace-font-name")
+    assert mono == "Hack Nerd Font Mono 10", repr(mono)
+
     notes = await phone.open_app("Notes")
     await phone.type_text("håj\n")
     assert (text := await written(vm, NOTES)) == "håj\n", repr(text)

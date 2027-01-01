@@ -54,8 +54,13 @@ export const appThemeChanges = (look: AppLook, theme: Theme, fonts: Fonts): Them
   },
   { key: "contrast", value: look.highContrast ? "high" : undefined },
   { key: "reduced_motion", value: look.reducedMotion ? true : undefined },
-  { key: "font_name", value: look.fonts ? pangoFontOf(fonts.text) : undefined },
-  { key: "monospace_font_name", value: look.fonts ? pangoFontOf(fonts.mono) : undefined },
+  ...fontChanges(fonts, look.fonts),
+];
+
+/** The `theme` settings that give other apps `fonts`, or hand theirs back to the config file. */
+export const fontChanges = (fonts: Fonts, given: boolean): ThemeChange[] => [
+  { key: "font_name", value: given ? pangoFontOf(fonts.text) : undefined },
+  { key: "monospace_font_name", value: given ? pangoFontOf(fonts.mono) : undefined },
 ];
 
 /** A temporary change of the config in force, as the SDK's `config.overrides()` gives it. */

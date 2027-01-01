@@ -2,7 +2,7 @@
   import type { Result } from "@cprussin/option-result";
   import type { Gesture, GestureEdge } from "@domicile-desktop/sdk/desktop/gestures";
   import { DEFAULT_NOTIFICATION_ACTION, type Notification } from "@domicile-desktop/sdk/notification";
-  import { readOptions, type ThemeOverrides } from "@domicile-desktop/sdk/options";
+  import { readOptions } from "@domicile-desktop/sdk/options";
   import type { SystemError } from "@domicile-desktop/sdk/system";
   import Battery from "@domicile-svelte/plugd-power";
   import LockBattery from "@domicile-svelte/plugd-power/lock";
@@ -120,15 +120,14 @@
   import { grabChords } from "@domicile-svelte/keybinds";
   import {
     type AppLook,
+    applyThemeChanges,
     appThemeChanges,
+    type DeskTheme,
     followDeskTheme,
     type Fonts,
     fontsOf,
-    publishing,
-    type ThemeChange,
-    themeEdits,
+    PublishedTokens,
     themeOf,
-    TOKENS_PATH,
     tokensOf,
   } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
@@ -245,8 +244,6 @@
   const timers = useTimers();
 
   let fonts = $state<Fonts>({ text: options.font.default, mono: options.monoFont.default });
-  // The config file's own `theme` tokens, which win over the shell's colours and fonts.
-  let fileTokens = $state.raw<ThemeOverrides>({});
   let appLook = $state.raw<AppLook>({
     style: options.appStyle.default,
     accent: options.appAccent.default,
@@ -254,12 +251,18 @@
     reducedMotion: options.appReducedMotion.default,
     fonts: options.appFonts.default,
   });
-  const deskTheme = followDeskTheme(
+  const deskTheme: DeskTheme = followDeskTheme(
     domicile,
     () => fonts,
-    () => fileTokens,
+    () => published.file,
     () => appLook.style,
   );
+  // Apps wear the shell's colours and fonts through its `theme` option, which
+  // the settings portal serves them. The config file's own tokens win.
+  const published = new PublishedTokens(domicile, () => tokensOf(deskTheme.theme, fontsOf(fonts)));
+  // The accent comes from the scheme alone: the desk wears the config's
+  // accent_color, so the desk's own would feed back the last one set here.
+  applyThemeChanges(domicile, () => appThemeChanges(appLook, themeOf(deskTheme.scheme), fontsOf(fonts)));
 
   const pageBar = providePageBar();
   const backButton = provideBack();
@@ -286,41 +289,6 @@
   });
   const optionValues = $derived(readOptions(options, overlaid(given, overrides)).values);
 
-  // Apps wear the shell's colours and fonts through its `theme` option, which
-  // the settings portal serves them. It is a temporary change, which ends with
-  // the desktop or when the config file changes it, so each start and each
-  // config change publishes again.
-  const ownTokens = $derived(tokensOf(deskTheme.theme, fontsOf(fonts)));
-  const publishTokens = async (own: ThemeOverrides, theme: unknown) => {
-    const change = (await domicile.config.overrides()).find(
-      ({ path }) => path.length === TOKENS_PATH.length && TOKENS_PATH.every((key, at) => path[at] === key),
-    );
-    const decided = publishing(change, theme, own);
-    fileTokens = decided.file;
-    if (decided.publish !== undefined) await domicile.config.setOverride(TOKENS_PATH, decided.publish);
-  };
-  let publishedTokens = Promise.resolve();
-  $effect(() => {
-    if (given === undefined) return;
-    const own = ownTokens;
-    const theme = given["theme"];
-    publishedTokens = publishedTokens.then(() => publishTokens(own, theme)).catch(failed("[phone] theme tokens"));
-  });
-  // Other apps read the config's `theme` section through the settings portal.
-  // The accent comes from the scheme alone: the desk wears the config's
-  // accent_color, so the desk's own would feed back the last one set here.
-  const appChanges = $derived(appThemeChanges(appLook, themeOf(deskTheme.scheme), fontsOf(fonts)));
-  const applyAppLook = async (changes: readonly ThemeChange[]) => {
-    const edits = themeEdits(changes, await domicile.config.overrides());
-    if (edits.reset.length > 0) await domicile.config.resetOverrides(edits.reset);
-    for (const { path, value } of edits.set) await domicile.config.setOverride(path, value);
-  };
-  let appliedLook = Promise.resolve();
-  $effect(() => {
-    if (given === undefined) return;
-    const changes = appChanges;
-    appliedLook = appliedLook.then(() => applyAppLook(changes)).catch(failed("[phone] other apps' look"));
-  });
   $effect(() => {
     const values = optionValues;
     untrack(() => {

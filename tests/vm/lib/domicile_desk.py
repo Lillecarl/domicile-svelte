@@ -119,6 +119,27 @@ class Desk:
         answer: dict[str, Any] = json.loads(await self.run("status", "--json"))
         return answer["status"]
 
+    async def setting(self, namespace: str, key: str) -> str | None:
+        """A text setting as Domicile gives it to the settings portal, which every app reads; ``None`` for one it has not."""
+        command = shlex.join(
+            [
+                *("busctl", "--user", f"--machine={self.user}@.host", "--json=short"),
+                *("call", "org.freedesktop.impl.portal.desktop.domicile"),
+                "/org/freedesktop/portal/desktop",
+                *("org.freedesktop.impl.portal.Settings", "ReadAll"),
+                *("as", "1", namespace),
+            ]
+        )
+        answer = json.loads((await self.vm.succeed(command)).stdout)
+        value = answer["data"][0].get(namespace, {}).get(key)
+        return None if value is None else str(value["data"])
+
+    async def tokens(self) -> dict[str, dict[str, str]]:
+        """The look the shell publishes to Domicile's own apps: category, name, value."""
+        text = await self.setting("com.domicile_desktop.appearance", "theme-overrides")
+        tokens: dict[str, dict[str, str]] = json.loads(text or "{}")
+        return tokens
+
     async def windows(self) -> list[dict[str, Any]]:
         """``domicile list-windows --json``."""
         rows: list[dict[str, Any]] = json.loads(

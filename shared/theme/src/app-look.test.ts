@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test";
 
-import { APP_ACCENTS, type AppLook, appThemeChanges, appVariant, pangoFontOf, themeEdits } from "./app-look";
+import {
+  APP_ACCENTS,
+  type AppLook,
+  appThemeChanges,
+  appVariant,
+  fontChanges,
+  pangoFontOf,
+  themeEdits,
+} from "./app-look";
 import { fontsOf, PHONE_FAMILY } from "./css";
 import { DEFAULT_SCHEME, schemeNamed } from "./schemes";
 import { themeOf } from "./tinted8";
@@ -50,6 +58,26 @@ describe("appThemeChanges", () => {
       monospace_font_name: undefined,
     });
     expect(changes({ accent: "config" })["accent_color"]).toBeUndefined();
+  });
+});
+
+describe("fontChanges", () => {
+  test("names the fonts and nothing else", () => {
+    expect(fontChanges({ text: "Inter", mono: '"Hack Nerd Font Mono", monospace' }, true)).toEqual([
+      { key: "font_name", value: "Inter 10" },
+      { key: "monospace_font_name", value: "Hack Nerd Font Mono 10" },
+    ]);
+  });
+
+  test("a text font nobody named leaves the apps theirs", () => {
+    expect(fontChanges({ text: "", mono: "" }, true)[0]).toEqual({ key: "font_name", value: undefined });
+  });
+
+  test("hands both back", () => {
+    expect(fontChanges({ text: "Inter", mono: "Iosevka" }, false).map(({ value }) => value)).toEqual([
+      undefined,
+      undefined,
+    ]);
   });
 });
 
