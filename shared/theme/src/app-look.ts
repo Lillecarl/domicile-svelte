@@ -3,7 +3,7 @@
  * dark, accent, contrast, motion and fonts, which come from the config's
  * `theme` section. A shell sets them as temporary changes of that section.
  */
-import type { Fonts } from "./css";
+import { type Fonts, TEXT_SCALE } from "./css";
 import { COLORS, type Theme, type Variant } from "./tinted8";
 
 /** Light or dark for apps: the colour scheme's own, or one of the two. */
@@ -24,7 +24,7 @@ export type AppLook = {
 };
 
 /** A setting under the config's `theme`, and its value; `undefined` hands it back to the config file. */
-export type ThemeChange = { readonly key: string; readonly value: string | boolean | undefined };
+export type ThemeChange = { readonly key: string; readonly value: string | number | boolean | undefined };
 
 /** The light or dark apps and pages wear. */
 export const appVariant = (style: AppStyle, theme: Theme): Variant => (style === "scheme" ? theme.variant : style);
@@ -55,7 +55,14 @@ export const appThemeChanges = (look: AppLook, theme: Theme, fonts: Fonts): Them
   { key: "contrast", value: look.highContrast ? "high" : undefined },
   { key: "reduced_motion", value: look.reducedMotion ? true : undefined },
   ...fontChanges(fonts, look.fonts),
+  textSizeChange(fonts),
 ];
+
+/** The `theme` setting that gives other apps the shell's text size, or hands it back to the config file at the default. */
+export const textSizeChange = ({ scale = TEXT_SCALE.default }: Fonts): ThemeChange => ({
+  key: "text_scale_percent",
+  value: scale === TEXT_SCALE.default ? undefined : Math.round(scale * 100),
+});
 
 /** The `theme` settings that give other apps `fonts`, or hand theirs back to the config file. */
 export const fontChanges = (fonts: Fonts, given: boolean): ThemeChange[] => [
@@ -70,8 +77,8 @@ export type InForce = { readonly path: readonly (string | number)[]; readonly va
 export const themeEdits = (
   changes: readonly ThemeChange[],
   inForce: readonly InForce[],
-): { set: { path: string[]; value: string | boolean }[]; reset: string[][] } => {
-  const set: { path: string[]; value: string | boolean }[] = [];
+): { set: { path: string[]; value: string | number | boolean }[]; reset: string[][] } => {
+  const set: { path: string[]; value: string | number | boolean }[] = [];
   const reset: string[][] = [];
   for (const { key, value } of changes) {
     const path = ["theme", key];

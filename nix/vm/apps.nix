@@ -4,7 +4,8 @@
 # Busy draws as often as the desk lets it, and logs its Wayland calls to
 # ~/busy.log, so a test counts its frames; Droid has the name and the window
 # of a Waydroid app, and adds a line to ~/droid.starts each time it starts;
-# Pair has two windows, and raises the hidden one on SIGUSR1.
+# Pair has two windows, and raises the hidden one on SIGUSR1; Letters writes
+# the width of its text to ~/letters.
 { lib, pkgs, ... }:
 let
   terminalApp =
@@ -48,27 +49,36 @@ let
     ''}";
   };
 
-  pairApp = pkgs.stdenvNoCC.mkDerivation {
-    name = "test-pair";
-    dontUnpack = true;
-    nativeBuildInputs = [
-      pkgs.gobject-introspection
-      pkgs.wrapGAppsHook4
-    ];
-    buildInputs = [ pkgs.gtk4 ];
-    installPhase = ''
-      install -D ${pkgs.writeScript "pair" ''
-        #!${pkgs.python3.withPackages (python: [ python.pygobject3 ])}/bin/python
-        ${builtins.readFile ../../tests/vm/fakes/pair.py}
-      ''} $out/bin/pair
-    '';
-  };
+  gtkApp =
+    name:
+    let
+      lower = lib.toLower name;
+      app = gtkProgram lower;
+    in
+    pkgs.makeDesktopItem {
+      name = "test.${lower}";
+      desktopName = name;
+      exec = "${app}/bin/${lower}";
+    };
 
-  pair = pkgs.makeDesktopItem {
-    name = "test.pair";
-    desktopName = "Pair";
-    exec = "${pairApp}/bin/pair";
-  };
+  gtkProgram =
+    name:
+    pkgs.stdenvNoCC.mkDerivation {
+      name = "test-${name}";
+      dontUnpack = true;
+      nativeBuildInputs = [
+        pkgs.gobject-introspection
+        pkgs.wrapGAppsHook4
+      ];
+      buildInputs = [ pkgs.gtk4 ];
+      installPhase = ''
+        install -D ${pkgs.writeScript name ''
+          #!${pkgs.python3.withPackages (python: [ python.pygobject3 ])}/bin/python
+          ${builtins.readFile (../../tests/vm/fakes + "/${name}.py")}
+        ''} $out/bin/${name}
+      '';
+    };
+
 in
 {
   environment.systemPackages = [
@@ -77,6 +87,7 @@ in
     (terminalApp "Taps" "${taps}")
     busy
     droid
-    pair
+    (gtkApp "Pair")
+    (gtkApp "Letters")
   ];
 }

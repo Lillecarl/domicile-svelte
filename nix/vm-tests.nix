@@ -312,6 +312,8 @@ rec {
         ./vm/pages.nix
       ];
       users.users.alice.password = "opensesame";
+      # GTK reads the desk's settings through it.
+      xdg.portal.enable = true;
       vivarium.display = {
         width = 1920;
         height = 1080;

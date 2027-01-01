@@ -277,7 +277,7 @@ const META: Record<Key, Meta> = {
   textScale: {
     page: "display",
     title: "Text size",
-    about: "Of the shell and its apps; keys and the status bar keep theirs",
+    about: "Of the shell and apps; keys and the status bar keep theirs",
     words: "font bigger larger smaller accessibility a11y",
     control: {
       kind: "slider",

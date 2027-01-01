@@ -6,6 +6,7 @@ import {
   appThemeChanges,
   appVariant,
   fontChanges,
+  textSizeChange,
   pangoFontOf,
   themeEdits,
 } from "./app-look";
@@ -46,6 +47,7 @@ describe("appThemeChanges", () => {
       reduced_motion: undefined,
       font_name: undefined,
       monospace_font_name: "Hack Nerd Font Mono 10",
+      text_scale_percent: undefined,
     });
   });
 
@@ -56,9 +58,15 @@ describe("appThemeChanges", () => {
       reduced_motion: true,
       font_name: undefined,
       monospace_font_name: undefined,
+      text_scale_percent: undefined,
     });
     expect(changes({ accent: "config" })["accent_color"]).toBeUndefined();
   });
+});
+
+test("apps get the shell's text size, and the config's own at the default", () => {
+  const sizeOf = (scale?: number) => textSizeChange(fontsOf({ text: "", mono: "", ...(scale && { scale }) })).value;
+  expect([sizeOf(), sizeOf(1), sizeOf(1.15), sizeOf(1.5), sizeOf(0.85)]).toEqual([undefined, undefined, 115, 150, 85]);
 });
 
 describe("fontChanges", () => {

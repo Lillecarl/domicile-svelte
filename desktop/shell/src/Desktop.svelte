@@ -73,6 +73,7 @@
     propertiesOf,
     PublishedTokens,
     schemeNamed,
+    textSizeChange,
     tokensOf,
   } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
@@ -128,7 +129,10 @@
   const published = new PublishedTokens(domicile, () => tokensOf(deskTheme.theme, fontsOf(fonts)));
   // The text font as it is named: the bar's own is a fixed-width one with the
   // icons, which no other app wants for its text.
-  applyThemeChanges(domicile, () => fontChanges({ text: fonts.text, mono: fontsOf(fonts).mono }, appFonts));
+  applyThemeChanges(domicile, () => [
+    ...fontChanges({ text: fonts.text, mono: fontsOf(fonts).mono }, appFonts),
+    textSizeChange(fonts),
+  ]);
   // ~/.local/state/domicile-svelte/theme.json, for programs that paint in the
   // desk's colours, such as a browser extension's native messaging host.
   const saveTheme = stateWriter(domicile.files, domicile.session, "theme.json", (error) =>

@@ -1,8 +1,9 @@
-"""The largest text from the config: the desktop shell wears it at once, and every word still fits."""
+"""The largest text from the config: the desktop shell and an open GTK app wear it at once, and every word still fits."""
 
 from __future__ import annotations
 
 import json
+import signal
 from typing import TYPE_CHECKING
 
 from domicile_desk import Desk
@@ -11,6 +12,8 @@ if TYPE_CHECKING:
     from vivarium_runner import Machines
 
 CONFIG = "/etc/domicile/vm.json"
+LETTERS = "/home/alice/letters"
+"""Where the app Letters writes the width of its text."""
 PANELS = "[...document.querySelectorAll('button[aria-expanded]')]"
 
 
@@ -30,18 +33,39 @@ async def test(vms: Machines) -> None:
 
         await pc.until(f"text times {scale}", told, 20, 0.2, evidence)
 
+    async def launcher() -> None:
+        await pc.screen.send_key("meta_l-d")
+        await desk.wait("combobox", "Run an app, or open a file or an address")
+
+    async def letters(low: float, high: float) -> float:
+        """The width of the app's text, once it is between these."""
+
+        async def width() -> float | None:
+            if not await pc.files.exists(LETTERS):
+                return None
+            now = float(await pc.files.read_text(LETTERS) or 0)
+            return now if low < now < high else None
+
+        async def evidence() -> str:
+            return (await pc.execute(f"cat {LETTERS}")).stdout
+
+        return await pc.until(f"text of {low} to {high}px", width, 20, 0.2, evidence)
+
     await wears("1")
+    await launcher()
+    await pc.screen.send_chars("Letters\n")
+    normal = await letters(1, 10_000)
     config["shell_options"]["textScale"] = 1.5
     # A link into the store: removed, not written through.
     await pc.files.remove(CONFIG)
     await pc.files.write_text(CONFIG, json.dumps(config))
     await wears("1.5")
+    await letters(1.4 * normal, 1.6 * normal)
     size = await desk.js("getComputedStyle(document.body).fontSize")
     assert size == "19.5px", size
     await desk.text_fits("the bar")
 
-    await pc.screen.send_key("meta_l-d")
-    await desk.wait("combobox", "Run an app, or open a file or an address")
+    await launcher()
     await desk.text_fits("the launcher")
     await pc.screen.screenshot("text-launcher")
     await pc.screen.send_key("esc")
@@ -65,3 +89,6 @@ async def test(vms: Machines) -> None:
 
     await pc.files.link(CONFIG, given)
     await wears("1")
+    await letters(0.9 * normal, 1.1 * normal)
+    for process in await pc.proc.find(command="bin/letters"):
+        await pc.proc.signal(process["pid"], signal.SIGTERM)

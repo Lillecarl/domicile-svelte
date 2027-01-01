@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from vivarium_runner import Machines
 
 DISPLAY = "Display Size, colours, font, wallpaper"
+GTK = ("org.gnome.desktop.interface", "text-scaling-factor")
 BODY = "parseFloat(getComputedStyle(document.body).fontSize)"
 
 
@@ -34,6 +35,7 @@ async def test(vms: Machines) -> None:
     await vm.touch.tap(slider.x + slider.width - 2, slider.y + slider.height / 2)
     await wears(24)
     assert (await desk.tokens())["fonts"]["ui-text-scale"] == "1.5"
+    assert await desk.setting(*GTK) == "1.5", "other apps keep small text"
     await desk.text_fits("Settings, Display")
     await desk.accessible("Settings, Display, with the largest text")
     await vm.screen.screenshot("text-settings")
@@ -74,4 +76,5 @@ async def test(vms: Machines) -> None:
     await phone.press("Reset Text size")
     await wears(16)
     assert (await desk.tokens())["fonts"]["ui-text-scale"] == "1"
+    assert await desk.setting(*GTK) is None, "other apps have a size of the shell's"
     await phone.close_all()

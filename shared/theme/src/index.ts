@@ -7,6 +7,7 @@ export {
   appThemeChanges,
   appVariant,
   fontChanges,
+  textSizeChange,
   pangoFontOf,
   type ThemeChange,
 } from "./app-look";

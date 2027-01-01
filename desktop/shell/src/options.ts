@@ -25,7 +25,7 @@ export const options = defineOptions({
     "",
   ),
   textScale: option.number(
-    "How large the text of the shell and its apps is, as a factor of its own size, such as 1.3; the arrow keys on the bar keep theirs",
+    "How large the text of the shell and of other apps is, as a factor of its own size, such as 1.3; the arrow keys on the bar keep theirs. Other apps get it as the config's theme.text_scale_percent, which stands at 1",
     TEXT_SCALE.default,
     { min: TEXT_SCALE.min, max: TEXT_SCALE.max },
   ),
