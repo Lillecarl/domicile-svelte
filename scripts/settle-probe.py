@@ -57,7 +57,14 @@ def shell_screenshot(path: Path) -> None:
     # The shell's own page as it drew it, before the compositor places the
     # native windows over it.
     shot = subprocess.run(
-        ["domicile", "devtools", "shell", "Page.captureScreenshot", '{"format":"png"}'],
+        [
+            "domicile",
+            "call-devtools",
+            "--window",
+            "shell",
+            "Page.captureScreenshot",
+            '{"format":"png"}',
+        ],
         capture_output=True,
         check=True,
     )

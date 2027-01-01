@@ -185,7 +185,9 @@ class Desk:
 
     def cdp(self, method: str, params: dict[str, Any] | None = None) -> Any:
         return json.loads(
-            self.run("devtools", "--window", "shell", method, json.dumps(params or {}))
+            self.run(
+                "call-devtools", "--window", "shell", method, json.dumps(params or {})
+            )
         )
 
     def tap(self, x: float, y: float) -> None:

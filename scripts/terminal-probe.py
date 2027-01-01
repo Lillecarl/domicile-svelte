@@ -78,7 +78,7 @@ def rows(desk: Any, window: str) -> list[str]:
     """The xterm's rows, top to bottom, as text."""
     snap = json.loads(
         desk.run(
-            "devtools",
+            "call-devtools",
             "--window",
             window,
             "DOMSnapshot.captureSnapshot",
@@ -221,7 +221,9 @@ def probe(desk: Any, module: Path, shot: Path | None) -> list[Check]:
     if shot is not None:
         enter(desk, "ls --color=always -la /etc | head -20")
         wait_text(desk, window, r"^drwx")
-        taken = desk.run("devtools", "--window", window, "Page.captureScreenshot", "{}")
+        taken = desk.run(
+            "call-devtools", "--window", window, "Page.captureScreenshot", "{}"
+        )
         shot.write_bytes(base64.b64decode(json.loads(taken)["data"]))
 
     started = time.monotonic()
