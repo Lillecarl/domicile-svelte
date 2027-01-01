@@ -85,6 +85,9 @@ export type SettingsContext = {
   /** Every vibration's strength in percent; undefined without plugd's haptics. */
   readonly vibration: number | undefined;
   readonly setVibration: (percent: number) => void;
+  /** Whether pages and apps get the camera at all; undefined until that was answered once. */
+  readonly cameraAccess: boolean | undefined;
+  readonly setCameraAccess: (allowed: boolean) => void;
   /** The families fontconfig has; undefined until they are read, when the fonts are typed. */
   readonly fonts: InstalledFonts | undefined;
   /** The listed apps, by desktop file ID and name, which a key combination can open and permissions are granted to. */
@@ -836,8 +839,25 @@ const sim = ({ simLock, changeSim }: SettingsContext): Entry[] => {
   return simLock.on ? [lock, another] : [lock];
 };
 
+const cameraAccess = (context: SettingsContext): Entry[] =>
+  context.cameraAccess === undefined
+    ? []
+    : [
+        {
+          key: "cameraAccess",
+          page: "privacy",
+          title: "Camera access",
+          about: "Off, no site and no app finds a camera",
+          words: "portal permission video photo block deny",
+          control: { kind: "toggle" },
+          value: () => context.cameraAccess,
+          set: (value) => context.setCameraAccess(value === true),
+        },
+      ];
+
 const ownEntries = (context: SettingsContext): Entry[] => [
   ...vibration(context),
+  ...cameraAccess(context),
   ...data(context),
   ...radio(context),
   ...sim(context),

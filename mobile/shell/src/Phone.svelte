@@ -204,6 +204,7 @@
   import { soundServer } from "@domicile-desktop/system-audio/sound-server";
   import { callAudio } from "./call-audio.svelte";
   import { callLog } from "./call-log.svelte";
+  import { setCameraAccess, watchCameraAccess } from "./camera-access";
   import { inCall, newRing, newTexts, ringingIn, senderOf, shownOverLock, textKey } from "./incoming";
   import LockCall from "./LockCall.svelte";
   import LockNotices from "./LockNotices.svelte";
@@ -794,6 +795,12 @@
       vibration = percent;
     }),
   );
+  let cameraAccess = $state<boolean>();
+  $effect(() =>
+    watchCameraAccess(domicile.dbus, (answer) => {
+      cameraAccess = answer;
+    }),
+  );
   // One write at a time, so the last strengths asked for are the ones on disk.
   let applyingStrengths = Promise.resolve();
   $effect(() => {
@@ -902,6 +909,14 @@
         error === undefined
           ? tapFeedback(domicile.dbus, "org.domicile.Settings")
           : failed("[phone] vibration strength")(error),
+      );
+    },
+    get cameraAccess() {
+      return cameraAccess;
+    },
+    setCameraAccess: (allowed: boolean) => {
+      void setCameraAccess(domicile.dbus, allowed).then((set) =>
+        set.match({ Ok: () => undefined, Err: failed("[phone] camera access") }),
       );
     },
     get fonts() {

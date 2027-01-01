@@ -32,6 +32,8 @@ const context = (extra: Partial<SettingsContext> = {}) => {
       return true;
     },
     vibration: undefined,
+    cameraAccess: undefined,
+    setCameraAccess: () => undefined,
     setVibration: () => undefined,
     shipMode: () => {
       opened.push("ship");
@@ -264,6 +266,19 @@ describe("phoneSettings", () => {
       another.control.run();
     }
     expect(asked).toEqual([SimChange.TurnOn, SimChange.TurnOff, SimChange.Another]);
+  });
+
+  test("offers the camera's switch once the portal's question was answered", () => {
+    const without = phoneSettings(context().context).entries;
+    expect(without.some((entry) => entry.key === "cameraAccess")).toBe(false);
+    const set: boolean[] = [];
+    const { entries } = phoneSettings(
+      context({ cameraAccess: false, setCameraAccess: (allowed) => set.push(allowed) }).context,
+    );
+    const access = entries.find((entry) => entry.key === "cameraAccess");
+    expect(access?.value()).toBe(false);
+    access?.set?.(true);
+    expect(set).toEqual([true]);
   });
 
   test("offers vibration strength only where plugd answers for it", () => {
