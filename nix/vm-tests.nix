@@ -279,12 +279,17 @@ rec {
     };
     phases.desktop_dark = {
       script = ../tests/vm/desktop_dark.py;
+      after = [ "side_buttons" ];
+    };
+    phases.side_buttons = {
+      script = ../tests/vm/side_buttons.py;
       after = [ "desktop" ];
     };
     nodes.pc = {
       imports = [
         desk
         ./vm/apps.nix
+        ./vm/pages.nix
       ];
       users.users.alice.password = "opensesame";
       vivarium.display = {
