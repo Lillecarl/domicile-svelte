@@ -6,6 +6,12 @@ The network and whoever is at the other end are on the mock's own interface:
 
 ``SetMuted`` and ``SetRecording`` are as agreed on for the next imsd. 1.2.7
 has neither, so its calls say nothing of them until ``Learns``.
+
+A call that rings while another is up waits, as croshome's
+imsd-call-waiting.patch has it: ``HangupAndAccept`` ends the call that is up
+and answers it, ``Accept`` leaves it waiting, and when the call that is up
+ends by any path it rings as a plain incoming call. A third call, or one
+while no call is up yet, gets busy and never shows.
 """
 
 from __future__ import annotations
@@ -64,6 +70,10 @@ def _held(uni):
     return calls[uni]
 
 
+def _waiting():
+    return next((uni for uni, call in calls.items() if call["state"] == "waiting"), None)
+
+
 def _state(uni, state, reason):
     call = _held(uni)
     call["state"], call["reason"] = dbus.String(state), dbus.String(reason)
@@ -73,6 +83,23 @@ def _state(uni, state, reason):
     if state == "terminated":
         del calls[uni]
         _tell("CallDeleted", "s", uni)
+        waiting = _waiting()
+        if waiting is not None and all(call["state"] == "waiting" for call in calls.values()):
+            _state(waiting, "incoming", "incoming")
+
+
+def _accept(uni):
+    if _held(uni)["state"] != "waiting":
+        _state(uni, "active", "accepted")
+
+
+def _hangup_and_accept():
+    waiting = _waiting()
+    if waiting is None:
+        return
+    for uni in [uni for uni, call in calls.items() if call["state"] != "waiting"]:
+        _state(uni, "terminated", "local-hangup")
+    _state(waiting, "active", "accepted")
 
 
 def _switch(uni, name, on, signal):
@@ -101,8 +128,9 @@ def load(mock, _parameters):
                 "Accept",
                 "s",
                 "",
-                lambda _imsd, uni: _state(uni, "active", "accepted"),
+                lambda _imsd, uni: _accept(uni),
             ),
+            ("HangupAndAccept", "", "", lambda _imsd: _hangup_and_accept()),
             (
                 "HangUp",
                 "s",
@@ -162,9 +190,14 @@ def Learns(_self):
 
 @dbus.service.method(MOCK_IFACE, in_signature="s", out_signature="s")
 def Rings(_self, number):
-    """*number* calls. The call's name."""
-    # The fields are from imsd's main.cpp: no incoming call was captured yet.
-    return _add(number, "incoming", "incoming", "incoming")
+    """*number* calls. The call's name, or an empty one when it gets busy."""
+    states = [call["state"] for call in calls.values()]
+    if not states:
+        # The fields are from imsd's main.cpp: no incoming call was captured yet.
+        return _add(number, "incoming", "incoming", "incoming")
+    if states == ["active"]:
+        return _add(number, "waiting", "incoming", "incoming")
+    return ""
 
 
 @dbus.service.method(MOCK_IFACE, in_signature="s", out_signature="")

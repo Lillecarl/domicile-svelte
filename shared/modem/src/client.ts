@@ -435,10 +435,14 @@ export const holdAndAccept = async (bus: ModemBus): Done =>
         : done(await call(bus, modem.path, VOICE, "HoldAndAccept")),
   });
 
-/** Answers a call. ModemManager's own Accept refuses one that waits behind another. */
+/**
+ * Answers a call. ModemManager's and imsd's own Accept refuse one that waits
+ * behind another. imsd cannot hold a call yet, so its waiting call is
+ * answered by ending the call it waits behind.
+ */
 export const accept = async (bus: ModemBus, { path, line, state }: CallRef & Partial<Pick<Call, "state">>): Done =>
   line === CallLine.Ims
-    ? done(await ims(bus, "Accept", "s", [path]))
+    ? done(state === CallState.Waiting ? await ims(bus, "HangupAndAccept") : await ims(bus, "Accept", "s", [path]))
     : state === CallState.Waiting
       ? holdAndAccept(bus)
       : done(await call(bus, path, CALL, "Accept"));

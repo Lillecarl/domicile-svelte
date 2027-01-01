@@ -67,6 +67,7 @@ const READOUTS: ReadonlySet<string> = new Set([
   "GetCalls",
   "SelectMode",
   "HoldAndAccept",
+  "HangupAndAccept",
   "EnableSpeaker",
 ]);
 
@@ -106,11 +107,12 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
     this.#imsSwitches = imsSwitches ? { muted: false, recording: false } : {};
   }
 
-  /** `number` calls this phone over IMS. */
+  /** `number` calls this phone over IMS. Behind an IMS call that is on, it waits. */
   ringOverIms(number: string): string {
     const uni = `ims-call-${this.#next++}`;
+    const on = [...this.#imsCalls.values()].some(({ state }) => state === "active");
     const voice: ImsVoice = {
-      state: "incoming",
+      state: on ? "waiting" : "incoming",
       reason: "incoming",
       direction: "incoming",
       number,
@@ -165,6 +167,11 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
   /** The far end hangs up `path`. */
   farHangup(path: string): void {
     this.#set(path, CallState.Terminated, CallStateReason.Terminated);
+  }
+
+  /** The far end hangs up the IMS call `uni`. */
+  farHangupOverIms(uni: string): void {
+    this.#setIms(uni, "terminated", "remote-hangup");
   }
 
   async call(call: DbusCall): Promise<Result<DbusBody, SystemError>> {
@@ -251,6 +258,11 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
     if (state === "terminated") {
       this.#imsCalls.delete(uni);
       this.#signal(IMS_PATH, IMS, "CallDeleted", "s", [uni]);
+      const left = [...this.#imsCalls];
+      const [only] = left;
+      if (left.length === 1 && only !== undefined && only[1].state === "waiting") {
+        this.#setIms(only[0], "incoming", "incoming");
+      }
     }
   }
 
@@ -292,8 +304,20 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
         return [created];
       }
       case "Accept":
-        this.#setIms(uni, "active", "accepted");
+        if (this.#imsCalls.get(uni)?.state !== "waiting") {
+          this.#setIms(uni, "active", "accepted");
+        }
         return [];
+      case "HangupAndAccept": {
+        const waiting = [...this.#imsCalls].find(([, { state }]) => state === "waiting")?.[0];
+        if (waiting !== undefined) {
+          for (const [each] of [...this.#imsCalls].filter(([, { state }]) => state !== "waiting")) {
+            this.#setIms(each, "terminated", "local-hangup");
+          }
+          this.#setIms(waiting, "active", "accepted");
+        }
+        return [];
+      }
       case "HangUp":
         this.#setIms(uni, "terminated", "local-hangup");
         return [];

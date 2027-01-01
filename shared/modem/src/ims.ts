@@ -15,6 +15,7 @@ const STATES: Readonly<Record<string, CallState>> = {
   ringing: CallState.RingingOut,
   alerting: CallState.RingingOut,
   incoming: CallState.RingingIn,
+  waiting: CallState.Waiting,
   active: CallState.Active,
   held: CallState.Held,
   terminated: CallState.Terminated,
