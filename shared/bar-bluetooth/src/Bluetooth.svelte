@@ -64,9 +64,13 @@
   />
 {/if}
 
-{#if open && bluetooth !== undefined}
+{#if open}
   <BarPanel {item} label="Bluetooth" width="400px" onclose={shut}>
-    <BluetoothPanel {bluetooth} />
+    {#if bluetooth !== undefined}
+      <BluetoothPanel {bluetooth} />
+    {:else}
+      <p class="failure" title={failure}>Couldn't read Bluetooth: its service does not answer</p>
+    {/if}
   </BarPanel>
 {/if}
 
@@ -77,5 +81,11 @@
 
   .off {
     opacity: 0.5;
+  }
+
+  .failure {
+    margin: 0;
+    padding: 12px;
+    color: var(--ui-status-warning);
   }
 </style>
