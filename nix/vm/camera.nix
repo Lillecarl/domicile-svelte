@@ -18,16 +18,6 @@ let
   grey = pkgs.runCommand "grey.jpg" { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
     magick -size 1280x960 xc:gray50 -type TrueColor -sampling-factor 4:2:0 jpeg:$out
   '';
-  # An app that cannot tell back from front films with the one that came first.
-  # gst-launch does not say when its node is there, so this looks until it is.
-  listed = pkgs.writers.writePython3 "camera-listed" { flakeIgnore = [ "E501" ]; } ''
-    import subprocess
-    import sys
-    import time
-
-    while sys.argv[1] not in subprocess.run(["${lib.getExe' config.services.pipewire.package "pw-dump"}"], capture_output=True, text=True).stdout:
-        time.sleep(0.1)
-  '';
   gst = pkgs.gst_all_1;
   # It reads the file again for every frame.
   pipeline =
@@ -58,8 +48,7 @@ in
       after = [
         "pipewire.service"
         "wireplumber.service"
-      ]
-      ++ lib.optional (place == "front") "fake-camera-back.service";
+      ];
       environment.GST_PLUGIN_SYSTEM_PATH_1_0 = lib.makeSearchPath "lib/gstreamer-1.0" [
         gst.gstreamer.out
         gst.gst-plugins-base
@@ -70,8 +59,6 @@ in
         ExecStart = utils.escapeSystemdExecArgs (
           [ (lib.getExe' gst.gstreamer.bin "gst-launch-1.0") ] ++ pipeline place name
         );
-        ExecStartPost = "${listed} fake-camera-${place}";
-        TimeoutStartSec = 30;
         Restart = "on-failure";
       };
     }

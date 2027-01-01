@@ -1,7 +1,7 @@
 <!-- The back camera, with a card-shaped guide: the shutter crops the frame
      to the guide and hands the photo on as a JPEG. -->
 <script lang="ts">
-  import { rectOf, useTimers } from "@domicile-svelte/svelte";
+  import { cameraToward, rectOf, useTimers } from "@domicile-svelte/svelte";
   import { on } from "svelte/events";
 
   import { CARD_ASPECT, fitWidth, frameBox, PHOTO_WIDTH } from "./capture";
@@ -37,10 +37,7 @@
   const RETRY_MS = 250;
   const open = async (mine: number, tries = 0): Promise<void> => {
     try {
-      const opened = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1440 } },
-        audio: false,
-      });
+      const opened = await cameraToward("environment", { width: { ideal: 1920 }, height: { ideal: 1440 } });
       if (mine !== attempt) {
         for (const track of opened.getTracks()) track.stop();
         return;

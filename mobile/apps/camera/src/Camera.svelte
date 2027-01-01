@@ -5,7 +5,7 @@
   import type { AppDomicile } from "@domicile-desktop/sdk/desktop/app-desktop";
   import { importTunnel, isInterfaceName, isWgQuick } from "@domicile-svelte/bar-network/wireguard";
   import { barcodeDetector, type Detector, watchCodes } from "@domicile-svelte/barcode";
-  import { failed, useTimers } from "@domicile-svelte/svelte";
+  import { cameraToward, type Facing, failed, useTimers } from "@domicile-svelte/svelte";
   import { mdCameraSwitch, mdQrcodeScan } from "@domicile-svelte/theme/glyphs";
   import { followPageTheme } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
@@ -50,7 +50,7 @@
   };
 
   // Which way the camera looks, for when the engine hides the cameras' ids.
-  let facing = $state<"environment" | "user">("environment");
+  let facing = $state<Facing>("environment");
 
   // One getUserMedia at a time: each live call raises its own prompt.
   let opening: Promise<void> = Promise.resolve();
@@ -69,14 +69,10 @@
   const RETRY_MS = 250;
   const openNow = async (deviceId: string | undefined, mine: number, tries = 0): Promise<void> => {
     try {
-      const opened = await navigator.mediaDevices.getUserMedia({
-        video: {
-          ...(deviceId === undefined || deviceId === "" ? { facingMode: facing } : { deviceId: { exact: deviceId } }),
-          width: { ideal: 1920 },
-          height: { ideal: 1440 },
-        },
-        audio: false,
-      });
+      const size = { width: { ideal: 1920 }, height: { ideal: 1440 } };
+      const opened = await (deviceId === undefined || deviceId === ""
+        ? cameraToward(facing, size)
+        : navigator.mediaDevices.getUserMedia({ video: { ...size, deviceId: { exact: deviceId } }, audio: false }));
       if (mine !== attempt) {
         for (const track of opened.getTracks()) {
           track.stop();
