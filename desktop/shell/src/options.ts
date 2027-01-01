@@ -8,9 +8,12 @@ import { DEFAULT_GESTURES } from "./gestures";
 
 /** What `shell_options` in the config sets, such as `{ "search": "https://duckduckgo.com/?q=%s" }`. */
 export const options = defineOptions({
-  theme: option.text(
+  scheme: option.text(
     "The colour scheme, by tinted-theming's name for it, such as catppuccin-mocha, nord or gruvbox-light-medium; `domicile send-shell theme list` prints every one. Its light or dark goes to pages and apps too",
     DEFAULT_SCHEME,
+  ),
+  theme: option.theme(
+    'Token overrides for the shell\'s apps: colors and fonts by CSS custom property less its --, such as { colors: { "ui-accent-normal": "orange" } }. The shell lays its own colours and fonts under them and publishes the result through the settings portal',
   ),
   font: option.text(
     'The font family of the bar, the dialogs and the shell\'s own windows, as CSS names it, such as "Inter" or "Iosevka", sans-serif. Hack Nerd Font follows it for the icons; empty for Hack Nerd Font alone',
@@ -19,6 +22,10 @@ export const options = defineOptions({
   monoFont: option.text(
     'The monospace font family, for terminals, code and logs, as CSS names it, such as "Iosevka". Hack Nerd Font Mono follows it; empty for Hack Nerd Font Mono alone',
     "",
+  ),
+  appFonts: option.toggle(
+    "Give other apps `font`, if it names one, and the shell's monospace font, as the config's theme.font_name and theme.monospace_font_name; off leaves the config's",
+    true,
   ),
   search: option.text("Search engine, with %s where the words go", DEFAULT_SEARCH),
   omitApps: option.list(

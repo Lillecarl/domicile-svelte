@@ -279,11 +279,15 @@ rec {
     };
     phases.desktop_dark = {
       script = ../tests/vm/desktop_dark.py;
-      after = [ "side_buttons" ];
+      after = [ "desktop_look" ];
     };
     phases.side_buttons = {
       script = ../tests/vm/side_buttons.py;
       after = [ "desktop" ];
+    };
+    phases.desktop_look = {
+      script = ../tests/vm/desktop_look.py;
+      after = [ "side_buttons" ];
     };
     nodes.pc = {
       imports = [
@@ -301,6 +305,8 @@ rec {
         shell = desktopShell;
         # A distance of the relative mouse is then as many pixels.
         settings.input.mouse.accel_profile = "flat";
+        # The config file's own token, which the shell publishes with its own.
+        settings.shell_options.theme.colors.vm-mark = "from the config file";
       };
     };
   };

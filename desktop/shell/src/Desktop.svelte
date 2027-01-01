@@ -63,7 +63,18 @@
     watch,
     windowsHome,
   } from "@domicile-svelte/svelte";
-  import { followDeskTheme, type Fonts, propertiesOf, schemeNamed } from "@domicile-svelte/theme";
+  import {
+    applyThemeChanges,
+    type DeskTheme,
+    followDeskTheme,
+    fontChanges,
+    type Fonts,
+    fontsOf,
+    propertiesOf,
+    PublishedTokens,
+    schemeNamed,
+    tokensOf,
+  } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import { on } from "svelte/events";
   import {
@@ -102,7 +113,18 @@
   $effect(() => focusNewWindows(domicile.windows));
 
   let fonts = $state<Fonts>({ text: options.font.default, mono: options.monoFont.default });
-  const deskTheme = followDeskTheme(domicile, () => fonts);
+  let appFonts = $state(options.appFonts.default);
+  const deskTheme: DeskTheme = followDeskTheme(
+    domicile,
+    () => fonts,
+    () => published.file,
+  );
+  // Apps wear the shell's colours and fonts through its `theme` option, which
+  // the settings portal serves them. The config file's own tokens win.
+  const published = new PublishedTokens(domicile, () => tokensOf(deskTheme.theme, fontsOf(fonts)));
+  // The text font as it is named: the bar's own is a fixed-width one with the
+  // icons, which no other app wants for its text.
+  applyThemeChanges(domicile, () => fontChanges({ text: fonts.text, mono: fontsOf(fonts).mono }, appFonts));
   // ~/.local/state/domicile-svelte/theme.json, for programs that paint in the
   // desk's colours, such as a browser extension's native messaging host.
   const saveTheme = stateWriter(domicile.files, domicile.session, "theme.json", (error) =>
@@ -160,11 +182,12 @@
   let gestureLines = $state.raw<GestureLine[]>([]);
   $effect(() =>
     watchShellOptions(domicile, options, (values) => {
-      deskTheme.configured = values.theme;
-      if (schemeNamed(values.theme) === undefined) {
-        console.error("[theme] no scheme named", values.theme, "in tinted-theming's; wearing", deskTheme.worn);
+      deskTheme.configured = values.scheme;
+      if (schemeNamed(values.scheme) === undefined) {
+        console.error("[theme] no scheme named", values.scheme, "in tinted-theming's; wearing", deskTheme.worn);
       }
       fonts = { text: values.font, mono: values.monoFont };
+      appFonts = values.appFonts;
       search.engine = values.search;
       apps.omit = values.omitApps;
       search.suggestions = values.suggest;
