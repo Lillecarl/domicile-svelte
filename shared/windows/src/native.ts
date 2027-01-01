@@ -39,7 +39,11 @@ export const isSavedNative = (value: unknown): value is SavedNative =>
   Array.isArray(value["argv"]) &&
   value["argv"].every((word) => typeof word === "string");
 
-const sameProcess = (a: OpenNative, b: OpenNative) =>
+/** The process that opened a window. */
+type Process = Pick<SavedNative, "pid" | "pidfdInode">;
+
+/** Whether one process, which the compositor knows, opened both windows. */
+export const sameProcess = (a: Process, b: Process): boolean =>
   a.pid !== undefined && a.pid === b.pid && a.pidfdInode === b.pidfdInode;
 
 // Waydroid names its desktop entries `waydroid.<package>`.

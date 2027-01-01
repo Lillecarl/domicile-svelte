@@ -5,7 +5,15 @@ import { paid } from "@domicile-svelte/svelte";
 import { type Owed, payable } from "./layout";
 import * as S from "./single";
 
-type Window = { key: string; app?: string; alreadyOpen?: boolean; parent?: string; agent?: string; float?: boolean };
+type Window = {
+  key: string;
+  app?: string;
+  alreadyOpen?: boolean;
+  parent?: string;
+  agent?: string;
+  float?: boolean;
+  pid?: number;
+};
 type Page = { key: string; opener?: string; agent?: string; float?: boolean };
 
 /** The desktop as the layout reads it: client windows, then pages; a float floats over its parent. */
@@ -17,7 +25,10 @@ const envOf = (windows: readonly Window[], pages?: readonly Page[], covered = fa
       floating: all.filter((each) => each.float === true).map(({ key }) => key),
     },
     natives: new Map(
-      windows.map(({ key, app, alreadyOpen }) => [key, { app: app ?? key, alreadyOpen: alreadyOpen ?? false }]),
+      windows.map(({ key, app, alreadyOpen, pid }) => [
+        key,
+        { app: app ?? key, alreadyOpen: alreadyOpen ?? false, pid },
+      ]),
     ),
     pages: pages?.map(({ key }) => ({ key, url: `https://${key}`, profile: undefined, kept: true })),
     origins: new Map([
@@ -352,10 +363,44 @@ describe("the other actions", () => {
     expect(payable(act(hidden, env, S.refocus).owed)).toEqual([{ kind: "shell" }]);
   });
 
-  test("a window's request for the keyboard is heard only from the shown window", () => {
+  test("a request for the keyboard from a hidden window of no known process is not heard", () => {
     const { env, single } = twoApps();
     expect(payable(act(single, env, S.requested, "b").owed)).toEqual([focusOf("b")]);
     expect(act(single, env, S.requested, "a").owed).toEqual([]);
+  });
+
+  describe("the app in front asks for another of its windows", () => {
+    const env = envOf([
+      { key: "a", alreadyOpen: true, pid: 7 },
+      { key: "b", alreadyOpen: true, pid: 7 },
+      { key: "c", alreadyOpen: true, pid: 8 },
+    ]);
+    const inFront = (key: string) => pay(step(act(step(S.initial(), env), env, S.show, key), env, key)).single;
+
+    test("and it shows", () => {
+      const next = act(inFront("b"), env, S.requested, "a");
+      expect(next.shown).toBe("a");
+      expect(payable(next.owed)).toEqual([focusOf("a")]);
+    });
+
+    test("but not for a window of another process, or from behind one", () => {
+      expect(act(inFront("b"), env, S.requested, "c").shown).toBe("b");
+      expect(act(inFront("c"), env, S.requested, "a").shown).toBe("c");
+    });
+
+    test("but not under Home, or while the shell has the keyboard", () => {
+      expect(act(inFront("b"), covering(env), S.requested, "a").shown).toBe("b");
+      expect(act(step(inFront("b"), env, undefined), env, S.requested, "a").shown).toBe("b");
+    });
+
+    test("but not once the user has gone to another window, which the desktop has yet to report", () => {
+      const going = act(inFront("b"), env, S.show, "a");
+      expect(act(going, env, S.requested, "b").shown).toBe("a");
+    });
+
+    test("and a focus report alone still shows nothing", () => {
+      expect(step(inFront("b"), env, "a").shown).toBe("b");
+    });
   });
 
   test("a page that takes the keyboard while it does not show gives it back", () => {

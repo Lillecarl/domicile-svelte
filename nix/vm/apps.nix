@@ -3,7 +3,8 @@
 # writes each touch to ~/taps, as xterm's mouse reports in pixels (mode 1016);
 # Busy draws as often as the desk lets it, and logs its Wayland calls to
 # ~/busy.log, so a test counts its frames; Droid has the name and the window
-# of a Waydroid app, and adds a line to ~/droid.starts each time it starts.
+# of a Waydroid app, and adds a line to ~/droid.starts each time it starts;
+# Pair has two windows, and raises the hidden one on SIGUSR1.
 { lib, pkgs, ... }:
 let
   terminalApp =
@@ -46,6 +47,28 @@ let
       exec ${lib.getExe pkgs.foot} --app-id waydroid.test.droid --title Droid --override locked-title=yes ${pkgs.coreutils}/bin/sleep infinity
     ''}";
   };
+
+  pairApp = pkgs.stdenvNoCC.mkDerivation {
+    name = "test-pair";
+    dontUnpack = true;
+    nativeBuildInputs = [
+      pkgs.gobject-introspection
+      pkgs.wrapGAppsHook4
+    ];
+    buildInputs = [ pkgs.gtk4 ];
+    installPhase = ''
+      install -D ${pkgs.writeScript "pair" ''
+        #!${pkgs.python3.withPackages (python: [ python.pygobject3 ])}/bin/python
+        ${builtins.readFile ../../tests/vm/fakes/pair.py}
+      ''} $out/bin/pair
+    '';
+  };
+
+  pair = pkgs.makeDesktopItem {
+    name = "test.pair";
+    desktopName = "Pair";
+    exec = "${pairApp}/bin/pair";
+  };
 in
 {
   environment.systemPackages = [
@@ -54,5 +77,6 @@ in
     (terminalApp "Taps" "${taps}")
     busy
     droid
+    pair
   ];
 }

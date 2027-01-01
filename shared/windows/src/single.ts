@@ -2,13 +2,15 @@
  * The state of Single.svelte without the drawing: one window shown at a time,
  * filling the room, as on a phone. Only the shell changes which: `show`, a
  * new window opening, or the shown window closing. A focus report never does:
- * a window that takes the keyboard while it is not shown gives it back.
+ * a window that takes the keyboard while it is not shown gives it back. An
+ * app in front may hand over to another of its own windows (`requested`).
  *
  * Every action is a pure `(single, env, ...) => single`; `normalized` keeps it
  * whole as windows open and close. What the desktop must be told is in `owed`.
  */
 import type { Direction } from "./columns";
 import type { Open, Origin, Owed, PageFacts } from "./layout";
+import { sameProcess } from "./native";
 
 /** A client window as this layout needs it. */
 export type Native = {
@@ -16,6 +18,9 @@ export type Native = {
   readonly app: string;
   /** Open before the shell started: it takes nothing when it is first seen. */
   readonly alreadyOpen: boolean;
+  /** The process that opened it, where the compositor knows it. */
+  readonly pid?: number | undefined;
+  readonly pidfdInode?: number | undefined;
 };
 
 export type Env = {
@@ -317,9 +322,34 @@ export const tookKeyboard = (single: Single, env: Env, key: string): Single =>
 export const resumed = (single: Single, env: Env, key: string): Single =>
   !isOpen(env, key) ? single : env.covered ? withShown(single, showing(env, key)) : show(single, env, key);
 
-/** A window asks for the keyboard: only the shown window, or a float over it, gets it. */
+/**
+ * Whether `key` is of the process that has the keyboard in the shown window.
+ * Not while the desktop still owes an answer about another window: the user
+ * went there after the app asked.
+ */
+const isHandover = (single: Single, env: Env, key: string): boolean => {
+  const { reported } = single;
+  if (env.covered || reported === undefined || !isShowing(single, env, reported)) {
+    return false;
+  }
+  const [from, to] = [env.natives.get(reported), env.natives.get(key)];
+  return (
+    from !== undefined && to !== undefined && sameProcess(from, to) && single.asked.every((asked) => asked === reported)
+  );
+};
+
+/**
+ * A window asks for the keyboard. The shown window, or a float over it, gets
+ * it. A hidden one shows only when the app in front asks for another of its own
+ * windows, as Waydroid does when Android brings another app to its front:
+ * Android gives touches to its own front app, whichever the phone shows.
+ */
 export const requested = (single: Single, env: Env, key: string): Single =>
-  isOpen(env, key) && isShowing(single, env, key) ? owe(single, env, key) : single;
+  isOpen(env, key) && isShowing(single, env, key)
+    ? owe(single, env, key)
+    : isHandover(single, env, key)
+      ? show(single, env, key)
+      : single;
 
 /**
  * Show another window, as a swipe from the side does: left, the one shown

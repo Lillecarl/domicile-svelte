@@ -64,9 +64,13 @@ rec {
       script = ../tests/vm/android_open.py;
       after = [ "covered" ];
     };
+    phases.handover = {
+      script = ../tests/vm/handover.py;
+      after = [ "android_open" ];
+    };
     phases.zoom = {
       script = ../tests/vm/zoom.py;
-      after = [ "android_open" ];
+      after = [ "handover" ];
     };
     phases.rotation = {
       script = ../tests/vm/rotation.py;

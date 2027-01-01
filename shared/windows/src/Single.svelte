@@ -3,7 +3,8 @@
   the floats over it. Only the shell changes which window shows (single.ts):
   `show`, a new window the user opened, or the shown window closing, which
   shows nothing. A window that takes the keyboard while it is not shown gives
-  it back, so a hidden window never comes to the front by itself.
+  it back, so a hidden window comes to the front only when the app in front
+  asks for it.
 
   The shell acts on it through the WindowManager it provides (manager.ts),
   which this attaches to while mounted. It has none of the strip's actions.
@@ -127,7 +128,12 @@
       natives: new Map(
         apps.map((window): [string, S.Native] => [
           window.appId,
-          { app: window.desktopId, alreadyOpen: window.alreadyOpen === true },
+          {
+            app: window.desktopId,
+            alreadyOpen: window.alreadyOpen === true,
+            pid: window.pid,
+            pidfdInode: window.pidfdInode,
+          },
         ]),
       ),
       covered,
@@ -287,7 +293,7 @@
     }
   });
 
-  // A window's request for the keyboard (xdg-activation) is heard from the shown window only.
+  // A window's request for the keyboard (xdg-activation): from the shown window, or for another of the same app's.
   $effect(() => windows.on("focusrequest", (key) => act(S.requested, key)));
 
   followWindowStates(
