@@ -109,11 +109,16 @@ async def test(vms: Machines) -> None:
             assert not (wrong := differs(photo, colours, PHOTO)), wrong
 
     async def signed(shown: bool) -> None:
-        """Whether the status bar tells that an app films."""
+        """Whether the status bar shows that an app films: a full bar cuts off what does not fit."""
 
         async def so() -> bool | None:
             there = await phone.desk.js(
-                "document.querySelector('[aria-label=\"Camera in use\"]') !== null"
+                """(() => {
+                  const sign = document.querySelector('[aria-label="Camera in use"]');
+                  if (sign === null) return false;
+                  const { left, right, top, height } = sign.getBoundingClientRect();
+                  return [left + 1, right - 1].every((x) => sign.contains(document.elementFromPoint(x, top + height / 2)));
+                })()"""
             )
             return there is shown or None
 

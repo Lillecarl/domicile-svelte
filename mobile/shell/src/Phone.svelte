@@ -1861,7 +1861,9 @@
       <span class="clock">
         {clock.current.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
       </span>
-      {#if unread > 0}<span class="unread" role="img" aria-label="{unread} notifications">{mdBell} {unread}</span>{/if}
+      <!-- First after the clock: a full bar cuts what is last on this side, and the other side is full on a phone
+           with Bluetooth, Wi-Fi and 5G. -->
+      <Camera /><Microphone />
       {#each capturing.current ?? [] as session (session.id)}
         <!-- Inside the status bar's button, so not a button itself; a tap stops the capture. -->
         <!-- svelte-ignore a11y_click_events_have_key_events (nested in the status bar's button: a finger stops it, no keyboard can) -->
@@ -1878,12 +1880,10 @@
           ■ Stop
         </span>
       {/each}
+      {#if unread > 0}<span class="unread" role="img" aria-label="{unread} notifications">{mdBell} {unread}</span>{/if}
     </span>
     <span class="side icons">
-      <Camera /><Microphone /><StatusIcons
-        {unreachable}
-        recording={calls.some((call) => call.recording === true)}
-      /><Battery warn />
+      <StatusIcons {unreachable} recording={calls.some((call) => call.recording === true)} /><Battery warn />
     </span>
   </button>
 
