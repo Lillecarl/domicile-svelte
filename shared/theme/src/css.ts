@@ -52,12 +52,18 @@ export const fontOf = (family: string, fallback = DESK_FONT): string =>
 export interface Fonts {
   text: string;
   mono: string;
+  /** How much larger than its own size text is, as `--ui-text-scale`; 1 if not given. */
+  scale?: number;
 }
+
+/** The text sizes the shells offer: past the largest, bars and tiles have no room for their words. */
+export const TEXT_SCALE = { min: 0.85, max: 1.5, default: 1 } as const;
 
 /** The fonts for the families a user names per role; an empty one is the desk's own. */
 export const fontsOf = (families: Fonts): Fonts => ({
   text: fontOf(families.text),
   mono: fontOf(families.mono, MONO_FONT),
+  scale: families.scale ?? TEXT_SCALE.default,
 });
 
 /** Paint `root` and everything under it with `theme` and `fonts`. */
@@ -65,6 +71,7 @@ export const paint = (root: HTMLElement, theme: Theme, fonts: Fonts = fontsOf({ 
   for (const [name, value] of Object.entries(propertiesOf(theme))) root.style.setProperty(name, value);
   root.style.setProperty("--ui-font", fonts.text);
   root.style.setProperty("--ui-font-mono", fonts.mono);
+  root.style.setProperty("--ui-text-scale", String(fonts.scale ?? TEXT_SCALE.default));
   root.style.colorScheme = theme.variant;
 };
 

@@ -97,7 +97,7 @@
 
   <output class="typed" aria-live="polite">{typed}</output>
 
-  <div class="keypad" role="group" aria-label="Keypad">
+  <div class="keypad fixed-text" role="group" aria-label="Keypad">
     {#each DIGIT_ROWS as [digit, letters] (digit)}
       <button class="key" type="button" onclick={() => press(digit)}>
         <span class="digit">{digit}</span>

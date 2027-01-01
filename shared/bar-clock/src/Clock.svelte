@@ -30,7 +30,7 @@
 
 <button
   type="button"
-  class="clock"
+  class="clock fixed-text"
   {@attach tip(() => title)}
   aria-expanded={open}
   bind:this={item}

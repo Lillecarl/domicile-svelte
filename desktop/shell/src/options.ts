@@ -1,6 +1,7 @@
 import { defineOptions, option } from "@domicile-desktop/sdk/options";
 // Not the package index: the build reads this module, and Vite's config loader
 // cannot load the index's Svelte components.
+import { TEXT_SCALE } from "@domicile-svelte/theme/css";
 import { DEFAULT_SCHEME } from "@domicile-svelte/theme/schemes";
 import { DEFAULT_SEARCH } from "@domicile-svelte/browser/address";
 
@@ -22,6 +23,11 @@ export const options = defineOptions({
   monoFont: option.text(
     'The monospace font family, for terminals, code and logs, as CSS names it, such as "Iosevka". Hack Nerd Font Mono follows it; empty for Hack Nerd Font Mono alone',
     "",
+  ),
+  textScale: option.number(
+    "How large the text of the shell and its apps is, as a factor of its own size, such as 1.3; the arrow keys on the bar keep theirs",
+    TEXT_SCALE.default,
+    { min: TEXT_SCALE.min, max: TEXT_SCALE.max },
   ),
   appFonts: option.toggle(
     "Give other apps `font`, if it names one, and the shell's monospace font, as the config's theme.font_name and theme.monospace_font_name; off leaves the config's",

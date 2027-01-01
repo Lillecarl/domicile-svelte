@@ -37,6 +37,7 @@ import { SCHEMES } from "@domicile-svelte/theme/schemes";
 
 import type { About } from "../about";
 import { LARGEST, SMALLEST, STEP } from "../display-size";
+import { TEXT_SCALE } from "@domicile-svelte/theme/css";
 import { fontChoices, type InstalledFonts } from "../fonts";
 import { decimalBytes } from "../hardware";
 import { appModes, LOCK_MODES, type LockMode, withAppMode } from "../lock-notices";
@@ -272,6 +273,23 @@ const META: Record<Key, Meta> = {
     title: "Theme overrides",
     about: "Set in the config file",
     shown: () => false,
+  },
+  textScale: {
+    page: "display",
+    title: "Text size",
+    about: "Of the shell and its apps; keys and the status bar keep theirs",
+    words: "font bigger larger smaller accessibility a11y",
+    control: {
+      kind: "slider",
+      min: TEXT_SCALE.min,
+      max: TEXT_SCALE.max,
+      step: 0.05,
+      marks: [
+        { value: TEXT_SCALE.default, label: "Default" },
+        { value: TEXT_SCALE.max, label: "Largest" },
+      ],
+      format: (value) => `${Math.round(value * 100).toString()} %`,
+    },
   },
   scheme: {
     page: "display",

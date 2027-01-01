@@ -17,7 +17,7 @@ import { themeOf } from "./tinted8";
 const scheme = schemeNamed(DEFAULT_SCHEME);
 if (scheme === undefined) throw new Error(`${DEFAULT_SCHEME} is not in schemes.json`);
 const theme = themeOf(scheme);
-const fonts = fontsOf({ text: '"DejaVu Serif"', mono: '"FreeMono"' });
+const fonts = fontsOf({ text: '"DejaVu Serif"', mono: '"FreeMono"', scale: 1.3 });
 
 describe("tokensOf", () => {
   test("a page laid out from the tokens wears the shell's properties and fonts", () => {
@@ -26,6 +26,7 @@ describe("tokensOf", () => {
       ...propertiesOf(theme),
       "--ui-font": fonts.text,
       "--ui-font-mono": fonts.mono,
+      "--ui-text-scale": "1.3",
     });
     expect(look.variant).toBe(theme.variant);
   });

@@ -13,14 +13,29 @@
 </script>
 
 <style>
+  /* The text size setting's factor: `paint` sets it on the root. */
   :global(:root) {
-    /* Sizes every component takes, so a phone gets its own without asking.
-       Text from small up: small, body (`--ui-text`), title, heading, display. */
-    --ui-text: 13px;
-    --ui-text-small: 12px;
-    --ui-text-title: 15px;
-    --ui-text-heading: 18px;
-    --ui-text-display: 22px;
+    --ui-text-scale: 1;
+  }
+
+  /* Text in a box whose size is fixed, such as a key: it keeps its own size. */
+  :global(.fixed-text) {
+    --ui-text-scale: 1;
+  }
+
+  /* From small up: small, body (`--ui-text`), title, heading, display. On
+     .fixed-text again: a var() resolves where it is declared. */
+  :global(:root),
+  :global(.fixed-text) {
+    --ui-text: calc(13px * var(--ui-text-scale));
+    --ui-text-small: calc(12px * var(--ui-text-scale));
+    --ui-text-title: calc(15px * var(--ui-text-scale));
+    --ui-text-heading: calc(18px * var(--ui-text-scale));
+    --ui-text-display: calc(22px * var(--ui-text-scale));
+  }
+
+  /* Sizes every component takes, so a phone gets its own without asking. */
+  :global(:root) {
     --ui-icon: 13px;
     /* The least height and width of something to press. */
     --ui-target: 24px;
@@ -29,12 +44,16 @@
   }
 
   /* A finger needs 44px; the phone's text is 16px, as Android's and iOS's. */
+  :global(:root[data-touch]),
+  :global(:root[data-touch] .fixed-text) {
+    --ui-text: calc(16px * var(--ui-text-scale));
+    --ui-text-small: calc(14px * var(--ui-text-scale));
+    --ui-text-title: calc(20px * var(--ui-text-scale));
+    --ui-text-heading: calc(24px * var(--ui-text-scale));
+    --ui-text-display: calc(28px * var(--ui-text-scale));
+  }
+
   :global(:root[data-touch]) {
-    --ui-text: 16px;
-    --ui-text-small: 14px;
-    --ui-text-title: 20px;
-    --ui-text-heading: 24px;
-    --ui-text-display: 28px;
     --ui-icon: 20px;
     --ui-target: 44px;
     --ui-row: 48px;
@@ -108,6 +127,11 @@
     :global(*::after) {
       transition-duration: 0s !important;
     }
+  }
+
+  /* Not on the root, whose size is the rem. */
+  :global(body) {
+    font-size: var(--ui-text);
   }
 
   /* Not inherited, unlike the colour. */

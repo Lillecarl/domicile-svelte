@@ -24,7 +24,7 @@
   };
 </script>
 
-<div class="pad" role="group" aria-label="PIN" data-solid>
+<div class="pad fixed-text" role="group" aria-label="PIN" data-solid>
   {#each PAD as key (key)}
     <!-- A finger's key counts as it lands: a touch gives no click when it
          lasts, or when the other thumb is still down. Presses take no focus:

@@ -222,6 +222,7 @@
     border-radius: 12px;
     background: transparent;
     color: inherit;
+    font: inherit;
   }
 
   .players button[aria-pressed="true"] {

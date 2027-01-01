@@ -232,7 +232,7 @@
   import { notchSide } from "./rotation";
   import { credited, kept, readScreenTime, type ScreenTime } from "./screen-time";
   import { options } from "./options";
-  import type { QuickTile } from "./quick";
+  import { type QuickTile, tileColumns } from "./quick";
   import { chordRecord, recordingsOf } from "./recording";
   import { type Combo, type ComboAction, comboDoes, sideKeys, type SideEffect, type SideKey } from "./side-keys";
   import { flashlight } from "./flashlight.svelte";
@@ -243,7 +243,11 @@
   const domicile = useDomicile();
   const timers = useTimers();
 
-  let fonts = $state<Fonts>({ text: options.font.default, mono: options.monoFont.default });
+  let fonts = $state<Fonts>({
+    text: options.font.default,
+    mono: options.monoFont.default,
+    scale: options.textScale.default,
+  });
   let appLook = $state.raw<AppLook>({
     style: options.appStyle.default,
     accent: options.appAccent.default,
@@ -293,7 +297,7 @@
     const values = optionValues;
     untrack(() => {
       deskTheme.configured = values.scheme;
-      fonts = { text: values.font, mono: values.monoFont };
+      fonts = { text: values.font, mono: values.monoFont, scale: values.textScale };
       appLook = {
         style: values.appStyle,
         accent: values.appAccent,
@@ -1820,7 +1824,7 @@
        drawn over that, whose presses come here too. -->
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the button inside does it for the keyboard and a screen reader) -->
   <div
-    class="status"
+    class="status fixed-text"
     style:height="{statusHeight}px"
     style:padding-inline="{cornerInset}px"
     style:--notch-clear="{notchWidth / 2 + NOTCH_MARGIN}px"
@@ -2022,6 +2026,7 @@
     onpress={pressedNotification}
     recordings={recordingsOf(capturing.current ?? [])}
     tiles={quickTiles}
+    columns={tileColumns(fonts.scale ?? 1)}
   >
     {#snippet rows()}
       <Brightness />

@@ -243,7 +243,7 @@
         </div>
       {:else if call.state !== CallState.Terminated}
         {#if tones}
-          <div class="pad small">
+          <div class="pad small fixed-text">
             {#each KEYPAD as [key] (key)}
               <button class="key" onclick={() => void dialer.tone(call, key)}><span class="digit">{key}</span></button>
             {/each}
@@ -321,7 +321,7 @@
             <span class="typed">{number}</span>
             <span class="match">{match ?? ""}</span>
           </div>
-          <div class="pad">
+          <div class="pad fixed-text">
             {#each KEYPAD as [key, letters] (key)}
               <button class="key" {@attach pressed(key)}>
                 <span class="digit">{key}</span><span class="letters">{letters}</span>

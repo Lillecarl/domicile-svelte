@@ -4,7 +4,7 @@ import { CORRECT_FROM, CORRECTION_STRENGTHS } from "@domicile-svelte/screen-keyb
 // Not the package index: the build reads this module, and Vite's config loader
 // cannot load the index's Svelte components.
 import { APP_ACCENTS, APP_STYLES } from "@domicile-svelte/theme/app-look";
-import { PHONE_FAMILY } from "@domicile-svelte/theme/css";
+import { PHONE_FAMILY, TEXT_SCALE } from "@domicile-svelte/theme/css";
 import { DEFAULT_SCHEME } from "@domicile-svelte/theme/schemes";
 import { DEFAULT_SEARCH } from "@domicile-svelte/browser/address";
 
@@ -29,6 +29,11 @@ export const options = defineOptions({
   ),
   theme: option.theme(
     'Token overrides for the shell\'s apps: colors and fonts by CSS custom property less its --, such as { colors: { "ui-accent-normal": "orange" } }. The shell lays its own colours and fonts under them and publishes the result through the settings portal',
+  ),
+  textScale: option.number(
+    "How large the text of the shell and its apps is, as a factor of its own size, such as 1.3; keys and the status bar keep theirs",
+    TEXT_SCALE.default,
+    { min: TEXT_SCALE.min, max: TEXT_SCALE.max },
   ),
   font: option.text(
     'The font family of the status bar, the drawer and the shell\'s own screens, as CSS names it, such as "Inter", sans-serif. Hack Nerd Font follows it for the icons; empty for Hack Nerd Font alone',

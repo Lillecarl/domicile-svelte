@@ -170,7 +170,7 @@
     z-index: var(--layer-panel);
     display: flex;
     flex-direction: column;
-    width: min(640px, calc(100cqw - 32px));
+    width: min(calc(640px * var(--ui-text-scale)), calc(100cqw - 32px));
     max-height: 60cqh;
     translate: -50% 0;
     border: 2px solid var(--ui-accent-normal);

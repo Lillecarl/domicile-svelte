@@ -72,6 +72,7 @@ A whole desk in a QEMU guest: greetd, Domicile, a touchscreen, native apps. `nix
 - Below it, `domicile_desk.Desk` in a phase or `ctl exec`, for the desktop, the lock screen and what `Phone` lacks (`phone.desk`): `find`/`wait` give an element by role and accessible name, in the pixels `vm.touch` takes; `js`, `cdp`, `state`, `run` read the shell, any window's page and the CLI. Input is always `vm.touch`, never a DevTools event.
 - A shell that calls a new SDK method needs the `domicile` input at that revision or later: the SDK's layer is compiled into the engine.
 - `Desk.accessible("where")` runs axe-core in the shell's page and fails on a serious fault. A new screen or panel gets a call in `phone_access.py`; `desktop_access.py` opens every panel of the bar by itself.
+- `Desk.text_fits("where")` fails on text that the text size setting does not reach, or that is cut, crowded or over other text. A new screen gets a call in `text_size.py`, with the largest text on; `desktop_text.py` opens every panel by itself.
 - `vmTests.lib.desk` is the guest module, for a test in another repository. Phone or desktop is `vivarium.display` and `testDesk.settings`.
 - Pictures for an agent: `vm.screen.shot(name, max_edge=1000)`; its `.tap(x, y)` takes the picture's own coordinates.
 
@@ -113,6 +114,7 @@ Shared and coherent, phone and desktop alike: a new component gets the house loo
 - Motion respects `prefers-reduced-motion`.
 - Sizes in `rem`/`em` or theme variables; layout with grid/flex, logical properties (`inline`, `block`).
 - Text, icon, press-target and list-row sizes come from the theme's size tokens (`--ui-text`, `--ui-text-small`, `--ui-icon`, `--ui-target`, `--ui-row`, in `shared/theme/src/Root.svelte`), never a component's own px. The phone renders `<Root touch />`, which sets touch sizes: a component on the tokens fits phone and desktop with no `touch` rule of its own. A control drawn smaller than `--ui-target` (an icon button, a pill) takes the `hit` class: its press area grows to the target, its look stays.
+- Text grows to 1.5 times its size with the text size setting (`--ui-text-scale`). A box around text has no fixed size, or multiplies it by the factor; text in a box that must stay as it is (a key, the status bar) takes the `fixed-text` class.
 - A look two components share belongs to the theme (`Root.svelte`, `Switch.svelte`, `Slider.svelte`, `Modal.svelte`); `root-rules.test.ts` holds each to one owner. A second copy of a look moves into the theme first; a missing token is added to `Root.svelte`, not written as a literal.
 - Reuse the theme's controls (`Switch`, `Slider`, `Modal`, `role="tooltip"`) before writing one.
 

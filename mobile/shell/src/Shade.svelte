@@ -35,6 +35,7 @@
     pull,
     dragging,
     tiles,
+    columns,
     rows,
     recordings = [],
     onclose,
@@ -47,6 +48,8 @@
     dragging: boolean;
     /** The quick settings, in their own order unless the user set one. */
     tiles: readonly QuickTile[];
+    /** Tiles in a row, as `tileColumns` has it. */
+    columns: number;
     /** Full-width rows under the tiles, such as sliders. */
     rows: Snippet;
     /** The shell's own screen recordings, each with its controls. */
@@ -242,7 +245,7 @@
       <span class="time">{time}</span>
       <span class="date">{date}</span>
     </header>
-    <div class={["quick", { editing }]}>
+    <div class={["quick", { editing }]} style:--columns={columns}>
       <div class="tiles" data-quick-key={GRID}>
         {#each shown as tile (tile.key)}
           <!-- svelte-ignore a11y_no_static_element_interactions (a drag reorders while editing; the tile's own button is what the keyboard reaches) -->
@@ -322,7 +325,7 @@
 
 {#snippet tileView(tile: QuickTile)}
   <!-- Inert while editing: a press is a drag, never the tile's own action. -->
-  <div class="body" inert={editing}>{@render tile.body()}</div>
+  <div class={["body", { "fixed-text": tile.wide }]} inert={editing}>{@render tile.body()}</div>
   <span class="caption">{tile.caption}</span>
 {/snippet}
 
@@ -425,7 +428,7 @@
     color: var(--ui-global-dark-foreground);
   }
 
-  /* Five tiles a row, each column as wide as a round button, the rest of the
+  /* --columns tiles a row, each column as wide as a round button, the rest of the
      width spread between them: a tile that spans two columns lines up with
      the circles above and below. --tile and --gap are for the tiles' own
      captions. BarItem takes its height from --bar-height. An item that shows
@@ -433,7 +436,7 @@
   .quick {
     --bar-height: 52px;
     --tile: calc(var(--bar-height) - 8px);
-    --gap: calc((100cqw - 5 * var(--tile)) / 4);
+    --gap: calc((100cqw - var(--columns) * var(--tile)) / (var(--columns) - 1));
     container-type: inline-size;
     display: flex;
     flex-direction: column;
@@ -444,7 +447,7 @@
      the end of a row. */
   .tiles {
     display: grid;
-    grid-template-columns: repeat(5, var(--tile));
+    grid-template-columns: repeat(var(--columns), var(--tile));
     grid-auto-flow: row dense;
     justify-content: space-between;
     align-items: start;
@@ -599,6 +602,7 @@
     padding: 6px 14px;
     background: var(--ui-global-light-background);
     color: var(--ui-global-normal-foreground);
+    font-size: var(--ui-text-small);
   }
 
   .foot {

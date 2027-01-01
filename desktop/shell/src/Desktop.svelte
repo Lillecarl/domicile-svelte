@@ -112,7 +112,11 @@
   const domicile = useDomicile();
   $effect(() => focusNewWindows(domicile.windows));
 
-  let fonts = $state<Fonts>({ text: options.font.default, mono: options.monoFont.default });
+  let fonts = $state<Fonts>({
+    text: options.font.default,
+    mono: options.monoFont.default,
+    scale: options.textScale.default,
+  });
   let appFonts = $state(options.appFonts.default);
   const deskTheme: DeskTheme = followDeskTheme(
     domicile,
@@ -186,7 +190,7 @@
       if (schemeNamed(values.scheme) === undefined) {
         console.error("[theme] no scheme named", values.scheme, "in tinted-theming's; wearing", deskTheme.worn);
       }
-      fonts = { text: values.font, mono: values.monoFont };
+      fonts = { text: values.font, mono: values.monoFont, scale: values.textScale };
       appFonts = values.appFonts;
       search.engine = values.search;
       apps.omit = values.omitApps;

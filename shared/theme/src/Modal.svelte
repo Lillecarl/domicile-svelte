@@ -85,7 +85,7 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    width: min(var(--width), calc(100cqw - 32px));
+    width: min(calc(var(--width) * var(--ui-text-scale)), calc(100cqw - 32px));
     max-height: min(var(--max-height), calc(100cqh - 64px));
     border: 2px solid var(--ui-accent-normal);
     border-radius: 10px;

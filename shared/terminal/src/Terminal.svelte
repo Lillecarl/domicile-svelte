@@ -192,7 +192,7 @@
     background: none;
     color: var(--ui-global-normal-foreground);
     font: inherit;
-    font-size: 0.9rem;
+    font-size: var(--ui-text-small);
   }
 
   .keys button[aria-pressed="true"] {

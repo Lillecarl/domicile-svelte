@@ -316,8 +316,8 @@
     font-size: var(--ui-text-small);
     color: var(--ui-global-dark-foreground);
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
   }
 
   .trail {

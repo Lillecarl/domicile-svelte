@@ -228,7 +228,7 @@
     background: var(--ui-status-error);
     color: var(--ui-status-error-on);
     font-size: var(--ui-text-small);
-    line-height: 14px;
+    line-height: 1.2;
   }
 
   .toasts {

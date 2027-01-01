@@ -7,6 +7,8 @@ import { join } from "node:path";
 // stays a number.
 const ROOT = join(import.meta.dir, "../../..");
 const SMALL_PX = /font(?:-size)?:[^;"\n]*?(?<![\d.])(\d+(?:\.\d+)?)px/g;
+// A rem is the engine's own 16px, which no setting changes.
+const REM = /font(?:-size)?:[^;"\n]*?(?<![\d.])(\d+(?:\.\d+)?)rem/g;
 
 const textSizes = async (): Promise<Map<string, string[]>> => {
   const found = new Map<string, string[]>();
@@ -15,7 +17,12 @@ const textSizes = async (): Promise<Map<string, string[]>> => {
   })) {
     if (path.includes("node_modules") || path.endsWith(".test.ts")) continue;
     const text = await Bun.file(join(ROOT, path)).text();
-    const sizes = [...text.matchAll(SMALL_PX)].map(([, px]) => px!).filter((px) => Number(px) < 32);
+    const sizes = [
+      ...[...text.matchAll(SMALL_PX)].map(([, px]) => Number(px)),
+      ...[...text.matchAll(REM)].map(([, rem]) => Number(rem) * 16),
+    ]
+      .filter((px) => px < 32)
+      .map(String);
     if (sizes.length > 0) found.set(path, sizes);
   }
   return found;

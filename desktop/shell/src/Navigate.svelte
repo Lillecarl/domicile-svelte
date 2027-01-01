@@ -44,7 +44,7 @@
   ];
 </script>
 
-<span bind:this={keys} class="keys" role="group" aria-label="Move around the desk">
+<span bind:this={keys} class="keys fixed-text" role="group" aria-label="Move around the desk">
   {#each KEYS as key (key.step)}
     <button
       type="button"

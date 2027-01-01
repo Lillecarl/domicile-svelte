@@ -64,6 +64,10 @@ rec {
     };
     phases.covered = {
       script = ../tests/vm/covered.py;
+      after = [ "text_size" ];
+    };
+    phases.text_size = {
+      script = ../tests/vm/text_size.py;
       after = [ "phone_access" ];
     };
     phases.android_open = {
@@ -283,6 +287,10 @@ rec {
     };
     phases.desktop_dark = {
       script = ../tests/vm/desktop_dark.py;
+      after = [ "desktop_text" ];
+    };
+    phases.desktop_text = {
+      script = ../tests/vm/desktop_text.py;
       after = [ "desktop_access" ];
     };
     phases.side_buttons = {

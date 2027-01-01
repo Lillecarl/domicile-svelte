@@ -26,6 +26,12 @@ test("paint sets the text and the monospace font", () => {
   paint(root as unknown as HTMLElement, themeOf(scheme), fontsOf({ text: '"Inter"', mono: "" }));
   expect(set.get("--ui-font")).toBe(fontOf('"Inter"'));
   expect(set.get("--ui-font-mono")).toBe(MONO_FONT);
+  expect(set.get("--ui-text-scale")).toBe("1");
+  // Painted again with larger text, and back.
+  paint(root as unknown as HTMLElement, themeOf(scheme), fontsOf({ text: "", mono: "", scale: 1.3 }));
+  expect(set.get("--ui-text-scale")).toBe("1.3");
+  paint(root as unknown as HTMLElement, themeOf(scheme));
+  expect(set.get("--ui-text-scale")).toBe("1");
 });
 
 test("each status has the text that reads on it", () => {

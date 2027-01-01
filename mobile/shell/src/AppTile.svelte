@@ -17,7 +17,7 @@
       <span class="icon letter" aria-hidden="true">{item.label.charAt(0).toLocaleUpperCase()}</span>
     {/if}
     {#if isAndroid(item.key)}
-      <span class="android" role="img" aria-label="Android app">{mdAndroid}</span>
+      <span class="android fixed-text" role="img" aria-label="Android app">{mdAndroid}</span>
     {/if}
   </span>
   <span class="label">{item.label}</span>

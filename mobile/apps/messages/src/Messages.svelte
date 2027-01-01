@@ -510,10 +510,11 @@
     font-weight: 600;
   }
   .badge {
-    min-width: 20px;
-    height: 20px;
+    --badge: calc(20px * var(--ui-text-scale));
+    min-width: var(--badge);
+    height: var(--badge);
     padding: 0 6px;
-    border-radius: 10px;
+    border-radius: calc(var(--badge) / 2);
     background: var(--accent);
     color: var(--ui-accent-on);
     font-size: var(--ui-text-small);

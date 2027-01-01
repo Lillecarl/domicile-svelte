@@ -311,11 +311,11 @@
   }
   h1 {
     margin: 0;
-    font-size: 1.4rem;
+    font-size: var(--ui-text-heading);
   }
   h2 {
     margin: 0.75rem 0 0.25rem;
-    font-size: 1rem;
+    font-size: var(--ui-text);
     color: var(--muted);
   }
   .scan {
@@ -474,7 +474,7 @@
     overflow-wrap: anywhere;
   }
   .label {
-    font-size: 0.85rem;
+    font-size: var(--ui-text-small);
     color: var(--muted);
   }
   .idcard {
@@ -526,7 +526,7 @@
     margin: 0;
   }
   .name {
-    font-size: 1.25rem;
+    font-size: var(--ui-text-title);
     font-weight: bold;
     overflow-wrap: anywhere;
   }

@@ -1,8 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import { GRID, LOT, relocate } from "./quick";
+import { GRID, LOT, relocate, tileColumns } from "./quick";
 
 const none = { order: [], hidden: [] };
+
+test("large text takes a column from the tiles, for their captions", () => {
+  expect([0.85, 1, 1.2, 1.25, 1.5].map(tileColumns)).toEqual([5, 5, 5, 4, 4]);
+});
 
 describe("relocate", () => {
   test("moves a tile among the shown ones", () => {

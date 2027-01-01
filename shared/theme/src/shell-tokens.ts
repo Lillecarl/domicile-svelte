@@ -5,13 +5,14 @@
  *
  * - `colors`: each property {@link propertiesOf} makes, named without its
  *   leading `--`, as `ui-accent-normal`;
- * - `fonts`: `ui-font` and `ui-font-mono`;
+ * - `fonts`: `ui-font`, `ui-font-mono` and `ui-text-scale`, the text size
+ *   setting's factor;
  * - `scheme`: `variant`, dark or light, for the page's `color-scheme`, and
  *   `slug`, for a page that draws the scheme's colours itself, as a terminal.
  */
 import { isThemeOverrides, type ThemeOverrides, type ThemeValue } from "@domicile-desktop/sdk/options";
 
-import { type Fonts, propertiesOf } from "./css";
+import { type Fonts, propertiesOf, TEXT_SCALE } from "./css";
 import type { Theme, Variant } from "./tinted8";
 
 /** The categories whose names are CSS custom properties less their `--`. */
@@ -20,7 +21,11 @@ const PROPERTY_CATEGORIES = ["colors", "fonts"] as const;
 /** The tokens for `theme` worn in `fonts`. */
 export const tokensOf = (theme: Theme, fonts: Fonts): ThemeOverrides => ({
   colors: Object.fromEntries(Object.entries(propertiesOf(theme)).map(([name, value]) => [name.slice(2), value])),
-  fonts: { "ui-font": fonts.text, "ui-font-mono": fonts.mono },
+  fonts: {
+    "ui-font": fonts.text,
+    "ui-font-mono": fonts.mono,
+    "ui-text-scale": String(fonts.scale ?? TEXT_SCALE.default),
+  },
   scheme: { variant: theme.variant, slug: theme.slug },
 });
 

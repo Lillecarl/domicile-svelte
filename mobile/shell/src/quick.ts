@@ -12,6 +12,12 @@ export type QuickTile = {
   body: Snippet;
 };
 
+/**
+ * How many columns the tiles have for text `scale` times its size: the longest
+ * one-word caption, "Bluetooth", fills one of five at 1.25 on the Fairphone 4.
+ */
+export const tileColumns = (scale: number): number => (scale > 1.2 ? 4 : 5);
+
 /** Where the quick settings' order is kept, as a list of keys. */
 export const QUICK_ORDER = "phone.quickOrder";
 /** Where the tiles the user parked out of the shade are kept, in their order. */

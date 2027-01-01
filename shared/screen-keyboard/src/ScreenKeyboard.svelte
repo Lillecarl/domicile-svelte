@@ -447,7 +447,7 @@
       </div>
     {/if}
     {#each layout as row (row)}
-      <div class="row">
+      <div class="row fixed-text">
         {#each row as key (key)}
           <button
             class={["key", { wide: key.kind !== "text", on: key.kind === "shift" && shift !== "off" }]}
@@ -471,7 +471,7 @@
     {/each}
     {#if held !== undefined && popupBox !== undefined && held.popup !== undefined}
       <div
-        class={["popup", { reversed: popupBox.reversed }]}
+        class={["popup fixed-text", { reversed: popupBox.reversed }]}
         style:left="{popupBox.left}px"
         style:top="{popupBox.top}px"
         style:height="{popupBox.height}px"
@@ -488,7 +488,7 @@
       </div>
     {:else if held !== undefined && held.key.text !== " "}
       <div
-        class="preview"
+        class="preview fixed-text"
         style:left="{held.box.x}px"
         style:top="{held.box.y - held.box.height - 8}px"
         style:width="{held.box.width}px"

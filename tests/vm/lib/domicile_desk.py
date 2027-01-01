@@ -17,6 +17,7 @@ import shlex
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
+from domicile_text import CROWDED, UNSCALED
 from vivarium_runner import MachineError
 
 if TYPE_CHECKING:
@@ -164,6 +165,15 @@ class Desk:
                 await self.js(f"window.axeSource += {part}; undefined")
             await self.js("(0, eval)(window.axeSource); delete window.axeSource")
         faults: list[str] = await self.js(AXE)
+        assert not faults, f"{place}:\n" + "\n".join(faults)
+
+    async def text_fits(self, place: str, window: str = SHELL) -> None:
+        """Every text in a window's page takes the text size setting, and none is cut, crowded or on top of another.
+
+        *place* says in the failure what was on the screen.
+        """
+        faults: list[str] = await self.js(CROWDED, window)
+        faults += [f"not scaled: {text}" for text in await self.js(UNSCALED, window)]
         assert not faults, f"{place}:\n" + "\n".join(faults)
 
     async def windows(self) -> list[dict[str, Any]]:

@@ -32,7 +32,7 @@
     /** The bar item it drops from: a press on it is not outside. */
     item: HTMLElement | undefined;
     label: string;
-    /** A CSS width, at most the screen's less a margin each side. */
+    /** A CSS width at the text's own size: it grows with the text, to at most the screen's less a margin each side. */
     width?: string;
     /** Against the screen's right edge, not under the item: for a panel wider than the room left of it. */
     atEdge?: boolean;
@@ -94,7 +94,7 @@
 <style>
   .panel {
     position: fixed;
-    --fitted: min(var(--width), calc(100cqw - 16px));
+    --fitted: min(calc(var(--width) * var(--ui-text-scale)), calc(100cqw - 16px));
     /* Under the item: in the phone's shade it sits lower than any bar. */
     top: max(calc(var(--bar-height) + 8px), var(--top));
     /* Under the item's right edge, but slid right rather than narrowed where
