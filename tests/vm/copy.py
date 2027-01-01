@@ -1,4 +1,4 @@
-"""A held text in Messages offers Copy, and the copy reaches a native app and a text field."""
+"""A held text in Messages, and a held number in Phone, offer Copy; the copy reaches a native app and a text field."""
 
 from __future__ import annotations
 
@@ -14,10 +14,14 @@ if TYPE_CHECKING:
 
 FRIEND = "+46701112233"
 FIRST, SECOND = "your code is 4711", "or call me at noon"
+CALLER = "+46704445566"
 NOTES = "/home/alice/notes"
-HELD = "document.querySelector('.bubble.held .body')?.textContent ?? ''"
+HELD = (
+    "document.querySelector('.bubble.held .body, .row.held .name')?.textContent ?? ''"
+)
 SELECTED = "getSelection().toString()"
 DRAFT = "document.querySelector('textarea').value"
+TAB = "document.querySelector('nav [aria-current]').textContent.trim()"
 
 
 async def test(vms: Machines) -> None:
@@ -77,18 +81,21 @@ async def test(vms: Machines) -> None:
     await held(messages, "")
     await messages.shows(SECOND)
 
-    before = await vm.files.read_text(NOTES) if await vm.files.exists(NOTES) else ""
-    await phone.open_app("Notes")
+    async def reaches_notes(copy: str) -> None:
+        before = await vm.files.read_text(NOTES) if await vm.files.exists(NOTES) else ""
+        await phone.open_app("Notes")
 
-    async def pasted() -> bool | None:
-        await vm.screen.send_key("ctrl-shift-v")
-        await vm.screen.send_key("ret")
-        return FIRST in await vm.files.read_text(NOTES) or None
+        async def pasted() -> bool | None:
+            await vm.screen.send_key("ctrl-shift-v")
+            await vm.screen.send_key("ret")
+            return copy in await vm.files.read_text(NOTES) or None
 
-    async def notes() -> str:
-        return f"notes were {before!r}, are {await vm.files.read_text(NOTES)!r}"
+        async def notes() -> str:
+            return f"notes were {before!r}, are {await vm.files.read_text(NOTES)!r}"
 
-    await vm.until("the copy in a native app", pasted, 20, 1, notes)
+        await vm.until(f"{copy!r} in a native app", pasted, 20, 1, notes)
+
+    await reaches_notes(FIRST)
 
     messages = await phone.open_app("Messages")
     await hold(messages, "Text message")
@@ -101,4 +108,32 @@ async def test(vms: Machines) -> None:
         return repr(await phone.desk.js(DRAFT, messages.window))
 
     await vm.until("the copy in the reply", drafted, 10, 0.2, draft)
+    await phone.close_all()
+
+    call = await modem.rings(CALLER)
+    dialer = await phone.opened("Phone")
+    await modem.hangs_up(call)
+    await dialer.tap("Recents")
+    await hold(dialer, CALLER)
+    await held(dialer, CALLER)
+    await vm.screen.screenshot("number-held")
+    await phone.press("Back")
+    await held(dialer, "")
+    assert await phone.desk.js(TAB, dialer.window) == "Recents", "Back left the list"
+
+    # Shift+F10 is the keyboard's way to hold. Another tab lets go as well.
+    await phone.desk.js("document.querySelector('.pick').focus()", dialer.window)
+    await vm.screen.send_key("shift-f10")
+    await held(dialer, CALLER)
+    await dialer.tap("Keypad")
+    await held(dialer, "")
+    await dialer.tap("Recents")
+
+    await hold(dialer, CALLER)
+    await held(dialer, CALLER)
+    await dialer.tap("Copy")
+    await dialer.shows("Copied")
+    await vm.screen.screenshot("number-copied")
+    await held(dialer, "")
+    await reaches_notes(CALLER)
     await phone.close_all()

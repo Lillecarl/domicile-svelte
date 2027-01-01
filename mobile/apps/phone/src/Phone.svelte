@@ -35,9 +35,11 @@
     KEYPAD,
     when,
   } from "@domicile-svelte/modem";
-  import { every, followRequests, tapOrHold } from "@domicile-svelte/svelte";
+  import { every, followRequests, tapOrHold, useCopying } from "@domicile-svelte/svelte";
   import { onDestroy } from "svelte";
   import { followPageTheme } from "@domicile-svelte/theme";
+  import CopyBar from "@domicile-svelte/theme/copy-bar";
+  import CopyNote from "@domicile-svelte/theme/copy-note";
   import Root from "@domicile-svelte/theme/root";
 
   import type { Dialer } from "./dialer.svelte";
@@ -95,22 +97,47 @@
     number = "";
   };
 
+  const HELD = "held";
+  /**
+   * The row held, by its list's key, and its number, which the bar on top
+   * copies. An entry of the page's history, so the phone's Back lets go of it.
+   */
+  let held = $state.raw<{ readonly row: string; readonly number: string }>();
+  const hold = (event: MouseEvent, row: string, to: string) => {
+    event.preventDefault();
+    if (held === undefined) {
+      history.pushState(HELD, "");
+    }
+    held = { row, number: to };
+  };
+  /** Let go of the row, and go back from `entries` more of the history. */
+  const release = (entries = 0) => {
+    const all = entries + (held === undefined ? 0 : 1);
+    held = undefined;
+    if (all > 0) {
+      history.go(-all);
+    }
+  };
+  const copying = useCopying("phone");
+
+  const show = (next: Tab) => {
+    release();
+    tab = next;
+  };
   /** Put `to` on the keypad, to call or change first. */
   const pick = (to: string) => {
     number = to;
-    tab = "keypad";
+    show("keypad");
   };
 
   // Opened as `phone.js#tel:<number>`, as the shell's T9 keypad does: the
   // number waits on the keypad for a press of Call.
   onDestroy(
     followRequests((request, added) => {
+      // A number on the keypad is no view: the phone's Back leaves for Home at once.
+      release(added ? 1 : 0);
       if (request.startsWith("tel:")) {
         pick(request.slice("tel:".length));
-      }
-      // A number on the keypad is no view: the phone's Back leaves for Home at once.
-      if (added) {
-        history.back();
       }
     }),
   );
@@ -168,6 +195,14 @@
 </script>
 
 <svelte:head><title>Phone</title></svelte:head>
+
+<svelte:window
+  onpopstate={() => {
+    if (history.state !== HELD) {
+      held = undefined;
+    }
+  }}
+/>
 
 <Root touch />
 
@@ -260,8 +295,20 @@
     </section>
   {:else}
     <header>
-      <h1>Phone</h1>
-      <span class={["network", { offline: dialer.heard && !online }]}>{network}</span>
+      {#if held !== undefined}
+        {const { number: copied } = $derived(held)}
+        <CopyBar
+          what={copied}
+          onclose={() => release()}
+          oncopy={() => {
+            copying.copy(copied);
+            release();
+          }}
+        />
+      {:else}
+        <h1>Phone</h1>
+        <span class={["network", { offline: dialer.heard && !online }]}>{network}</span>
+      {/if}
     </header>
     {#if dialer.problem !== undefined}
       <button class="problem" onclick={() => dialer.dismissProblem()}>{dialer.problem}</button>
@@ -308,8 +355,12 @@
           {#each dialer.recents as record (record.id)}
             {const missed = $derived(record.outcome === CallOutcome.Missed)}
             <li>
-              <div class="row">
-                <button class="pick" onclick={() => pick(record.number)}>
+              <div class={["row", { held: held?.row === record.id }]}>
+                <button
+                  class="pick"
+                  onclick={() => pick(record.number)}
+                  oncontextmenu={(event) => hold(event, record.id, record.number)}
+                >
                   <span class={["direction", { missed }]}>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d={record.incoming ? INCOMING : OUTGOING} /></svg>
                   </span>
@@ -336,9 +387,14 @@
       {:else}
         <ul class="list">
           {#each contactList as contact (`${contact.name}:${contact.number}`)}
+            {const row = $derived(`${contact.name}:${contact.number}`)}
             <li>
-              <div class="row">
-                <button class="pick" onclick={() => pick(contact.number)}>
+              <div class={["row", { held: held?.row === row }]}>
+                <button
+                  class="pick"
+                  onclick={() => pick(contact.number)}
+                  oncontextmenu={(event) => hold(event, row, contact.number)}
+                >
                   <span class="avatar" aria-hidden="true">{contact.name.slice(0, 1).toUpperCase()}</span>
                   <span class="lines">
                     <span class="name">{contact.name}</span><span class="sub">{contact.number}</span>
@@ -355,10 +411,11 @@
         </ul>
       {/if}
     </main>
+    <CopyNote note={copying.note} />
 
     <nav>
       {#each [["keypad", "Keypad", DIALPAD], ["recents", "Recents", CLOCK], ["contacts", "Contacts", PERSON]] as const as [key, label, icon] (key)}
-        <button class={{ on: tab === key }} aria-current={tab === key ? "page" : undefined} onclick={() => (tab = key)}>
+        <button class={{ on: tab === key }} aria-current={tab === key ? "page" : undefined} onclick={() => show(key)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
           {label}
         </button>
@@ -559,7 +616,8 @@
     min-height: 64px;
     text-align: left;
   }
-  .pick:active {
+  .pick:active,
+  .row.held {
     background: var(--surface);
   }
   .direction {
