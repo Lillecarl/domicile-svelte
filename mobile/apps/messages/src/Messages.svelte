@@ -2,8 +2,10 @@
      Back, the on-screen button or the phone's, goes up one view. -->
 <script lang="ts">
   import { isRegistered, MessageState, numberKey, segments, talkingQuery, when } from "@domicile-svelte/modem";
-  import { every, failed, followRequests, typeNow, useTimers } from "@domicile-svelte/svelte";
+  import { every, followRequests, typeNow, useCopying } from "@domicile-svelte/svelte";
   import { followPageTheme } from "@domicile-svelte/theme";
+  import CopyBar from "@domicile-svelte/theme/copy-bar";
+  import CopyNote from "@domicile-svelte/theme/copy-note";
   import Root from "@domicile-svelte/theme/root";
   import { tick, untrack } from "svelte";
   import { on } from "svelte/events";
@@ -105,22 +107,9 @@
       }
     }
   };
-  const COPIED_MS = 2_000;
-  /** What the last copy came to, for a moment. */
-  let copied = $state<string>();
-  const telling = useTimers().slot();
-  const tell = (outcome: string) => {
-    copied = outcome;
-    telling.start(COPIED_MS, () => (copied = undefined));
-  };
+  const copying = useCopying("messages");
   const copy = (text: string) => {
-    navigator.clipboard.writeText(text).then(
-      () => tell("Copied"),
-      (error: unknown) => {
-        failed("[messages] copy")(error);
-        tell("Not copied");
-      },
-    );
+    copying.copy(text);
     back();
   };
 
@@ -251,15 +240,7 @@
   {:else}
     <header>
       {#if held !== undefined}
-        <button class="back" aria-label="Close" onclick={back}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
-            />
-          </svg>
-        </button>
-        <span class="gap"></span>
-        <button class="action" onclick={() => copy(held.text)}>Copy</button>
+        <CopyBar onclose={back} oncopy={() => copy(held.text)} />
       {:else}
         <button class="back" aria-label="Back" onclick={back}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -335,9 +316,7 @@
         {/each}
       {/if}
     </div>
-    <div class="copied" role="status">
-      {#if copied !== undefined}<span>{copied}</span>{/if}
-    </div>
+    <CopyNote note={copying.note} />
 
     <form
       class="composer"
@@ -442,19 +421,6 @@
     display: grid;
     place-items: center;
     border-radius: 50%;
-  }
-  .gap {
-    flex: 1;
-  }
-  .action {
-    min-height: var(--ui-target);
-    padding-inline: 1rem;
-    border-radius: calc(var(--ui-target) / 2);
-    color: var(--accent);
-    font-weight: 600;
-  }
-  .action:active {
-    background: var(--surface);
   }
   .network {
     font-size: var(--ui-text-small);
@@ -635,21 +601,6 @@
   .bubble.held {
     outline: 2px solid var(--text);
     outline-offset: 2px;
-  }
-  .copied {
-    position: relative;
-    height: 0;
-  }
-  .copied span {
-    position: absolute;
-    inset-block-end: 0.5rem;
-    inset-inline-start: 50%;
-    translate: -50% 0;
-    padding: 0.5rem 1rem;
-    border-radius: 1rem;
-    background: var(--raised);
-    box-shadow: var(--ui-shadow-md);
-    font-size: var(--ui-text-small);
   }
   .bubble .body {
     white-space: pre-wrap;

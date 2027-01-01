@@ -17,6 +17,14 @@
       "svelte": "./src/Modal.svelte",
       "default": "./src/Modal.svelte"
     },
+    "./copy-bar": {
+      "svelte": "./src/CopyBar.svelte",
+      "default": "./src/CopyBar.svelte"
+    },
+    "./copy-note": {
+      "svelte": "./src/CopyNote.svelte",
+      "default": "./src/CopyNote.svelte"
+    },
     "./switch": {
       "svelte": "./src/Switch.svelte",
       "default": "./src/Switch.svelte"

@@ -27,6 +27,7 @@ export { optionalContext } from "./context";
 export { Keyboard, type KeyboardHome, provideKeyboard, useKeyboard, windowsHome } from "./keyboard";
 export { mountShell, useDomicile } from "./desktop";
 export { mountApp } from "./app";
+export { type Copying, useCopying } from "./copying.svelte";
 export { followRequests } from "./requests";
 export { KEYBOARD_GROUP, keepFieldsAboveKeyboard } from "./above-keyboard";
 export { watch } from "./watch.svelte";
