@@ -14,6 +14,7 @@
   import Idle from "@domicile-svelte/bar-idle";
   import { readPause, writePause } from "@domicile-svelte/bar-notifications/pause";
   import Microphone from "@domicile-svelte/bar-privacy";
+  import Camera from "@domicile-svelte/bar-privacy/camera";
   import { appCaptures, captureName } from "@domicile-svelte/bar-privacy/captures";
   import {
     headHidden,
@@ -1879,9 +1880,10 @@
       {/each}
     </span>
     <span class="side icons">
-      <Microphone /><StatusIcons {unreachable} recording={calls.some((call) => call.recording === true)} /><Battery
-        warn
-      />
+      <Camera /><Microphone /><StatusIcons
+        {unreachable}
+        recording={calls.some((call) => call.recording === true)}
+      /><Battery warn />
     </span>
   </button>
 

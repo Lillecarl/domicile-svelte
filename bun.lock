@@ -371,6 +371,7 @@
       "name": "@domicile-svelte/bar-privacy",
       "dependencies": {
         "@domicile-svelte/bar": "workspace:*",
+        "@domicile-svelte/patchbay": "workspace:*",
         "@domicile-svelte/svelte": "workspace:*",
         "@domicile-svelte/theme": "workspace:*",
       },

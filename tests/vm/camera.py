@@ -108,11 +108,24 @@ async def test(vms: Machines) -> None:
             assert photo.size == FRAME
             assert not (wrong := differs(photo, colours, PHOTO)), wrong
 
+    async def signed(shown: bool) -> None:
+        """Whether the status bar tells that an app films."""
+
+        async def so() -> bool | None:
+            there = await phone.desk.js(
+                "document.querySelector('[aria-label=\"Camera in use\"]') !== null"
+            )
+            return there is shown or None
+
+        await vm.until(f"the camera's sign {shown=}", so, 10, 0.2)
+
+    await signed(False)
     app = await phone.open_app("Camera")
     await phone.shows("Camera asks to use your camera")
     await phone.press("Allow")
     await app.shows("Built-in Back Camera")
     await camera.until_running("back")
+    await signed(True)
     await vm.screen.screenshot("camera")
     await takes(BACK)
 
@@ -124,8 +137,10 @@ async def test(vms: Machines) -> None:
     # A camera that films behind Home heats the phone.
     await phone.home()
     await camera.until_running()
+    await signed(False)
     await app.show()
     await camera.until_running("front")
+    await signed(True)
     await app.tap("Switch camera")
     await app.shows("Built-in Back Camera")
 

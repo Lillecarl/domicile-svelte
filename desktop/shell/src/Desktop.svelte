@@ -29,6 +29,7 @@
   import { actionsFor } from "@domicile-svelte/bar-power/power";
   import Agents from "@domicile-svelte/bar-agents";
   import Microphone from "@domicile-svelte/bar-privacy";
+  import Camera from "@domicile-svelte/bar-privacy/camera";
   import Capturing from "@domicile-svelte/bar-privacy/capturing";
   import WindowTitle from "@domicile-svelte/bar-window-title";
   import Workspaces from "@domicile-svelte/bar-workspaces";
@@ -207,6 +208,7 @@
   const RIGHT = [
     "agents",
     "capturing",
+    "camera",
     "microphone",
     "monitor",
     "media",
@@ -498,6 +500,7 @@
   {:else if name === "navigate"}<Navigate onstep={step} />
   {:else if name === "agents"}<Agents />
   {:else if name === "capturing"}<Capturing />
+  {:else if name === "camera"}<Camera />
   {:else if name === "microphone"}<Microphone />
   {:else if name === "power-profile"}<PowerProfile toasts={isMain} />
   {:else if name === "monitor"}<Monitor bind:this={() => monitor, (bound) => isMain && (monitor = bound)} />
