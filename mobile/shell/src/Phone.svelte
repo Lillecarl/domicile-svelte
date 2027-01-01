@@ -1075,11 +1075,10 @@
       waitForLaunch(isAndroid(item.key) ? ANDROID_LAUNCH_WAIT_MS : LAUNCH_WAIT_MS);
     } else {
       layers = L.appShown(L.ran(layers));
+      // An Android app too: the keyboard entering its window raises its task. To run
+      // it again would raise the task seconds later, over whatever shows by then.
       layout.show(open);
-      // Waydroid raises an app's task only when it runs again; any other app would open a second window.
-      if (!isAndroid(item.key)) {
-        return;
-      }
+      return;
     }
     Promise.resolve(item.run()).catch(failed("[phone] run", item.label));
   };

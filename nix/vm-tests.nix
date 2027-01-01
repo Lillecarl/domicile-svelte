@@ -60,9 +60,13 @@ rec {
       script = ../tests/vm/covered.py;
       after = [ "recents" ];
     };
+    phases.android_open = {
+      script = ../tests/vm/android_open.py;
+      after = [ "covered" ];
+    };
     phases.zoom = {
       script = ../tests/vm/zoom.py;
-      after = [ "covered" ];
+      after = [ "android_open" ];
     };
     phases.rotation = {
       script = ../tests/vm/rotation.py;
