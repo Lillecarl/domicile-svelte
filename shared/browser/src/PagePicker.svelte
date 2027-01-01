@@ -515,11 +515,11 @@
   }
 
   .grid .outside {
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
   }
 
   .name {
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
     text-align: center;
   }
 

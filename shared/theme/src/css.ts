@@ -1,4 +1,4 @@
-import { COLORS, ROLES, type Theme, textOn } from "./tinted8";
+import { COLORS, mutedOf, ROLES, type Theme, textOn } from "./tinted8";
 
 const STATUSES = ["error", "info", "success", "warning"] as const;
 
@@ -9,6 +9,8 @@ const STATUSES = ["error", "info", "success", "warning"] as const;
  *   `--palette-red-on`, the text that reads on it;
  * - every UI role, `ui.global.normal.background` as
  *   `--ui-global-normal-background`;
+ * - `--ui-muted-foreground`, text that matters less, such as a description;
+ *   `--palette-gray` is for what is not text, or is disabled;
  * - `--ui-accent-on`, the text that reads on the accent, and
  *   `--ui-status-error-on` and the like for each status.
  */
@@ -22,6 +24,7 @@ export const propertiesOf = (theme: Theme): Record<`--${string}`, string> => {
     properties[`--palette-${color}-on`] = textOn(theme, normal);
   }
   for (const role of ROLES) properties[`--${role.replaceAll(".", "-")}`] = theme.ui[role];
+  properties["--ui-muted-foreground"] = mutedOf(theme);
   properties["--ui-accent-on"] = textOn(theme, theme.ui["ui.accent.normal"]);
   for (const status of STATUSES)
     properties[`--ui-status-${status}-on`] = textOn(theme, theme.ui[`ui.status.${status}`]);

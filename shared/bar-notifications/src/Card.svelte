@@ -185,7 +185,7 @@
   }
 
   .from {
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
     font-size: var(--ui-text-small);
   }
 
@@ -226,7 +226,7 @@
   .close {
     padding: 0 6px;
     background: none;
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
   }
 
   button:not(:disabled):hover {

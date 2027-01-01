@@ -22,7 +22,7 @@
     padding: 16px;
     border: 0;
     background: var(--ui-global-dark-background);
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
     font: var(--ui-text) sans-serif;
     text-align: center;
     overflow-wrap: anywhere;

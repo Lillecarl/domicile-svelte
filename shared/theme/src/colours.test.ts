@@ -44,6 +44,23 @@ test("colours outside the theme are only the allowed literals", async () => {
   expect(stray).toEqual([]);
 });
 
+// The scheme's gray is too faint to read as text in most schemes: `--ui-muted-foreground` is.
+const FAINT: Readonly<Record<string, string>> = {
+  "shared/menu/src/Menu.svelte": "a disabled item",
+  "shared/browser/src/AppMenuBar.svelte": "a disabled menu",
+  "shared/files/src/Files.svelte": "the separator between crumbs",
+};
+
+test("text is not written in the scheme's gray", async () => {
+  const faint: string[] = [];
+  for await (const path of new Bun.Glob("{desktop,mobile,shared}/**/src/**/*.svelte").scan({ cwd: ROOT })) {
+    if (path.includes("node_modules")) continue;
+    const text = await Bun.file(join(ROOT, path)).text();
+    if (/^\s*color: var\(--palette-gray\)/m.test(text)) faint.push(path);
+  }
+  expect(faint.sort()).toEqual(Object.keys(FAINT).sort());
+});
+
 test("every allowed literal is still in use", async () => {
   const found = await literals();
   const stale = Object.entries(ALLOWED).flatMap(([path, hexes]) =>

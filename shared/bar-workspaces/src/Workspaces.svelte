@@ -20,7 +20,7 @@
 
 <style>
   .empty {
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
   }
 
   .shown {

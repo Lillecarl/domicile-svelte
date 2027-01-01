@@ -982,7 +982,7 @@
   }
 
   .rest {
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
   }
 
   input,
@@ -1050,7 +1050,7 @@
   .suggestions .detail {
     flex: 1 1 0;
     min-width: 0;
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
     font-size: var(--ui-text-small);
   }
 

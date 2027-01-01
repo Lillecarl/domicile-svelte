@@ -274,7 +274,7 @@
   }
 
   .hint {
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
   }
 
   /* Between two are items the application hides. */

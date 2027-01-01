@@ -139,7 +139,7 @@
 {#if open}
   <BarPanel {item} label="Notifications" width="400px" onclose={close}>
     <div class="body">
-      <header>
+      <div class="head">
         <h2 class="title">Notifications</h2>
         <span class="grouping" role="group" aria-label="List">
           <button type="button" aria-pressed={grouping === "newest"} onclick={() => group("newest")}>Newest</button>
@@ -157,7 +157,7 @@
         >
           Clear all
         </button>
-      </header>
+      </div>
       {#if pause !== undefined}
         <p class="paused">{pausedFor(pause, Date.now())}. Critical notifications still show.</p>
       {:else if choosing}
@@ -254,7 +254,7 @@
     user-select: text;
   }
 
-  header {
+  .head {
     display: flex;
     gap: 6px;
     align-items: center;
@@ -267,7 +267,7 @@
     font-weight: bold;
   }
 
-  header button {
+  .head button {
     padding: 3px 10px;
     border: 0;
     border-radius: 6px;
@@ -276,7 +276,7 @@
     font: inherit;
   }
 
-  header button:disabled {
+  .head button:disabled {
     opacity: 0.5;
   }
 
@@ -303,7 +303,7 @@
   }
 
   .lengths button:hover,
-  header button:hover:not(:disabled) {
+  .head button:hover:not(:disabled) {
     background: var(--ui-border-normal);
   }
 
@@ -360,6 +360,6 @@
 
   p {
     margin: 0;
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
   }
 </style>

@@ -609,7 +609,6 @@
   .time {
     align-self: flex-end;
     font-size: var(--ui-text-small);
-    opacity: 0.7;
   }
   .state {
     align-self: flex-end;

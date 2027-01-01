@@ -251,7 +251,7 @@
     margin: 0 0 4px;
     padding: 0 10px;
     overflow: hidden;
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
     font-size: var(--ui-text-small);
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -297,7 +297,7 @@
   }
 
   li.monitor {
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
   }
 
   .dot {

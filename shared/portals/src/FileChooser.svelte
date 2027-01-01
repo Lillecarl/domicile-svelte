@@ -319,7 +319,7 @@
 
   .path {
     overflow: hidden;
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -407,7 +407,7 @@
 
   .empty {
     padding: 12px;
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
   }
 
   footer {

@@ -198,7 +198,7 @@
   }
 
   .detail {
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
     font-size: var(--ui-text-small);
   }
 

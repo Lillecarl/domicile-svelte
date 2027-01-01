@@ -232,7 +232,7 @@
 
   .none {
     margin: 0;
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
   }
 
   .error {

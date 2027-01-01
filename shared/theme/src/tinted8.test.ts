@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { contrast } from "./color";
+import { contrast, legible, READS } from "./color";
 import { propertiesOf } from "./css";
 import { SCHEMES } from "./schemes";
 import { paletteOf, type Scheme, themeOf } from "./tinted8";
@@ -127,7 +127,21 @@ describe("base16 and base24 read as tinted8", () => {
     expect(latte.ui["ui.global.normal.background"]).toBe("#eff1f5");
     expect(latte.ui["ui.global.normal.foreground"]).toBe("#4c4f69");
     expect(latte.ui["ui.global.light.background"]).toBe("#e6e9ef");
-    expect(latte.ui["ui.global.dark.foreground"]).toBe("#6c6f85");
+    // The scheme's #6c6f85 reads at 4.4 on the window.
+    expect(latte.ui["ui.global.dark.foreground"]).toBe("#67697e");
+  });
+});
+
+describe("text that does not read", () => {
+  test("moves no further than it must, and one that reads stays", () => {
+    expect(legible("#ffffff", ["#000000"])).toBe("#ffffff");
+    const gray = legible("#6c7086", ["#1e1e2e"]);
+    expect(contrast(gray, "#1e1e2e")).toBeGreaterThanOrEqual(READS);
+    expect(contrast(gray, "#1e1e2e")).toBeLessThan(READS + 0.5);
+  });
+
+  test("goes dark on a light surface", () => {
+    expect(contrast(legible("#cccccc", ["#ffffff", "#eeeeee"]), "#eeeeee")).toBeGreaterThanOrEqual(READS);
   });
 });
 
@@ -136,6 +150,26 @@ describe("every scheme in the database", () => {
     const theme = themeOf(scheme);
     const properties = propertiesOf(theme);
     for (const value of Object.values(properties)) expect(value).toMatch(/^#[0-9a-f]{6}$/u);
+    // Text reads on the surface it is drawn on, whatever the scheme asks for.
+    const reads = (text: string, on: string) =>
+      expect([
+        text,
+        on,
+        contrast(properties[text as `--${string}`] ?? "", properties[on as `--${string}`] ?? "") >= READS,
+      ]).toEqual([text, on, true]);
+    for (const surface of [
+      "global-normal",
+      "global-dark",
+      "global-light",
+      "chrome-normal",
+      "chrome-dark",
+      "chrome-light",
+    ])
+      reads(`--ui-${surface}-foreground`, `--ui-${surface}-background`);
+    for (const quiet of ["--ui-muted-foreground", "--ui-global-dark-foreground"])
+      for (const on of ["--ui-global-normal-background", "--ui-global-dark-background"]) reads(quiet, on);
+    for (const on of ["--ui-global-dark-background", "--ui-global-light-background"])
+      reads("--ui-global-normal-foreground", on);
     // The text chosen for a fill reads on it at least as well as the other choice.
     expect(contrast(properties["--ui-accent-on"] ?? "", theme.ui["ui.accent.normal"])).toBeGreaterThan(1.5);
   });

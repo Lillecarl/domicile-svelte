@@ -93,11 +93,12 @@
   }
 
   .other {
-    opacity: 0.4;
+    color: var(--ui-muted-foreground);
   }
 
   .today {
-    background: var(--ui-accent-normal, var(--ui-global-light-background));
+    background: var(--ui-accent-normal);
+    color: var(--ui-accent-on);
     font-weight: bold;
   }
 </style>

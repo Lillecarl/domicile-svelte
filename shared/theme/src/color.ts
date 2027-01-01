@@ -68,6 +68,30 @@ export const contrast = (a: string, b: string): number => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
+/** What WCAG AA asks of text that is not large. */
+export const READS = 4.5;
+
+const mixed = (from: string, to: string, part: number): string => {
+  const [a, b] = [channels(from), channels(to)];
+  return `#${a
+    .map((c, at) => Math.round(c + ((b[at] ?? c) - c) * part))
+    .map((c) => c.toString(16).padStart(2, "0"))
+    .join("")}`;
+};
+
+/** `hex`, moved toward `end` no further than it takes to contrast with every one of `others`. */
+export const moved = (hex: string, end: string, others: readonly string[]): string => {
+  for (let step = 0; step < 20; step += 1) {
+    const at = step === 0 ? normalHex(hex) : mixed(hex, end, step / 20);
+    if (others.every((other) => contrast(at, other) >= READS)) return at;
+  }
+  return normalHex(end);
+};
+
+/** `text`, darker or lighter only as far as it takes to read on every one of `backgrounds`. */
+export const legible = (text: string, backgrounds: readonly [string, ...string[]]): string =>
+  moved(text, readableOn(backgrounds[0], ["#000000", "#ffffff"]), backgrounds);
+
 /** Whichever of `candidates` reads best on `background`. */
 export const readableOn = (background: string, candidates: readonly string[]): string =>
   candidates.reduce((best, next) => (contrast(next, background) > contrast(best, background) ? next : best));

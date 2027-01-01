@@ -304,7 +304,7 @@
     align-items: center;
     min-height: 24px;
     margin: 0;
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
   }
 
   .chord {
@@ -415,6 +415,6 @@
 
   .none {
     padding: 4px 8px;
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
   }
 </style>

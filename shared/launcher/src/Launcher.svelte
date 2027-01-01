@@ -247,19 +247,19 @@
   .note {
     margin: 0;
     padding: 8px 14px;
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
   }
 
   .hint {
     flex: none;
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
     font-size: var(--ui-text-small);
   }
 
   .detail {
     flex: 1;
     overflow: hidden;
-    color: var(--palette-gray);
+    color: var(--ui-muted-foreground);
     font-size: var(--ui-text-small);
     text-overflow: ellipsis;
     white-space: nowrap;

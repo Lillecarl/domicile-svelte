@@ -10,7 +10,7 @@
 //
 // Specification: https://github.com/tinted-theming/home/blob/main/specs/tinted8/builder.md
 
-import { clamp, fromHsl, normalHex, readableOn, toHsl } from "./color";
+import { clamp, fromHsl, normalHex, legible, moved, readableOn, toHsl } from "./color";
 
 export const COLORS = [
   "black",
@@ -213,6 +213,9 @@ const resolve = (palette: Palette, ref: Ref): string => {
   return palette[color][shade];
 };
 
+/** The other surfaces that text is drawn on, in the foreground of the same name. Many schemes' own pairs do not read. */
+const SURFACES = ["ui.global.light", "ui.chrome.normal", "ui.chrome.dark", "ui.chrome.light"] as const;
+
 /** A theme ready to paint: the palette, every UI role, and the text that reads on each fill. */
 export type Theme = {
   slug: string;
@@ -229,9 +232,25 @@ export const themeOf = (scheme: Scheme, accent?: string): Theme => {
     Role,
     string
   >;
+  const [window, text] = ["ui.global.normal.background", "ui.global.normal.foreground"] as const;
+  ui[text] = legible(ui[text], [ui[window]]);
+  // The window's text is drawn on these two as well, and a few light schemes have a dark one.
+  for (const surface of ["ui.global.dark.background", "ui.global.light.background"] as const) {
+    ui[surface] = moved(ui[surface], ui[window], [ui[text]]);
+  }
+  for (const surface of SURFACES) {
+    ui[`${surface}.foreground`] = legible(ui[`${surface}.foreground`], [ui[`${surface}.background`]]);
+  }
+  // The softer text is drawn on the window's own background too.
+  const quiet = "ui.global.dark.foreground";
+  ui[quiet] = legible(ui[quiet], [ui[window], ui["ui.global.dark.background"]]);
   if (accent !== undefined) ui["ui.accent.normal"] = normalHex(accent);
   return { slug: scheme.slug, name: scheme.name, variant: scheme.variant, palette, ui };
 };
+
+/** Text that matters less, in the scheme's gray as far as that reads on a window or a panel. */
+export const mutedOf = (theme: Theme): string =>
+  legible(theme.palette.gray.normal, [theme.ui["ui.global.normal.background"], theme.ui["ui.global.dark.background"]]);
 
 /** Text for a fill of `background`: the scheme's darkest or lightest, whichever reads better. */
 export const textOn = (theme: Theme, background: string): string =>

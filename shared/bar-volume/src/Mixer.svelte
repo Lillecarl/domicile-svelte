@@ -318,7 +318,7 @@
 
   .muted .track,
   .muted .percent {
-    opacity: 0.4;
+    color: var(--ui-muted-foreground);
   }
 
   .track {
