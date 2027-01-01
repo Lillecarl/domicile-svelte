@@ -58,9 +58,13 @@ rec {
       script = ../tests/vm/recents.py;
       after = [ "phone" ];
     };
+    phases.phone_access = {
+      script = ../tests/vm/phone_access.py;
+      after = [ "recents" ];
+    };
     phases.covered = {
       script = ../tests/vm/covered.py;
-      after = [ "recents" ];
+      after = [ "phone_access" ];
     };
     phases.android_open = {
       script = ../tests/vm/android_open.py;
@@ -279,11 +283,15 @@ rec {
     };
     phases.desktop_dark = {
       script = ../tests/vm/desktop_dark.py;
-      after = [ "desktop_look" ];
+      after = [ "desktop_access" ];
     };
     phases.side_buttons = {
       script = ../tests/vm/side_buttons.py;
       after = [ "desktop" ];
+    };
+    phases.desktop_access = {
+      script = ../tests/vm/desktop_access.py;
+      after = [ "desktop_look" ];
     };
     phases.desktop_look = {
       script = ../tests/vm/desktop_look.py;

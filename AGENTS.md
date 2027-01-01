@@ -71,6 +71,7 @@ A whole desk in a QEMU guest: greetd, Domicile, a touchscreen, native apps. `nix
 - A desktop test aims with `vm.screen.click(*at)`, the absolute pointer: one call. `vm.mouse`, the relative one, only where that kind of mouse is the point: Domicile handles the two in different code, and `vmTests.desktop` presses a button with each. The guest's flat `accel_profile` makes a distance as many pixels.
 - Below it, `domicile_desk.Desk` in a phase or `ctl exec`, for the desktop, the lock screen and what `Phone` lacks (`phone.desk`): `find`/`wait` give an element by role and accessible name, in the pixels `vm.touch` takes; `js`, `cdp`, `state`, `run` read the shell, any window's page and the CLI. Input is always `vm.touch`, never a DevTools event.
 - A shell that calls a new SDK method needs the `domicile` input at that revision or later: the SDK's layer is compiled into the engine.
+- `Desk.accessible("where")` runs axe-core in the shell's page and fails on a serious fault. A new screen or panel gets a call in `phone_access.py`; `desktop_access.py` opens every panel of the bar by itself.
 - `vmTests.lib.desk` is the guest module, for a test in another repository. Phone or desktop is `vivarium.display` and `testDesk.settings`.
 - Pictures for an agent: `vm.screen.shot(name, max_edge=1000)`; its `.tap(x, y)` takes the picture's own coordinates.
 
@@ -107,6 +108,7 @@ A whole desk in a QEMU guest: greetd, Domicile, a touchscreen, native apps. `nix
 Shared and coherent, phone and desktop alike: a new component gets the house look and the user's preferences for free, from the theme. A component's own px size, colour or copy of a shared look is the exception and needs a reason at the site.
 
 - Component-scoped `<style>`. Colors and fonts from theme variables only (`--ui-*`, `--palette-*`); no hex in components. Check a variable exists before using it: an unknown `var()` silently falls back.
+- Text that matters less is `--ui-muted-foreground`, never `--palette-gray` or `opacity`: those do not read in most schemes. Faint is for disabled controls and what is not text.
 - No `outline: none` without a `:focus-visible` style in its place. No `!important`.
 - Motion respects `prefers-reduced-motion`.
 - Sizes in `rem`/`em` or theme variables; layout with grid/flex, logical properties (`inline`, `block`).

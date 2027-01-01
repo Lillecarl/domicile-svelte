@@ -15,6 +15,11 @@ let
   json = pkgs.formats.json { };
   domicileExe = lib.getExe' config.programs.domicile.package "domicile";
 
+  axe = pkgs.fetchzip {
+    url = "https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz";
+    hash = "sha256-tQAUrNS7wjTaawUcHiSxFmRl7GkJ9vr2740iiTtdIBk=";
+  };
+
   # The desk's own picture of its screens, as root: QEMU reads no frame that
   # the host's GPU drew.
   takeScreen = pkgs.writeShellApplication {
@@ -92,6 +97,8 @@ in
       miracast = false;
     };
     environment.etc."domicile/vm.json".source = json.generate "domicile-vm.json" cfg.settings;
+    # For `Desk.accessible`, which runs it in the shell's page.
+    environment.etc."axe.min.js".source = "${axe}/axe.min.js";
     services.greetd = {
       enable = true;
       settings.default_session = {

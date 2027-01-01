@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import shlex
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 from vivarium_runner import MachineError
 
@@ -67,6 +67,16 @@ class Element:
     def at(self) -> tuple[float, float]:
         """Its middle."""
         return self.x + self.width / 2, self.y + self.height / 2
+
+
+AXE: Final = """
+axe.run(document, {resultTypes: ["violations"]}).then(({violations}) =>
+  violations
+    .filter(({impact}) => impact === "serious" || impact === "critical")
+    .flatMap(({id, nodes}) =>
+      nodes.map(({html, any, all, none}) =>
+        `${id}: ${html.slice(0, 160)}: ${[...any, ...all, ...none][0]?.message ?? ""}`)))
+"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,6 +149,22 @@ class Desk:
         text = await self.setting("com.domicile_desktop.appearance", "theme-overrides")
         tokens: dict[str, dict[str, str]] = json.loads(text or "{}")
         return tokens
+
+    async def accessible(self, place: str) -> None:
+        """Nothing in the shell's page is a serious fault to axe-core: names, roles, contrast.
+
+        *place* says in the failure what was on the screen.
+        """
+        if await self.js("typeof window.axe") != "object":
+            source = await self.vm.files.read_text("/etc/axe.min.js")
+            await self.js("window.axeSource = ''")
+            # The engine takes no longer request than 64 KiB.
+            for at in range(0, len(source), 24_000):
+                part = json.dumps(source[at : at + 24_000])
+                await self.js(f"window.axeSource += {part}; undefined")
+            await self.js("(0, eval)(window.axeSource); delete window.axeSource")
+        faults: list[str] = await self.js(AXE)
+        assert not faults, f"{place}:\n" + "\n".join(faults)
 
     async def windows(self) -> list[dict[str, Any]]:
         """``domicile list-windows --json``."""
