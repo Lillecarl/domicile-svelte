@@ -1,5 +1,5 @@
 import type { ThemeOverrides } from "@domicile-desktop/sdk/options";
-import { type PortalThemeDesktop, watchPortalTheme } from "@domicile-desktop/sdk/portal-theme";
+import { type ThemeOverridesDesktop, watchThemeOverrides } from "@domicile-desktop/sdk/theme-overrides";
 import { failed } from "@domicile-svelte/svelte";
 import { MediaQuery } from "svelte/reactivity";
 
@@ -16,8 +16,8 @@ let shellTokens = $state.raw<ThemeOverrides>();
  * {@link followPageTheme}, until the returned function is called. Call it once,
  * from the app's `main`.
  */
-export const followShellTokens = (domicile: PortalThemeDesktop): (() => void) =>
-  watchPortalTheme(domicile, (read) =>
+export const followShellTokens = (domicile: ThemeOverridesDesktop): (() => void) =>
+  watchThemeOverrides(domicile, (read) =>
     read.match({
       Ok: (tokens) => {
         shellTokens = tokens;

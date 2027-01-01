@@ -85,11 +85,13 @@ class Desk:
     async def cdp(self, method: str, window: str = SHELL, **params: Any) -> Any:
         """One DevTools Protocol call to a window's page.
 
-        The methods are those of ``domicile agent-pipe``. *params* and the
+        The methods are those of ``domicile call-devtools``. *params* and the
         answer have the protocol's shape, which differs by method.
         """
         return json.loads(
-            await self.run("agent-pipe", "--window", window, method, json.dumps(params))
+            await self.run(
+                "call-devtools", "--window", window, method, json.dumps(params)
+            )
         )
 
     async def js(self, code: str, window: str = SHELL) -> Any:
