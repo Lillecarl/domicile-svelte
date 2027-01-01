@@ -76,9 +76,13 @@ rec {
       script = ../tests/vm/rotation.py;
       after = [ "zoom" ];
     };
+    phases.turned_edges = {
+      script = ../tests/vm/turned_edges.py;
+      after = [ "rotation" ];
+    };
     phases.calls = {
       script = ../tests/vm/calls.py;
-      after = [ "rotation" ];
+      after = [ "turned_edges" ];
     };
     phases.requests = {
       script = ../tests/vm/requests.py;
