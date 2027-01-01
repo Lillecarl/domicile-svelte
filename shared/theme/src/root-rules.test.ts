@@ -41,6 +41,15 @@ for (const { what, marker, owner, also = [] } of RULES) {
   });
 }
 
+// Without it none of the shell's colours reach the page, and a look made of them is see-through.
+test("every app that draws Root wears the shell's theme", async () => {
+  const apps = [...(await sources())].filter(
+    ([path, text]) => /^(mobile\/apps|shared\/terminal)\//.test(path) && /<Root\b/.test(text),
+  );
+  expect(apps.length).toBeGreaterThan(3);
+  expect(apps.filter(([, text]) => !text.includes("followPageTheme(")).map(([path]) => path)).toEqual([]);
+});
+
 const layers = async (): Promise<[string, number][]> =>
   [...(await Bun.file(join(ROOT, OWNER)).text()).matchAll(/--layer-([a-z]+): (\d+);/g)].map(([, name, value]) => [
     name!,

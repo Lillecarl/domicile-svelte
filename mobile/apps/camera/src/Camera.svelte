@@ -7,6 +7,7 @@
   import { barcodeDetector, type Detector, watchCodes } from "@domicile-svelte/barcode";
   import { failed, useTimers } from "@domicile-svelte/svelte";
   import { mdCameraSwitch, mdQrcodeScan } from "@domicile-svelte/theme/glyphs";
+  import { followPageTheme } from "@domicile-svelte/theme";
   import Root from "@domicile-svelte/theme/root";
   import { on } from "svelte/events";
 
@@ -14,6 +15,7 @@
 
   const { files, dbus }: Pick<AppDomicile, "files" | "dbus"> = $props();
   const timers = useTimers();
+  followPageTheme();
 
   let video = $state<HTMLVideoElement>();
   let cameras = $state.raw<readonly string[]>([]);
@@ -464,6 +466,8 @@
     min-height: 44px;
     border: none;
     border-radius: 10px;
+    background: var(--ui-global-light-background);
+    color: inherit;
     font: inherit;
   }
 
@@ -473,7 +477,7 @@
 
   .sheet .import {
     background: var(--ui-accent-normal);
-    color: var(--ui-global-normal-background);
+    color: var(--ui-accent-on);
   }
 
   button:disabled {
