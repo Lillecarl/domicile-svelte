@@ -10,11 +10,36 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from domicile_desk import Desk
+from vivarium_runner import MachineError
 
 if TYPE_CHECKING:
     from vivarium_runner import Machine, Machines
 
 NOTES = "/home/alice/notes"
+
+
+# Twice the first Meta+D opened nothing (#170). What came of the keys is then
+# in the page's `heard`: a key the page got, or the launcher coming and going.
+# A grabbed chord's letter never reaches the page.
+RECORD = """(() => {
+  window.heard = [];
+  const note = (...what) => window.heard.push([Math.round(performance.now()), ...what]);
+  addEventListener("keydown", (e) => note("key", e.key, e.metaKey, e.defaultPrevented), {capture: true});
+  let open = false;
+  new MutationObserver(() => {
+    const now = document.querySelector("[role=combobox]") !== null;
+    if (now !== open) note("launcher", (open = now));
+  }).observe(document.body, {childList: true, subtree: true});
+})()"""
+
+
+async def first_launch(desk: Desk, name: str) -> None:
+    await desk.js(RECORD)
+    try:
+        await launch(desk, name)
+    except MachineError as error:
+        error.add_note(f"the page heard {await desk.js('window.heard')}")
+        raise
 
 
 async def click(desk: Desk, role: str, name: str) -> None:
@@ -63,7 +88,7 @@ async def test(vms: Machines) -> None:
     desk = Desk(pc)
     await desk.ready()
 
-    await launch(desk, "Notes")
+    await first_launch(desk, "Notes")
     await focused(desk, ["Notes"], "Notes")
     await pc.screen.send_chars("hi there\n")
 
