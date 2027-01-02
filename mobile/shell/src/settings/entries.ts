@@ -367,9 +367,9 @@ const META: Record<Key, Meta> = {
     page: "display",
     section: "Other apps",
     title: "Light or dark",
-    about: "Of apps outside the shell",
-    words: "theme dark light mode color-scheme",
-    labels: { scheme: "Match the colour scheme", light: "Light", dark: "Dark" },
+    about: "Of apps outside the shell; Auto follows the colour scheme",
+    words: "theme dark light mode color-scheme auto",
+    labels: { scheme: "Auto", light: "Light", dark: "Dark" },
     readBy: "Electron, GTK 4 and libadwaita, Qt 6.5 and later, web pages",
   },
   appAccent: {
