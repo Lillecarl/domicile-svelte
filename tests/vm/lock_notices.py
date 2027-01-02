@@ -151,6 +151,8 @@ async def test(vms: Machines) -> None:
     await anyio.sleep(0.5)
     await phone.desk.run("lock")
     await notify("Mail", "Later", "tomorrow")
+    # The busy shell darkens the screen late: a touch before that lights nothing.
+    await phone.desk.shows_status("the screen dark", lambda s: s["screens_off"])
     await phone.wake()
     await shows("Later", hidden=("Lunch", "Messages"))
     await phone.home()
