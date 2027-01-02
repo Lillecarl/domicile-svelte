@@ -111,6 +111,7 @@
     useRetained,
     useTimers,
     watch,
+    whileUnlocked,
     windowsHome,
     coalesce,
     applyPreferences,
@@ -169,7 +170,7 @@
   import Touches from "./Touches.svelte";
   import Recents from "./Recents.svelte";
   import { type About, readAbout } from "./about";
-  import { AndroidKeyboard } from "./android-keyboard";
+  import { AndroidText, keyboardHeightOf, type Run, watchWaydroid } from "./android";
   import { FC_MONO, FC_TEXT, families, type InstalledFonts } from "./fonts";
   import { setStrength, watchStrength } from "./haptics";
   import { applyStrengths } from "./feedbackd";
@@ -698,13 +699,17 @@
   // Android lays the keyboard over its app and moves the app's own content
   // clear of it. A game that only takes keys has no field to move.
   const keyboardOverAndroid = $derived(keyboardForField && isAndroidWindow(shownApp));
-  const androidKeyboard = new AndroidKeyboard(async (argv) =>
+  const runForAndroid: Run = async (argv) =>
     (await domicile.processes.run(argv)).match({
       Ok: ({ code, stderr }) => (code === 0 ? undefined : stderr),
       Err: describe,
-    }),
-  );
-  $effect(() => androidKeyboard.tell(keyboardOverAndroid ? Math.round(keyboardHeight * (scale ?? 1)) : 0));
+    });
+  const androidKeyboard = keyboardHeightOf(runForAndroid);
+  $effect(() => androidKeyboard.tell(String(keyboardOverAndroid ? Math.round(keyboardHeight * (scale ?? 1)) : 0)));
+  const androidText = new AndroidText(runForAndroid);
+  $effect(() => androidText.scale(fonts.scale ?? 1));
+  const waydroid = whileUnlocked<string | undefined>(domicile.session, (on) => watchWaydroid(domicile.dbus, on));
+  $effect(() => waydroid((session) => androidText.session(session)));
   // The app takes the screen between the status bar and the navigation bar,
   // less the address bar and the keyboard while shown.
   const places = $derived.by(() => {

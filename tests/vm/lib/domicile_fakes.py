@@ -712,3 +712,46 @@ class Sound:
         )
         loud = json.loads(said.stdout)
         return loud and {int(tone) for tone, level in loud.items() if level > 0.02}
+
+
+@dataclass(frozen=True, slots=True)
+class Waydroid:
+    """Waydroid's session, with no Android in it: what the shell tells Android."""
+
+    vm: Machine
+    user: str = "alice"
+
+    async def _user(self, *words: str) -> None:
+        await self.vm.succeed(
+            shlex.join([words[0], "--user", f"--machine={self.user}@.host", *words[1:]])
+        )
+
+    async def starts(self) -> None:
+        """Android starts, and knows nothing of what an earlier session was told."""
+        await self.vm.files.write_text(self._properties, "")
+        await self.vm.files.set_owner(self._properties, self.user, "users")
+        await self._user(
+            "systemd-run", "--unit=fake-waydroid", "--collect", "--quiet",
+            "/run/current-system/sw/bin/waydroid", "session", "start",
+        )  # fmt: skip
+
+    async def stops(self) -> None:
+        await self._user("systemctl", "stop", "fake-waydroid")
+
+    @property
+    def _properties(self) -> str:
+        return f"/home/{self.user}/waydroid.properties"
+
+    async def told(self) -> dict[str, str]:
+        """Each property that the shell set in this session, as it is now."""
+        lines = (await self.vm.files.read_text(self._properties)).splitlines()
+        return dict(line.split("=", 1) for line in lines)
+
+    async def until_told(self, name: str, value: str) -> None:
+        async def so() -> bool | None:
+            return (await self.told()).get(name) == value or None
+
+        async def evidence() -> str:
+            return f"Android was told {await self.told()}"
+
+        await self.vm.until(f"{name}={value} in Android", so, 20, 0.5, evidence)

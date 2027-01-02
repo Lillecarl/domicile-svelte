@@ -49,6 +49,15 @@ let
     ''}";
   };
 
+  waydroid = pkgs.writeShellScriptBin "waydroid" ''
+    exec ${
+      pkgs.python3.withPackages (python: [
+        python.dbus-python
+        python.pygobject3
+      ])
+    }/bin/python ${../../tests/vm/fakes/waydroid.py} "$@"
+  '';
+
   gtkApp =
     name:
     let
@@ -87,6 +96,7 @@ in
     (terminalApp "Taps" "${taps}")
     busy
     droid
+    waydroid
     (gtkApp "Pair")
     (gtkApp "Letters")
   ];
