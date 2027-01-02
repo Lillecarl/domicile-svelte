@@ -113,16 +113,36 @@ export type LearnedWordSummary = {
 const LOCK_NOTIFICATIONS = "lockNotifications";
 
 export const PAGES: readonly Page[] = [
-  { id: ROOT, title: "Settings" },
-  { id: "display", title: "Display", parent: ROOT, icon: mdMonitor, about: "Size, colours, font, wallpaper" },
-  { id: "statusBar", title: "Status bar", parent: "display", about: "Height and the camera notch" },
-  { id: "sound", title: "Sound & vibration", parent: ROOT, icon: mdVibrate, about: "Volume, vibration strength" },
+  {
+    id: ROOT,
+    title: "Settings",
+    sections: ["Screen and sound", "Typing and buttons", "Privacy and security", "Connections", "Phone"],
+  },
+  {
+    id: "display",
+    title: "Display",
+    parent: ROOT,
+    icon: mdMonitor,
+    about: "Size, colours, font, wallpaper",
+    section: "Screen and sound",
+    sections: ["Size", "Look", "Screen", "Other apps"],
+  },
+  { id: "statusBar", title: "Status bar", parent: "display", about: "Height and the camera notch", section: "Size" },
+  {
+    id: "sound",
+    title: "Sound & vibration",
+    parent: ROOT,
+    icon: mdVibrate,
+    about: "Volume, vibration strength",
+    section: "Screen and sound",
+  },
   {
     id: "lock",
     title: "Lock screen",
     parent: ROOT,
     icon: mdLockOutline,
     about: "Lock delay, PIN pad, calls and notifications while locked",
+    section: "Privacy and security",
   },
   {
     id: LOCK_NOTIFICATIONS,
@@ -136,6 +156,7 @@ export const PAGES: readonly Page[] = [
     parent: ROOT,
     icon: mdKeyboardOutline,
     about: "Language, suggestions, corrections, learned words",
+    section: "Typing and buttons",
   },
   {
     id: "buttons",
@@ -143,16 +164,39 @@ export const PAGES: readonly Page[] = [
     parent: ROOT,
     icon: mdGestureTapButton,
     about: "Key combinations and what they do",
+    section: "Typing and buttons",
   },
-  { id: "home", title: "Home screen", parent: ROOT, icon: mdHomeOutline, about: "Hand, hidden apps, search" },
-  { id: "mobile", title: "Mobile network", parent: ROOT, icon: mdAntenna, about: "Roaming, 2G to 5G, the SIM's PIN" },
-  { id: "screenTime", title: "Screen time", parent: ROOT, icon: mdChartBar, about: "Time in each app, per day" },
+  {
+    id: "home",
+    title: "Home screen",
+    parent: ROOT,
+    icon: mdHomeOutline,
+    about: "Hand, hidden apps, search",
+    section: "Screen and sound",
+  },
+  {
+    id: "mobile",
+    title: "Mobile network",
+    parent: ROOT,
+    icon: mdAntenna,
+    about: "Roaming, 2G to 5G, the SIM's PIN",
+    section: "Connections",
+  },
+  {
+    id: "screenTime",
+    title: "Screen time",
+    parent: ROOT,
+    icon: mdChartBar,
+    about: "Time in each app, per day",
+    section: "Phone",
+  },
   {
     id: "privacy",
     title: "Permissions",
     parent: ROOT,
     icon: mdShieldLockOutline,
     about: "What sites and apps may use",
+    section: "Privacy and security",
   },
   {
     id: "about",
@@ -160,6 +204,7 @@ export const PAGES: readonly Page[] = [
     parent: ROOT,
     icon: mdInformationOutline,
     about: "Software, generation, hardware",
+    section: "Phone",
   },
   {
     id: "developer",
@@ -167,6 +212,7 @@ export const PAGES: readonly Page[] = [
     parent: ROOT,
     icon: mdDeveloperBoard,
     about: "Touches, desktop settings",
+    section: "Phone",
   },
 ];
 
@@ -276,6 +322,7 @@ const META: Record<Key, Meta> = {
   },
   textScale: {
     page: "display",
+    section: "Size",
     title: "Text size",
     about: "Of the shell and apps; keys and the status bar keep theirs",
     words: "font bigger larger smaller accessibility a11y",
@@ -293,6 +340,7 @@ const META: Record<Key, Meta> = {
   },
   scheme: {
     page: "display",
+    section: "Look",
     title: "Colour scheme",
     about: "The colours of the shell and the desktop",
     words: "theme dark light palette",
@@ -301,9 +349,16 @@ const META: Record<Key, Meta> = {
       choices: SCHEMES.map((scheme) => ({ value: scheme.slug, label: scheme.name, about: scheme.variant })),
     },
   },
-  font: { page: "display", title: "Font", about: "The family of the shell's text, as CSS names it", words: "typeface" },
+  font: {
+    page: "display",
+    section: "Look",
+    title: "Font",
+    about: "The family of the shell's text, as CSS names it",
+    words: "typeface",
+  },
   monoFont: {
     page: "display",
+    section: "Look",
     title: "Monospace font",
     about: "The family of terminals, code and logs, as CSS names it",
     words: "typeface fixed width code terminal",
@@ -352,6 +407,7 @@ const META: Record<Key, Meta> = {
   },
   wallpaper: {
     page: "display",
+    section: "Look",
     title: "Wallpaper",
     about: "A picture for the home screen, by its path",
     words: "background picture image",
@@ -403,6 +459,7 @@ const META: Record<Key, Meta> = {
   },
   dimAfterSeconds: {
     page: "display",
+    section: "Screen",
     title: "Dim after",
     about: "The screen dims when nobody touched it for this long; a touch brings it back",
     words: "idle fade darken timeout",
@@ -410,6 +467,7 @@ const META: Record<Key, Meta> = {
   },
   screenOffAfterSeconds: {
     page: "display",
+    section: "Screen",
     title: "Screen off after",
     about: "The screen turns off when nobody touched it for this long",
     words: "idle sleep blank timeout",
@@ -882,6 +940,7 @@ const ownEntries = (context: SettingsContext): Entry[] => [
   {
     key: "displaySize",
     page: "display",
+    section: "Size",
     title: "Display size",
     about: "Makes everything on the screen larger or smaller",
     words: "scale zoom text bigger smaller",
@@ -1083,6 +1142,7 @@ const pageLinks = (entries: readonly Entry[], pages: readonly Page[]): Entry[] =
             page: page.parent,
             title: page.title,
             about: page.about,
+            section: page.section,
             control: { kind: "page", page: page.id } as const,
             value: () => undefined,
           },

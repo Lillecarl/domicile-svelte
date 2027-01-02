@@ -69,6 +69,19 @@ describe("sections", () => {
     ]);
     expect(sections([])).toEqual([]);
   });
+
+  test("a page's order puts its headers first, the rest after in the order they come", () => {
+    const grouped = sections(
+      [
+        entry("a", "p", "A", { section: "Late" }),
+        entry("b", "p", "B", { section: "Two" }),
+        entry("c", "p", "C", { section: "One" }),
+        entry("d", "p", "D"),
+      ],
+      ["One", "Two"],
+    );
+    expect(grouped.map(({ title }) => title)).toEqual([undefined, "One", "Two", "Late"]);
+  });
 });
 
 describe("track", () => {

@@ -170,7 +170,7 @@
           <h2 class="section">{panel.title}</h2>
           <div class="group panel">{@render panel.body()}</div>
         {/if}
-        {#each sections(onPage) as section (section.title)}
+        {#each sections(onPage, pageOf(view.page)?.sections) as section (section.title)}
           {#if section.title !== undefined}<h2 class="section">{section.title}</h2>{/if}
           <div class="group">
             {#each section.entries as entry (entry.key)}

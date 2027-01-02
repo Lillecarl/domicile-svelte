@@ -79,6 +79,18 @@ describe("phoneSettings", () => {
     }
   });
 
+  test("a page that orders its headers puts every row under one of them", () => {
+    const { pages, entries } = phoneSettings(context({ developer: true }).context);
+    for (const page of pages.filter((each) => each.sections !== undefined)) {
+      const rows = entries.filter((entry) => entry.page === page.id);
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) {
+        expect([row.key, page.sections?.includes(row.section ?? "")]).toEqual([row.key, true]);
+      }
+    }
+    expect(pages.filter((page) => page.sections !== undefined).map(({ id }) => id)).toEqual([ROOT, "display"]);
+  });
+
   test("an app that notified has its own lock screen setting, and hands it back", () => {
     const { context: c, overrides } = context({ notifiers: ["Mail"] });
     c.set("lockNotificationApps", ["none Bank"]);

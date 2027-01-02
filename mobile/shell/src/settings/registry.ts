@@ -92,6 +92,10 @@ export type Page = {
   readonly about?: string;
   /** A glyph beside its link. */
   readonly icon?: string;
+  /** The header its link sits under on its parent page. */
+  readonly section?: string;
+  /** The order of its own headers; a header left out follows them, in the order it first comes. */
+  readonly sections?: readonly string[];
 };
 
 export const ROOT = "root";
@@ -110,15 +114,23 @@ export const onTrack = ({ stops }: SliderControl, value: number): number =>
 export const offTrack = ({ stops }: SliderControl, at: number): number =>
   stops === undefined ? at : (stops[at] ?? at);
 
-/** A page's entries by header, in the order each header first comes. */
-export const sections = (entries: readonly Entry[]): { title: string | undefined; entries: Entry[] }[] => {
+/**
+ * A page's entries by header: those without one first, then the headers in
+ * `order`, then the rest in the order each first comes.
+ */
+export const sections = (
+  entries: readonly Entry[],
+  order: readonly string[] = [],
+): { title: string | undefined; entries: Entry[] }[] => {
   const grouped = new Map<string | undefined, Entry[]>(
     entries.some((entry) => entry.section === undefined) ? [[undefined, []]] : [],
   );
   for (const entry of entries) {
     grouped.set(entry.section, [...(grouped.get(entry.section) ?? []), entry]);
   }
-  return [...grouped].map(([title, entries]) => ({ title, entries }));
+  const rank = (title: string | undefined) =>
+    title === undefined ? -1 : order.includes(title) ? order.indexOf(title) : order.length;
+  return [...grouped].map(([title, entries]) => ({ title, entries })).sort((a, b) => rank(a.title) - rank(b.title));
 };
 
 /** The titles from the root down to `page`, the root left out. */
