@@ -61,6 +61,9 @@ A whole desk in a QEMU guest: greetd, Domicile, a touchscreen, native apps. `nix
 | a phase edited while it runs | `vivarium ctl --out DIR inject tests/vm/phone.py --reload ./tests/vm/lib`  |
 
 - Not in `checks`: it needs Domicile's engine of the locked revision, a rented Chromium build when no store has it.
+- A Domicile commit that is not pushed: `DOMICILE_SVELTE_DOMICILE=~/Code/domicile DOMICILE_SVELTE_DOMICILE_REV=<full commit> vivarium run …`. Prove the octopus this way before a push of it.
+- Once Domicile is built, `vmTests.phone` takes about 25 minutes, `vmTests.desktop` 1. Slowest: `second_call` and `sim`, over 2 minutes each. `--only PHASE` runs a phase and those it comes after.
+- No phase is known to be flaky, and a failed one is not rerun to pass: each was a race in the test or a bug. What to wait for: `lock_notices`, the dark screen; `desktop_reader`, Orca's `SetKeyGrabs`, not its greeting. Seen twice, cause unknown: the first Meta+D about 2 s after start opens nothing (#170).
 - A phone test uses `domicile_phone.Phone` (`tests/vm/lib`), one awaited call a line: `open_app` (returns the `App`: `tap`, `show`, `close`), `home`, `recents`, `open_shade`, `close_shade`, `type_text`, `press`, `shows`, `lock`, `turn`, `auto_rotate`, `close_all`. Each action but `close_shade`, `type_text`, `press` and `shows` first wakes and unlocks the phone and shuts the shade.
   - An action touches once a step and waits for the result with evidence. Never add a retry: a touch that does nothing is a bug to report.
   - `open_app` waits for a focused window whose title is the app's name in the drawer. `android=True` picks the Android app of that name, `find=` says where the app's own elements are (a name to a box in the window's pixels), for `App.tap`.

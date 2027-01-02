@@ -5,20 +5,35 @@
 #   vivarium up vmTests.phone --name phone               # a phone to work with
 #
 # DOMICILE_SVELTE_VIVARIUM, under impure evaluation, names a nixidae checkout
-# to use instead of the locked one.
+# to use instead of the locked one. DOMICILE_SVELTE_DOMICILE names a Domicile
+# checkout, and DOMICILE_SVELTE_DOMICILE_REV a full commit in it, pushed or not.
 {
   pkgs,
   inputs,
   desktop,
   mobile,
-  domicile ? {
-    source = inputs.domicile;
-    package =
-      (import "${inputs.domicile}/nix/native.nix" {
-        inherit (pkgs.stdenv.hostPlatform) system;
-        inherit (inputs.domicile) rev;
-      }).domicile;
-  },
+  domicile ?
+    let
+      checkout = builtins.getEnv "DOMICILE_SVELTE_DOMICILE";
+      source =
+        if checkout == "" then
+          inputs.domicile
+        else
+          builtins.fetchTree {
+            type = "git";
+            url = "file://${checkout}";
+            rev = builtins.getEnv "DOMICILE_SVELTE_DOMICILE_REV";
+            allRefs = true;
+          };
+    in
+    {
+      inherit source;
+      package =
+        (import "${source}/nix/native.nix" {
+          inherit (pkgs.stdenv.hostPlatform) system;
+          inherit (source) rev;
+        }).domicile;
+    },
 }:
 let
   elsewhere = builtins.getEnv "DOMICILE_SVELTE_VIVARIUM";
