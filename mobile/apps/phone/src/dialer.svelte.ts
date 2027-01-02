@@ -247,7 +247,7 @@ export class Dialer {
 
   /** Holds the call that is on and takes the held one, or just takes it off hold. */
   async swap(): Promise<void> {
-    (await holdAndAccept(this.#desktop.bus)).match({
+    (await holdAndAccept(this.#desktop.bus, (this.other ?? this.current)?.line)).match({
       Ok: () => undefined,
       Err: (error) => (this.problem = `The call stays on hold: ${error.message}`),
     });

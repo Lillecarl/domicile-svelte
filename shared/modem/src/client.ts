@@ -424,28 +424,28 @@ export type CallRef = Pick<Call, "path" | "line">;
 
 /**
  * Holds the call that is on, and takes the one that waits, or else the held
- * one: the answer to a second call, and the way back to the first.
+ * one: the answer to a second call, and the way back to the first. `line` is
+ * the line of those calls: imsd holds and swaps its own.
  */
-export const holdAndAccept = async (bus: ModemBus): Done =>
-  (await readModemOnly(bus)).match({
-    Err: async (error) => Err(error),
-    Ok: async ({ modem }) =>
-      modem === undefined
-        ? Err(failed("there is no modem"))
-        : done(await call(bus, modem.path, VOICE, "HoldAndAccept")),
-  });
+export const holdAndAccept = async (bus: ModemBus, line: CallLine = CallLine.Modem): Done =>
+  line === CallLine.Ims
+    ? done(await ims(bus, "HoldAndAccept"))
+    : (await readModemOnly(bus)).match({
+        Err: async (error) => Err(error),
+        Ok: async ({ modem }) =>
+          modem === undefined
+            ? Err(failed("there is no modem"))
+            : done(await call(bus, modem.path, VOICE, "HoldAndAccept")),
+      });
 
 /**
  * Answers a call. ModemManager's and imsd's own Accept refuse one that waits
- * behind another. imsd cannot hold a call yet, so its waiting call is
- * answered by ending the call it waits behind.
+ * behind another: that one is answered by holding the call it waits behind.
  */
 export const accept = async (bus: ModemBus, { path, line, state }: CallRef & Partial<Pick<Call, "state">>): Done =>
-  line === CallLine.Ims
-    ? done(state === CallState.Waiting ? await ims(bus, "HangupAndAccept") : await ims(bus, "Accept", "s", [path]))
-    : state === CallState.Waiting
-      ? holdAndAccept(bus)
-      : done(await call(bus, path, CALL, "Accept"));
+  state === CallState.Waiting
+    ? holdAndAccept(bus, line)
+    : done(line === CallLine.Ims ? await ims(bus, "Accept", "s", [path]) : await call(bus, path, CALL, "Accept"));
 
 export const hangup = async (bus: ModemBus, { path, line }: CallRef): Done =>
   done(line === CallLine.Ims ? await ims(bus, "HangUp", "s", [path]) : await call(bus, path, CALL, "Hangup"));

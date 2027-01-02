@@ -68,6 +68,7 @@ const READOUTS: ReadonlySet<string> = new Set([
   "SelectMode",
   "HoldAndAccept",
   "HangupAndAccept",
+  "HoldAndAccept",
   "EnableSpeaker",
 ]);
 
@@ -107,10 +108,10 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
     this.#imsSwitches = imsSwitches ? { muted: false, recording: false } : {};
   }
 
-  /** `number` calls this phone over IMS. Behind an IMS call that is on, it waits. */
+  /** `number` calls this phone over IMS. Behind an IMS call that is on or held, it waits. */
   ringOverIms(number: string): string {
     const uni = `ims-call-${this.#next++}`;
-    const on = [...this.#imsCalls.values()].some(({ state }) => state === "active");
+    const on = [...this.#imsCalls.values()].some(({ state }) => state === "active" || state === "held");
     const voice: ImsVoice = {
       state: on ? "waiting" : "incoming",
       reason: "incoming",
@@ -316,6 +317,17 @@ export class FakeModem implements Pick<Dbus, "call" | "match"> {
           }
           this.#setIms(waiting, "active", "accepted");
         }
+        return [];
+      }
+      case "HoldAndAccept": {
+        // imsd's: hold the call that is on, then answer the waiting call or
+        // resume the held one; with one held call alone, resume it
+        const inState = (state: string) => [...this.#imsCalls].find(([, voice]) => voice.state === state)?.[0];
+        const next = inState("waiting") ?? inState("held");
+        const on = inState("active");
+        if (next !== undefined && on !== undefined) this.#setIms(on, "held", "held");
+        if (next !== undefined)
+          this.#setIms(next, "active", this.#imsCalls.get(next)?.state === "waiting" ? "accepted" : "resumed");
         return [];
       }
       case "HangUp":

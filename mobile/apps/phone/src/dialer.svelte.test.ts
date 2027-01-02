@@ -128,7 +128,7 @@ test("a second call is answered beside the first, which waits on hold and comes 
   stop();
 });
 
-test("a second call over imsd waits; answered, it ends the first, as imsd holds no call yet", async () => {
+test("a second call over imsd waits; answered, imsd holds the first, and Swap and Resume go to imsd", async () => {
   const fake = new FakeModem({ step: 1, ims: true });
   const dialer = new Dialer({ bus: fake, files: memoryFiles(), sound: new FakeSound() });
   const stop = dialer.start();
@@ -143,11 +143,26 @@ test("a second call over imsd waits; answered, it ends the first, as imsd holds 
   expect(shown()).toEqual([second, CallState.Waiting, first, CallState.Active]);
   await dialer.answer(dialer.current!);
   await wait(20);
-  expect(shown()).toEqual([second, CallState.Active, undefined, undefined]);
-  expect(fake.log.filter(({ member }) => member === "HangupAndAccept")).toHaveLength(1);
+  expect(shown()).toEqual([second, CallState.Active, first, CallState.Held]);
+  const imsd = (member: string) =>
+    fake.log.filter((each) => each.member === member && each.path === "/net/catcrafts/IMS1");
+  expect(imsd("HoldAndAccept")).toHaveLength(1);
   expect(fake.log.some(({ member, body }) => member === "Accept" && body?.[0] === second)).toBe(false);
+  await dialer.swap();
+  await wait(20);
+  expect(shown()).toEqual([first, CallState.Active, second, CallState.Held]);
+  expect(imsd("HoldAndAccept")).toHaveLength(2);
 
-  // The first ends by itself: the one that waited rings as a plain call.
+  // The one on ends: the held one stays held until Resume.
+  await dialer.hangup(dialer.current!);
+  await wait(20);
+  expect(shown()).toEqual([second, CallState.Held, undefined, undefined]);
+  await dialer.swap();
+  await wait(20);
+  expect(shown()).toEqual([second, CallState.Active, undefined, undefined]);
+  expect(imsd("HoldAndAccept")).toHaveLength(3);
+
+  // The one on ends by itself: a waiting one rings as a plain call.
   const third = fake.ringOverIms("+46700000003");
   await wait(20);
   expect(shown()).toEqual([third, CallState.Waiting, second, CallState.Active]);

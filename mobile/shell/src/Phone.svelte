@@ -44,6 +44,7 @@
     accept,
     holdAndAccept,
     type Call,
+    CallState,
     type Contact,
     dialable,
     hangup,
@@ -1175,7 +1176,7 @@
   const answerOverLock = (call: Call) =>
     void accept(domicile.dbus, call).then((done) => done.match({ Ok: () => undefined, Err: failed("[phone] answer") }));
   const resumeOverLock = () =>
-    void holdAndAccept(domicile.dbus).then((done) =>
+    void holdAndAccept(domicile.dbus, calls.find(({ state }) => state === CallState.Held)?.line).then((done) =>
       done.match({ Ok: () => undefined, Err: failed("[phone] resume") }),
     );
   const muteOverLock = (call: Call, muted: boolean) =>

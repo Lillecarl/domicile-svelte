@@ -7,11 +7,13 @@ The network and whoever is at the other end are on the mock's own interface:
 ``SetMuted`` and ``SetRecording`` are as agreed on for the next imsd. 1.2.7
 has neither, so its calls say nothing of them until ``Learns``.
 
-A call that rings while another is up waits, as croshome's
-imsd-call-waiting.patch has it: ``HangupAndAccept`` ends the call that is up
-and answers it, ``Accept`` leaves it waiting, and when the call that is up
-ends by any path it rings as a plain incoming call. A third call, or one
-while no call is up yet, gets busy and never shows.
+A call that rings while another is up or held waits, as croshome's
+imsd-call-waiting patches have it: ``HoldAndAccept`` holds the call that is
+up and answers it (or resumes the held call; with one held call alone, it
+resumes that), ``HangupAndAccept`` ends the call that is up and answers it,
+``Accept`` leaves it waiting, and when the call that is up ends by any path
+it rings as a plain incoming call. A third call, or one while no call is up
+yet, gets busy and never shows.
 """
 
 from __future__ import annotations
@@ -102,6 +104,20 @@ def _hangup_and_accept():
     _state(waiting, "active", "accepted")
 
 
+def _hold_and_accept():
+    def first(state):
+        return next((uni for uni, call in calls.items() if call["state"] == state), None)
+
+    taken = first("waiting") or first("held")
+    on = first("active")
+    if taken is None:
+        return
+    answer = calls[taken]["state"] == "waiting"
+    if on is not None:
+        _state(on, "held", "held")
+    _state(taken, "active", "accepted" if answer else "resumed")
+
+
 def _switch(uni, name, on, signal):
     call = _held(uni)
     if name not in call:
@@ -131,6 +147,7 @@ def load(mock, _parameters):
                 lambda _imsd, uni: _accept(uni),
             ),
             ("HangupAndAccept", "", "", lambda _imsd: _hangup_and_accept()),
+            ("HoldAndAccept", "", "", lambda _imsd: _hold_and_accept()),
             (
                 "HangUp",
                 "s",
@@ -195,7 +212,7 @@ def Rings(_self, number):
     if not states:
         # The fields are from imsd's main.cpp: no incoming call was captured yet.
         return _add(number, "incoming", "incoming", "incoming")
-    if states == ["active"]:
+    if states in (["active"], ["held"]):
         return _add(number, "waiting", "incoming", "incoming")
     return ""
 

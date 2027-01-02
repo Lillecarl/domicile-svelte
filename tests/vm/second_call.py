@@ -77,7 +77,7 @@ async def test(vms: Machines) -> None:
     await modem.until(second, CallState.OVER)
     await ims.until(call, "active")
 
-    # Two over IMS: the second waits. imsd holds no call yet, so Answer ends the first.
+    # Two over IMS: the second waits; Answer holds the first.
     rings = (await feedback.heard()).count(RING)
     second = await ims.rings(SECOND)
     await dialer.shows("Call waiting")
@@ -88,9 +88,18 @@ async def test(vms: Machines) -> None:
     second = await ims.rings(SECOND)
     await dialer.shows("Call waiting")
     await dialer.tap("Answer")
-    await ims.until(call, None)
     await ims.until(second, "active")
-    # The first ends by itself: the one that waited rings.
+    await ims.until(call, "held")
+    await dialer.tap("Swap")
+    await ims.until(call, "active")
+    await ims.until(second, "held")
+    # The one on ends: the held one stays held until Resume.
+    await dialer.tap("Hang up")
+    await ims.until(call, None)
+    await ims.until(second, "held")
+    await dialer.tap("Resume")
+    await ims.until(second, "active")
+    # The one on ends by itself: the one that waited rings.
     third = await ims.rings(THIRD)
     await dialer.shows("Call waiting")
     await ims.hangs_up(second)
