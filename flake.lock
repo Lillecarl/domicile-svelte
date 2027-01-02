@@ -3,11 +3,11 @@
     "domicile": {
       "flake": false,
       "locked": {
-        "lastModified": 1798850261,
-        "narHash": "sha256-KR47kIPqbj3Y42YQOpb27yIMmJF9CQOSn4OgmYmfMGc=",
+        "lastModified": 1798856044,
+        "narHash": "sha256-1AZ6ehuKbHgnaQ58IT2kH6nFBSn2s5Bd1ggjShs3T3c=",
         "owner": "Lillecarl",
         "repo": "domicile",
-        "rev": "1eac5e4b22c43dee839fd689e41602b4fecf2517",
+        "rev": "3705d00b9be5a21014c1d03a53bf2ca50bfa589a",
         "type": "github"
       },
       "original": {

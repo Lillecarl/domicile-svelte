@@ -336,6 +336,7 @@ rec {
         settings.input.mouse.accel_profile = "flat";
         # The config file's own token, which the shell publishes with its own.
         settings.shell_options.theme.colors.vm-mark = "from the config file";
+        settings.accessibility.screen_reader_keys = true;
       };
     };
   };
