@@ -100,6 +100,10 @@ rec {
     };
     phases.copy = {
       script = ../tests/vm/copy.py;
+      after = [ "stored_texts" ];
+    };
+    phases.stored_texts = {
+      script = ../tests/vm/stored_texts.py;
       after = [ "requests" ];
     };
     phases.call_screen = {

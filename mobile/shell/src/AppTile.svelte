@@ -1,12 +1,22 @@
 <!-- An app to run: its icon, or its first letter, over its name, with a mark
-     on an Android app. -->
+     on an Android app and a count of what is unread in it. -->
 <script lang="ts">
   import type { Item } from "@domicile-svelte/launcher";
   import { mdAndroid } from "@domicile-svelte/theme/glyphs";
 
   import { isAndroid } from "./home";
+  import UnreadBadge from "./UnreadBadge.svelte";
 
-  const { item, onrun }: { item: Item; onrun: (item: Item) => void } = $props();
+  const {
+    item,
+    unread = 0,
+    onrun,
+  }: {
+    item: Item;
+    /** How much in it was not shown yet; 0 draws nothing. */
+    unread?: number;
+    onrun: (item: Item) => void;
+  } = $props();
 </script>
 
 <button class="tile" type="button" onclick={() => onrun(item)}>
@@ -21,10 +31,12 @@
     {/if}
   </span>
   <span class="label">{item.label}</span>
+  <UnreadBadge count={unread} />
 </button>
 
 <style>
   .tile {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;

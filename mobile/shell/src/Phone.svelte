@@ -204,6 +204,7 @@
   import { soundServer } from "@domicile-desktop/system-audio/sound-server";
   import { callAudio } from "./call-audio.svelte";
   import { callLog } from "./call-log.svelte";
+  import { textStore } from "./text-store.svelte";
   import { setCameraAccess, watchCameraAccess } from "./camera-access";
   import { inCall, newRing, newTexts, ringingIn, senderOf, shownOverLock, textKey } from "./incoming";
   import LockCall from "./LockCall.svelte";
@@ -1033,7 +1034,8 @@
     }
   };
   const callNumber = (number: string) => runAt("domicile-phone.desktop", `tel:${dialable(number)}`);
-  const textNumber = (number: string) => runAt("domicile-messages.desktop", `sms:${dialable(number)}`);
+  const MESSAGES_APP = "domicile-messages.desktop";
+  const textNumber = (number: string) => runAt(MESSAGES_APP, `sms:${dialable(number)}`);
 
   let drawer = $state<ReturnType<typeof Drawer>>();
   const DRAWER_PULL = 500;
@@ -1380,16 +1382,20 @@
     }),
   );
   const modemWatch = provideModemWatch(domicile);
+  const texts = textStore(domicile);
+  const unreadApps = $derived({ [`app:${MESSAGES_APP}`]: texts.unread });
   $effect(() =>
     modemWatch((read) =>
       read.match({
-        Ok: ({ modem: now, texts, ims }) => {
+        Ok: (snapshot) => {
+          const { modem: now, texts: held, ims } = snapshot;
           modem = now;
+          texts.read(snapshot);
           setReach(ims ? Reach.reached : now !== undefined && isRegistered(now) ? Reach.lost : Reach.offNetwork);
           if (textsSeen === undefined) {
-            textsSeen = new Set(texts.map(textKey));
+            textsSeen = new Set(held.map(textKey));
           } else {
-            for (const text of newTexts(textsSeen, texts)) {
+            for (const text of newTexts(textsSeen, held)) {
               textsSeen.add(textKey(text));
               void notifyText(text);
             }
@@ -1911,6 +1917,7 @@
   {:else if showingHome}
     <Home
       {dock}
+      unread={unreadApps}
       top={statusHeight}
       bottom={NAV_HEIGHT}
       onrun={run}
@@ -1941,6 +1948,7 @@
     dragging={drawerSheet.holder !== undefined}
     apps={allApps}
     {frequent}
+    unread={unreadApps}
     {web}
     bottom={NAV_HEIGHT + keyboardHeight}
     onrun={run}

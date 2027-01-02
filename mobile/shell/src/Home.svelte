@@ -8,9 +8,11 @@
 
   import type { Pull } from "./pull";
   import { swipe } from "./swipe";
+  import UnreadBadge from "./UnreadBadge.svelte";
 
   const {
     dock,
+    unread,
     top,
     bottom,
     onrun,
@@ -22,6 +24,8 @@
   }: {
     /** The most used apps, filled from use. */
     dock: readonly Item[];
+    /** How much in an app was not shown yet, by its item's key. */
+    unread: Readonly<Record<string, number>>;
     /** Pixels at the top it keeps clear: the status bar. */
     top: number;
     /** Pixels at the bottom it keeps clear: the navigation bar. */
@@ -58,12 +62,19 @@
 
   <div class="dock" role="group" aria-label="Most used apps">
     {#each dock as item (item.key)}
-      <button class="app" type="button" aria-label={item.label} onclick={() => onrun(item)}>
+      {const count = $derived(unread[item.key] ?? 0)}
+      <button
+        class="app"
+        type="button"
+        aria-label={count > 0 ? `${item.label} ${count} unread` : item.label}
+        onclick={() => onrun(item)}
+      >
         {#if item.icon !== undefined}
           <img src={item.icon} alt="" />
         {:else}
           <span class="letter" aria-hidden="true">{item.label.charAt(0).toLocaleUpperCase()}</span>
         {/if}
+        <UnreadBadge {count} />
       </button>
     {/each}
   </div>
@@ -127,6 +138,7 @@
   }
 
   .app {
+    position: relative;
     width: 56px;
     height: 56px;
     padding: 0;

@@ -178,6 +178,11 @@ class Modem:
         """A text from *number* comes in."""
         await self._ask("Texts", "ss", number, text)
 
+    async def held(self) -> list[str]:
+        """The texts that the modem still has."""
+        (texts,) = await self._ask("Held")
+        return [str(text) for text in texts]
+
     async def sent(self) -> list[tuple[str, str]]:
         """The texts that the phone sent: number and text."""
         (rows,) = await self._ask("Sent")

@@ -39,10 +39,12 @@ import {
   duration,
   isoTime,
   MessageState,
+  missingFrom,
   parseMessages,
   readAll,
   recordOf,
   settled,
+  unreadIn,
   withReceived,
 } from "./logs";
 import { CallDirection, CallState, CallStateReason, isReceived, ModemState, SmsPduType, SmsState, smsOf } from "./mm";
@@ -152,6 +154,28 @@ test("texts that came in join the log once, and group by number", () => {
   expect(conversation?.messages.map(({ text }) => text)).toEqual(["hi", "yo"]);
   expect(conversation?.unread).toBe(1);
   expect(conversations(readAll(once, conversation?.key ?? ""))[0]?.unread).toBe(0);
+});
+
+test("what another log has is not missing from it, under another id too", () => {
+  const entry = (id: string, text: string) => ({
+    id,
+    number: "+46701234567",
+    text,
+    at: "2026-12-08T11:00:00Z",
+    state: MessageState.Received,
+    read: false,
+  });
+  const log = [{ ...entry("in:other", "hi"), number: "0701234567", read: true }, entry("b", "yo")];
+  const kept = [
+    entry("in:2026-12-08T11:00:00Z:+46701234567:hi", "hi"),
+    entry("b", "yo"),
+    entry("c", "new"),
+    entry("c", "new"),
+  ];
+  expect(missingFrom(log, kept).map(({ id }) => id)).toContain("c");
+  expect(missingFrom(log, kept).filter(({ id }) => id === "c")).toHaveLength(1);
+  expect(missingFrom(log, kept).some(({ id }) => id === "b")).toBe(false);
+  expect(unreadIn(log)).toBe(1);
 });
 
 test("a text left sending by a run that ended counts as failed", () => {

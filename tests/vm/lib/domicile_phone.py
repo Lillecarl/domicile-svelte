@@ -13,13 +13,14 @@ nothing fails there, with what the phone shows instead::
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Final
 
 import anyio
 import pytesseract
-from domicile_desk import Desk
+from domicile_desk import Desk, Element
 from PIL import Image
 
 if TYPE_CHECKING:
@@ -186,23 +187,49 @@ class Phone:
 
         An app that is open already comes to the front.
         """
+        await self.open_drawer()
+        at = (
+            await self.desk.wait("button", f"Android app {name}", first=True)
+            if android
+            else await self.app_icon(name)
+        )
+        await self.vm.touch.tap(*at.at)
+
+        return await self.opened(name, find=find, timeout=timeout)
+
+    async def open_drawer(self) -> None:
+        """Every app, from home."""
         await self.home()
         await self._tap("button", "All apps")
         await self.desk.shows("the drawer open", lambda s: s["drawer"] == 1)
-        await self._tap(
-            "button", f"Android app {name}" if android else name, first=True
-        )
 
-        return await self.opened(name, find=find, timeout=timeout)
+    async def app_icon(self, name: str) -> Element:
+        """A native app's icon in the open drawer, or on Home. Its name ends with "3 unread" where it counts 3."""
+        named = re.compile(rf"{re.escape(name)}( \d+ unread)?")
+        before: Element | None = None
+
+        async def still() -> Element | None:
+            nonlocal before
+            last = before
+            buttons = await self.desk.find("button")
+            before = next(
+                (each for each in buttons if named.fullmatch(each.name)), None
+            )
+            return before if before == last else None
+
+        return await self.vm.until(f"the icon of {name}", still, 20, 0.2)
+
+    async def unread(self, name: str) -> int:
+        """What the icon of a native app counts as unread."""
+        _, _, count = (await self.app_icon(name)).name.partition(f"{name} ")
+        return int(count.split()[0]) if count else 0
 
     async def open_settings(self, page: str) -> None:
         """The shell's own Settings, on *page*: the name of its link, the line under the title included.
 
         No :class:`App`: the desk lists no window that the shell draws itself.
         """
-        await self.home()
-        await self._tap("button", "All apps")
-        await self.desk.shows("the drawer open", lambda s: s["drawer"] == 1)
+        await self.open_drawer()
         await self._tap("button", "Settings", first=True)
         await self.desk.shows(
             "Settings in front",

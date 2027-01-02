@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from domicile_fakes import Modem
 from domicile_phone import Phone
 
 if TYPE_CHECKING:
@@ -29,6 +30,8 @@ async def test(vms: Machines) -> None:
 
         await vm.until(f"text of {size}px", worn, 10, 0.2, evidence)
 
+    # For the count on the icon of Messages. Its popup is gone before the drawer opens.
+    await Modem(vm).texts("+46709990002", "see you there")
     await wears(16)
     await phone.open_settings(DISPLAY)
     slider = await desk.wait("slider", "Text size")
@@ -47,6 +50,7 @@ async def test(vms: Machines) -> None:
     await phone.home()
     await phone.press("All apps")
     await desk.shows("the drawer open", lambda s: s["drawer"] == 1)
+    assert await phone.unread("Messages") > 0
     await desk.text_fits("the drawer")
     await vm.screen.screenshot("text-drawer")
     await phone.home()

@@ -7,7 +7,10 @@
 import { type Call, CallDirection, CallState, CallStateReason, type Sms } from "./mm";
 import { numberKey } from "./numbers";
 
+/** Written by the Messages app alone. */
 export const MESSAGES = ".local/share/domicile/messages.json";
+/** Texts that came in and that {@link MESSAGES} does not have yet: written by the phone's shell alone. */
+export const RECEIVED = ".local/share/domicile/received.json";
 export const CALLS = ".local/share/domicile/calls.json";
 
 export enum MessageState {
@@ -60,7 +63,7 @@ export const conversations = (log: readonly Message[]): Conversation[] => {
         key,
         number: newest?.number ?? key,
         messages: sorted,
-        unread: sorted.filter((each) => each.state === MessageState.Received && !each.read).length,
+        unread: unreadIn(sorted),
       };
     })
     .sort((a, b) => byTime(b.messages.at(-1) ?? { at: "" }, a.messages.at(-1) ?? { at: "" }));
@@ -74,21 +77,33 @@ export const conversations = (log: readonly Message[]): Conversation[] => {
 const receivedId = (at: string, number: string, text: string): string =>
   `in:${isoTime(at)}:${numberKey(number)}:${text}`;
 
-/** `log` with the texts that came in added once each, unread. */
-export const withReceived = (log: readonly Message[], received: readonly Sms[], now: Date): Message[] => {
+/** Those of `messages` that `log` does not have, once each. */
+export const missingFrom = (log: readonly Message[], messages: readonly Message[]): Message[] => {
   // By content too: a log can hold ids of another form.
   const known = new Set(log.flatMap(({ id, at, number, text }) => [id, receivedId(at, number, text)]));
-  const added: Message[] = [];
-  for (const { timestamp, number, text } of received) {
-    const id = receivedId(timestamp, number, text);
-    if (!known.has(id)) {
-      known.add(id);
-      const at = timestamp === "" ? now.toISOString() : isoTime(timestamp);
-      added.push({ id, number, text, at, state: MessageState.Received, read: false });
-    }
-  }
-  return [...log, ...added];
+  return messages.filter(({ id }) => !known.has(id) && known.add(id));
 };
+
+/** `received` as unread messages. One with no time of its own came `now`. */
+export const messagesOf = (received: readonly Sms[], now: Date): Message[] =>
+  received.map(({ timestamp, number, text }) => ({
+    id: receivedId(timestamp, number, text),
+    number,
+    text,
+    at: timestamp === "" ? now.toISOString() : isoTime(timestamp),
+    state: MessageState.Received,
+    read: false,
+  }));
+
+/** `log` with the texts that came in added once each, unread. */
+export const withReceived = (log: readonly Message[], received: readonly Sms[], now: Date): Message[] => [
+  ...log,
+  ...missingFrom(log, messagesOf(received, now)),
+];
+
+/** How many texts in `log` came in and were not shown. */
+export const unreadIn = (log: readonly Message[]): number =>
+  log.filter(({ state, read }) => state === MessageState.Received && !read).length;
 
 /** `log` with message `id` changed by `change`. */
 export const updated = (log: readonly Message[], id: string, change: Partial<Message>): Message[] =>

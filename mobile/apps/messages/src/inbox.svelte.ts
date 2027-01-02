@@ -1,7 +1,8 @@
 /**
  * The app's state: the modem, the message log and the contacts. Texts that
- * come in move from the modem into the log; texts that go out are logged
- * first, then sent.
+ * come in move into the log from the modem, or from where the phone's shell
+ * kept them while this app was closed; texts that go out are logged first,
+ * then sent.
  */
 import type { Files } from "@domicile-desktop/sdk/desktop/files";
 import {
@@ -14,7 +15,9 @@ import {
   loadMessages,
   type LogFiles,
   type Message,
+  messagesOf,
   MessageState,
+  missingFrom,
   type Modem,
   type ModemBus,
   type ModemSnapshot,
@@ -24,13 +27,13 @@ import {
   settled,
   updated,
   watchModem,
-  withReceived,
+  watchReceived,
 } from "@domicile-svelte/modem";
 import { InOrder, failed } from "@domicile-svelte/svelte";
 
 export type InboxDesktop = {
   bus: ModemBus;
-  files: LogFiles & Pick<Files, "readDir">;
+  files: LogFiles & Pick<Files, "readDir" | "watch">;
 };
 
 export class Inbox {
@@ -53,6 +56,8 @@ export class Inbox {
 
   #desktop: InboxDesktop;
   #ready: Promise<boolean>;
+  /** Whether the last write of the log reached the disk. */
+  #onDisk = true;
   readonly #writes = new InOrder();
   // Snapshots apart from writes: a snapshot waits on its own writes.
   readonly #snapshots = new InOrder();
@@ -78,9 +83,18 @@ export class Inbox {
     });
   }
 
-  /** Watch the modem until the answer is called. */
+  /** Watch the modem, and what the shell kept, until the answer is called. */
   start(): () => void {
-    return watchModem(this.#desktop.bus, (snapshot) =>
+    const stopReceived = watchReceived(this.#desktop.files, (kept) =>
+      kept.match({
+        Ok: (messages) => {
+          this.#snapshots.run(() => this.#keep(messages)).catch(failed("[message] kept texts"));
+        },
+        // Locked, or half written: the watch reads it again.
+        Err: () => undefined,
+      }),
+    );
+    const stopModem = watchModem(this.#desktop.bus, (snapshot) =>
       snapshot.match({
         Ok: (read) => {
           this.heard = true;
@@ -96,28 +110,39 @@ export class Inbox {
         },
       }),
     );
+    return () => {
+      stopReceived();
+      stopModem();
+    };
+  }
+
+  /** Whether the log on disk has every one of `messages` now. */
+  async #keep(messages: readonly Message[]): Promise<boolean> {
+    if (!(await this.#ready)) {
+      return false;
+    }
+    const added = missingFrom(this.log, messages);
+    if (added.length === 0 && this.#onDisk) {
+      return true;
+    }
+    this.log = [...this.log, ...added];
+    return this.#save();
   }
 
   async #take({ modem, texts }: ModemSnapshot): Promise<void> {
     this.modem = modem;
-    if (!(await this.#ready) || modem === undefined) {
-      return;
-    }
     const received = texts.filter(isReceived);
-    if (received.length === 0) {
+    if (modem === undefined || received.length === 0) {
       return;
     }
-    const before = this.log.length;
-    this.log = withReceived(this.log, received, new Date());
     // Only a text the log holds on disk leaves the modem.
-    const saved = this.log.length === before || (await this.#save());
-    if (saved) {
+    if (await this.#keep(messagesOf(received, new Date()))) {
       await Promise.all(received.map(({ path }) => deleteText(this.#desktop.bus, modem.path, path)));
     }
   }
 
-  #save(): Promise<boolean> {
-    return this.#writes
+  async #save(): Promise<boolean> {
+    this.#onDisk = await this.#writes
       .run(async () =>
         (await saveMessages(this.#desktop.files, $state.snapshot(this.log))).match({
           Ok: () => true,
@@ -131,6 +156,7 @@ export class Inbox {
         this.problem = `The message log can't be written: ${String(error)}`;
         return false;
       });
+    return this.#onDisk;
   }
 
   /** The contact's name for `number`, or the number. */

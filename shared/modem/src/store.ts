@@ -5,7 +5,7 @@ import { FileType, ListenedKind, type SystemError, SystemErrorKind } from "@domi
 import { failed, rerun, Timers } from "@domicile-svelte/svelte";
 
 import { type Contact, CONTACTS, parseVcards } from "./contacts";
-import { CALLS, type CallRecord, type Message, MESSAGES, parseCalls, parseMessages } from "./logs";
+import { CALLS, type CallRecord, type Message, MESSAGES, parseCalls, parseMessages, RECEIVED } from "./logs";
 
 export type LogFiles = Pick<Files, "readText" | "write" | "createDir">;
 
@@ -61,6 +61,8 @@ export const loadContacts = async (files: Pick<Files, "readDir" | "readText">): 
 
 export const loadMessages = (files: LogFiles) => load(files, MESSAGES, parseMessages);
 export const saveMessages = (files: LogFiles, log: readonly Message[]) => save(files, MESSAGES, log);
+export const loadReceived = (files: LogFiles) => load(files, RECEIVED, parseMessages);
+export const saveReceived = (files: LogFiles, log: readonly Message[]) => save(files, RECEIVED, log);
 export const loadCalls = (files: LogFiles) => load(files, CALLS, parseCalls);
 
 /** Adds `records` to the call log as it is on disk now, and gives the whole: the shell and the Phone app both write it. */
@@ -74,21 +76,23 @@ export const appendCalls = async (
   });
 
 /**
- * Calls `onLog` with the call log now and after each change to it, and
+ * Calls `onLog` with the log at `path` now and after each change to it, and
  * returns a function that stops. A watch that is refused, as on a locked
  * desk, or that ends starts again after `retryMs`.
  */
-export const watchCallLog = (
+const watchLog = <T>(
   files: LogFiles & Pick<Files, "watch">,
-  onLog: (log: Result<CallRecord[], SystemError>) => void,
-  retryMs = 3000,
+  path: string,
+  parse: (json: string) => T[] | undefined,
+  onLog: (log: Result<T[], SystemError>) => void,
+  retryMs: number,
 ): (() => void) => {
   let stopped = false;
   let stop: () => void = () => undefined;
   const timers = new Timers();
-  const report = failed("[calls] the log");
+  const report = failed(`[modem] the log ~/${path}`);
   const read = rerun(async () => {
-    const log = await loadCalls(files);
+    const log = await load(files, path, parse);
     if (!stopped) {
       onLog(log);
     }
@@ -107,7 +111,7 @@ export const watchCallLog = (
         }
         const reader = listening.items.getReader();
         for (let next = await reader.read(); !next.done && !stopped; next = await reader.read()) {
-          if (next.value.kind === ListenedKind.Missed || next.value.item.endsWith(`/${CALLS}`)) {
+          if (next.value.kind === ListenedKind.Missed || next.value.item.endsWith(`/${path}`)) {
             read();
           }
         }
@@ -130,3 +134,19 @@ export const watchCallLog = (
     stop();
   };
 };
+
+const watcher =
+  <T>(path: string, parse: (json: string) => T[] | undefined) =>
+  (
+    files: LogFiles & Pick<Files, "watch">,
+    onLog: (log: Result<T[], SystemError>) => void,
+    retryMs = 3000,
+  ): (() => void) =>
+    watchLog(files, path, parse, onLog, retryMs);
+
+/** {@link watchLog} of the call log. */
+export const watchCallLog = watcher(CALLS, parseCalls);
+/** {@link watchLog} of the message log. */
+export const watchMessages = watcher(MESSAGES, parseMessages);
+/** {@link watchLog} of the texts that wait for the message log. */
+export const watchReceived = watcher(RECEIVED, parseMessages);

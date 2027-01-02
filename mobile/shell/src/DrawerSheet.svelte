@@ -14,6 +14,7 @@
     dragging,
     apps,
     frequent,
+    unread,
     web,
     bottom,
     onrun,
@@ -26,6 +27,8 @@
     apps: readonly Item[];
     /** The most launched, shown above the rest. */
     frequent: readonly Item[];
+    /** How much in an app was not shown yet, by its item's key. */
+    unread: Readonly<Record<string, number>>;
     /** The row that opens `query` in the browser, if it is one. */
     web: (query: string) => Item | undefined;
     /** Pixels at the bottom it stays above: the navigation bar and the keyboard. */
@@ -66,7 +69,7 @@
     !(event.target instanceof Element && event.target.closest(".list") !== null) || listAtTop;
 </script>
 
-{#snippet tile(item: Item)}<AppTile {item} onrun={run} />{/snippet}
+{#snippet tile(item: Item)}<AppTile {item} unread={unread[item.key]} onrun={run} />{/snippet}
 
 <div
   class={["drawer", { dragging }]}

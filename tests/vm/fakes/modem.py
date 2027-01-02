@@ -2,7 +2,7 @@
 
 What the network does is on the mock's own interface: ``Rings``, ``Picks``,
 ``Ends``, ``Texts``, ``Network``, ``Roams``, ``CarriesData`` and ``AsksPin``.
-``Sent`` says which texts the phone sent, ``SimPin`` what the SIM's PIN is, and
+``Sent`` says which texts the phone sent, ``Held`` which the modem still has, ``SimPin`` what the SIM's PIN is, and
 ``Asked`` what the last data connection was asked for with.
 """
 
@@ -497,6 +497,18 @@ def Texts(_self, number, text):
     """A text from *number* comes in."""
     now = datetime.datetime.now(datetime.UTC).astimezone().isoformat(timespec="seconds")
     return dbus.ObjectPath(_sms(number, text, RECEIVED, DELIVER, now))
+
+
+@dbus.service.method(MOCK_IFACE, in_signature="", out_signature="as")
+def Held(_self):
+    """The texts that the modem still has."""
+    return dbus.Array(
+        [
+            str(mockobject.objects[path].props[SMS_IFACE]["Text"])
+            for path in _paths("SMS")
+        ],
+        signature="s",
+    )
 
 
 @dbus.service.method(MOCK_IFACE, in_signature="", out_signature="a(ss)")
