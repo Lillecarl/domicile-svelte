@@ -90,5 +90,7 @@ async def test(vms: Machines) -> None:
     await pc.files.link(CONFIG, given)
     await wears("1")
     await letters(0.9 * normal, 1.1 * normal)
-    for process in await pc.proc.find(command="bin/letters"):
-        await pc.proc.signal(process["pid"], signal.SIGTERM)
+    # Nix wraps the program: the one that runs is `.letters-wrapped`.
+    (app,) = await pc.proc.find(command="letters-wrapped")
+    await pc.proc.signal(app["pid"], signal.SIGTERM)
+    await pc.proc.wait_gone(app["pid"])

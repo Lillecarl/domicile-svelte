@@ -289,6 +289,11 @@ rec {
       script = ../tests/vm/desktop_dark.py;
       after = [ "desktop_text" ];
     };
+    # Last: the engine stays on the accessibility bus once it has joined.
+    phases.desktop_reader = {
+      script = ../tests/vm/desktop_reader.py;
+      after = [ "desktop_dark" ];
+    };
     phases.desktop_text = {
       script = ../tests/vm/desktop_text.py;
       after = [ "desktop_access" ];
@@ -312,6 +317,8 @@ rec {
         ./vm/pages.nix
       ];
       users.users.alice.password = "opensesame";
+      services.orca.enable = true;
+      services.speechd.enable = true;
       # GTK reads the desk's settings through it.
       xdg.portal.enable = true;
       vivarium.display = {
