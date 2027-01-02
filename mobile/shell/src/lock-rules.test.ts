@@ -47,6 +47,11 @@ test("a call over IMS is seen, answered and ended", () => {
   expect(ims("HangUp", "s", ["call-1"])).toBe(true);
 });
 
+test("a waiting call is answered by ending the one that is up", () => {
+  expect(ims("HangupAndAccept")).toBe(true);
+  expect(ims("HangupAndAccept", "s", ["call-1"])).toBe(false);
+});
+
 test("a call over IMS is muted and unmuted, and it alone", () => {
   expect(ims("SetMuted", "sb", ["call-1", true])).toBe(true);
   expect(ims("SetMuted", "sb", ["call-1", false])).toBe(true);
