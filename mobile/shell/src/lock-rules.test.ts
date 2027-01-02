@@ -77,6 +77,18 @@ test("no call is dialed, no tone or text sent, and the owner's number stays unre
   expect(ims("GetStatus")).toBe(false);
 });
 
+test("a text buzzes once, and only so", () => {
+  const FEEDBACK = "org.sigxcpu.Feedback";
+  const buzz = (body: unknown[], member = "TriggerFeedback", bus = "session") =>
+    calls(FEEDBACK, "/org/sigxcpu/Feedback", FEEDBACK, member, "ssa{sv}i", body, bus);
+  expect(buzz(["org.domicile.Phone", "message-new-instant", {}, -1])).toBe(true);
+  expect(buzz(["org.domicile.Phone", "message-new-instant", {}, 0])).toBe(false);
+  expect(buzz(["org.example.Other", "message-new-instant", {}, -1])).toBe(false);
+  expect(buzz(["org.domicile.Phone", "alarm-clock-elapsed", {}, -1])).toBe(false);
+  expect(buzz(["org.domicile.Phone", "message-new-instant", {}, -1], "TriggerFeedback", "system")).toBe(false);
+  expect(buzz(["org.domicile.Phone", "message-new-instant", {}, -1], "Other")).toBe(false);
+});
+
 test("the battery is read, and nothing set", () => {
   const at = "/dev/lillecarl/plugd/power";
   expect(calls(POWER, at, PROPERTIES, "GetAll", "s", [`${POWER}1`])).toBe(true);

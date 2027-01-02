@@ -1,4 +1,4 @@
-"""The locked phone shows as much of a notification as Settings lets it, and the PIN pad stays where it is."""
+"""The locked phone shows as much of a notification as Settings lets it, buzzes once for a text, and the PIN pad stays where it is."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import shlex
 from typing import TYPE_CHECKING
 
 import anyio
-from domicile_fakes import Modem
+from domicile_fakes import Feedback, Modem
 from domicile_phone import Phone
 
 if TYPE_CHECKING:
@@ -37,7 +37,10 @@ async def test(vms: Machines) -> None:
     if device is None or device.capture is not None:
         # On the host's GPU nothing takes a picture of a locked desk.
         return
-    phone, modem = Phone(vm), Modem(vm)
+    phone, modem, feedback = Phone(vm), Modem(vm), Feedback(vm)
+
+    async def buzzes() -> int:
+        return (await feedback.heard()).count("message-new-instant")
 
     async def notify(app: str, title: str, text: str) -> None:
         words = [app, "0", "", title, text, "0", "0", "-1"]
@@ -95,7 +98,13 @@ async def test(vms: Machines) -> None:
     await notify("Mail", "Lunch with Ann", "noon by the gate")
     await notify("Mail", "Dinner with Bob", "seven at home")
     await notify("Bank", "Card used", "in Lisbon")
+    before = await buzzes()
     await modem.texts(FRIEND, "are you there")
+
+    async def buzzed() -> bool | None:
+        return await buzzes() > before or None
+
+    await vm.until("a buzz for the text, while locked", buzzed, 10)
     await phone.wake()
     await shows(
         r"Mail.*2 new",
@@ -108,6 +117,11 @@ async def test(vms: Machines) -> None:
         moved = max(abs(a - b) for a, b in zip(empty[digit], pad[digit], strict=True))
         assert moved <= PIXELS, f"key {digit} moved by {moved} pixels"
     await phone.home()
+    # The open phone posts its notification now, without a second buzz.
+    await phone.open_shade()
+    await phone.shows("are you there")
+    await phone.close_shade()
+    assert await buzzes() == before + 1, await feedback.heard()
 
     await choose(
         ("Mail", REST, TEXT),
